@@ -1,305 +1,397 @@
 class_name Models
 extends RefCounted
-# 카트, 운전사, 소품 모형. 카트는 -Z를 바라본다.
+# 사람·괴물·소품 모형. 모두 코드로 만든다. 앞쪽은 +Z.
+static var kept := {}
 
-static func wheel(m: Mesher, p: Vector3, r: float, w: float, hub := Color("c9ced8"), ring := Color.TRANSPARENT) -> void:
-	m.fin = Vector2(.12, 0)
-	m.tube(p - Vector3(w / 2, 0, 0), p + Vector3(w / 2, 0, 0), r, r, Color("1a1b22"), 18, Color("3b3f4c"))
-	m.fin = Vector2(2, 0)
-	for s in [-1, 1]:
-		var q := p + Vector3(s * w * .51, 0, 0)
-		m.tube(q, q + Vector3(s * .03, 0, 0), r * .56, r * .5, hub, 10)
-		if ring.a > 0: # 끈끈이 타이어의 초록 띠
-			m.fin = Vector2(.2, .5)
-			m.tube(q - Vector3(s * .02, 0, 0), q + Vector3(s * .012, 0, 0), r * .86, r * .86, ring, 16)
-			m.fin = Vector2(2, 0)
-	m.fin = Vector2.ZERO
+static func keep(id: String, f: Callable) -> ArrayMesh:
+	if not kept.has(id):
+		var m := Mesher.new()
+		f.call(m)
+		kept[id] = m.done()
+	return kept[id]
 
-static func kart(kind: String, col: Color, body: Color, parts := {}) -> ArrayMesh:
-	var m := Mesher.new()
-	var lv := func(id: String) -> int: return int(parts.get(id, 0))
-	var dark := body.darkened(.35)
-	m.fin = Vector2(.9, 0) # 반짝이는 도장
-	m.box(Vector3(0, .42, .1), Vector3(1.5, .34, 2.7), dark)
-	m.box(Vector3(0, .68, -.95), Vector3(1.25, .42, 1.1), body, .72)
-	m.box(Vector3(0, .5, -1.62), Vector3(1.9, .2, .42), Color("f4f6fa"), .9)
-	m.box(Vector3(0, .62, -1.66), Vector3(1.0, .14, .2), Color("ffc928"))
-	for s in [-1, 1]:
-		m.box(Vector3(s * .82, .62, .25), Vector3(.42, .44, 1.5), body, .8)
-		m.box(Vector3(s * .82, .87, .2), Vector3(.2, .06, 1.2), Color("f4f6fa"))
-		m.fin = Vector2(.6, .5)
-		m.ball(Vector3(s * .42, .84, -1.3), Vector3(.17, .15, .17), Color("fff7c8"), 10)
-		m.fin = Vector2(2, 0)
-		var tb: int = lv.call("turbo")
-		m.tube(Vector3(s * .42, .74, 1.3), Vector3(s * .42, .8, 1.75 + tb * .05), .17, .2 + tb * .05, Color("9aa4b4"), 8, Color("14151a"))
-		m.fin = Vector2(.9, 0)
-	m.fin = Vector2(.15, 0)
-	m.box(Vector3(0, .82, .95), Vector3(1.1, .7, .3), Color("33363f"), .85)
-	m.fin = Vector2(.9, 0)
-	m.box(Vector3(0, 1.32, 1.42), Vector3(1.8, .1, .42), body)
-	m.fin = Vector2(.4, 1.0) # 뒷등
-	for s in [-1, 1]: m.box(Vector3(s * .62, .86, 1.12), Vector3(.24, .12, .06), Color("ff2a20"))
-	m.fin = Vector2(.9, 0)
-	for s in [-1, 1]: m.box(Vector3(s * .72, 1.06, 1.42), Vector3(.1, .5, .3), dark)
-	for p in [[-.92, -1.02, .4], [.92, -1.02, .4], [-1.0, 1.02, .5], [1.0, 1.02, .5]]: wheel(m, Vector3(p[0] + signf(p[0]) * lv.call("tire") * .03, p[2], p[1]), p[2], .42 + lv.call("tire") * .06, Color("ffc928") if lv.call("gear") > 0 else Color("c9ced8"), Color("4fd86a") if lv.call("tire") > 0 else Color.TRANSPARENT)
-	m.fin = Vector2(.15, 0)
-	m.tube(Vector3(0, .95, -.5), Vector3(0, 1.12, -.3), .24, .24, Color("33363f"), 10)
-	m.fin = Vector2.ZERO
-	# 운전사
-	var lite := col.lightened(.35)
-	m.ball(Vector3(0, 1.15, .4), Vector3(.46, .5, .4), col, 14)
-	m.ball(Vector3(0, 1.1, .2), Vector3(.3, .34, .28), lite)
-	for s in [-1, 1]: m.ball(Vector3(s * .38, 1.2, .02), Vector3(.14, .14, .3), col, 8)
-	var h := Vector3(0, 1.92, .3)
-	m.ball(h, Vector3(.6, .55, .55), col, 20)
-	for s in [-1, 1]:
-		m.fin = Vector2(.9, .15)
-		m.ball(h + Vector3(s * .22, .08, -.47), Vector3(.13, .16, .08), Color.WHITE, 8)
-		m.ball(h + Vector3(s * .21, .07, -.54), Vector3(.07, .1, .05), Color("1b1d26"), 8)
-		m.ball(h + Vector3(s * .21 + .03, .12, -.585), Vector3(.025, .03, .015), Color.WHITE, 6)
-	m.fin = Vector2.ZERO
-	match kind:
-		"duck":
-			m.ball(h + Vector3(0, -.13, -.58), Vector3(.26, .09, .24), Color("ff8a1e"), 10)
-			m.tube(h + Vector3(0, .5, 0), h + Vector3(.08, .85, .12), .1, .02, col)
-		"cat", "fox", "raccoon":
+static func part(to: Node3D, mesh: Mesh, p := Vector3.ZERO, n := "") -> MeshInstance3D:
+	var i := MeshInstance3D.new()
+	i.mesh = mesh
+	i.position = p
+	if n: i.name = n
+	to.add_child(i)
+	return i
+
+static func weapon(kind: String, glow := Color.TRANSPARENT) -> ArrayMesh:
+	return keep("w" + kind + glow.to_html(), func(m: Mesher):
+		var steel := Color("c9d2dc")
+		var g := glow.a > 0
+		if kind == "bow": # 세로로 든 활
 			for s in [-1, 1]:
-				m.tube(h + Vector3(s * .34, .36, 0), h + Vector3(s * .46, .84, 0), .2, .01, col, 4)
-				m.tube(h + Vector3(s * .35, .4, -.06), h + Vector3(s * .45, .74, -.06), .11, .01, Color("ff9ab0"), 4)
-			m.ball(h + Vector3(0, -.14, -.5), Vector3(.2, .13, .14), Color.WHITE, 8)
-			m.ball(h + Vector3(0, -.07, -.63), Vector3(.06, .05, .04), Color("ff6a80"), 6)
-			m.tube(Vector3(.1, 1.0, .75), Vector3(.7, 1.7, 1.0), .14, .1, col)
-		"bear", "ham":
-			for s in [-1, 1]: m.ball(h + Vector3(s * .42, .42, .05), Vector3(.2, .2, .12), col, 8)
-			m.ball(h + Vector3(0, -.13, -.48), Vector3(.24, .18, .17), lite, 8)
-			m.ball(h + Vector3(0, -.05, -.64), Vector3(.09, .07, .05), Color("1b1d26"), 6)
-		"rabbit":
-			for s in [-1, 1]: m.ball(h + Vector3(s * .2, .85, .08), Vector3(.13, .46, .1), col, 8)
-			m.ball(h + Vector3(0, -.1, -.54), Vector3(.07, .05, .05), Color("ff6a80"), 6)
-		"frog":
-			for s in [-1, 1]:
-				m.ball(h + Vector3(s * .3, .5, -.12), Vector3(.2, .2, .2), col, 8)
-				m.ball(h + Vector3(s * .3, .53, -.29), Vector3(.1, .11, .06), Color("1b1d26"), 6)
-			m.ball(h + Vector3(0, -.2, -.45), Vector3(.32, .05, .12), Color("2c5a1e"), 8)
-		"penguin":
-			m.ball(h + Vector3(0, -.12, -.2), Vector3(.45, .36, .37), Color.WHITE, 10)
-			m.tube(h + Vector3(0, -.1, -.5), h + Vector3(0, -.13, -.85), .12, .01, Color("ff9a2e"), 6)
-		"pig":
-			m.tube(h + Vector3(0, -.1, -.4), h + Vector3(0, -.1, -.68), .19, .18, Color("ff8090"), 10)
-			for s in [-1, 1]: m.tube(h + Vector3(s * .36, .36, 0), h + Vector3(s * .5, .62, -.1), .18, .02, col, 4)
-		"octo":
-			m.ball(h + Vector3(0, .32, .1), Vector3(.55, .55, .52), col, 12)
-			for i in 6: m.ball(Vector3(cos(i * TAU / 6) * .5, 1.0, .4 + sin(i * TAU / 6) * .45), Vector3(.13, .3, .13), col, 6)
-		"boss":
-			for s in [-1, 1]: m.tube(h + Vector3(s * .32, .34, 0), h + Vector3(s * .62, .95, .1), .16, .01, Color("ffc928"), 6)
-			m.box(h + Vector3(0, .24, -.42), Vector3(.95, .14, .3), Color("1b1d26"))
-			m.box(h + Vector3(0, -.24, -.5), Vector3(.4, .07, .1), Color("ff4b3e"))
-			m.box(Vector3(0, 1.62, 1.44), Vector3(2.3, .1, .5), Color("ffc928"))
-			for s in [-1, 1]: m.box(Vector3(s * 1.1, 1.5, 1.44), Vector3(.1, .7, .6), Color("ffc928"))
-	if not parts.is_empty(): gear_up(m, parts)
-	if kind != "boss": # 안전모 띠
-		m.tube(h + Vector3(0, .2, .06), h + Vector3(0, .36, .1), .575, .5, body, 14)
-	return m.done()
+				m.cone(Vector3(0, 0, 0), Vector3(0, .5 * s, .22), .06, .05, Color("6b4128"), 5)
+				m.glow = g
+				m.cone(Vector3(0, .5 * s, .22), Vector3(0, .95 * s, -.05), .05, .015, glow if g else Color("9a6a3e"), 5)
+				m.glow = false
+				m.cone(Vector3(0, .95 * s, -.05), Vector3(0, 0, -.12), .012, .012, Color("e8dcc4"), 3)
+			return
+		var big := kind == "great"
+		var l := 2.0 if big else 1.35
+		m.cone(Vector3(0, 0, -.28), Vector3(0, 0, .14), .05, .05, Color("4a3020"), 5)
+		m.box(Vector3(0, 0, .16), Vector3(.62 if big else .42, .1, .1), Color("d9a441"))
+		m.at = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0, .2 + l / 2))
+		m.box(Vector3.ZERO, Vector3(.34 if big else .16, l, .07), steel, .75)
+		m.glow = g
+		m.box(Vector3(0, 0, 0), Vector3(.1 if big else .05, l * .92, .1), glow if g else Color("8b95a3"), .6)
+		m.at = Transform3D.IDENTITY)
 
-# 단 부품을 카트에 붙인다. 달릴 때 보이는 뒤쪽을 우선으로 자리를 나눴다
-static func gear_up(m: Mesher, parts: Dictionary) -> void:
-	var gold := Color("ffc02e")
-	var steel := Color("c9ced8")
-	for id in parts:
-		var l := int(parts[id])
-		if l <= 0: continue
+static func leg(id: String, col: Color, h := .55, w := .15) -> ArrayMesh:
+	return keep("leg" + id, func(m: Mesher):
+		m.cone(Vector3.ZERO, Vector3(0, -h * .8, 0), w, w * .7, col, 5)
+		m.box(Vector3(0, -h * .9, .06), Vector3(w * 1.8, h * .25, w * 2.8), col.darkened(.35)))
+
+static func arm(id: String, col: Color, skin: Color, w := .12, l := .5) -> ArrayMesh:
+	return keep("arm" + id, func(m: Mesher):
+		m.cone(Vector3.ZERO, Vector3(0, -l * .7, .08), w * 1.15, w * .8, col, 5)
+		m.ball(Vector3(0, -l * .85, .12), Vector3.ONE * w, skin, 5))
+
+# 뼈대: 몸통, 다리 둘, 팔 둘. armR에 무기를 붙인다
+static func rig(id: String, body: Callable, legs: Color, arms: Color, skin: Color, size := 1.0, wide := .3) -> Node3D:
+	var r := Node3D.new()
+	var b := part(r, keep(id, body), Vector3(0, .55, 0), "body")
+	part(r, leg(id, legs), Vector3(-.16, .58, 0), "legL")
+	part(r, leg(id, legs), Vector3(.16, .58, 0), "legR")
+	part(b, arm(id, arms, skin), Vector3(wide + .06, .62, 0), "armL")
+	part(b, arm(id, arms, skin), Vector3(-wide - .06, .62, 0), "armR")
+	r.scale = Vector3.ONE * size
+	return r
+
+static func hold(r: Node3D, mesh: Mesh, right := true) -> MeshInstance3D:
+	return part(r.get_node("body/armR" if right else "body/armL"), mesh, Vector3(0, -.42, .12), "weapon")
+
+static func hero(kind: String, glow := Color.TRANSPARENT) -> Node3D:
+	var cloth := Color("8e2f24")
+	var r := rig("hero", func(m: Mesher):
+		m.cone(Vector3(0, 0, 0), Vector3(0, .68, 0), .3, .27, Color("3a3442"), 7)
+		m.box(Vector3(0, .06, 0), Vector3(.62, .1, .5), Color("6b4128"))
+		m.box(Vector3(0, .06, .26), Vector3(.14, .13, .05), Color("d9a441"))
+		m.box(Vector3(0, .42, .2), Vector3(.38, .36, .14), Color("7d8594"), .8)
+		for s in [-1, 1]: m.ball(Vector3(.33 * s, .66, 0), Vector3(.17, .14, .18), Color("7d8594"), 6)
+		m.cone(Vector3(0, .62, -.02), Vector3(0, .8, 0), .3, .2, cloth, 7)
+		m.ball(Vector3(0, .95, .02), Vector3(.2, .22, .2), Color("1b1520"), 7)
+		m.cone(Vector3(0, .78, -.04), Vector3(0, 1.3, -.16), .28, .03, cloth, 7) # 두건
+		m.box(Vector3(0, .94, .15), Vector3(.3, .2, .1), Color("1b1520"))
+		m.glow = true
+		for s in [-1, 1]: m.box(Vector3(.075 * s, .96, .215), Vector3(.07, .035, .02), Color("ffb14a"))
+		m.glow = false
+		, Color("2b2733"), Color("3a3442"), Color("c98f6b"))
+	var cape := part(r.get_node("body"), keep("cape", func(m: Mesher):
+		for i in 4: # 접힌 망토
+			var x0 := -.3 + i * .15
+			var z := .05 if i % 2 else 0.0
+			m.quad(Vector3(x0, 0, -z), Vector3(x0 + .15, 0, z - .05), Vector3((x0 + .15) * 1.6, -1.0, z - .28), Vector3(x0 * 1.6, -1.0 + (i % 2) * .08, -.23 - z), cloth.darkened(.12 * (i % 2)), Vector3(0, 0, -1))
+			m.quad(Vector3(x0, 0, -z), Vector3(x0 + .15, 0, z - .05), Vector3((x0 + .15) * 1.6, -1.0, z - .28), Vector3(x0 * 1.6, -1.0 + (i % 2) * .08, -.23 - z), cloth.darkened(.4), Vector3(0, 0, 1))), Vector3(0, .72, -.2), "cape")
+	cape.rotation.x = .1
+	hold(r, weapon(kind, glow), kind != "bow")
+	return r
+
+static func eyes(m: Mesher, y: float, z: float, c: Color, gap := .08, s := .06) -> void:
+	m.glow = true
+	for k in [-1, 1]: m.box(Vector3(gap * k, y, z), Vector3(s, s * .7, .03), c)
+	m.glow = false
+
+static func bones(m: Mesher, c: Color) -> void:
+	m.box(Vector3(0, .05, 0), Vector3(.34, .12, .2), c)
+	m.cone(Vector3(0, .05, 0), Vector3(0, .7, 0), .06, .06, c, 5)
+	for i in 3: m.box(Vector3(0, .3 + i * .14, .03), Vector3(.4 - i * .02, .07, .26), c)
+	m.ball(Vector3(0, .92, .03), Vector3(.2, .21, .21), c, 7)
+	m.box(Vector3(0, .77, .1), Vector3(.2, .1, .16), c.darkened(.1))
+
+static func foe(id: String) -> Node3D:
+	var bone := Color("d8cfb4")
+	var r: Node3D
+	match id:
+		"skel":
+			r = rig(id, func(m: Mesher):
+				bones(m, bone)
+				eyes(m, .95, .22, Color("7dff9a"))
+				m.box(Vector3(.3, .66, 0), Vector3(.26, .12, .3), Color("5c4a3a")), bone, bone, bone, 1.0)
+			hold(r, weapon("sword"))
+		"archer":
+			r = rig(id, func(m: Mesher):
+				bones(m, bone.darkened(.12))
+				eyes(m, .95, .22, Color("7dff9a"))
+				m.cone(Vector3(0, .82, -.03), Vector3(0, 1.3, -.12), .28, .02, Color("3f4d3a"), 6)
+				m.cone(Vector3(.12, .2, -.2), Vector3(-.14, .8, -.24), .08, .09, Color("6b4128"), 5), bone, bone, bone, .95)
+			hold(r, weapon("bow"), false)
+		"ghoul":
+			r = rig(id, func(m: Mesher):
+				var c := Color("7b9a7c")
+				m.cone(Vector3(0, -.05, -.05), Vector3(0, .5, .16), .2, .28, c, 6)
+				m.ball(Vector3(0, .62, .34), Vector3(.21, .19, .24), c.lightened(.08), 6)
+				m.box(Vector3(0, .52, .5), Vector3(.24, .06, .12), Color("30202a"))
+				eyes(m, .68, .54, Color("ffe36b")), Color("5d7a62"), Color("6b8a6c"), Color("a8c09a"), .85)
+		"golem":
+			r = rig(id, func(m: Mesher):
+				var c := Color("77788a")
+				m.box(Vector3(0, .42, 0), Vector3(.95, .95, .6), c, .86)
+				m.cone(Vector3(0, .85, 0), Vector3(0, 1.15, 0), .4, .24, c.lightened(.1), 6)
+				m.box(Vector3(0, .5, .3), Vector3(.12, .5, .06), c.darkened(.45))
+				m.box(Vector3(0, .62, .3), Vector3(.34, .12, .06), c.darkened(.45))
+				for s in [-1, 1]: m.ball(Vector3(.6 * s, .72, 0), Vector3(.28, .28, .28), Color("5a6b52"), 6)
+				eyes(m, .95, .3, Color("7dff9a"), .13, .09), Color("5f6070"), Color("6a6b7c"), Color("8a8b9c"), 1.55, .55)
+		"wolf":
+			r = rig(id, func(m: Mesher):
+				var c := Color("a9c4dc")
+				m.cone(Vector3(0, .2, -.5), Vector3(0, .32, .35), .2, .29, c, 6)
+				m.ball(Vector3(0, .5, .55), Vector3(.2, .19, .24), c.lightened(.15), 6)
+				m.box(Vector3(0, .42, .8), Vector3(.17, .14, .28), c, .8)
+				for s in [-1, 1]: m.cone(Vector3(.12 * s, .62, .48), Vector3(.17 * s, .92, .4), .08, 0, c.darkened(.2), 4)
+				for i in 4: m.cone(Vector3(0, .42, .25 - i * .22), Vector3(0, .85 - i * .08, .08 - i * .22), .09, 0, Color("e4f6ff"), 4)
+				m.cone(Vector3(0, .25, -.48), Vector3(0, .5, -1.0), .1, 0, c, 5)
+				eyes(m, .55, .74, Color("5fd4ff"), .1), Color("7f9cb8"), Color("7f9cb8"), Color("e4f6ff"), 1.05, .2)
+		"shaman", "priest":
+			var fire := id == "priest"
+			r = rig(id, func(m: Mesher):
+				var c := Color("6a2a3c") if fire else Color("35568a")
+				m.cone(Vector3(0, -.5, 0), Vector3(0, .7, 0), .42, .2, c, 7)
+				m.cone(Vector3(0, .6, 0), Vector3(0, .78, 0), .34, .24, c.lightened(.2), 7)
+				m.ball(Vector3(0, .92, .02), Vector3(.19, .2, .19), Color("120e18"), 6)
+				for s in [-1, 1]: m.cone(Vector3(.14 * s, 1.0, 0), Vector3(.34 * s, 1.42, -.05), .07, 0, Color("ff8a3a") if fire else Color("c9f0ff"), 4)
+				eyes(m, .95, .2, Color("ffb347") if fire else Color("7fe3ff")), Color("201824"), Color("4a2030") if fire else Color("28406a"), Color("b5a090"), 1.05)
+			part(r.get_node("body/armR"), keep("staff" + id, func(m: Mesher):
+				m.cone(Vector3(0, -.6, 0), Vector3(0, .8, 0), .035, .045, Color("5a4030"), 5)
+				m.glow = true
+				m.ball(Vector3(0, .95, 0), Vector3(.14, .18, .14), Color("ff9a3a") if fire else Color("8feaff"), 6)), Vector3(0, -.4, .15), "weapon")
+		"icer":
+			r = rig(id, func(m: Mesher):
+				m.cone(Vector3.ZERO, Vector3(0, .68, 0), .24, .28, Color("4a6a92"), 6)
+				m.ball(Vector3(0, .92, .02), Vector3(.2, .21, .2), Color("cfe6f5"), 6)
+				m.cone(Vector3(0, .95, 0), Vector3(0, 1.3, -.05), .22, .05, Color("2c4468"), 6)
+				for i in 3: m.cone(Vector3((i - 1) * .16, .6, -.18), Vector3((i - 1) * .3, 1.1, -.42), .07, 0, Color("bfeeff"), 4)
+				eyes(m, .93, .21, Color("5fd4ff")), Color("2c4468"), Color("4a6a92"), Color("cfe6f5"), 1.0)
+			hold(r, weapon("bow", Color("8feaff")), false)
+		"guard":
+			r = rig(id, func(m: Mesher):
+				var c := Color("5d7390")
+				m.cone(Vector3.ZERO, Vector3(0, .72, 0), .34, .4, c, 6)
+				m.box(Vector3(0, .4, .3), Vector3(.5, .5, .14), c.lightened(.2), .8)
+				m.box(Vector3(0, .95, .02), Vector3(.38, .42, .4), c.lightened(.1), .85)
+				m.cone(Vector3(0, 1.15, 0), Vector3(0, 1.45, -.1), .06, 0, Color("bfeeff"), 4)
+				eyes(m, .97, .23, Color("7fe3ff"), .09, .08), Color("38485e"), c_dark(Color("5d7390")), Color("8fa5bf"), 1.35, .4)
+			hold(r, keep("mace", func(m: Mesher):
+				m.cone(Vector3(0, 0, -.2), Vector3(0, 0, .9), .05, .05, Color("4a3020"), 5)
+				m.ball(Vector3(0, 0, 1.0), Vector3(.24, .24, .24), Color("8fa5bf"), 6)))
+			part(r.get_node("body/armL"), keep("shield", func(m: Mesher):
+				m.box(Vector3(0, 0, .1), Vector3(.66, .9, .1), Color("41566f"), .85)
+				m.glow = true
+				m.box(Vector3(0, .02, .16), Vector3(.1, .5, .04), Color("7fe3ff"))), Vector3(.05, -.25, .15), "shield")
+		"imp":
+			r = rig(id, func(m: Mesher):
+				var c := Color("d8472b")
+				m.ball(Vector3(0, .25, 0), Vector3(.26, .3, .24), c, 6)
+				m.ball(Vector3(0, .68, .06), Vector3(.24, .22, .22), c.lightened(.1), 6)
+				for s in [-1, 1]:
+					m.cone(Vector3(.14 * s, .82, .05), Vector3(.3 * s, 1.15, .1), .07, 0, Color("2a1a1a"), 4)
+					m.tri(Vector3(.1 * s, .4, -.18), Vector3(.75 * s, .8, -.35), Vector3(.5 * s, .15, -.35), Color("7a1f1a"), Vector3(0, 0, -1))
+					m.tri(Vector3(.1 * s, .4, -.18), Vector3(.75 * s, .8, -.35), Vector3(.5 * s, .15, -.35), Color("a02a20"), Vector3(0, 0, 1))
+				eyes(m, .72, .27, Color("ffe36b"), .1, .08), Color("a8321f"), Color("d8472b"), Color("ffb347"), .85, .22)
+		"larva":
+			r = Node3D.new()
+			var b := part(r, keep(id, func(m: Mesher):
+				for i in 4: m.ball(Vector3(0, .32 + .04 * sin(i), .4 - i * .3), Vector3(.36 - i * .05, .34 - i * .05, .28), Color("5a2430").lightened(.08 * (i % 2)), 7)
+				m.glow = true
+				for i in 5: m.ball(Vector3(.22 * sin(i * 2.4), .58, .35 - i * .2), Vector3.ONE * .11, Color("ff8a2a"), 5)
+				m.glow = false
+				eyes(m, .4, .68, Color("ffe36b"), .13, .09)), Vector3.ZERO, "body")
+			b.position.y = 0
+		"hellk":
+			r = rig(id, func(m: Mesher):
+				var c := Color("3a2a30")
+				m.cone(Vector3.ZERO, Vector3(0, .72, 0), .3, .42, c, 6)
+				m.box(Vector3(0, .42, .28), Vector3(.5, .46, .14), c.lightened(.14), .8)
+				m.ball(Vector3(0, .95, .02), Vector3(.23, .24, .23), c.lightened(.1), 6)
+				for s in [-1, 1]:
+					m.cone(Vector3(.18 * s, 1.05, 0), Vector3(.45 * s, 1.35, .2), .09, 0, Color("e8dcc4"), 5)
+					m.ball(Vector3(.42 * s, .72, 0), Vector3(.22, .17, .22), c.lightened(.18), 6)
+				m.glow = true
+				m.box(Vector3(0, .42, .36), Vector3(.07, .34, .03), Color("ff7a2a"))
+				m.glow = false
+				eyes(m, .97, .24, Color("ff7a2a"), .09, .08), Color("2a1e22"), Color("3a2a30"), Color("6a4a4a"), 1.4, .42)
+			hold(r, weapon("great", Color("ff7a2a")))
+	return r
+
+static func c_dark(c: Color) -> Color: return c.darkened(.15)
+
+static func boss(id: String) -> Node3D:
+	var r: Node3D
+	match id:
+		"keeper":
+			r = rig(id, func(m: Mesher):
+				var c := Color("3d4a45")
+				m.cone(Vector3(0, -.5, 0), Vector3(0, .75, 0), .55, .32, c, 8)
+				for i in 6: m.cone(Vector3(.45 * cos(i * 1.05), -.4, .45 * sin(i * 1.05)), Vector3(.6 * cos(i * 1.05), -.62, .6 * sin(i * 1.05)), .12, 0, c.darkened(.2), 4)
+				m.cone(Vector3(0, .62, 0), Vector3(0, .85, 0), .5, .26, Color("56645a"), 8)
+				m.ball(Vector3(0, 1.05, .04), Vector3(.24, .27, .24), Color("d8cfb4"), 7)
+				m.box(Vector3(0, .86, .14), Vector3(.24, .12, .18), Color("c4ba9c"))
+				m.cone(Vector3(0, .85, -.08), Vector3(0, 1.6, -.25), .34, .02, c.lightened(.1), 8)
+				eyes(m, 1.08, .27, Color("7dff9a"), .1, .09)
+				m.glow = true
+				m.ball(Vector3(.36, .1, .36), Vector3(.1, .14, .1), Color("a6ffb0"), 6), Color("2a332f"), Color("3d4a45"), Color("d8cfb4"), 2.3, .42)
+			hold(r, keep("scythe", func(m: Mesher):
+				m.cone(Vector3(0, 0, -.8), Vector3(0, 0, 1.3), .045, .045, Color("5a4030"), 5)
+				var p := [Vector3(0, 0, 1.3), Vector3(.45, 0, 1.38), Vector3(.85, 0, 1.15), Vector3(1.1, 0, .75)]
+				for i in 3:
+					m.box((p[i] + p[i + 1]) / 2, Vector3(.42, .06, .28 - i * .06), Color("c9d2dc"))
+				m.glow = true
+				m.box(Vector3(.5, 0, 1.18), Vector3(.8, .07, .05), Color("7dff9a"))))
+		"knight":
+			r = rig(id, func(m: Mesher):
+				var c := Color("8fb2d4")
+				m.cone(Vector3(0, -.1, 0), Vector3(0, .75, 0), .36, .42, c.darkened(.35), 8)
+				m.box(Vector3(0, .45, .28), Vector3(.55, .5, .16), c, .75)
+				m.box(Vector3(0, 1.0, .02), Vector3(.36, .42, .38), c.lightened(.1), .7)
+				for s in [-1, 1]:
+					m.ball(Vector3(.46 * s, .76, 0), Vector3(.25, .2, .25), c, 6)
+					for i in 3: m.cone(Vector3(.46 * s, .85, 0), Vector3((.6 + i * .1) * s, 1.35 - i * .2, -.2 - i * .1), .09, 0, Color("dff7ff"), 4)
+				m.cone(Vector3(0, 1.2, .05), Vector3(0, 1.75, -.15), .09, 0, Color("dff7ff"), 4)
+				m.glow = true
+				m.box(Vector3(0, 1.0, .23), Vector3(.26, .05, .03), Color("5fd4ff"))
+				m.box(Vector3(0, .5, .37), Vector3(.12, .2, .03), Color("5fd4ff")), Color("4a6a92"), Color("6d8fb3"), Color("bcd9f0"), 2.1, .44)
+			hold(r, weapon("great", Color("7fe3ff")))
+			part(r.get_node("body"), keep("kcape", func(m: Mesher):
+				for z in [1, -1]: m.quad(Vector3(-.4, 0, 0), Vector3(.4, 0, 0), Vector3(.62, -1.15, -.35), Vector3(-.62, -1.15, -.35), Color("24406b").darkened(.2 if z > 0 else 0.0), Vector3(0, 0, z))), Vector3(0, .78, -.3), "cape")
+		"lord":
+			r = rig(id, func(m: Mesher):
+				var c := Color("2c1a24")
+				m.cone(Vector3(0, -.15, 0), Vector3(0, .75, 0), .34, .52, c, 7)
+				m.ball(Vector3(0, 1.0, .1), Vector3(.27, .27, .28), c.lightened(.08), 7)
+				m.box(Vector3(0, .84, .3), Vector3(.26, .1, .2), c.lightened(.15))
+				for s in [-1, 1]:
+					m.cone(Vector3(.2 * s, 1.15, .05), Vector3(.62 * s, 1.45, .05), .12, .09, Color("e8dcc4"), 6)
+					m.cone(Vector3(.62 * s, 1.45, .05), Vector3(.5 * s, 1.95, .25), .09, 0, Color("e8dcc4"), 6)
+					m.ball(Vector3(.52 * s, .75, 0), Vector3(.26, .22, .26), c.lightened(.12), 6)
+					for z in [1, -1]:
+						m.quad(Vector3(.2 * s, .7, -.3), Vector3(1.5 * s, 1.5, -.7), Vector3(1.9 * s, .5, -.8), Vector3(.9 * s, .1, -.5), Color("5a1a20") if z > 0 else Color("3a1218"), Vector3(0, 0, z))
+						m.tri(Vector3(.2 * s, .7, -.3), Vector3(.9 * s, .1, -.5), Vector3(.25 * s, -.2, -.35), Color("4a161c"), Vector3(0, 0, z))
+				m.glow = true
+				for i in 4: m.box(Vector3(0, .1 + i * .16, .3 + i * .05), Vector3(.34 - i * .05, .04, .1), Color("ff6a1f"))
+				m.glow = false
+				eyes(m, 1.05, .37, Color("ffd23f"), .11, .09), Color("1e1218"), Color("2c1a24"), Color("ff6a1f"), 2.6, .5)
+			hold(r, weapon("great", Color("ff5a1f")))
+	return r
+
+# ---------- 소품 ----------
+static func prop(act: int, i: int) -> ArrayMesh:
+	return keep("prop%d_%d" % [act, i], func(m: Mesher):
+		if act == 0:
+			if i == 0: # 비석
+				m.box(Vector3(0, .1, 0), Vector3(1.5, .2, 1.0), Color("4a4b55"))
+				m.box(Vector3(0, .85, 0), Vector3(1.1, 1.4, .4), Color("73747f"), .92)
+				m.cone(Vector3(0, 1.5, -.2), Vector3(0, 1.5, .2), .5, .5, Color("7d7e8a"), 8)
+				m.box(Vector3(0, 1.0, .21), Vector3(.1, .6, .05), Color("3a3b44"))
+				m.box(Vector3(0, 1.12, .21), Vector3(.36, .1, .05), Color("3a3b44"))
+			else: # 마른 나무
+				m.cone(Vector3.ZERO, Vector3(.1, 1.8, 0), .3, .16, Color("4a3a34"), 6)
+				for k in 4: m.cone(Vector3(.08, 1.0 + k * .25, 0), Vector3(1.0 * cos(k * 2.0), 1.9 + k * .3, .9 * sin(k * 2.0)), .11, 0, Color("3f312c"), 4)
+		elif act == 1:
+			if i == 0: # 얼음 기둥
+				for k in 5: m.cone(Vector3(.45 * cos(k * 1.3), 0, .45 * sin(k * 1.3)), Vector3(.7 * cos(k * 1.3), 1.3 + (k % 3) * .5, .7 * sin(k * 1.3)), .32, 0, Color("8fd0ee").lightened(.1 * (k % 3)), 5)
+				m.cone(Vector3.ZERO, Vector3(0, 2.6, 0), .45, 0, Color("c2ecff"), 6)
+			else: # 부러진 기둥
+				m.box(Vector3(0, .15, 0), Vector3(1.6, .3, 1.6), Color("4d6078"))
+				m.cone(Vector3(0, .3, 0), Vector3(0, 1.9, 0), .55, .5, Color("7088a4"), 8)
+				m.cone(Vector3(0, 1.9, 0), Vector3(.1, 2.2, 0), .5, .2, Color("dff0fa"), 7)
+		else:
+			if i == 0: # 흑요석
+				for k in 4: m.cone(Vector3(.4 * cos(k * 1.6), 0, .4 * sin(k * 1.6)), Vector3(.6 * cos(k * 1.6), 1.2 + (k % 2) * .8, .6 * sin(k * 1.6)), .38, 0, Color("3a2830").lightened(.05 * k), 5)
+				m.glow = true
+				m.cone(Vector3(0, .02, 0), Vector3(0, .1, 0), .95, .8, Color("ff5a1a"), 9)
+			else: # 뼈 기둥
+				m.cone(Vector3.ZERO, Vector3(0, .4, 0), .7, .5, Color("33222a"), 7)
+				for k in 5: m.cone(Vector3(0, .4 + k * .36, 0), Vector3(0, .72 + k * .36, 0), .34 - k * .03, .24 - k * .03, Color("b8a68c").darkened(.1 * (k % 2)), 6))
+
+static func thing(id: String) -> ArrayMesh:
+	return keep(id, func(m: Mesher):
 		match id:
-			"engine": # 단계마다 굴뚝이 늘어난다
-				m.fin = Vector2(2, 0)
-				m.box(Vector3(0, 1.22, .98), Vector3(1.0, .18, .4), steel)
-				for i in l:
-					var x := (i - (l - 1) / 2.0) * .22
-					m.tube(Vector3(x, 1.25, 1.0), Vector3(x * 1.5, 1.72, 1.2), .07, .1, Color("f0f3f8"), 8, Color("14151a"))
-			"gauge": # 뒤판의 파란 충전등
-				m.fin = Vector2(0, 1.0)
-				for i in l: m.box(Vector3((i - (l - 1) / 2.0) * .13, .72, 1.13), Vector3(.08, .3, .06), Color("36c5ff"))
-			"snap":
-				m.fin = Vector2(0, .8)
-				for s in [-1, 1]: m.tube(Vector3(s * .42, .775, 1.55), Vector3(s * .42, .785, 1.55 + .05 * l), .26, .26, Color("ff7a1e"), 12)
-			"tank":
-				m.fin = Vector2(.9, 0)
-				for s in [-1, 1]:
-					m.tube(Vector3(s * .82, 1.06, -.2 - l * .08), Vector3(s * .82, 1.06, .5 + l * .08), .15 + l * .025, .15 + l * .025, Color("2f8cf0"), 12, steel)
-			"rack":
-				m.fin = Vector2(.9, 0)
-				m.box(Vector3(0, 1.41, 1.42), Vector3(1.0, .06, .3), Color("33363f"))
-				for i in 1 + l: m.tube(Vector3((i - l / 2.0) * .3, 1.44, 1.42), Vector3((i - l / 2.0) * .3, 1.78, 1.42), .11, .09, Color("f03d30"), 10, steel)
-			"chain":
-				m.fin = Vector2(2, 0)
-				for s in [-1, 1]:
-					for i in 7: m.ball(Vector3(s * 1.08, .52 + .07 * (i % 2), -.46 + i * .16), Vector3(.07, .12, .13), gold if l > 1 else steel, 6)
-			"draft":
-				m.fin = Vector2(.9, .1)
-				for s in [-1, 1]:
-					for i in l: m.box(Vector3(s * (1.02 + i * .1), .72 + i * .14, -1.62), Vector3(.05, .3, .5), Color("36c5ff"), .6)
-			"bumper":
-				m.fin = Vector2(2, 0)
-				for y in [.48, .8]: m.tube(Vector3(-.85, y, -1.98), Vector3(.85, y, -1.98), .07, .07, steel, 8)
-				for s in [-1, 1]:
-					m.tube(Vector3(s * .5, .4, -1.98), Vector3(s * .5, .95, -1.98), .06, .06, steel, 8)
-					m.tube(Vector3(s * .72, .85, -1.98), Vector3(s * 1.0, 1.25, -2.15), .11, .01, Color("fff4dc"), 8)
-			"wall":
-				m.fin = Vector2(.15, 0)
-				for s in [-1, 1]:
-					for i in l: m.tube(Vector3(s * 1.2, .42 + i * .24, -.5), Vector3(s * 1.2, .42 + i * .24, .5), .12, .12, Color("ff8a1e") if i % 2 else Color("23252e"), 10, gold)
-			"magnet":
-				m.fin = Vector2(.7, .1)
-				for s in [-1, 1]:
-					m.tube(Vector3(s * .16 * l, .95, -.95), Vector3(s * .16 * l, 1.0, -1.35), .08, .08, Color("f03d30"), 8)
-					m.tube(Vector3(s * .16 * l, 1.0, -1.35), Vector3(s * .16 * l, 1.02, -1.5), .08, .08, Color.WHITE, 8)
-				m.tube(Vector3(-.16 * l - .07, .95, -.95), Vector3(.16 * l + .07, .95, -.95), .08, .08, Color("f03d30"), 8)
-			"greed":
-				m.fin = Vector2(2, .15)
-				m.box(Vector3(0, 1.33, 1.66), Vector3(1.86, .14, .06), gold)
-				m.box(Vector3(0, .9, -.95), Vector3(.24, .04, 1.0), gold)
-				if l > 1: for s in [-1, 1]: m.box(Vector3(s * .82, .9, .2), Vector3(.26, .06, 1.25), gold)
-			"lap":
-				m.fin = Vector2(2, 0)
-				m.tube(Vector3(-.98, .9, 1.25), Vector3(-1.02, 2.75, 1.4), .025, .02, steel, 6)
-				m.fin = Vector2.ZERO
-				for i in 4:
-					for j in 3: m.box(Vector3(-1.02, 2.62 - j * .16, 1.48 + i * .16), Vector3(.03, .16, .16), Color.WHITE if (i + j) % 2 else Color("1b1d26"))
-			"guard":
-				for s in ([-1] if l == 1 else [-1, 1]):
-					m.fin = Vector2(2, 0)
-					m.tube(Vector3(s * .82, .88, .95), Vector3(s * .82, 1.12, .95), .13, .13, steel, 10)
-					m.fin = Vector2(.8, .7)
-					m.ball(Vector3(s * .82, 1.16, .95), Vector3(.14, .16, .14), Color("4fe0ff"), 10)
-			"bag":
-				m.fin = Vector2(.5, 0)
-				m.box(Vector3(.62, 1.6, 1.4), Vector3(.42, .4, .4), Color("8f5be8"))
-				m.box(Vector3(.62, 1.6, 1.4), Vector3(.1, .42, .42), gold)
-				for s in [-1, 1]: m.ball(Vector3(.62 + s * .1, 1.86, 1.4), Vector3(.11, .07, .06), gold, 8)
-			"late":
-				m.fin = Vector2(.9, .1)
-				for s in [-1, 1]: m.box(Vector3(s * .95, 1.38 + l * .08, 1.45), Vector3(.07, .5 + l * .16, .62), Color("3fbf5a"), .55)
-			"flame":
-				for s in [-1, 1]:
-					for i in 3:
-						m.fin = Vector2(0, .7)
-						var z := -.45 + i * .42
-						m.tri(Vector3(s * 1.05, .48, z), Vector3(s * 1.05, .78, z), Vector3(s * 1.05, .66, z + .62), Color("ff7a1e") if i % 2 == 0 else Color("ffc928"), Vector3(s, 0, 0))
-				for s in [-1, 1]: m.box(Vector3(s * .55, 1.38, 1.5), Vector3(.5, .03, .24), Color("ff7a1e"))
-			"sticker":
-				m.fin = Vector2(.5, .1)
-				for s in ([1] if l == 1 else [-1, 1]):
-					m.tube(Vector3(s * .7, 1.32, 1.6), Vector3(s * .7, 1.32, 1.66), .19, .19, Color("ff7fae"), 12)
-					m.tube(Vector3(s * .7, 1.32, 1.66), Vector3(s * .7, 1.32, 1.68), .1, .1, Color.WHITE, 5)
-	m.fin = Vector2.ZERO
-
-static func flame() -> ArrayMesh:
-	var m := Mesher.new()
-	for i in 5: # 배가 부른 불꽃 모양. 색과 흔들림은 셰이더가 맡는다
-		var z := [0.0, .3, .8, 1.5, 2.1, 2.5]
-		var r := [.2, .34, .36, .24, .1, .01]
-		for j in 14: # 안팎이 비치므로 마개 없는 통으로 만든다
-			var a := Vector3(cos(j * TAU / 14), sin(j * TAU / 14), 0)
-			var b := Vector3(cos((j + 1) * TAU / 14), sin((j + 1) * TAU / 14), 0)
-			var p0 := Vector3(0, 0, z[i])
-			var p1 := Vector3(0, 0, z[i + 1])
-			m.tri(p0 + a * r[i], p0 + b * r[i], p1 + b * r[i + 1], Color.WHITE, a, b, b)
-			m.tri(p0 + a * r[i], p1 + b * r[i + 1], p1 + a * r[i + 1], Color.WHITE, a, b, a)
-	return m.done(false, "flame")
-
-static func prop(kind: String, v: int) -> ArrayMesh:
-	var m := Mesher.new()
-	match kind:
-		"palm":
-			if v == 0:
-				var p := Vector3.ZERO
-				for i in 5:
-					var q := p + Vector3(.28 + i * .06, 1.7, 0)
-					m.tube(p, q, .34 - i * .03, .31 - i * .03, Color("a8713c") if i % 2 else Color("8d5a2c"), 7)
-					p = q
+			"coin": m.cone(Vector3(0, -.03, 0), Vector3(0, .03, 0), .15, .15, Color("ffd257"), 7)
+			"shard": m.cone(Vector3(0, 0, 0), Vector3(0, .26, 0), .1, 0, Color("8fe0d0"), 4)
+			"arrow":
+				m.glow = true
+				m.cone(Vector3(0, 0, -.5), Vector3(0, 0, .35), .035, .05, Color("fff0c8"), 4)
+				m.cone(Vector3(0, 0, .3), Vector3(0, 0, .65), .12, 0, Color("ffd98a"), 4)
+			"wave":
+				m.glow = true
 				for i in 7:
-					var d := Vector3(cos(i * TAU / 7), 0, sin(i * TAU / 7))
-					var a := p + d * 1.8 + Vector3(0, .6, 0)
-					var b := p + d * 3.7 + Vector3(0, -.9, 0)
-					var w := d.cross(Vector3.UP) * .55
-					var col := Color("2f9e4f") if i % 2 else Color("55bd52")
-					for f in [1, -1]:
-						m.quad(p, a + w, b, a - w, col, Vector3.UP * f)
-				for i in 3: m.ball(p + Vector3(cos(i * 2.1) * .3, -.2, sin(i * 2.1) * .3), Vector3(.24, .26, .24), Color("6d4420"), 6)
-			elif v == 1: # 파라솔
-				m.tube(Vector3.ZERO, Vector3(0, 3, 0), .07, .07, Color.WHITE, 6)
-				for i in 10:
-					var a := Vector3(cos(i * TAU / 10) * 2, 2.5, sin(i * TAU / 10) * 2)
-					var b := Vector3(cos((i + 1) * TAU / 10) * 2, 2.5, sin((i + 1) * TAU / 10) * 2)
-					var n := (a + b).normalized() + Vector3.UP
-					m.tri(Vector3(0, 3.4, 0), a, b, Color("ff4b3e") if i % 2 else Color.WHITE, n.normalized())
-					m.tri(Vector3(0, 3.4, 0), a, b, Color("c9b8a0"), Vector3.DOWN)
-				m.box(Vector3(1.4, .25, .6), Vector3(.9, .16, 2.2), Color("1fb5c9"))
-			else: # 바위섬
-				m.ball(Vector3(0, .4, 0), Vector3(2.0, 1.5, 1.6), Color("b9a58c"), 7)
-				m.ball(Vector3(1.5, .2, .8), Vector3(1.1, .9, 1.0), Color("a08c74"), 6)
-		"maple":
-			if v < 2:
-				var cs: Array = [["d9472b", "ee6a34"], ["f0a02c", "ffc64a"]][v]
-				m.tube(Vector3.ZERO, Vector3(0, 2.6, 0), .34, .24, Color("6b4128"), 7)
-				for e in [[0, 4.0, 0, 1.9], [1.1, 3.4, .4, 1.3], [-1.0, 3.5, -.3, 1.4], [.1, 3.3, -1.1, 1.2], [.2, 5.2, .1, 1.2]]: m.ball(Vector3(e[0], e[1], e[2]), Vector3.ONE * e[3], Color(cs[int(e[1] > 3.6)]), 8)
-			else: # 기와 정자
-				for x in [-1, 1]:
-					for z in [-1, 1]: m.tube(Vector3(x * 1.6, 0, z * 1.6), Vector3(x * 1.6, 2.8, z * 1.6), .17, .17, Color("a83a26"), 7)
-				m.box(Vector3(0, .3, 0), Vector3(4.2, .4, 4.2), Color("8a6a4c"))
-				m.box(Vector3(0, 2.95, 0), Vector3(4.0, .3, 4.0), Color("2f7a6b"))
-				m.box(Vector3(0, 3.7, 0), Vector3(6.0, 1.3, 6.0), Color("3a3f4c"), .2)
-		"tower":
-			var h: float = [15.0, 9.0, 21.0][v]
-			var cs: Array = [["3a2f78", "ff3f9a"], ["274a86", "ffe94a"], ["4a2a70", "28e0d8"]][v]
-			var w: float = [6.5, 8.0, 5.5][v]
-			m.fin = Vector2(.45, .12)
-			m.box(Vector3(0, h / 2, 0), Vector3(w, h, w), Color(cs[0]))
-			m.fin = Vector2(.3, 1.3)
-			m.box(Vector3(0, h + .3, 0), Vector3(w + .5, .6, w + .5), Color(cs[1]))
-			for e in [[-1, -1], [1, -1], [1, 1], [-1, 1]]: m.box(Vector3(e[0] * w / 2, h / 2, e[1] * w / 2), Vector3(.16, h, .16), Color(cs[1]))
-			m.fin = Vector2(.2, .9)
-			for y in range(2, int(h) - 1, 2):
-				for s in 4:
-					for i in 3:
-						if (y * 3 + s * 5 + i * 7 + v) % 4 == 0: continue
-						var d := Vector3(0, 0, 1).rotated(Vector3.UP, s * PI / 2)
-						m.box(d * (w / 2 + .03) + Vector3(0, y, 0) + d.cross(Vector3.UP) * (i - 1) * w * .28, Vector3(w * .17, 1.0, .1), Color("fff3b0") if (y + i) % 3 else Color(cs[1]), 1.0, s * PI / 2)
-			m.fin = Vector2(0, 1.6)
-			if v == 2: m.tube(Vector3(0, h, 0), Vector3(0, h + 5, 0), .2, .04, Color("ff3f9a"), 6)
-	return m.done()
+					var a := -1.0 + i / 3.0
+					m.box(Vector3(sin(a) * 1.5, 0, cos(a) * 1.0 - .5), Vector3(.5, .06, .34 - absf(a) * .2), Color("bfe9ff"))
+			"soul":
+				m.glow = true
+				m.ball(Vector3.ZERO, Vector3(.2, .2, .26), Color("a6ffb0"), 6)
+				m.cone(Vector3(0, 0, -.1), Vector3(0, .05, -.7), .15, 0, Color("5fd07a"), 5)
+			"orb0", "orb1", "orb2":
+				var c := [Color("9dff8a"), Color("8feaff"), Color("ff8a3a")][int(id[3])] as Color
+				m.glow = true
+				m.ball(Vector3.ZERO, Vector3.ONE * .16, Color.WHITE, 6)
+				m.ball(Vector3(0, 0, 0), Vector3(.24, .13, .24), c, 7)
+				m.cone(Vector3(0, 0, -.12), Vector3(0, 0, -.6), .17, 0, c, 5)
+			"chest", "chestopen":
+				m.box(Vector3(0, .4, 0), Vector3(1.6, .8, 1.0), Color("6b3f26"))
+				for x in [-.6, 0, .6]: m.box(Vector3(x, .41, 0), Vector3(.14, .84, 1.06), Color("d9a441"))
+				if id == "chest": m.cone(Vector3(-.8, .8, 0), Vector3(.8, .8, 0), .5, .5, Color("7d4a2c"), 8)
+				else:
+					m.box(Vector3(0, 1.2, -.6), Vector3(1.6, .8, .2), Color("7d4a2c"))
+					m.glow = true
+					m.box(Vector3(0, .8, 0), Vector3(1.4, .04, .8), Color("ffcf5a"))
+			"spring", "springdry":
+				m.cone(Vector3.ZERO, Vector3(0, .5, 0), 1.6, 1.45, Color("6b7280"), 10)
+				m.cone(Vector3(0, .4, 0), Vector3(0, 1.4, 0), .3, .22, Color("8a92a0"), 7)
+				m.cone(Vector3(0, 1.3, 0), Vector3(0, 1.5, 0), .4, .7, Color("8a92a0"), 9)
+				m.glow = id == "spring"
+				m.cone(Vector3(0, .5, 0), Vector3(0, .53, 0), 1.3, 1.3, Color("ff6f7d") if m.glow else Color("3a3b44"), 10)
+				m.cone(Vector3(0, 1.5, 0), Vector3(0, 1.53, 0), .6, .6, Color("ff9aa4") if m.glow else Color("3a3b44"), 9)
+			"merchant":
+				m.box(Vector3(0, .5, .9), Vector3(2.8, 1.0, .8), Color("5a3a26"))
+				m.box(Vector3(0, 1.04, .9), Vector3(3.0, .1, 1.0), Color("a03a2c"))
+				m.cone(Vector3(0, 0, -.2), Vector3(0, 1.5, -.2), .55, .3, Color("5b4a78"), 8)
+				m.ball(Vector3(0, 1.75, -.15), Vector3(.28, .28, .28), Color("c98f6b"), 7)
+				m.cone(Vector3(0, 1.85, -.2), Vector3(0, 1.95, -.2), .55, .5, Color("d9a441"), 9)
+				m.cone(Vector3(0, 1.95, -.2), Vector3(.1, 2.4, -.25), .3, .1, Color("d9a441"), 7)
+				for x in [-1.3, 1.3]: m.cone(Vector3(x, 1, .9), Vector3(x, 2.7, .9), .06, .06, Color("4a3020"), 5)
+				m.glow = true
+				for x in [-1.3, 1.3]: m.ball(Vector3(x, 2.7, .9), Vector3(.17, .22, .17), Color("ffb14a"), 6)
+				m.ball(Vector3(-.8, 1.25, .9), Vector3(.14, .18, .14), Color("ff3d74"), 5)
+				m.ball(Vector3(0, 1.25, .9), Vector3(.14, .18, .14), Color("f2cf45"), 5)
+				m.ball(Vector3(.8, 1.25, .9), Vector3(.14, .18, .14), Color("5f9dff"), 5)
+			"gate":
+				for x in [-1.5, 1.5]:
+					m.box(Vector3(x, 1.5, 0), Vector3(.6, 3.0, .7), Color("565464"), .85)
+					m.box(Vector3(x, .2, 0), Vector3(.9, .4, 1.0), Color("454352"))
+				m.box(Vector3(0, 3.1, 0), Vector3(3.9, .5, .8), Color("62607a"), .92))
 
-static func thing(k: String) -> ArrayMesh:
-	var m := Mesher.new()
-	match k:
-		"coin":
-			m.fin = Vector2(2, .25)
-			m.tube(Vector3(0, 0, -.1), Vector3(0, 0, .1), .62, .62, Color("d98a0c"), 14, Color("ffc928"))
-			m.tube(Vector3(0, 0, -.13), Vector3(0, 0, .13), .36, .36, Color("fff0a8"), 8)
-		"box":
-			m.fin = Vector2(.8, .25)
-			m.box(Vector3.ZERO, Vector3(1.7, 1.7, 1.7), Color("8f5be8"))
-			for s in 4: # 물음표
-				var d := Vector3(0, 0, 1).rotated(Vector3.UP, s * PI / 2)
-				var x := Vector3.UP.cross(d)
-				m.fin = Vector2(0, .8)
-				for q in [[-.22, .42], [0, .52], [.24, .42], [.28, .2], [.1, .02], [0, -.16], [0, -.5]]: m.box(d * .88 + x * q[0] + Vector3(0, q[1], 0), Vector3(.26, .22, .08), Color("ffe94a"), 1.0, s * PI / 2)
-			for y in [-1, 1]:
-				for s in 4: m.box(Vector3(0, y * .85, .85).rotated(Vector3.UP, s * PI / 2), Vector3(1.84, .14, .14) if s % 2 == 0 else Vector3(1.84, .14, .14), Color.WHITE, 1.0, s * PI / 2)
-		"peel":
-			m.tube(Vector3(0, .3, 0), Vector3(0, .85, 0), .2, .08, Color("ffd02e"), 6, Color("6b4a1c"))
-			for i in 4:
-				var d := Vector3(cos(i * PI / 2), 0, sin(i * PI / 2))
-				m.tube(Vector3(0, .5, 0), d * .95 + Vector3(0, .08, 0), .24, .05, Color("ffd02e") if i % 2 else Color("f2b815"), 5)
-		"oil":
-			m.fin = Vector2(1, 0)
-			for i in 14:
-				var a := i * TAU / 14
-				var b := (i + 1) * TAU / 14
-				m.tri(Vector3(0, .07, 0), Vector3(cos(a), 0, sin(a)) * (2.6 + sin(i * 2.0) * .4) + Vector3(0, .07, 0), Vector3(cos(b), 0, sin(b)) * (2.6 + sin((i + 1) % 14 * 2.0) * .4) + Vector3(0, .07, 0), Color("1c1430"), Vector3.UP)
-			m.ball(Vector3(.6, .08, .4), Vector3(.7, .03, .3), Color("8a5ae0"), 8)
-		"rocket":
-			m.fin = Vector2(.9, .1)
-			m.tube(Vector3(0, 0, 1), Vector3(0, 0, -.6), .34, .38, Color("f4f6fa"), 10)
-			m.tube(Vector3(0, 0, -.6), Vector3(0, 0, -1.4), .38, .02, Color("ff4b3e"), 10)
-			for i in 3: m.box(Vector3(0, .5, .8).rotated(Vector3.BACK, i * TAU / 3), Vector3(.1, .5, .5), Color("ff4b3e"))
-	return m.done()
+static func gear(it: Dictionary) -> ArrayMesh: # 바닥에 떨어진 장비
+	var c: Color = D.RCOL[it.r]
+	if it.slot == "weapon": return weapon(it.kind, c)
+	return keep("g%s%d" % [it.slot, it.r], func(m: Mesher):
+		var s := Color("8b8894")
+		match it.slot:
+			"helm":
+				m.ball(Vector3(0, .3, 0), Vector3(.32, .36, .34), s, 8)
+				m.box(Vector3(0, .22, .27), Vector3(.4, .12, .14), Color("1b1520"))
+				m.glow = true
+				m.cone(Vector3(0, .6, .1), Vector3(0, .9, -.2), .09, .02, c, 4)
+			"armor":
+				m.cone(Vector3(0, 0, 0), Vector3(0, .7, 0), .3, .42, s, 7)
+				m.glow = true
+				m.box(Vector3(0, .42, .34), Vector3(.2, .28, .08), c)
+			"glove":
+				for x in [-.2, .2]: m.cone(Vector3(x, 0, 0), Vector3(x, .45, 0), .12, .18, s, 6)
+				m.glow = true
+				for x in [-.2, .2]: m.box(Vector3(x, .3, .16), Vector3(.16, .08, .06), c)
+			"boot":
+				for x in [-.2, .2]:
+					m.cone(Vector3(x, .1, -.05), Vector3(x, .55, -.05), .12, .17, s, 6)
+					m.box(Vector3(x, .09, .08), Vector3(.22, .18, .44), s.darkened(.2))
+				m.glow = true
+				for x in [-.2, .2]: m.box(Vector3(x, .45, .1), Vector3(.18, .07, .07), c)
+			_:
+				for i in 10:
+					var a := TAU * i / 10
+					m.box(Vector3(cos(a) * .28, .35 + sin(a) * .28, 0), Vector3.ONE * .11, Color("d9a441"))
+				m.glow = true
+				m.ball(Vector3(0, .68 if it.slot == "ring" else .06, 0), Vector3.ONE * .15, c, 5))

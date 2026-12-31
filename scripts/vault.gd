@@ -1,0 +1,274 @@
+class_name Vault
+extends RefCounted
+# 재산과 저장. 확정된 것은 save, 한 판 동안의 것은 run에 있다.
+# 막 보스를 잡으면 secure(), 죽거나 포기하면 lose().
+const VER := 1
+var path := "user://hunter.json"
+var save := {}
+var run := {} # 비어 있으면 마을
+var rng := RandomNumberGenerator.new()
+
+func _init(file := "") -> void:
+	if file: path = file
+	rng.randomize()
+	load_file()
+
+static func blank() -> Dictionary:
+	return {"v": VER, "gold": 0, "mats": 0, "items": [], "equip": {}, "tier": 1, "last": 1, "pity": 0, "codex": {}, "next": 1, "run": {},
+		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false}, "seen": false}
+
+# ---------- 파일 ----------
+func load_file() -> void:
+	save = blank()
+	run = {}
+	var got := false
+	for p in [path, path + ".bak"]:
+		if not FileAccess.file_exists(p): continue
+		var j := JSON.new()
+		if j.parse(FileAccess.get_file_as_string(p)) == OK and j.data is Dictionary and j.data.get("items") is Array and j.data.get("equip") is Dictionary:
+			var d: Dictionary = tidy(j.data)
+			var opt: Dictionary = save.opt
+			opt.merge(d.get("opt", {}), true)
+			save.merge(d, true)
+			save.opt = opt
+			run = save.run.duplicate(true)
+			got = true
+			break
+	if not got:
+		for k in ["sword", "bow", "great"]:
+			var it := Loot.plain("weapon", 0, 1, rng, k)
+			own(it)
+			if k == "sword": save.equip.weapon = it.id
+
+static func tidy(v): # JSON은 모든 수를 실수로 읽는다
+	if v is float and v == floorf(v) and absf(v) < 9e15: return int(v)
+	if v is Array: return v.map(func(x): return tidy(x))
+	if v is Dictionary:
+		var o := {}
+		for k in v: o[k] = tidy(v[k])
+		return o
+	return v
+
+func write() -> void: # save.run은 마지막 checkpoint 그대로다
+	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if not f: return
+	f.store_string(JSON.stringify(save))
+	f.close()
+	var a := DirAccess.open(path.get_base_dir())
+	if FileAccess.file_exists(path):
+		if FileAccess.file_exists(path + ".bak"): a.remove(path + ".bak")
+		a.rename(path, path + ".bak")
+	a.rename(path + ".tmp", path)
+
+func checkpoint() -> void: # 방의 시작 상태를 남긴다. 앱을 끄면 여기서 이어진다
+	save.run = run.duplicate(true)
+	write()
+
+func own(it: Dictionary) -> void:
+	stamp(it)
+	save.items.append(it)
+
+func stamp(it: Dictionary) -> void:
+	if not it.has("id"):
+		it.id = save.next
+		save.next += 1
+
+# ---------- 한 판 ----------
+func begin(tier: int) -> void:
+	save.last = tier
+	save.runs += 1
+	run = {"tier": tier, "act": 0, "room": 0, "kind": "fight", "phase": "room", "gold": 0, "mats": 0, "bag": [], "worn": save.equip.duplicate(), "boons": {}, "hp": 0.0, "ult": 0.0,
+		"pity": save.pity, "shop": [], "shops": 0, "once": {}, "revived": false, "kills": 0, "time": 0.0, "won": [], "wong": 0}
+	run.hp = stats().hp
+	checkpoint()
+
+func drop(src: String) -> Dictionary: # 추첨과 불운 보정
+	var it := Loot.roll(src, run.tier, run.act, stats().luck, run.pity, rng)
+	if src != "shop": run.pity = 0 if it.r >= 3 else run.pity + 1
+	stamp(it)
+	return it
+
+func take(it: Dictionary) -> void:
+	run.bag.append(it)
+	if it.u: save.codex[it.u] = int(save.codex.get(it.u, 0)) + 1
+
+# 막 보스 처치: 미확정분이 모두 내 것이 된다. 얻은 내역을 돌려준다
+func secure() -> Dictionary:
+	var got := {"gold": run.gold, "mats": run.mats, "items": run.bag.duplicate(), "melted": 0}
+	save.gold += run.gold
+	save.mats += run.mats
+	save.items.append_array(run.bag)
+	save.equip = run.worn.duplicate()
+	save.pity = run.pity
+	run.won.append_array(run.bag.map(func(i): return i.id))
+	run.wong += run.gold
+	run.gold = 0
+	run.mats = 0
+	run.bag = []
+	var over: int = save.items.size() - D.STASH # 넘치면 낮은 등급부터 분해한다
+	if over > 0:
+		var l: Array = save.items.filter(func(i): return not i.lock and i.id not in save.equip.values())
+		l.sort_custom(func(a, b): return a.r < b.r if a.r != b.r else a.ilv < b.ilv)
+		for i in mini(over, l.size()):
+			salvage(l[i].id)
+			got.melted += 1
+	return got
+
+# 죽음·포기: 이번 막의 미확정분만 잃는다
+func lose() -> Dictionary:
+	var lost := {"gold": run.gold, "mats": run.mats, "items": run.bag.duplicate()}
+	var mine: Array = save.items.map(func(i): return i.id)
+	for s in run.worn:
+		if run.worn[s] in mine: save.equip[s] = run.worn[s]
+	# 전설을 얻고 잃었다면 보정은 얻기 전으로, 아니면 쌓인 만큼 남는다
+	save.pity = maxi(save.pity, run.pity)
+	leave()
+	return lost
+
+func leave() -> void:
+	if run:
+		save.kills += run.kills
+		run = {}
+	save.run = {}
+	write()
+
+func win() -> bool: # 3막 클리어. 새 난이도가 열리면 true
+	save.wins += 1
+	var up: bool = run.tier >= save.tier
+	if up: save.tier = run.tier + 1
+	return up
+
+# ---------- 장비 ----------
+func worn() -> Dictionary: return run.worn if run else save.equip
+func unsafe(id: int) -> bool: return run and run.bag.any(func(i): return i.id == id)
+
+func find(id) -> Dictionary:
+	if run:
+		for i in run.bag: if i.id == id: return i
+	for i in save.items: if i.id == id: return i
+	return {}
+
+func at(slot: String) -> Dictionary: return find(worn().get(slot, -1))
+
+func equip(id: int) -> void:
+	var it := find(id)
+	if not it: return
+	var before: float = stats().hp
+	worn()[it.slot] = id
+	if run: run.hp = clampf(run.hp / before, 0, 1) * stats().hp
+	else: write()
+
+func gear(it: Dictionary) -> Dictionary: # 강화까지 더한 장비 한 점의 능력치
+	var o := {}
+	for k in it.base: o[k] = roundi(it.base[k] * (1.0 + D.PLUS_UP * it.plus))
+	for a in it.aff: o[a[0]] = o.get(a[0], 0) + a[1]
+	return o
+
+func stats(swap := {}) -> Dictionary: # swap: 비교용으로 바꿔 낄 장비
+	var s := {"atk": 8, "hp": 100, "armor": 0, "heal": 0, "crit": 5, "critd": 50, "aspd": 0, "mspd": 0, "skill": 0, "cdr": 0, "gold": 0, "luck": 0, "guard": 0, "atkp": 0, "hpp": 0, "fx": {}, "kind": "sword"}
+	for slot in D.SLOTS:
+		var it: Dictionary = swap if swap and swap.slot == slot else at(slot)
+		if not it: continue
+		var g := gear(it)
+		for k in g: s[k] += g[k]
+		if it.u: s.fx[D.UNIQ[it.u].fx] = s.fx.get(D.UNIQ[it.u].fx, 0) + 1
+		if slot == "weapon": s.kind = it.kind
+	if run:
+		for b in run.boons:
+			var o: Dictionary = D.BOON[b]
+			for k in o.get("s", {}): s[k] += o.s[k] * run.boons[b]
+			if o.has("fx"): s.fx[o.fx] = s.fx.get(o.fx, 0) + 1
+	s.atk *= 1.0 + s.atkp / 100.0
+	s.hp *= 1.0 + s.hpp / 100.0
+	for k in D.CAP: s[k] = minf(s[k], D.CAP[k])
+	return s
+
+static func power(s: Dictionary) -> int: # 한눈에 견주는 전투력
+	var dps: float = s.atk * (1 + s.crit / 100.0 * s.critd / 100.0) * (1 + s.aspd / 100.0) * (1 + s.skill / 300.0 + s.cdr / 200.0)
+	return roundi(dps * 6 + s.hp * .6 + s.armor * 2.0 + s.fx.size() * dps * .8)
+
+func boon(id: String) -> void:
+	var a: float = stats().hp
+	run.boons[id] = int(run.boons.get(id, 0)) + 1
+	var b: float = stats().hp
+	run.hp = minf(b, run.hp + maxf(0, b - a))
+
+func boon_choices() -> Array:
+	var l := D.BOON.keys().filter(func(k): return run.boons.get(k, 0) < D.BOON[k].m)
+	var o := []
+	while o.size() < 3 and l: o.append(l.pop_at(rng.randi() % l.size()))
+	return o
+
+# ---------- 마을 ----------
+func plus_cost(it: Dictionary) -> Array:
+	return [roundi(35 * D.grow(it.ilv) * (it.plus + 1) * (1 + .5 * it.r)), (1 + it.r) * (1 + it.plus / 2)]
+func reroll_cost(it: Dictionary) -> Array:
+	return [roundi(60 * D.grow(it.ilv) * (1 + .5 * it.r) * pow(1.5, mini(it.rr, 12))), 2 + it.r * 2]
+func can_pay(c: Array) -> bool: return save.gold >= c[0] and save.mats >= c[1]
+func pay(c: Array) -> void:
+	save.gold -= c[0]
+	save.mats -= c[1]
+
+func enhance(id: int) -> int: # 1 성공, 0 실패, -1 불가. 실패해도 장비는 그대로다
+	var it := find(id)
+	if run or not it or it.plus >= D.PLUS.size() or not can_pay(plus_cost(it)): return -1
+	pay(plus_cost(it))
+	var ok: bool = rng.randf() * 100 < D.PLUS[it.plus]
+	if ok: it.plus += 1
+	write()
+	return 1 if ok else 0
+
+func reroll(id: int, i: int) -> bool:
+	var it := find(id)
+	if run or not it or i >= it.aff.size() or not can_pay(reroll_cost(it)): return false
+	pay(reroll_cost(it))
+	var old: String = it.aff[i][0]
+	it.aff[i] = Loot.affix(it, rng, old) # 원래 옵션은 다시 나오지 않는다
+	it.rr += 1
+	write()
+	return true
+
+func salvage(id: int) -> int: # 착용·잠금 장비는 분해하지 않는다
+	for i in save.items.size():
+		var it: Dictionary = save.items[i]
+		if it.id != id: continue
+		if it.lock or id in save.equip.values() or (run and id in run.worn.values()): return 0
+		var m: int = D.MATS[it.r] + it.plus * (it.r + 1)
+		save.items.remove_at(i)
+		save.mats += m
+		return m
+	return 0
+
+func salvage_all(r: int) -> int: # r 등급 이하 모두
+	var m := 0
+	for it in save.items.duplicate(): if it.r <= r: m += salvage(it.id)
+	write()
+	return m
+
+# ---------- 상점 (판 안) ----------
+func price(it: Dictionary) -> int:
+	return roundi([30, 70, 160, 520, 1400][it.r] * D.grow(it.ilv) * (.7 if stats().fx.has("haggle") else 1.0))
+func purse() -> int: return run.gold + save.gold
+func spend(n: int) -> bool: # 미확정 골드부터 쓴다
+	if purse() < n: return false
+	var a := mini(run.gold, n)
+	run.gold -= a
+	save.gold -= n - a
+	return true
+func stock() -> void:
+	run.shop = []
+	for i in 5: run.shop.append(drop("shop"))
+func buy(i: int) -> bool:
+	var it: Dictionary = run.shop[i]
+	if not it or not spend(price(it)): return false
+	run.shop[i] = {}
+	take(it)
+	checkpoint() # 확정 골드가 나갔으니 물건과 함께 저장한다
+	return true
+func restock_cost() -> int: return roundi(40 * D.grow(D.ilv(run.tier, run.act)) * (1 + int(run.once.get("restock", 0))))
+func restock() -> bool:
+	if not spend(restock_cost()): return false
+	run.once.restock = int(run.once.get("restock", 0)) + 1
+	stock()
+	checkpoint()
+	return true

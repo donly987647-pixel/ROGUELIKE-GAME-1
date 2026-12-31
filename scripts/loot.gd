@@ -1,0 +1,72 @@
+class_name Loot
+extends RefCounted
+# 등급 추첨과 아이템 생성. 화면도 저장도 모른다.
+
+# 등급별 확률(%). 늘어난 전설·신화 몫은 가장 낮은 등급부터 뺀다
+static func odds(src: String, tier := 1, luck := 0.0, pity := 0) -> Array:
+	var o: Array = D.DROP[src].duplicate()
+	var m := D.leg_mul(tier) * (1.0 + luck / 100.0)
+	var add: float = o[3] * (m - 1) + minf(D.PITY_MAX, pity * D.PITY_STEP)
+	var add4: float = o[4] * (m - 1)
+	o[3] += add
+	o[4] += add4
+	var over := add + add4
+	for i in 3:
+		var cut := minf(o[i], over)
+		o[i] -= cut
+		over -= cut
+	if over > 0: o[3] -= over
+	return o
+
+static func rarity(src: String, tier: int, luck: float, pity: int, rng: RandomNumberGenerator) -> int:
+	var o := odds(src, tier, luck, pity)
+	var x := rng.randf() * 100.0
+	for i in range(4, 0, -1):
+		x -= o[i]
+		if x < 0: return i
+	return 0 if o[0] > 0 else 1 if o[1] > 0 else 2
+
+# src: mob elite chest boss shop. act는 0부터
+static func roll(src: String, tier: int, act: int, luck: float, pity: int, rng: RandomNumberGenerator) -> Dictionary:
+	var r := rarity(src, tier, luck, pity, rng)
+	if r >= 3: return unique(pick_unique(src, r, tier, act, rng), D.ilv(tier, act), rng)
+	return plain(D.SLOTS[rng.randi() % 7], r, D.ilv(tier, act), rng)
+
+static func pick_unique(src: String, r: int, tier: int, act: int, rng: RandomNumberGenerator) -> String:
+	var pool := "any"
+	if src == "boss" and rng.randf() < D.BOSS_OWN: pool = "boss%d" % (act + 1)
+	elif src == "shop" and rng.randf() < D.SHOP_OWN: pool = "shop"
+	elif tier >= D.DEEP_TIER and rng.randf() < D.DEEP_OWN: pool = "deep"
+	var c := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == pool and D.UNIQ[k].r == r)
+	return c[rng.randi() % c.size()]
+
+static func plain(slot: String, r: int, ilv: int, rng: RandomNumberGenerator, kind := "") -> Dictionary:
+	var it := {"slot": slot, "kind": kind, "r": r, "ilv": ilv, "u": "", "plus": 0, "lock": false, "rr": 0}
+	if slot == "weapon" and kind == "": it.kind = D.KINDS[rng.randi() % 3]
+	fill(it, rng)
+	var l: Array = D.NAMES[it.kind if slot == "weapon" else slot]
+	it.n = l[mini(r, 2)]
+	if it.aff: it.n = D.PRE[it.aff[0][0]] + " " + it.n
+	return it
+
+static func unique(id: String, ilv: int, rng: RandomNumberGenerator) -> Dictionary:
+	var u: Dictionary = D.UNIQ[id]
+	var it := {"slot": u.slot, "kind": u.get("k", ""), "r": u.r, "ilv": ilv, "u": id, "plus": 0, "lock": false, "rr": 0, "n": u.n}
+	fill(it, rng)
+	return it
+
+static func fill(it: Dictionary, rng: RandomNumberGenerator) -> void:
+	it.base = {}
+	var b: Dictionary = D.BASE[it.kind if it.slot == "weapon" else it.slot]
+	for k in b: it.base[k] = maxi(1, roundi(b[k] * D.grow(it.ilv) * D.RAR_MUL[it.r] * rng.randf_range(.92, 1.08)))
+	it.aff = []
+	for i in D.AFF_N[it.r]: it.aff.append(affix(it, rng))
+
+static func affix(it: Dictionary, rng: RandomNumberGenerator, skip := "") -> Array:
+	var used: Array = it.aff.map(func(a): return a[0])
+	var free := D.AFFIX.keys().filter(func(k): return k not in used and k != skip)
+	var k: String = free[rng.randi() % free.size()]
+	var v := rng.randf_range(D.AFFIX[k][0], D.AFFIX[k][1])
+	if D.STAT[k][1]: v *= 1.0 + .1 * maxi(0, it.r - 2)
+	else: v *= D.grow(it.ilv) * D.RAR_MUL[it.r]
+	return [k, maxi(1, roundi(v))]

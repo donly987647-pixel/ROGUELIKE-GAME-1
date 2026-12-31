@@ -1,0 +1,130 @@
+extends SceneTree
+# godot --headless --path . -s tests/rules.gd
+var bad := 0
+const F := "user://test_rules.json"
+
+func ok(c: bool, t: String) -> void:
+	print(("  통과 " if c else "  실패 ") + t)
+	if not c: bad += 1
+
+func fresh() -> Vault:
+	for e in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(F + e): DirAccess.remove_absolute(F + e)
+	var v := Vault.new(F)
+	v.rng.seed = 7
+	return v
+
+func _init() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	print("드랍 확률 (각 10만 회)")
+	for src in D.DROP:
+		var c := [0, 0, 0, 0, 0]
+		for i in 100000: c[Loot.rarity(src, 1, 0, 0, rng)] += 1
+		var good := true
+		for i in 5: good = good and absf(c[i] / 1000.0 - D.DROP[src][i]) < .5
+		ok(good, "%s %s" % [src, c.map(func(x): return x / 1000.0)])
+	for a in [["mob", 9, 300.0, 999], ["boss", 99, 300.0, 999], ["elite", 1, 0.0, 30]]:
+		var o := Loot.odds(a[0], a[1], a[2], a[3])
+		ok(absf(o.reduce(func(x, y): return x + y) - 100) < .001 and o.min() >= 0, "합계 100: %s" % [o])
+	ok(is_equal_approx(Loot.odds("mob", 1, 0, 10)[3], 2.0) and is_equal_approx(Loot.odds("mob", 1, 0, 500)[3], 6.0), "불운 보정 +0.1%p, 최대 +5%p")
+	var where := {}
+	for src in ["mob", "elite", "chest", "boss", "shop"]:
+		for act in 3:
+			for r in [3, 4]:
+				for i in 400:
+					for t in [1, 3]:
+						var u: String = D.UNIQ[Loot.pick_unique(src, r, t, act, rng)].src
+						if u.begins_with("boss") and (src != "boss" or u != "boss%d" % (act + 1)): where.boss = 1
+						if u == "shop" and src != "shop": where.shop = 1
+						if u == "deep" and t < 3: where.deep = 1
+	ok(where.is_empty(), "전용템은 정해진 곳에서만 %s" % where)
+	for r in 5:
+		var it := Loot.plain("ring", r, 1, rng) if r < 3 else Loot.unique("stormring" if r == 4 else "midas", 1, rng)
+		var ks := {}
+		for a in it.aff: ks[a[0]] = 1
+		ok(it.aff.size() == [0, 2, 4, 4, 5][r] and ks.size() == it.aff.size(), "%s 옵션 %d개, 겹침 없음" % [D.RAR[r], it.aff.size()])
+	ok(D.UNIQ.size() == 24, "고유 아이템 24개")
+
+	print("전리품 확정")
+	var v := fresh()
+	var sword: int = v.save.equip.weapon
+	v.begin(1)
+	var a := Loot.unique("windblade", 1, rng); v.stamp(a); v.take(a); v.equip(a.id)
+	v.run.gold = 100
+	var got := v.secure()
+	ok(got.gold == 100 and v.save.gold == 100 and v.save.equip.weapon == a.id and v.run.bag.is_empty(), "1막 보스 처치 → 골드와 장비 확정")
+	Run.next_act(v)
+	var b := Loot.plain("ring", 2, 2, rng); v.stamp(b); v.take(b); v.equip(b.id)
+	var bw := Loot.plain("weapon", 2, 2, rng, "bow"); v.stamp(bw); v.take(bw); v.equip(bw.id)
+	v.run.gold = 300
+	v.lose()
+	ok(v.save.gold == 100 and not v.find(b.id) and not v.find(bw.id), "2막 사망 → 2막 것만 사라짐")
+	ok(v.save.equip.weapon == a.id and not v.save.equip.has("ring"), "끼고 있던 미확정 장비 대신 원래 장비로")
+	ok(not v.find(sword).is_empty(), "처음부터 있던 장비는 안전")
+	v.begin(1); v.equip(sword); v.lose()
+	ok(v.save.equip.weapon == sword, "판 도중 바꿔 낀 확정 장비는 유지")
+
+	print("불운 보정과 죽음")
+	v = fresh(); v.save.pity = 30; v.begin(1); v.run.pity = 0; v.lose()
+	ok(v.save.pity == 30, "전설을 잃으면 보정 복구")
+	v.begin(1); v.run.pity = 44; v.lose()
+	ok(v.save.pity == 44, "전설 없이 죽으면 쌓인 보정 유지")
+	v.begin(1); v.run.pity = 2; v.secure()
+	ok(v.save.pity == 2, "확정하면 새 값")
+
+	print("저장")
+	v = fresh(); v.save.gold = 5000; v.begin(1); v.run.kind = "shop"; v.stock(); v.run.gold = 10; v.checkpoint()
+	var cost := v.price(v.run.shop[0]); var id: int = v.run.shop[0].id
+	ok(v.buy(0) and v.save.gold == 5010 - cost, "미확정 골드부터 쓴다")
+	ok(not v.buy(0), "같은 칸은 두 번 못 산다")
+	var w := Vault.new(F)
+	ok(w.save.gold == 5010 - cost and w.unsafe(id) and w.run.shop[0].is_empty(), "산 뒤 앱을 꺼도 골드와 물건이 맞다")
+	w.run.gold += 777; w.write()
+	ok(Vault.new(F).run.gold == 0, "방 도중에 끄면 방의 시작 상태로")
+	w.write()
+	var f := FileAccess.open(F, FileAccess.WRITE); f.store_string("{깨짐"); f.close()
+	ok(Vault.new(F).save.gold == 5010 - cost, "저장 파일이 깨지면 백업으로")
+
+	print("보관함·강화")
+	v = fresh()
+	for i in 205: v.own(Loot.plain("helm", 0 if i < 100 else 2, 1, rng))
+	v.save.items[5].lock = true
+	var keep: int = v.save.items[5].id
+	v.begin(1)
+	var top := Loot.unique("reaper", 1, rng); v.stamp(top); v.take(top)
+	got = v.secure()
+	ok(v.save.items.size() == 200 and got.melted == 9 and v.find(keep) and v.find(top.id) and v.at("weapon"), "넘치면 낮은 등급부터 분해, 잠금·착용 보호")
+	v.leave(); v.save.gold = 100000000; v.save.mats = 1000000
+	var fails := 0
+	for i in 400:
+		var p: int = v.find(top.id).plus
+		var r := v.enhance(top.id)
+		if r == 0:
+			fails += 1
+			if v.find(top.id).plus != p or p < 5: bad += 1
+	ok(v.find(top.id).plus == 10 and fails > 0 and v.enhance(top.id) == -1, "강화 +10까지, 실패 %d번에도 장비 그대로" % fails)
+	var old: Array = v.find(top.id).aff[1].duplicate()
+	ok(v.reroll(top.id, 1) and v.find(top.id).aff[1][0] != old[0], "옵션 하나만 다시 뽑기")
+	v.save.gold = 0
+	ok(v.enhance(v.save.items[0].id) == -1 and v.save.gold == 0, "돈이 없으면 강화 불가")
+	ok(v.salvage(v.save.equip.weapon) == 0, "착용 장비는 분해 불가")
+
+	print("방 구성 (300막)")
+	var shops := 0; var fine := true
+	for i in 300:
+		v.begin(1 + i % 4)
+		while true:
+			var ds := Run.doors(v.run, rng)
+			if ds.size() == 2 and ds[0] == ds[1]: fine = false
+			Run.enter(v, ds[rng.randi() % ds.size()])
+			if v.run.kind == "boss": break
+		if v.run.room != 6: fine = false
+		if v.run.shops >= 1: shops += 1
+		v.leave()
+	ok(fine and shops == 300, "방 6개 뒤 보스, 상점은 막마다 있음")
+	v.begin(1); v.secure()
+	ok(v.win() and v.save.tier == 2 and not v.win(), "3막 클리어 → 다음 난이도 한 번만 열림")
+	fresh()
+	print("결과: ", "모두 통과" if bad == 0 else "실패 %d" % bad)
+	quit(bad)

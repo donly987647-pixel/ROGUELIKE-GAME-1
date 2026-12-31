@@ -1,107 +1,136 @@
-class_name Data
-# 밸런스 수치와 문구. 대부분의 조정은 여기서 한다.
+class_name D
+extends RefCounted
+# 모든 수치는 여기에 모은다. 밸런스는 이 파일만 고치면 된다.
 
-const TOP := 34.0       # 기본 최고 속도(m/s)
-const HALF := 9.0       # 도로 반폭
-const STAGES := 9       # 3대륙 x 3경기, 세 번째는 숙적전
+const RAR := ["일반", "마법", "희귀", "전설", "신화"]
+const RCOL := [Color("b9b0a2"), Color("5f9dff"), Color("f2cf45"), Color("ff7f27"), Color("ff3d74")]
+const SLOTS := ["weapon", "helm", "armor", "glove", "boot", "ring", "neck"]
+const SLOT_KO := {"weapon": "무기", "helm": "투구", "armor": "갑옷", "glove": "장갑", "boot": "장화", "ring": "반지", "neck": "목걸이"}
+const KINDS := ["sword", "great", "bow"]
+const KIND_KO := {"sword": "검", "great": "대검", "bow": "활"}
 
-const KARTS := {
-	"duck": {"name": "꽥꽥이", "t": "두루 무난하다", "col": "ffc928", "body": "ff4b3e", "top": 1.0, "turn": 1.0, "gauge": 1.0, "acc": 1.0, "cost": 0},
-	"cat": {"name": "냥폭주", "t": "드리프트 게이지가 빨리 찬다", "col": "f7f1e8", "body": "7b4fd6", "top": .985, "turn": 1.06, "gauge": 1.3, "acc": 1.05, "cost": 25},
-	"bear": {"name": "곰탱크", "t": "빠르고 무겁다. 회전은 둔하다", "col": "9a6236", "body": "2b7de0", "top": 1.045, "turn": .94, "gauge": .9, "acc": .9, "cost": 45},
+# 능력치: 이름, 퍼센트 여부
+const STAT := {
+	"atk": ["공격력", false], "hp": ["생명력", false], "armor": ["방어력", false], "heal": ["처치 시 회복", false],
+	"crit": ["치명타 확률", true], "critd": ["치명타 피해", true], "aspd": ["공격 속도", true], "mspd": ["이동 속도", true],
+	"skill": ["스킬 피해", true], "cdr": ["재사용 단축", true], "gold": ["골드 획득", true], "luck": ["행운", true],
+}
+const CAP := {"crit": 100, "aspd": 120, "mspd": 45, "cdr": 55}
+# 부위별 기본 능력치 (아이템 레벨 1, 일반 기준)
+const BASE := {
+	"sword": {"atk": 12}, "great": {"atk": 15}, "bow": {"atk": 10},
+	"helm": {"hp": 22, "armor": 5}, "armor": {"hp": 30, "armor": 10}, "glove": {"atk": 3, "armor": 4},
+	"boot": {"armor": 5, "hp": 12}, "ring": {"atk": 4}, "neck": {"hp": 16, "atk": 2},
+}
+# 무작위 옵션 [최소, 최대]. 퍼센트가 아닌 것은 아이템 레벨에 따라 커진다
+const AFFIX := {
+	"atk": [2, 5], "hp": [10, 22], "armor": [3, 7], "heal": [1, 2], "crit": [3, 8], "critd": [10, 25], "aspd": [4, 10],
+	"mspd": [3, 7], "skill": [8, 18], "cdr": [4, 8], "gold": [8, 20], "luck": [5, 14],
+}
+const AFF_N := [0, 2, 4, 4, 5]
+const RAR_MUL := [1.0, 1.12, 1.28, 1.5, 1.75]
+const GROW := 1.09 # 아이템 레벨 1당
+
+# 드랍표 (%). 일반, 마법, 희귀, 전설, 신화
+const DROP := {
+	"mob": [60.0, 30.0, 8.95, 1.0, .05], "elite": [0.0, 60.0, 34.8, 5.0, .2], "chest": [0.0, 40.0, 52.0, 7.5, .5],
+	"boss": [0.0, 0.0, 78.0, 20.0, 2.0], "shop": [20.0, 45.0, 30.0, 4.9, .1],
+}
+const MOB_DROP := .12
+const PITY_STEP := .1
+const PITY_MAX := 5.0
+const BOSS_OWN := .5  # 보스의 전설·신화 중 전용템 비율
+const SHOP_OWN := .3
+const DEEP_OWN := .2
+const DEEP_TIER := 3
+const STASH := 200
+
+const NAMES := {
+	"sword": ["낡은 장검", "용병의 검", "은빛 세검"], "great": ["무딘 대검", "처형인의 검", "강철 대검"], "bow": ["사냥 활", "흑단 활", "추적자의 활"],
+	"helm": ["가죽 두건", "철 투구", "감시자의 투구"], "armor": ["누비 갑옷", "사슬 갑옷", "판금 흉갑"], "glove": ["가죽 장갑", "철 장갑", "투사의 손"],
+	"boot": ["낡은 장화", "철 장화", "정찰병의 장화"], "ring": ["구리 반지", "은 반지", "핏빛 반지"], "neck": ["뼈 목걸이", "은 목걸이", "수정 목걸이"],
+}
+const PRE := {"atk": "날카로운", "hp": "강인한", "armor": "단단한", "heal": "굶주린", "crit": "예리한", "critd": "잔혹한", "aspd": "재빠른", "mspd": "바람의", "skill": "비전의", "cdr": "집중의", "gold": "탐욕의", "luck": "행운의"}
+
+# 고유 아이템. src: any 어디서나, boss1~3 보스 전용, shop 상점 전용, deep 고난도 전용
+const UNIQ := {
+	"stormboots": {"n": "뇌운의 장화", "slot": "boot", "r": 3, "src": "any", "fx": "dashbolt", "d": "대시를 시작한 자리에 번개가 떨어진다"},
+	"tribow": {"n": "세 갈래 이빨", "slot": "weapon", "k": "bow", "r": 3, "src": "any", "fx": "critarrow", "d": "치명타가 나면 화살 3발이 더 날아간다"},
+	"bloodhelm": {"n": "핏빛 면갑", "slot": "helm", "r": 3, "src": "any", "fx": "rage", "d": "생명력이 낮을수록 공격 속도가 최대 60% 오른다"},
+	"stormring": {"n": "폭풍의 눈", "slot": "ring", "r": 4, "src": "any", "fx": "chain", "d": "다섯 번째 타격마다 번개가 적 4명을 잇는다"},
+	"hunterneck": {"n": "거인 사냥꾼", "slot": "neck", "r": 3, "src": "any", "fx": "giant", "d": "정예와 보스에게 주는 피해 35% 증가"},
+	"mirror": {"n": "거울 흉갑", "slot": "armor", "r": 3, "src": "any", "fx": "thorns", "d": "맞으면 충격파가 터져 주변 적을 밀어낸다"},
+	"emberhand": {"n": "잿불 손아귀", "slot": "glove", "r": 3, "src": "any", "fx": "burn", "d": "공격이 적을 불태운다"},
+	"windblade": {"n": "칼바람", "slot": "weapon", "k": "sword", "r": 3, "src": "any", "fx": "wave", "d": "마지막 타격이 검기를 날린다"},
+	"earthrend": {"n": "대지 분쇄자", "slot": "weapon", "k": "great", "r": 4, "src": "any", "fx": "quake", "d": "마지막 타격이 땅을 갈라 앞쪽을 연달아 폭발시킨다"},
+	"reaper": {"n": "묘지기의 낫날", "slot": "weapon", "k": "great", "r": 3, "src": "boss1", "fx": "souls", "d": "처치하면 영혼이 솟아 가까운 적을 쫓는다"},
+	"deadring": {"n": "망자의 고리", "slot": "ring", "r": 3, "src": "boss1", "fx": "feast", "d": "처치하면 최대 생명력의 2%를 회복한다"},
+	"gravemail": {"n": "묘비 흉갑", "slot": "armor", "r": 4, "src": "boss1", "fx": "revive", "d": "한 판에 한 번, 죽는 대신 생명력 40%로 일어선다"},
+	"frostblade": {"n": "서리 기사의 맹세", "slot": "weapon", "k": "sword", "r": 3, "src": "boss2", "fx": "frost", "d": "공격이 적을 느리게 하고, 겹치면 얼린다"},
+	"glacier": {"n": "빙하 질주", "slot": "boot", "r": 3, "src": "boss2", "fx": "dash1", "d": "대시 충전 횟수 +1"},
+	"everfrost": {"n": "영겁의 서리", "slot": "neck", "r": 4, "src": "boss2", "fx": "skillnova", "d": "스킬을 쓰면 얼음 폭발이 일어나 적을 얼린다"},
+	"abyssbow": {"n": "심연의 눈동자", "slot": "weapon", "k": "bow", "r": 3, "src": "boss3", "fx": "homing", "d": "화살이 적을 쫓아 휜다"},
+	"lordhand": {"n": "군주의 손", "slot": "glove", "r": 3, "src": "boss3", "fx": "ult", "d": "궁극기가 60% 빨리 찬다"},
+	"abysscrown": {"n": "심연의 왕관", "slot": "helm", "r": 4, "src": "boss3", "fx": "critboom", "d": "치명타가 폭발해 주변 적까지 휩쓴다"},
+	"midas": {"n": "미다스의 반지", "slot": "ring", "r": 3, "src": "shop", "fx": "midas", "d": "미확정 골드가 많을수록 피해 증가 (최대 50%)"},
+	"haggle": {"n": "거상의 외투", "slot": "armor", "r": 3, "src": "shop", "fx": "haggle", "d": "상점 가격 30% 할인"},
+	"gambler": {"n": "도박사의 주사위", "slot": "neck", "r": 4, "src": "shop", "fx": "gamble", "d": "모든 피해가 60%에서 220% 사이로 널뛴다"},
+	"doom": {"n": "파멸", "slot": "weapon", "k": "great", "r": 4, "src": "deep", "fx": "reset", "d": "처치할 때마다 스킬 재사용 시간이 1초 준다"},
+	"shard": {"n": "시간의 파편", "slot": "ring", "r": 3, "src": "deep", "fx": "timeslow", "d": "공격을 대시로 피하면 1.5초 동안 적이 느려진다"},
+	"phoenix": {"n": "불사조의 품", "slot": "armor", "r": 4, "src": "deep", "fx": "aura", "d": "몸을 감싼 불길이 가까운 적을 계속 태운다"},
+}
+const SRC_KO := {"any": "어디서나", "boss1": "1막 보스 전용", "boss2": "2막 보스 전용", "boss3": "3막 보스 전용", "shop": "상점 전용", "deep": "난이도 3 이상"}
+
+# 축복: 그 판에서만. s 능력치, fx 효과, m 최대 겹침
+const BOON := {
+	"fury": {"n": "분노", "d": "공격력 +20%", "s": {"atkp": 20}, "m": 5}, "haste": {"n": "질풍", "d": "공격 속도 +15%", "s": {"aspd": 15}, "m": 4},
+	"vital": {"n": "생명", "d": "최대 생명력 +25%, 즉시 그만큼 회복", "s": {"hpp": 25}, "m": 4}, "swift": {"n": "경쾌", "d": "이동 속도 +10%", "s": {"mspd": 10}, "m": 2},
+	"keen": {"n": "급소", "d": "치명타 확률 +10%", "s": {"crit": 10}, "m": 4}, "cruel": {"n": "잔혹", "d": "치명타 피해 +35%", "s": {"critd": 35}, "m": 3},
+	"arcane": {"n": "비전", "d": "스킬 피해 +30%", "s": {"skill": 30}, "m": 4}, "focus": {"n": "집중", "d": "재사용 시간 -15%", "s": {"cdr": 15}, "m": 2},
+	"stone": {"n": "바위", "d": "받는 피해 -10%", "s": {"guard": 10}, "m": 3}, "blink": {"n": "잔상", "d": "대시 충전 횟수 +1", "fx": "dash1", "m": 1},
+	"bolt": {"n": "낙뢰", "d": "대시한 자리에 번개가 떨어진다", "fx": "dashbolt", "m": 1}, "ember": {"n": "불씨", "d": "공격이 적을 불태운다", "fx": "burn", "m": 1},
+	"rime": {"n": "서리", "d": "공격이 적을 느리게 하고 얼린다", "fx": "frost", "m": 1}, "arc": {"n": "전류", "d": "다섯 번째 타격마다 번개가 튄다", "fx": "chain", "m": 1},
+	"feast": {"n": "포식", "d": "처치하면 생명력 2% 회복", "fx": "feast", "m": 1}, "zeal": {"n": "열광", "d": "궁극기가 60% 빨리 찬다", "fx": "ult", "m": 1},
+	"echo": {"n": "검기", "d": "마지막 타격이 검기를 날린다", "fx": "wave", "m": 1}, "spike": {"n": "가시", "d": "맞으면 충격파가 터진다", "fx": "thorns", "m": 1},
 }
 
-const WORLDS := [
-	{"name": "파도 해변", "sky": ["2f9fe0", "bfeefa"], "ground": "f2d594", "road": "5c6470", "wall": ["ffffff", "ff4b3e"], "line": "fff3c4", "prop": "palm", "fog": "bfeefa", "sun": 1.15, "amb": "cfe6f5"},
-	{"name": "단풍 고개", "sky": ["e88b4a", "ffe6b0"], "ground": "b8763a", "road": "554a4e", "wall": ["fff1d6", "8c3a22"], "line": "ffe08a", "prop": "maple", "fog": "ffdca8", "sun": 1.05, "amb": "f3d8c0"},
-	{"name": "네온 시가지", "sky": ["140f3a", "5a2a7e"], "ground": "221c46", "road": "2f3050", "wall": ["28e0d8", "ff3f9a"], "line": "ffe94a", "prop": "tower", "fog": "3c2464", "sun": .75, "amb": "a8a0e8"},
+# 무기: 타격마다 [전체 시간, 판정 시점, 배율, 거리, 부채꼴 각도, 전진]
+const WEAPON := {
+	"sword": {"hits": [[.27, .08, 1.0, 3.0, 2.2, 5.0], [.27, .08, 1.0, 3.0, 2.2, 5.0], [.4, .13, 1.9, 3.7, 3.6, 8.0]], "push": 6.0, "s1": ["회전 베기", 5.0], "s2": ["꿰뚫는 질주", 7.0]},
+	"great": {"hits": [[.5, .2, 1.7, 3.8, 2.5, 5.0], [.5, .2, 1.7, 3.8, 2.5, 5.0], [.72, .32, 3.4, 4.2, 2.8, 8.0]], "push": 13.0, "s1": ["대지 강타", 6.0], "s2": ["도약 강습", 8.0]},
+	"bow": {"hits": [[.32, .1, 1.0, 16.0, 0.0, -1.0], [.32, .1, 1.0, 16.0, 0.0, -1.0], [.46, .16, 2.2, 18.0, 0.0, -4.0]], "push": 4.0, "s1": ["부채 사격", 5.0], "s2": ["화살비", 8.0]},
+}
+
+# 적: 이름, 생명력, 피해, 속도, 크기, 행동
+const FOE := {
+	"skel": ["해골 병사", 34, 9, 3.6, .55, "melee"], "archer": ["해골 궁수", 24, 8, 3.0, .5, "shoot"], "ghoul": ["구울", 18, 6, 5.6, .45, "swarm"], "golem": ["묘비 골렘", 95, 15, 2.0, .95, "slam"],
+	"wolf": ["서리 늑대", 34, 10, 5.0, .6, "charge"], "shaman": ["얼음 주술사", 32, 11, 2.8, .5, "cast"], "icer": ["고드름 사수", 28, 7, 3.0, .5, "fan"], "guard": ["성채 방패병", 100, 14, 2.5, .8, "slam"],
+	"imp": ["화염 임프", 22, 7, 6.0, .42, "swarm"], "larva": ["폭발 유충", 26, 18, 4.6, .5, "bomb"], "priest": ["심연 사제", 38, 12, 2.8, .52, "cast"], "hellk": ["지옥 기사", 110, 17, 3.0, .85, "charge"],
+}
+const ACT := [
+	{"n": "잿빛 묘지", "foes": ["skel", "ghoul", "archer", "golem"], "boss": "keeper", "bn": "묘지기 모르간", "song": "grave"},
+	{"n": "얼어붙은 성채", "foes": ["guard", "wolf", "icer", "shaman"], "boss": "knight", "bn": "서리 기사 이스발", "song": "frost"},
+	{"n": "불타는 심연", "foes": ["imp", "hellk", "larva", "priest"], "boss": "lord", "bn": "심연의 군주", "song": "abyss"},
 ]
+const BOSS := {"keeper": [1500, 15, 3.4, 1.4], "knight": [2300, 17, 4.2, 1.3], "lord": [3300, 19, 3.2, 1.7]} # 생명력, 피해, 속도, 크기
+const ELITE := {"swift": "신속", "volatile": "폭발", "shield": "보호막", "vampire": "흡혈", "storm": "낙뢰"}
+const ACT_HP := [1.0, 1.75, 2.8]
+const ACT_DMG := [1.0, 1.3, 1.65]
+const TIER_HP := 1.5
+const TIER_DMG := 1.4
+const TIER_RULE := {2: "정예가 더 자주 나온다", 3: "적의 공격이 빨라진다", 4: "보스가 새 공격을 쓴다", 5: "회복량이 절반이 된다", 6: "정예의 특성이 하나 늘어난다"}
 
-const BOSSES := [
-	{"name": "모래게 집게왕", "t": "바나나 껍질을 흩뿌린다", "col": "ff6a3c", "body": "c22d1a"},
-	{"name": "너구리 도깨비", "t": "기름 웅덩이를 깐다", "col": "8a6a58", "body": "2f7a4a"},
-	{"name": "챔피언 제로", "t": "로켓을 쏘고 부스터를 몰아 쓴다", "col": "e8ecf5", "body": "22252e"},
-]
-const RIVALS := [["토순이", "f6d9e2", "ff7fae"], ["개굴장군", "79c24a", "3f8f3a"], ["펭귄씨", "3a4a66", "4fb4e8"], ["여우비", "f08a3c", "ffffff"], ["꿀꿀이", "ffb0b8", "f2a71b"], ["문어발", "b06ad8", "28c0b8"], ["햄찌", "e8b878", "5a6ae0"]]
+const ROOMS := 6
+const ROOM_KO := {"fight": "전투", "elite": "정예", "shop": "상점", "chest": "보물", "spring": "샘", "boss": "보스"}
+const ROOM_GIFT := {"fight": "축복", "elite": "축복 + 장비", "shop": "장비 구매", "chest": "장비 + 골드", "spring": "생명력 회복", "boss": "전리품 확정"}
+const ROOM_W := {"fight": 50, "elite": 22, "shop": 12, "chest": 8, "spring": 8}
 
-# need: 통과 순위, n: 상대 수
-const RACES := {
-	"speed": {"name": "스피드전", "t": "드리프트로 부스터를 모아 달린다", "need": 3, "n": 5, "laps": 3, "coin": 1.0},
-	"item": {"name": "아이템전", "t": "물음표 상자에서 아이템이 나온다", "need": 3, "n": 5, "laps": 3, "coin": 1.0, "items": true},
-	"rain": {"name": "빗길 경주", "t": "길이 미끄럽다. 희귀 부품이 나온다", "need": 3, "n": 5, "laps": 3, "coin": 1.0, "rain": true, "rare": true},
-	"gold": {"name": "황금 경주", "t": "코인이 쏟아지지만 상대가 빠르다", "need": 3, "n": 5, "laps": 3, "coin": 2.2, "hard": .02},
-	"crowd": {"name": "난장판", "t": "일곱 대와 아이템 싸움. 4등까지 통과", "need": 4, "n": 7, "laps": 3, "coin": 1.3, "items": true},
-	"boss": {"name": "숙적전", "t": "먼저 들어와야 다음 대륙으로 간다", "need": 1, "n": 1, "laps": 3, "coin": 1.5, "rare": true},
-}
+const PLUS := [100, 100, 100, 100, 100, 80, 65, 50, 40, 30] # +n에서 +n+1로 갈 확률
+const PLUS_UP := .08
+const MATS := [1, 2, 5, 16, 40]
 
-const ITEMS := {"rocket": "로켓", "peel": "바나나", "shield": "방패", "magnet": "자석", "storm": "먹구름", "boost": "부스터"}
-
-const PARTS := {
-	"engine": {"name": "고출력 엔진", "max": 5, "t": "최고 속도 +3%"},
-	"gear": {"name": "경주용 기어", "max": 3, "t": "가속 +25%"},
-	"tire": {"name": "끈끈이 타이어", "max": 3, "t": "회전력 +8%, 드리프트가 안정됨"},
-	"gauge": {"name": "충전 코일", "max": 4, "t": "드리프트 게이지 충전 +22%"},
-	"snap": {"name": "순간 점화", "max": 3, "t": "드리프트 끝 순간 부스터가 더 길고 강함"},
-	"turbo": {"name": "터보 노즐", "max": 3, "t": "부스터 속도 +5%"},
-	"tank": {"name": "대형 탱크", "max": 3, "t": "부스터 지속 +20%"},
-	"rack": {"name": "부스터 선반", "max": 2, "t": "부스터를 하나 더 보관, 하나 들고 출발"},
-	"chain": {"name": "연속 드리프트", "max": 2, "rare": true, "t": "1초 안에 이어진 드리프트는 게이지 +60%"},
-	"draft": {"name": "꼬리물기", "max": 2, "t": "상대 뒤를 따라가면 더 빨라지고 게이지도 참"},
-	"bumper": {"name": "황소 범퍼", "max": 1, "rare": true, "t": "부스터 중 들이받은 상대가 빙글 돔"},
-	"wall": {"name": "고무 옆구리", "max": 2, "t": "벽에 부딪혀 잃는 속도가 절반"},
-	"magnet": {"name": "코인 자석", "max": 2, "t": "코인을 멀리서 끌어옴"},
-	"greed": {"name": "황금 엔진", "max": 2, "t": "경기 중 코인 하나마다 최고 속도 +0.25%"},
-	"lap": {"name": "한 바퀴의 선물", "max": 1, "rare": true, "t": "새 바퀴를 시작할 때 부스터 +1"},
-	"guard": {"name": "비상 방패", "max": 2, "t": "경기마다 방패 1개로 공격을 자동으로 막음"},
-	"bag": {"name": "선물 가방", "max": 1, "t": "어떤 경기든 아이템을 들고 출발"},
-	"late": {"name": "뒷심", "max": 2, "t": "4등 이하일 때 최고 속도 +5%"},
-	"flame": {"name": "불꽃 자국", "max": 1, "rare": true, "t": "부스터 중 뒤에 바짝 붙은 상대를 느리게"},
-	"sticker": {"name": "행운 스티커", "max": 2, "t": "코인 획득 +30%"},
-}
-
-const META := {
-	"top": {"name": "엔진 오일", "max": 5, "t": "기본 최고 속도 +0.8%", "cost": 6},
-	"gauge": {"name": "드리프트 교본", "max": 5, "t": "게이지 충전 +5%", "cost": 6},
-	"life": {"name": "예비 타이어", "max": 2, "t": "도전 기회 +1", "cost": 20},
-	"reroll": {"name": "단골 할인", "max": 3, "t": "부품 다시 뽑기 +1", "cost": 9},
-	"coin": {"name": "두둑한 주머니", "max": 3, "t": "코인 30개를 들고 시작", "cost": 7},
-	"start": {"name": "후원 계약", "max": 1, "t": "부품 하나를 골라 시작", "cost": 30},
-}
-
-static func stats(run: Dictionary) -> Dictionary:
-	var p: Dictionary = run.parts
-	var m: Dictionary = run.meta
-	var k: Dictionary = KARTS[run.kart]
-	var l := func(id: String) -> int: return int(p.get(id, 0))
-	return {
-		"top": TOP * k.top * (1 + .008 * m.get("top", 0)) * (1 + .03 * l.call("engine")), "acc": k.acc * (1 + .25 * l.call("gear")),
-		"turn": k.turn * (1 + .08 * l.call("tire")), "gauge": k.gauge * (1 + .05 * m.get("gauge", 0)) * (1 + .22 * l.call("gauge")),
-		"snap": l.call("snap"), "turbo": 1.3 + .05 * l.call("turbo"), "tank": 2.4 * (1 + .2 * l.call("tank")), "rack": 2 + l.call("rack"),
-		"chain": l.call("chain"), "draft": l.call("draft"), "bumper": l.call("bumper"), "wall": pow(.5, l.call("wall")), "magnet": l.call("magnet"),
-		"greed": l.call("greed"), "lap": l.call("lap"), "guard": l.call("guard"), "bag": l.call("bag"), "late": l.call("late"), "flame": l.call("flame"),
-	}
-
-static func new_run(kart: String, meta: Dictionary) -> Dictionary:
-	return {"stage": 0, "kart": kart, "parts": {}, "coins": 30 * int(meta.get("coin", 0)), "lives": 3 + int(meta.get("life", 0)), "stars": 0,
-		"rerolls": int(meta.get("reroll", 0)), "time": 0.0, "wins": 0, "races": 0, "next": "speed", "meta": meta.duplicate()}
-
-static func roll_parts(run: Dictionary, n: int, rare := false) -> Array:
-	var pool := []
-	for k in PARTS:
-		if int(run.parts.get(k, 0)) < PARTS[k].max: pool.append(k)
-	var out := []
-	while out.size() < n and not pool.is_empty():
-		var w := []
-		var sum := 0.0
-		for k in pool:
-			var x := (2.4 if rare else .5) if PARTS[k].has("rare") else 1.0
-			if run.parts.has(k): x *= 1.3
-			w.append(x)
-			sum += x
-		var q := randf() * sum
-		var i := 0
-		while i < pool.size() - 1 and q > w[i]:
-			q -= w[i]
-			i += 1
-		out.append(pool.pop_at(i))
-	return out
+static func grow(ilv: int) -> float: return pow(GROW, ilv - 1)
+static func ilv(tier: int, act: int) -> int: return (tier - 1) * 5 + act + 1 # act는 0부터
+static func leg_mul(tier: int) -> float: return minf(3.0, 1.0 + .15 * (tier - 1))
+static func foe_hp(tier: int, act: int) -> float: return ACT_HP[act] * pow(TIER_HP, tier - 1)
+static func foe_dmg(tier: int, act: int) -> float: return ACT_DMG[act] * pow(TIER_DMG, tier - 1)
