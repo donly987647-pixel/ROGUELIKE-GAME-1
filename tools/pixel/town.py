@@ -64,21 +64,94 @@ def post(s): s.fill(s.rect(-1.6, -26, 1.6, 0), CARA); s.fill(s.poly((-14, -28), 
 def flag(s): [s.fill(s.poly((-48 + i * 16, -3 - 5 * math.sin(i / 5 * math.pi) * -1), (-36 + i * 16, -3 - 5 * math.sin((i + .8) / 5 * math.pi) * -1), (-42 + i * 16, 12 + 5 * math.sin((i + .4) / 5 * math.pi))), [R, Y, B, G, K, P][i]) for i in range(6)]
 PROP = {'b_cook': (kitchen, 116, 134), 'b_smith': (smith, 120, 108), 'b_sell': (shop, 112, 100), 'b_stash': (store, 100, 100), 'b_wear': (dress, 116, 110), 'b_codex': (book, 116, 96), 'b_gate': (castle, 156, 140), 'fountain': (fountain, 88, 80), 'lamp': (lamp, 20, 54), 'bench': (bench, 36, 22), 'table': (table, 40, 30), 'hedge': (hedge, 46, 24), 'post': (post, 34, 34)}
 
-HX, HY = 22, 12
-def ground():  # 마을 땅 한 장
-    w, h = HX * 32, HY * 32; s = S(w, h, 0, 0); s.a[..., :3] = rgb('9be08a'); s.a[..., 3] = 255; y, x = np.mgrid[0:h, 0:w]; r = np.random.default_rng(4)
-    f = np.sin(x / 31 + y / 47) + np.sin(x / 53 - y / 29 + 2) + np.sin((x + y) / 71); s.a[f > 1.3, :3] = mix('9be08a', '8ad67c', .7)
-    for i in range(700):
-        X, Y_ = r.integers(w - 2), r.integers(1, h); c = ['b4eca0', '7cc870', 'fff0f4'][0 if i < 330 else 1 if i < 660 else 2]
-        for dx, dy in ((0, 0), (1, 0), (0, -1))[:2 + i % 2]: s.a[Y_ + dy, X + dx, :3] = rgb(c)
+def carousel(s):  # 회전목마: 마카롱 지붕, 줄무늬 기둥
+    s.fill(s.el(0, -8, 40, 11), 'ffe0ec', gloss=True); s.fill(s.el(0, -11, 35, 8), 'fff6ea', flat=True)
+    s.fill(s.rect(-6, -58, 6, -10), 'ffd070', gloss=True)
+    s.fill(s.poly((-46, -56), (0, -92), (46, -56)), 'ff7a98', gloss=True); [s.tone(s.poly((x, -56), (0, -92), (x + 11, -56)), 'fffaf0', .9) for x in (-41, -17, 7, 31)]
+    s.fill(s.rect(-46, -58, 46, -51, 3), W); drips(s, -45, 45, -52, 'ffd060', 5, 9); s.fill(s.star(0, -96, 7), Y, gloss=True)
+def horse(s): s.fill(s.line(2, (0, -34), (0, 0)), GOLD, flat=True); s.fill(s.el(0, -11, 8, 5), W, gloss=True); s.fill(s.el(7, -17, 3.6, 5), W); s.fill(s.line(2.4, (-5, -8), (-7, -2)) | s.line(2.4, (5, -8), (7, -2)), W); s.fill(s.line(3, (4, -21), (2, -13)), K, flat=True); s.fill(s.rect(-3, -17, 3, -12, 1), R); s.dot(8, -18, INK, 1, 1)
+def stall(a, b, goods):
+    def f(s):
+        [s.fill(s.rect(x - 1.6, -40, x + 1.6, 0), W) for x in (-26, 26)]; s.fill(s.rect(-28, -18, 28, 0, 2), WAF, gloss=True); [s.tone(s.rect(x, -18, x + 1, 0), CARA, .7) for x in range(-22, 28, 8)]
+        s.fill(s.rect(-30, -21, 30, -16, 1), CARA); [s.fill(s.el(x, -24, 4.6, 4), c, gloss=True) for x, c in zip(range(-22, 27, 11), goods)]
+        for i in range(8): s.fill(s.rect(-32 + i * 8, -50, -24 + i * 8, -38) | s.el(-28 + i * 8, -38, 4, 4), [a, b][i % 2])
+        s.fill(s.poly((-32, -49), (-26, -58), (26, -58), (32, -49)), a, gloss=True)
+    return f
+def arch(s):  # 시장 입구
+    for x in (-38, 38): m = s.fill(s.rect(x - 4, -58, x + 4, 0, 2), W); [s.tone(s.line(3, (x - 6, y), (x + 6, y - 8)) & m, K, .95) for y in range(-54, 8, 10)]; s.fill(s.el(x, -60, 6), Y, gloss=True)
+    s.fill(s.ring(0, -52, 40, 9, 24) & ~s.rect(-60, -52, 60, 10), 'ff8ab0', gloss=True); s.fill(s.el(0, -74, 12), W, gloss=True); s.fill(s.el(0, -75, 6), K, gloss=True); s.fill(s.poly((-6, -75), (6, -75), (0, -65)), WAF)
+def camp(k):
+    def f(s): [s.fill(s.el(x, y, 4, 3), '9a90a8') for x, y in ((-11, -3), (11, -3), (-6, 0), (6, 0), (0, 1))]; s.fill(s.line(4, (-8, -2), (7, -7)), CARA); s.fill(s.line(4, (8, -2), (-7, -7)), CARA); s.fill(s.poly((-8, -5), (-6, -15 - k * 2), (-2, -11), (1 - k * 2, -24 + k * 2), (4, -12), (7, -17 + k), (8, -5)), 'ff8a30', flat=True); s.fill(s.poly((-4, -5), (-1 + k, -14), (4, -5)), Y, flat=True, edge=False)
+    return f
+def berry(s): [s.fill(s.el(x, -4, 6, 5), '58b868', gloss=True) for x in (-7, 6)]; s.fill(s.el(0, -8, 7, 6), '58b868', gloss=True); [(s.fill(s.poly((x - 3.4, y - 2), (x + 3.4, y - 2), (x, y + 4)) | s.el(x, y - 1.6, 3.4, 2), R), s.dot(x, y, Y, 1, 1)) for x, y in ((-8, -2), (0, -6), (7, -2))]
+def fence(s): [s.fill(s.rect(x - 2, -13, x + 2, 0, 1), WAF) for x in (-13, 0, 13)]; [s.fill(s.rect(-17, y, 17, y + 3), 'f8dca4') for y in (-11, -5)]
+def boat(s): s.fill(s.el(0, -4, 17, 8) & ~s.rect(-30, -30, 30, -4), Y, gloss=True); s.fill(s.line(2, (0, -6), (0, -27)), CARA); s.fill(s.poly((2, -27), (13, -11), (2, -10)), W); s.fill(s.poly((-2, -23), (-10, -10), (-2, -10)), K)
+def duck(s): s.fill(s.el(0, -5, 8, 5), 'fffaf0', gloss=True); s.fill(s.el(6, -11, 4.6), 'fffaf0', gloss=True); s.fill(s.poly((10, -12), (14, -10.6), (10, -9)), O, flat=True); s.dot(7, -12, INK, 1, 2)
+def balloon(s):  # 컵케이크 열기구
+    [s.fill(s.line(1, (x, -26), (x * .5, -10)), CARA, flat=True) for x in (-14, 14)]; s.fill(s.rect(-8, -11, 8, 0, 2), WAF, gloss=True); s.fill(s.poly((-22, -48), (22, -48), (13, -24), (-13, -24)), 'ff8ab0'); [s.tone(s.poly((x, -48), (x + 5, -48), (x * .6 + 3, -24), (x * .6, -24)), W, .9) for x in (-18, -6, 6)]
+    s.fill(s.el(0, -52, 26, 11), 'fff4e8', gloss=True); s.fill(s.el(0, -63, 19, 9), 'fff4e8', gloss=True); s.fill(s.el(0, -72, 11, 7), 'fff4e8', gloss=True); s.fill(s.el(0, -80, 5), R, gloss=True); [s.dot(x, y, c, 3, 1) for x, y, c in ((-14, -54, B), (4, -57, K), (14, -50, G), (-6, -65, P), (8, -66, Y))]
+PROP.update({'carousel': (carousel, 100, 108), 'horse': (horse, 26, 38), 'stall0': (stall(R, W, [R, Y, G, O, K]), 68, 62), 'stall1': (stall('58c0d8', W, [K, W, M, 'c89060', P]), 68, 62), 'arch': (arch, 96, 92), 'camp0': (camp(0), 32, 30), 'camp1': (camp(1), 32, 30), 'berry': (berry, 30, 20), 'fence': (fence, 38, 18), 'boat': (boat, 40, 32), 'duck': (duck, 32, 20), 'balloon': (balloon, 58, 90), 'flags': (lambda s: (setattr(s, 'up', 14), flag(s)), 104, 34)})
+
+HX, HY = 26, 16
+RIVER = [(-8.8, -4.6), (-8.8, -3.2), (-9.8, -.6), (-9, 2.4), (-10, 5.2), (-9.2, 8), (-7, 11), (-3.6, 12.8), (0, 13)]  # arena.gd의 RIVER와 같다
+def curve(p, n=10):  # 점들을 잇는 부드러운 선
+    q = [p[0]] + list(p) + [p[-1]]; o = []
+    for i in range(1, len(q) - 2):
+        a, b, c, d = map(np.array, q[i - 1:i + 3])
+        for j in range(n): t = j / n; o.append(tuple(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)))
+    return o + [tuple(p[-1])]
+def ground():  # 마을 땅 한 장: 케이크 언덕, 말차 숲, 딸기 우유 장터, 초코 강
+    w, h = HX * 32, HY * 32; s = S(w, h, 0, 0); s.a[..., 3] = 255; y, x = np.mgrid[0:h, 0:w]; r = np.random.default_rng(4)
     P_ = lambda a, b: ((a + HX) * 16, (b + HY) * 16)
-    m = s.el(*P_(0, 3), 150, 74)
-    for a, b in ((-17.5, -2.4), (-9, -2.8), (9, -2.8), (17.5, -2.4)): m |= s.line(34, P_(a, b), P_(a * .72, 1.4), P_(a * .3, 2.4))
-    m |= s.line(64, P_(0, -3.4), P_(0, 2)) | s.line(34, P_(-15.5, 9), P_(-8, 5.5)) | s.line(34, P_(13, 8), P_(6, 5.5))
-    m |= s.el(*P_(14, 8), 56, 34) | s.el(*P_(-6.5, 10.4), 74, 26) | s.line(30, P_(-5.5, 10), P_(-3, 5.5))
-    o = binary_dilation(m, iterations=3) & ~m; s.a[o, :3] = rgb('d09a5c'); s.a[binary_dilation(m, iterations=1) & ~m, :3] = rgb('b87c48')
-    s.a[m, :3] = rgb('f8dca4'); t = m & (((x + (y // 14 % 2) * 11) % 22 == 0) | (y % 14 == 0)); s.a[t, :3] = rgb('ecc484'); t2 = m & (((x + (y // 14 % 2) * 11) % 22 == 1) | (y % 14 == 1)) & ~t; s.a[t2, :3] = rgb('fff0c8')
-    ys, xs = np.nonzero(m)
-    for i in range(260): j = r.integers(len(xs)); s.a[ys[j], xs[j], :3] = rgb(['c8884c', 'ff9cbc', 'fff8e0'][i % 3])
-    c = P_(0, 3); q = s.ring(*c, 72, 5, 40) & m; s.a[q, :3] = rgb('ff9cbc')
+    way = lambda t, *p: s.line(t, *[P_(*q) for q in curve(p, 8)])
+    wob = 26 * np.sin(y / 37) + 12 * np.sin(y / 15 + 1) + r.normal(0, 5, (h, w)); X = x + wob
+    zone = np.where(X < P_(-9.4, 0)[0], 0, np.where(X > P_(6.6, 0)[0], 2, 1))
+    f = np.sin(x / 31 + y / 47) + np.sin(x / 53 - y / 29 + 2) + np.sin((x + y) / 71)
+    for z, (a, b, c, d) in enumerate((('b6cf7c', 'a4c06a', '8aa854', 'd6e6a4'), ('9be08a', '8ad67c', '7cc870', 'b4eca0'), ('ffd2dc', 'fcc2d0', 'f0a4ba', 'ffe8ec'))):
+        m = zone == z; s.a[m, :3] = rgb(a); s.a[m & (f > 1.2), :3] = rgb(b); g = m & (r.random((h, w)) < .006)
+        for k, dd in enumerate(((0, 0), (0, 1), (1, 0))): s.a[np.roll(g, dd, (1, 0)) & m, :3] = rgb([c, d, c][k])
+    def pave(m, base, seam, hi, rim, bw=22, bh=14):
+        s.a[binary_dilation(m, iterations=3) & ~m, :3] = rgb(rim); s.a[m, :3] = rgb(base); off = (y // bh % 2) * (bw // 2)
+        s.a[m & (((x + off) % bw == 0) | (y % bh == 0)), :3] = rgb(seam); s.a[m & (((x + off) % bw == 1) & (y % bh > 0) | (y % bh == 1) & ((x + off) % bw > 0)), :3] = rgb(hi)
+    # 말차 숲: 코코아 흙길
+    m = way(30, (-7, 2.6), (-12, 2.8), (-15.6, 1.4), (-17.6, -1.4)) | way(28, (-13, 2.6), (-16.4, 5), (-20.4, 7.4)) | way(28, (-7.6, 7.6), (-12, 8.6), (-14.8, 13.4)) | s.el(*P_(-17.6, -.6), 50, 20) | s.el(*P_(-20.4, 7.6), 48, 18) | s.el(*P_(-14.6, 12.6), 78, 34)
+    m &= x < P_(-7.4, 0)[0]
+    s.a[binary_dilation(m, iterations=3) & ~m, :3] = rgb('8a5a38'); s.a[m, :3] = rgb('c08a58'); g = m & (r.random((h, w)) < .05); s.a[g, :3] = rgb('a87044'); g = m & (r.random((h, w)) < .03); s.a[g, :3] = rgb('dcae7c')
+    # 장터: 하양과 민트 타일
+    m = way(44, (4, 3.4), (9, 4), (14, 6.6), (22, 6.2)) | way(30, (8.6, 3.4), (8.6, .6)) | way(30, (16, 6), (17.2, .6)) | way(30, (16, 7), (18.6, 10), (19.4, 12.4)) | s.el(*P_(9.6, 8.6), 58, 30) | s.el(*P_(8.6, .8), 46, 18) | s.el(*P_(17.2, .6), 46, 18) | s.el(*P_(19.4, 12.4), 52, 20) | way(24, (7, 6), (9.6, 8.6))
+    s.a[binary_dilation(m, iterations=3) & ~m, :3] = rgb('d07a94'); ch = ((x // 14 + y // 10) % 2) == 0; s.a[m, :3] = rgb('fffaf2'); s.a[m & ch, :3] = rgb('c8f0e4'); s.a[m & ((x % 14 == 0) | (y % 10 == 0)), :3] = rgb('e4d8d4')
+    # 분수 광장과 계단으로 가는 웨하스 길
+    m = s.el(*P_(0, 3), 112, 62) | way(56, (0, -4), (0, 0)) | way(34, (-4.6, .4), (-3, 1.6)) | way(26, (-6, 5), (-7.6, 7.6)) | way(28, (-5, 2.6), (-7.6, 2.6)) | way(26, (1, 6), (1.6, 9), (.6, 10.4)) | s.el(*P_(-4.6, .2), 40, 14)
+    pave(m, 'f8dca4', 'ecc484', 'fff0c8', 'c08a50'); c = P_(0, 3.2)
+    for a, k, z in ((86, 'ff9cbc', 4), (52, 'a8ecd8', 3)): s.a[s.ring(*c, a, z, a * .55), :3] = rgb(k)
+    [s.fill(s.heart(c[0] + math.cos(i * math.pi / 4) * 68, c[1] + math.sin(i * math.pi / 4) * 38, 5), ['ff7aa0', 'ffd060'][i % 2], flat=True, edge=False) for i in range(8)]
+    # 초코 강과 우유 연못
+    rv = way(42, *RIVER) & (y > P_(0, -4.2)[1]); pond = s.el(*P_(1.4, 13.2), 84, 34); al = rv | pond
+    s.a[binary_dilation(al, iterations=6) & ~al, :3] = rgb('ffe8b8'); s.a[binary_dilation(al, iterations=2) & ~al, :3] = rgb('5a2c22')
+    s.a[rv, :3] = rgb('7a4230'); s.a[rv & np.roll(~rv, 4, 0), :3] = rgb('5e3024'); s.a[way(16, *RIVER) & rv, :3] = rgb('8c5038')
+    d = np.hypot((x - P_(1.4, 0)[0]) / 84, (y - P_(0, 13.2)[1]) / 34); s.a[pond, :3] = rgb('fdf0e4'); s.a[pond & np.roll(~pond, 5, 0), :3] = rgb('e0c4b8'); g = pond & (np.abs(d - .66) < .025) & (np.sin(x / 9) > -.3); s.a[g, :3] = rgb('ffffff')
+    mixz = pond & (x + 10 * np.sin(y / 5) < P_(-2.2, 0)[0]); s.a[mixz, :3] = rgb('b07a5c'); s.a[mixz & (x + 10 * np.sin(y / 5) < P_(-3, 0)[0]), :3] = rgb('8c5038')
+    for bx, by, l in ((-9.1, 2.5, 34), (-9.5, 7.6, 34)):  # 웨하스 다리
+        a, b = P_(bx, by); s.fill(s.rect(a - l, b - 17, a + l, b + 21, 3), CARA); s.fill(s.rect(a - l, b - 17, a + l, b + 15, 3), WAF, flat=True)
+        for i in range(-l + 8, l, 9): s.tone(s.rect(a + i, b - 16, a + i + 1.4, b + 15), 'c08030', .8)
+        for k in (-17, 12): s.fill(s.rect(a - l - 2, b + k, a + l + 2, b + k + 4, 1), 'fff0dc', gloss=True); [s.fill(s.el(a + q * l, b + k + 1, 4), R, gloss=True) for q in (-1, 1)]
+    # 딸기밭
+    a, b = P_(10.2, 13); s.fill(s.rect(a - 62, b - 26, a + 62, b + 26, 6), 'a86a48', flat=True); [s.fill(s.rect(a - 56, b + q, a + 56, b + q + 8, 3), '8a5034', gloss=False) for q in (-19, -3, 13)]
+    # 케이크 언덕: 크림 위, 옆면은 빵과 딸기 크림 층, 가운데 웨하스 계단
+    x0, y0 = P_(-14, -6.6); x1, y1 = P_(14.4, -4.1); X2 = x; edge = y0 + 5 * np.sin(x / 23) + 3 * np.sin(x / 9)
+    top = (X2 > x0 + 5 * np.sin(y / 17)) & (X2 < x1 + 5 * np.sin(y / 13)) & (y < edge); face = (x > x0 + 2) & (x < x1 - 2) & (y >= edge) & (y < y1)
+    s.a[(x > x0 + 2) & (x < x1 + 6) & (y >= y1) & (y < y1 + 7), :3] = s.a[(x > x0 + 2) & (x < x1 + 6) & (y >= y1) & (y < y1 + 7), :3] * .8
+    for q0, q1, c in ((0, 9, 'f0c078'), (9, 15, 'ff9cb4'), (15, 24, 'e4ac64'), (24, 50, 'c88a4c')): s.a[face & (y - y0 + 4 >= q0) & (y - y0 + 4 < q1), :3] = rgb(c)
+    g = face & (r.random((h, w)) < .05); s.a[g, :3] = rgb('b87840'); s.a[face & (y >= y1 - 2), :3] = rgb('7a4a30')
+    s.a[top, :3] = rgb('fff6f0'); s.a[top & (f > .9), :3] = rgb('ffeaea'); s.a[top & np.roll(~top, 2, 1), :3] = rgb('d8b0b4'); s.a[top & np.roll(~top, -2, 1), :3] = rgb('d8b0b4'); g = top & (r.random((h, w)) < .004)
+    for k in range(3): s.a[np.roll(g, k, 1) & top, :3] = rgb(['ffb0c8', 'a8e8d8', 'ffe090'][k])
+    q = x0 + 6; k = 0
+    while q < x1 - 6: e = 5 + (k * 7) % 5; s.fill(s.el(q, y0 + 4 + (k * 5) % 4, 7, e + 2) | s.rect(q - 6, y0 - 5, q + 6, y0 + 2), 'fff6f0', edge=False); q += 11; k += 1
+    s.a[(x > x0) & (x < x1) & (y > y0 - 14) & (y < y0 - 1), :3] = rgb('fff6f0')
+    m = way(50, (0, -7), (0, -9)) | way(28, (1, -7.6), (5, -7.8), (9.2, -7.8)) | s.el(*P_(9.2, -7.8), 44, 12) | s.el(*P_(0, -8.6), 84, 20) & top; m &= y < y0 + 2
+    pave(m, 'ffd6e2', 'f4b4c8', 'ffeef4', 'e490ac', 18, 12)
+    a, b = P_(-8.8, -9.4); s.fill(s.el(a, b, 34, 18), 'ffe0ec', gloss=True); s.fill(s.el(a, b - 1, 28, 13), '7a4230', flat=True); s.fill(s.rect(a - 14, b + 8, a + 14, y0 + 6), '7a4230', flat=True); s.fill(s.rect(a - 15, y0 - 2, a + 15, y1 + 4), '8c5038', flat=True)
+    a, b = P_(0, -7)[0], y0 - 4
+    for i in range(8): s.fill(s.rect(a - 38, b + i * 7, a + 38, b + i * 7 + 8, 1), ['f8dca4', 'f0c880'][i % 2], gloss=False); s.a[int(b + i * 7 + 6):int(b + i * 7 + 8), int(a - 37):int(a + 37), :3] = rgb('b87c48')
+    for k in (-1, 1): s.fill(s.rect(a + k * 41 - 5, b - 6, a + k * 41 + 5, b + 57, 3), 'fff0dc', gloss=True); s.fill(s.el(a + k * 41, b + 55, 7, 6), 'ff8ab0', gloss=True); s.fill(s.el(a + k * 41, b - 8, 6), R, gloss=True)
     return s

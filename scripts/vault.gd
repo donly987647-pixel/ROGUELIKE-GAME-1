@@ -16,13 +16,14 @@ func _init(file := "") -> void:
 static func blank() -> Dictionary:
 	return {"v": VER, "gold": 0, "mats": 0, "items": [], "equip": {}, "tier": 1, "last": 1, "pity": 0, "codex": {}, "relics": {}, "next": 1, "run": {},
 		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": true, "melt": -1, "weak": false}, "seen": false,
-		"stash": [], "stash_up": 0, "costume": "chef", "costumes": {"chef": 1}, "n": {}, "note": 0, "cook": {}, "skill": {}, "pair": {}}
+		"stash": [], "stash_up": 0, "costume": "chef", "costumes": {"chef": 1}, "n": {}, "note": 0, "cook": {}, "skill": {}, "pair": {}, "combo": {}, "quest": [], "stamps": 0, "deep": {}}
 
 # ---------- 파일 ----------
 func load_file() -> void:
 	save = blank()
 	run = {}
 	var got := false
+	had = false
 	for p in [path, path + ".bak"]:
 		if not FileAccess.file_exists(p): continue
 		var j := JSON.new()
@@ -33,15 +34,38 @@ func load_file() -> void:
 			save.merge(d, true)
 			save.opt = opt
 			run = save.run.duplicate(true)
-			if run: run.merge({"note": 0, "met": [], "event": "", "mod": {}, "again": 0, "lunch": 0, "boss": [0, 0, 0]}) # 옛 저장의 모험
+			if run: run.merge({"note": 0, "met": [], "event": "", "mod": {}, "again": 0, "lunch": 0, "boss": [0, 0, 0], "deep": 0, "base": 1}) # 옛 저장의 모험
 			if not d.has("stash"): upgrade()
 			got = true
+			had = true
 			break
-	if not got:
-		for k in ["sword", "bow", "great"]:
+	if got: # 나중에 생긴 무기는 옛 저장에도 한 자루씩
+		for k in ["wand", "dual"]:
+			if save.n.has("gift_" + k): continue
+			save.n["gift_" + k] = 1
+			var it := Loot.plain("weapon", 0, D.ilv(save.tier, 0), rng, k)
+			keep(it)
+	else:
+		for k in ["wand", "dual"]: save.n["gift_" + k] = 1
+		for k in D.KINDS:
 			var it := Loot.plain("weapon", 0, 1, rng, k)
 			own(it)
 			if k == "sword": save.equip.weapon = it.id
+
+var had := false       # 이어할 기록이 있다
+func fresh() -> void: # 처음부터. 하던 기록은 따로 보관하고 설정은 그대로 둔다
+	var opt: Dictionary = save.opt.duplicate()
+	var a := DirAccess.open(path.get_base_dir())
+	if had:
+		write()
+		if save.runs > 0 or not has_old(): # 막 시작한 빈 기록으로 소중한 기록을 덮지 않는다
+			if has_old(): a.remove(path + ".old")
+			if a.copy(path, path + ".old") != OK: return
+	for e in ["", ".bak"]: if FileAccess.file_exists(path + e): a.remove(path + e)
+	load_file()
+	save.opt = opt
+	had = true
+	write()
 
 func upgrade() -> void: # 마을과 창고가 없던 때의 저장: 넘치는 장비는 창고로, 지난 업적은 인정한다
 	save.stash_up = clampi(ceili((save.items.size() - D.BAG - D.STASH) / float(D.STASH_UP)), 0, D.STASH_MAX)
@@ -128,17 +152,21 @@ func own(it: Dictionary) -> void:
 	save.items.append(it)
 	save.codex[D.page(it)] = int(save.codex.get(D.page(it), 0)) + 1
 
+func keep(it: Dictionary) -> void: # 가방이 가득하면 창고에 넣어 둔다
+	own(it)
+	if save.items.size() > D.BAG and save.stash.size() < room(): save.stash.append(save.items.pop_back())
+
 func stamp(it: Dictionary) -> void:
 	if not it.has("id"):
 		it.id = save.next
 		save.next += 1
 
 # ---------- 한 판 ----------
-func begin(tier: int) -> void:
+func begin(tier: int, tower := false) -> void:
 	save.last = tier
 	save.runs += 1
 	run = {"tier": tier, "act": 0, "room": 0, "kind": "fight", "phase": "room", "gold": 0, "mats": 0, "bag": [], "worn": save.equip.duplicate(), "relics": {}, "hp": 0.0, "ult": 0.0,
-		"pity": save.pity, "shop": [], "shops": 0, "once": {}, "revived": false, "kills": 0, "time": 0.0, "won": [], "wong": 0, "note": 0, "met": [], "event": "", "mod": {}, "again": cook("taste"), "lunch": cook("lunch"), "boss": [0, 1, 2].map(rival)}
+		"pity": save.pity, "shop": [], "shops": 0, "once": {}, "revived": false, "kills": 0, "time": 0.0, "won": [], "wong": 0, "note": 0, "met": [], "event": "", "mod": {}, "again": cook("taste"), "lunch": cook("lunch"), "boss": [0, 1, 2].map(rival), "deep": int(tower), "base": tier}
 	run.hp = stats().hp
 	checkpoint()
 
@@ -148,7 +176,7 @@ func rival(a: int) -> int: # 덜 잡아 본 보스가 막을 지킨다. 똑같�
 	if old == new: return rng.randi() % 2 if old else 0
 	return int(old > new)
 func drop(src: String) -> Dictionary: # 추첨과 불운 보정
-	var it := Loot.roll(src, run.tier, run.act, stats().luck, run.pity, rng)
+	var it := Loot.roll(src, run.tier, run.act, stats().luck, run.pity, rng, D.lv(run))
 	if src != "shop": run.pity = 0 if it.r >= 3 else run.pity + 1
 	stamp(it)
 	return it
@@ -156,7 +184,9 @@ func drop(src: String) -> Dictionary: # 추첨과 불운 보정
 func take(it: Dictionary) -> void:
 	run.bag.append(it)
 	seen(it)
-func seen(it: Dictionary) -> void: save.codex[D.page(it)] = int(save.codex.get(D.page(it), 0)) + 1
+func seen(it: Dictionary) -> void:
+	if it.r >= 3: count("legends")
+	save.codex[D.page(it)] = int(save.codex.get(D.page(it), 0)) + 1
 
 # 자동 정리: 줍자마자 재료로 바꿀 장비인가. 전설부터와 지금보다 강한 것은 언제나 남긴다
 func junk(it: Dictionary) -> bool:
@@ -262,6 +292,9 @@ func secure() -> Dictionary:
 	run.bag = []
 	count("boss%d" % run.act)
 	count("b_" + D.boss(run))
+	count("bosses")
+	count("k_" + at("weapon").get("kind", "sword"))
+	if run.get("deep", 0): got.merge(climbed())
 	got.boss = D.boss(run)
 	if got.items.any(func(i): return i.r >= 5): count("myth")
 	got.merge(settle(), true)
@@ -302,7 +335,22 @@ func leave() -> void:
 	save.run = {}
 	write()
 
+func climbed() -> Dictionary: # 탑 한 층을 끝냈다. 새 기록이면 알리고, 다섯 층마다 선물
+	count("floors")
+	var k := str(run.base)
+	if run.deep <= int(save.deep.get(k, 0)): return {"record": false}
+	save.deep[k] = run.deep
+	if run.deep % D.DEEP_GIFT: return {"record": true}
+	var r := 4 + int(rng.randf() < .25)
+	var it := Loot.unique(Loot.pick_unique("elite", r, run.tier, run.act, rng), D.lv(run), rng)
+	keep(it)
+	run.won.append(it.id)
+	return {"record": true, "gift": it}
+func tower_open() -> bool: return save.tier >= 2 or save.wins > 0
+func record() -> int: return save.deep.values().max() if save.deep else 0
+
 func win() -> bool: # 3막 클리어. 새 난이도가 열리면 true
+	count("clears")
 	save.wins += 1
 	var up: bool = run.tier >= save.tier
 	if up: save.tier = run.tier + 1
@@ -393,6 +441,7 @@ func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 �
 		for b in run.relics:
 			var o: Dictionary = D.RELIC[b]
 			gift(s, o, run.relics[b])
+		for k in combos(): gift(s, D.COMBO[k])
 		for k in run.mod: s[k] += run.mod[k]
 	gift(s, D.COSTUME[save.costume])
 	for id in save.cook: # 비밀 레시피
@@ -414,12 +463,21 @@ static func power(s: Dictionary) -> int: # 한눈에 견주는 전투력
 	dps *= 1 + s.all / 100.0
 	return roundi(dps * 6 + s.hp * .6 + s.armor * 2.0 + s.fx.size() * dps * .8)
 
-func relic(id: String) -> void:
+func combos() -> Array: return D.COMBO.keys().filter(func(k): return D.COMBO[k].r.all(func(x): return run.relics.has(x))) if run else []
+func would(id: String) -> Array: # 이 유물을 고르면 새로 깨어날 조합
+	return D.pairs(id).filter(func(k): return not run.relics.has(id) and D.COMBO[k].r.all(func(x): return x == id or run.relics.has(x)))
+func relic(id: String) -> Array: # 새로 깨어난 조합을 돌려준다
 	var a: float = stats().hp
+	var woke := would(id)
+	count("picks")
+	for k in woke:
+		save.combo[k] = int(save.combo.get(k, 0)) + 1
+		count("combos")
 	run.relics[id] = int(run.relics.get(id, 0)) + 1
 	save.relics[id] = int(save.relics.get(id, 0)) + 1
 	var b: float = stats().hp
 	run.hp = minf(b, run.hp + maxf(0, b - a))
+	return woke
 
 func relic_choices(src: String) -> Array: # 등급을 먼저 뽑고 그 등급에서 하나. 그 등급을 다 모았으면 가까운 등급으로
 	var st := stats()
@@ -448,7 +506,9 @@ func enhance(id: int) -> int: # 1 성공, 0 실패, -1 불가. 실패해도 장�
 	if run or not it or it.plus >= D.PLUS.size() or not can_pay(plus_cost(it)): return -1
 	pay(plus_cost(it))
 	var ok: bool = rng.randf() * 100 < D.PLUS[it.plus]
-	if ok: it.plus += 1
+	if ok:
+		it.plus += 1
+		count("forged")
 	write()
 	return 1 if ok else 0
 
@@ -572,6 +632,50 @@ func put_on(id: String) -> bool:
 	write()
 	return true
 
+func badge(id: String) -> bool: # 마을 건물에 볼일이 생겼다
+	match id:
+		"cook": return D.COOK.keys().any(ready)
+		"dojo": return D.SKILL.keys().any(func(k): return not knows(k) and save.note >= D.SKILL[k].cost)
+		"board": return finished()
+	return false
+
+# ---------- 의뢰 게시판 ----------
+func board() -> Array: # 붙어 있는 의뢰 셋. 빈자리는 새로 채운다
+	save.quest = save.quest.filter(func(q): return q is Dictionary and q.has_all(["q", "at", "n", "gold", "mats", "note"]) and D.QUEST.has(q.q)).slice(0, 3)
+	while save.quest.size() < 3: save.quest.append(ask_quest())
+	return save.quest
+func ask_quest(skip := "") -> Dictionary:
+	var l := D.QUEST.keys().filter(func(k): return k != skip and not save.quest.any(func(q): return q.q == k) and (k != "climb" or tower_open()))
+	var id: String = l[rng.randi() % l.size()]
+	var o: Dictionary = D.QUEST[id]
+	var hard := rng.randi() % 2
+	var z: float = o.z * (1.0 + .8 * hard)
+	return {"q": id, "at": tally(o.k), "n": o.g[hard], "gold": roundi(110 * z * D.grow(D.ilv(save.tier, 0)) / 10) * 10, "mats": roundi(3 * z + save.tier), "note": roundi(7 * z * (1 + .2 * (save.tier - 1)))}
+func progress(q: Dictionary) -> int: return clampi(tally(D.QUEST[q.q].k) - q.at, 0, q.n)
+func finished() -> bool: return board().any(func(q): return progress(q) >= q.n)
+func claim(i: int) -> Dictionary: # 보상을 받고 새 의뢰를 붙인다
+	var q: Dictionary = board()[i]
+	if run or progress(q) < q.n: return {}
+	var o := {"gold": q.gold, "mats": q.mats, "note": q.note}
+	save.gold += q.gold
+	save.mats += q.mats
+	save.note += q.note
+	save.stamps += 1
+	if save.stamps >= D.STAMPS: # 도장을 다 모으면 특별 상자
+		save.stamps -= D.STAMPS
+		o.item = Loot.roll("boss", save.tier, rng.randi() % 3, 60, 0, rng)
+		keep(o.item)
+	save.quest[i] = ask_quest(q.q)
+	write()
+	return o
+func swap_cost() -> int: return roundi(50 * D.grow(D.ilv(save.tier, 0)))
+func swap_quest(i: int) -> bool:
+	if run or save.gold < swap_cost(): return false
+	save.gold -= swap_cost()
+	save.quest[i] = ask_quest(board()[i].q)
+	write()
+	return true
+
 # ---------- 상점 (판 안) ----------
 func price(it: Dictionary) -> int:
 	return roundi(D.PRICE[it.r] * D.grow(it.ilv) * (.7 if stats().fx.has("haggle") else 1.0))
@@ -592,7 +696,7 @@ func buy(i: int) -> bool:
 	take(it)
 	checkpoint() # 확정 골드가 나갔으니 물건과 함께 저장한다
 	return true
-func restock_cost() -> int: return roundi(40 * D.grow(D.ilv(run.tier, run.act)) * (1 + int(run.once.get("restock", 0))))
+func restock_cost() -> int: return roundi(40 * D.grow(D.lv(run)) * (1 + int(run.once.get("restock", 0))))
 func restock() -> bool:
 	if not spend(restock_cost()): return false
 	run.once.restock = int(run.once.get("restock", 0)) + 1

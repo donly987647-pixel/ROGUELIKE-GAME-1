@@ -1,13 +1,13 @@
 class_name Hud
 extends Control
 # 전투 중 계기판과 터치 조작
+signal map
 signal pause
 signal bag
 var a: Arena
 var v: Vault
 var touch := false
 var tall := false        # 세로 화면
-var logo := 0.0          # 처음 켰을 때 제목
 var tap_t := 0           # 짧게 톡 누른 것인지
 var tap_p := Vector2.ZERO
 var stick := -1          # 이동 손가락
@@ -26,7 +26,7 @@ var intro := 0.0         # 보스 등장 연출
 var card := 9.0          # 방 이름표가 나온 뒤 지난 시간
 var ping := {}           # 기술 → 다시 쓸 수 있게 된 뒤 지난 시간
 var was := {}
-const FULL := ["gear", "wear", "codex", "shop", "reroll", "cook"] # 화면을 다 덮는 메뉴
+const FULL := ["gear", "wear", "codex", "shop", "reroll", "cook", "board"] # 화면을 다 덮는 메뉴
 var bump := {}           # 방금 얻은 유물 → 남은 시간
 const INK := Color("4a2036")
 const CREAM := Color("fff6ea")
@@ -49,7 +49,11 @@ func buttons() -> Dictionary: # 이름 → [가운데, 반지름]
 	var c := Vector2(s.x / 2, size.y - 50)
 	if a.home: return {}
 	return {"atk": [c + Vector2(-152, 0), 34.0], "dash": [c + Vector2(-76, 0), 34.0], "s1": [c, 34.0], "s2": [c + Vector2(76, 0), 34.0], "ult": [c + Vector2(152, 0), 34.0]}
-func corner() -> Dictionary: return {"pause": Rect2(size.x - 82, 14, 66, 66), "bag": Rect2(size.x - 158, 14, 66, 66)} if touch else {"pause": Rect2(size.x - 70, 14, 56, 56), "bag": Rect2(size.x - 134, 14, 56, 56)}
+func corner() -> Dictionary: # 오른쪽 위 단추: 멈춤, 가방, 마을에서는 지도까지
+	var z := 66.0 if touch else 56.0
+	var o := {}
+	for k in ["pause", "bag"] + (["map"] if a.home else []): o[k] = Rect2(size.x - (o.size() + 1) * (z + 10) - 4, 14, z, z)
+	return o
 
 func _input(e: InputEvent) -> void:
 	if not visible or a.paused: return
@@ -141,7 +145,6 @@ func under(p: Vector2, slack: float) -> String: # 손가락 밑의 단추. 어�
 var tapped := {}         # 단추 → 눌린 뒤 지난 시간
 func press(k: String) -> void:
 	tapped[k] = 0.0
-	logo = minf(logo, .4)
 	if a.home and k != "dash": return a.use()
 	if a.hero: a.hero.want[k] = .42 if k in ["s1", "s2", "ult"] else .34 if touch else .22 if k == "dash" else .3
 	if touch: a.buzz(8)
@@ -156,7 +159,6 @@ func move() -> Vector2:
 func _process(dt: float) -> void:
 	if not visible: return
 	guide(dt)
-	if not a.paused: logo = maxf(0, logo - dt)
 	for k in tapped: tapped[k] += dt
 	for k in ping: ping[k] += dt
 	if not a.paused:
@@ -276,11 +278,12 @@ func _draw() -> void:
 		txt(Vector2(cx - w / 2, 36), D.BOSS_KO[D.boss(run)], 24, Color("ffe070"), HORIZONTAL_ALIGNMENT_CENTER, w)
 	else: # 막과 방
 		draw_set_transform(Vector2(0, 78 if tall else 0))
-		txt(Vector2(cx - 300, 36), "%d막 %s" % [run.act + 1, D.ACT[run.act].n], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 600)
-		draw_rect(Rect2(cx - 90, 57, 180, 8), INK)
-		for i in D.ROOMS + 1:
-			var p := Vector2(cx - 88 + i * 44, 61)
-			if i == D.ROOMS: pic("u_boss", p, 48 if run.room == i else 36)
+		txt(Vector2(cx - 300, 36), "%s %s" % [D.where(run), D.ACT[run.act].n], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 600)
+		var last := D.rooms(run)
+		draw_rect(Rect2(cx - last * 22, 57, last * 44, 8), INK)
+		for i in last + 1:
+			var p := Vector2(cx - last * 22 + i * 44, 61)
+			if i == last: pic("u_boss", p, 48 if run.room == i else 36)
 			else:
 				var z := 13.0 if i == run.room else 10.0
 				draw_rect(Rect2(p - Vector2(z, z), Vector2(z, z) * 2), INK)
@@ -395,7 +398,7 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 		p.y = maxf(p.y, 144)
 		var w := Ui.B11.get_string_size(o.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 32
 		draw_rect(Rect2(p.x - w / 2, p.y - 32, w, 40), Color("ff5a8a") if on or id == "gate" else Color(INK, .85))
-		if id == "cook" and D.COOK.keys().any(v.ready) or id == "dojo" and D.SKILL.keys().any(func(k): return not v.knows(k) and v.save.note >= D.SKILL[k].cost): # 배울 수 있는 레시피가 있다
+		if v.badge(id): # 배울 수 있는 레시피가 있다
 			var b := p + Vector2(w / 2 + 2, -34 + sin(a.clock * 5) * 4)
 			draw_circle(b, 16, INK)
 			draw_circle(b, 12, Color("ffd23f"))
@@ -431,15 +434,7 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 			draw_rect(r, CREAM)
 			draw_string(Ui.F9, r.position + Vector2(0, 24), s, HORIZONTAL_ALIGNMENT_CENTER, w, 20, INK)
 	elif v.save.kills == 0: t = "화면 왼쪽을 끌어 움직이고, 건물을 톡 누르면 들어갑니다" if touch else "왼쪽 스틱으로 움직이고 X로 들어갑니다" if a.pad.joy else "WASD로 움직이거나 건물을 클릭하세요"
-	if t and logo <= 0: speak(t, size.y * (.66 if tall else .64 if touch else .84), Ui.F11.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 60)
-	if logo > 0:
-		var k := clampf(logo * 2, 0, 1)
-		var y := size.y * (.46 if not tall else .8)
-		for i in 2:
-			var q := Vector2(0, y + i * 84 - (1 - k) * 30 + sin(a.clock * 2 + i) * 4)
-			draw_string_outline(Ui.B11, q, ["디저트 왕국", "대소동"][i], HORIZONTAL_ALIGNMENT_CENTER, size.x, 84, 30, Color(INK, k))
-			draw_string_outline(Ui.B11, q, ["디저트 왕국", "대소동"][i], HORIZONTAL_ALIGNMENT_CENTER, size.x, 84, 18, Color(Color("ff4a7a"), k))
-			draw_string(Ui.B11, q, ["디저트 왕국", "대소동"][i], HORIZONTAL_ALIGNMENT_CENTER, size.x, 84, Color(1, .97, .9, k))
+	if t: speak(t, size.y * (.66 if tall else .64 if touch else .84), Ui.F11.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 60)
 
 func wow_draw() -> void: # 전설 이상이 나온 순간: 번쩍, 돌아가는 햇살, 아이템 그림과 이름
 	var it: Dictionary = jack[0]

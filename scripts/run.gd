@@ -5,14 +5,14 @@ extends RefCounted
 const ONCE := ["chest", "spring", "shop", "altar", "horde", "hold", "thief", "trap", "event"] # 막마다 한 번씩만
 static func doors(run: Dictionary, rng: RandomNumberGenerator) -> Array: # 다음 문들의 종류
 	var next: int = run.room + 1
-	if next >= D.ROOMS: return ["boss"]
+	if next >= D.rooms(run): return ["boss"]
 	var w: Dictionary = D.ROOM_W.duplicate()
 	for k in ONCE:
 		if run.once.has(k) or run.kind == k: w.erase(k)
 	if run.tier >= 2: w.elite *= 1.6
 	if run.room == 0: w.erase("spring")
 	var o := []
-	if next == D.ROOMS - 1 and run.shops == 0: # 막마다 상점을 고를 기회가 있다
+	if next == D.rooms(run) - 1 and run.shops == 0: # 막마다 상점을 고를 기회가 있다
 		o.append("shop")
 		w.erase("shop")
 	while o.size() < 2:
@@ -42,12 +42,18 @@ static func enter(v: Vault, kind: String) -> void:
 	v.checkpoint()
 
 static func next_act(v: Vault) -> void:
-	v.run.act += 1
+	if v.run.get("deep", 0): # 탑: 세 땅을 돌고 돌며 오른다
+		v.run.deep += 1
+		v.run.act = (v.run.deep - 1) % 3
+		if v.run.act == 0:
+			v.run.tier += 1
+			v.run.boss = [0, 1, 2].map(v.rival)
+	else: v.run.act += 1
 	v.run.room = 0
 	v.run.kind = "fight"
 	v.run.phase = "room"
 	v.run.once = {}
-	v.run.shops = 0
+	v.run.shops = 0 if not v.run.get("deep", 0) else v.run.deep % 2 # 탑에서는 두 층에 한 번
 	v.run.shop = []
 	v.run.hp = minf(v.stats().hp, v.run.hp + v.stats().hp * .5 * (.5 if v.run.tier >= 5 else 1.0))
 	v.checkpoint()
@@ -55,7 +61,7 @@ static func next_act(v: Vault) -> void:
 # 이 방에 나올 적 무리들. 무리마다 [적 종류, 정예 여부]
 static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var f: Array = D.ACT[run.act].foes
-	var fresh: bool = run.act == 0 and run.room == 0 # 첫 방은 네 가지만
+	var fresh: bool = run.act == 0 and run.room == 0 and run.get("deep", 0) < 2 # 첫 방은 네 가지만
 	var one := func(r: float) -> String: # 가장 흔한 것부터 드문 것까지
 		var w := [.38, .25, .12, .07, .11, .07] if not fresh else [.44, .30, .17, .09]
 		for i in w.size():
@@ -85,6 +91,7 @@ static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 			w.resize(w.size() - 3)
 			w.append([f[rng.randi() % 5], true])
 			if run.room >= 2: w.append([f[rng.randi() % 5], true])
+		elif run.tier >= 11 and i == 1: w.append([f[rng.randi() % 5], true])
 		elif run.tier >= 2 and i == 2 and rng.randf() < .3: w.append([f[rng.randi() % 5], true])
 		o.append(w)
 	return o

@@ -28,6 +28,13 @@ var seen := false
 var hitx := false
 func _process(_d: float) -> bool:
 	n += 1
+	if n == 5: ok(m.ui.now == "intro", "첫 화면이 뜬다")
+	if n == 6: hit(JOY_BUTTON_A)
+	if n == 7: hit(JOY_BUTTON_A, false)
+	if n == 9 and (m.arena.paused or m.ui.now) and late < 200: # 마을로 넘어갈 때까지
+		n = 8
+		late += 1
+	if n == 10: late = 0
 	if n == 59 and (m.arena.home or m.arena.paused or m.arena.into > 0) and late < 600: # 막 소개를 A로 넘기고 방에 들어설 때까지
 		n = 58
 		late += 1
@@ -38,7 +45,7 @@ func _process(_d: float) -> bool:
 	var who := root.gui_get_focus_owner()
 	if n > 110 and n < 126 and m.arena.hero.act.get("id", "") == "atk": hitx = true # 타격 멈춤과 겹치면 몇 프레임 늦게 나간다
 	match n:
-		10: m.arena.hero.p = Vector2(0, 1.5); tilt(JOY_AXIS_LEFT_Y, -1.0)
+		10: m.arena.hero.p = Vector2(0, -4.1); tilt(JOY_AXIS_LEFT_Y, -1.0)
 		45: tilt(JOY_AXIS_LEFT_Y, 0.0); ok(m.arena.spot == "gate", "마을에서 스틱으로 던전 문까지 걷는다")
 		46: hit(JOY_BUTTON_X); hit(JOY_BUTTON_X, false)
 		49: ok(m.ui.now == "hunt" and who and who.text == "출발", "X로 들어가면 출발에 놓인다"); hit(JOY_BUTTON_B); hit(JOY_BUTTON_B, false)

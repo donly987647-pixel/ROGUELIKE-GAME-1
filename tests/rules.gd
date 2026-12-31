@@ -51,7 +51,7 @@ func _init() -> void:
 		var ks := {}
 		for a in it.aff: ks[a[0]] = 1
 		ok(it.aff.size() == D.AFF_N[r] and ks.size() == it.aff.size(), "%s 옵션 %d개, 겹침 없음" % [D.RAR[r], it.aff.size()])
-	ok(D.UNIQ.size() == 75, "고유 아이템 46개 + 세트 20개 + 태초 9개 (%d)" % D.UNIQ.size())
+	ok(D.UNIQ.size() == 83, "고유 아이템 52개 + 세트 20개 + 태초 11개 (%d)" % D.UNIQ.size())
 
 	print("전리품 확정")
 	var v := fresh()
@@ -101,7 +101,7 @@ func _init() -> void:
 	v.begin(1)
 	var top := Loot.unique("doom", 1, rng); v.stamp(top); v.take(top)
 	got = v.secure()
-	ok(v.save.items.size() == D.BAG and v.save.stash.size() == D.STASH and got.melted == 9 and got.stashed == 60 and v.find(keep) and v.find(top.id) and v.at("weapon"), "가방이 넘치면 창고로, 창고도 차면 분해, 잠금·착용 보호")
+	ok(v.save.items.size() == D.BAG and v.save.stash.size() == D.STASH and got.melted == 5 + 125 + 1 - D.BAG - D.STASH and got.stashed == 60 and v.find(keep) and v.find(top.id) and v.at("weapon"), "가방이 넘치면 창고로, 창고도 차면 분해, 잠금·착용 보호")
 	v.leave()
 	print("팔기·창고·코스튬")
 	var x: Dictionary = v.save.items.filter(func(i): return not v.safe(i))[0]
@@ -132,7 +132,8 @@ func _init() -> void:
 	old_.store_string(JSON.stringify(o_))
 	old_.close()
 	var z := Vault.new(F)
-	ok(z.save.items.size() == 60 and z.save.stash.size() == 90 and z.room() >= 90 and "dragon" in z.news() and Atlas.AT.has(Icon.of(z.save.items[0])), "옛 저장: 하나도 잃지 않고 창고로 나뉜다"); v.save.gold = 100000000; v.save.mats = 1000000
+	print("   %d + %d, 칸 %d" % [z.save.items.size(), z.save.stash.size(), z.room()])
+	ok(z.save.items.size() + z.save.stash.size() == 152 and z.save.items.filter(func(i): return i.id >= 9000).size() + z.save.stash.filter(func(i): return i.id >= 9000).size() == 150 and z.save.stash.size() <= z.room() and "dragon" in z.news() and Atlas.AT.has(Icon.of(z.save.items[0])), "옛 저장: 하나도 잃지 않고 창고로 나뉜다"); v.save.gold = 100000000; v.save.mats = 1000000
 	var fails := 0
 	for i in 400:
 		var p: int = v.find(top.id).plus
@@ -178,7 +179,7 @@ func _init() -> void:
 	ok(clean, "카드는 겹치지 않고 한도를 넘지 않는다")
 	for k_ in D.RELIC: v.run.relics[k_] = D.RELIC[k_].m
 	ok(v.relic_choices("room").is_empty() and v.stats().fx.size() > 20, "다 모으면 빈손이고 효과가 모두 켜진다")
-	ok(D.RELIC.keys().all(func(id): return Atlas.AT.has("r_" + id)) and Ui.pages().all(func(p): return Atlas.AT.has("i_" + p[0])) and D.RELIC.size() == 72 and Ui.pages().size() == 156, "유물 72개와 장비 156개에 저마다 그림이 있다")
+	ok(D.RELIC.keys().all(func(id): return Atlas.AT.has("r_" + id)) and Ui.pages().all(func(p): return Atlas.AT.has("i_" + p[0])) and D.RELIC.size() == 72 and Ui.pages().size() == 182, "유물 72개와 장비 182개에 저마다 그림이 있다")
 	v.save.codex = {}; v.leave(); v.own(Loot.unique("doom", 1, rng)); v.own(Loot.plain("helm", 1, 1, rng))
 	ok(v.save.codex.has("doom") and v.save.codex.keys().any(func(i): return i.begins_with("helm1")) and Ui.pages().filter(func(p): return v.save.codex.has(p[0])).size() == 2, "얻은 장비만 도감에 남는다")
 	print("방 구성 (300막)")
@@ -255,6 +256,64 @@ func _init() -> void:
 		v.run.act = a_; v.run.room = r_; v.run.kind = "fight"
 		for w_ in Run.waves(v.run, v.rng): for e_ in w_: met_[e_[0]] = 1
 	ok(range(3).all(func(i): return D.ACT[i].foes.all(func(f): return met_.has(f))), "새 적까지 모두 나온다")
+	print("유물 조합")
+	v = fresh()
+	ok(D.COMBO.size() == 20 and D.COMBO.values().all(func(o): return o.r.size() == 2 and o.r.all(func(r): return D.RELIC.has(r)) and (o.has("s") or o.has("fx"))), "조합 20개가 모두 있는 유물로 되어 있다")
+	v.begin(1)
+	var woke: Array = v.relic("honey") + v.relic("spicy")
+	var before: float = v.stats().atk
+	ok(woke.is_empty() and v.would("butter") == ["butter"], "짝을 고르기 전에 알려 준다")
+	woke = v.relic("butter")
+	ok(woke == ["butter"] and v.combos() == ["butter"] and v.stats().atk > before * 1.1 and v.save.combo.butter == 1 and v.relic("butter").is_empty(), "짝이 맞으면 한 번만 깨어나고 강해진다")
+	print("의뢰")
+	v = fresh()
+	ok(v.board().size() == 3 and v.badge("board") == false and v.claim(0).is_empty() and not v.save.quest.any(func(q): return q.q == "climb"), "의뢰 셋이 붙고, 아직 못 가는 탑은 묻지 않는다")
+	for k in D.QUEST: ok(Atlas.AT.has(D.QUEST[k].ic) and D.QUEST[k].g.size() == 2, "의뢰 " + k) if not Atlas.AT.has(D.QUEST[k].ic) else null
+	var gold0: int = v.save.gold
+	for i_ in 5:
+		var q: Dictionary = v.board()[0]
+		if D.QUEST[q.q].k == "kills": v.save.kills += q.n
+		else: v.save.n[D.QUEST[q.q].k] = int(v.save.n.get(D.QUEST[q.q].k, 0)) + q.n
+		if v.progress(v.board()[0]) < q.n or not v.badge("board"): fails += 1
+		var pay := v.claim(0)
+		if pay.is_empty() or pay.has("item") != (i_ == 4): fails += 1
+	ok(v.save.gold > gold0 and v.save.stamps == 0 and v.board().size() == 3, "해내면 보상과 도장, 다섯 개면 특별 상자")
+	v.save.quest = [{"q": "gone", "at": 0, "n": 1}, "x"]
+	ok(v.board().size() == 3 and D.QUEST.has(v.board()[0].q), "모르는 의뢰는 치우고 새로 붙인다")
+	v.save.gold = 0
+	ok(not v.swap_quest(0), "골드가 없으면 못 바꾼다")
+	print("끝없는 탑")
+	v = fresh()
+	ok(not v.tower_open(), "처음에는 닫혀 있다")
+	v.save.tier = 2
+	v.begin(1, true)
+	var hp0 := 0.0
+	var fine_ := v.tower_open()
+	for f_ in 40:
+		var o_f := [v.run.deep, v.run.act, v.run.tier]
+		if o_f != [f_ + 1, f_ % 3, 1 + f_ / 3] or D.hp(v.run) <= hp0: fine_ = false
+		hp0 = D.hp(v.run)
+		v.run.room = 0
+		Run.enter(v, Run.doors(v.run, v.rng)[0])
+		if v.run.room != 1: fine_ = false
+		if Run.doors(v.run, v.rng) != ["boss"]: fine_ = false
+		var sec := v.secure()
+		if sec.record != true or sec.has("gift") != ((f_ + 1) % D.DEEP_GIFT == 0): fine_ = false
+		Run.next_act(v)
+	ok(fine_ and v.record() == 40 and v.save.tier == 2, "40층까지 땅과 규칙이 돌고, 갈수록 단단하고, 기록과 선물이 남는다")
+	v.leave()
+	print("새로하기와 이전 기록")
+	v.save.gold = 4321
+	v.save.runs = 3
+	v.save.opt.shake = false
+	v.write()
+	v = Vault.new(F)
+	ok(v.had, "이어할 기록을 알아본다")
+	v.fresh()
+	ok(v.save.gold == 0 and v.save.runs == 0 and v.save.opt.shake == false and v.has_old() and v.save.items.size() == 5, "새로 시작하고 설정과 예전 기록은 남긴다")
+	v.fresh()
+	ok(v.undo() and v.save.gold == 4321, "빈 기록으로 두 번 새로 시작해도 예전 기록이 돌아온다")
+	for e_ in ["", ".bak", ".old"]: if FileAccess.file_exists(F + e_): DirAccess.remove_absolute(F + e_)
 	print("저장 옮기기")
 	v = fresh(); v.save.gold = 777; v.save.note = 9; v.save.cook.rice = 2
 	for i in 200: v.own(Loot.roll("boss", 3, i % 3, 0, 0, rng))

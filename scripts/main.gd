@@ -37,6 +37,7 @@ func _ready() -> void:
 	ui.act.connect(on_act)
 	hud.pause.connect(func(): hold(ui.paused))
 	hud.bag.connect(open_bag)
+	hud.map.connect(func(): hold(ui.guide))
 	arena.got.connect(func(it): hud.toast(it, v.better(it, v.kit(), Vault.power(v.stats()))))
 	arena.jackpot.connect(hud.wow)
 	arena.cleared.connect(on_clear)
@@ -65,8 +66,17 @@ func _ready() -> void:
 	get_window().size_changed.connect(turn)
 	turn()
 	ui.tier = v.save.last
-	hud.logo = 5.0
-	town()
+	if bot: town()
+	else: opening()
+
+func opening() -> void: # 첫 화면
+	ui.clear()
+	arena.town()
+	arena.paused = true
+	hud.visible = false
+	sfx.song("town")
+	ui.intro()
+	lift()
 
 func turn() -> void: # 화면을 돌리면 글자 크기는 그대로 두고 배치만 바꾼다
 	var w := get_window()
@@ -141,6 +151,7 @@ func enter(id: String) -> void:
 		"codex": ui.codex(resume)
 		"cook": ui.kitchen()
 		"dojo": ui.dojo()
+		"board": ui.board()
 		_: ui.gear(resume, id)
 
 func play() -> void:
@@ -162,7 +173,7 @@ func play() -> void:
 	elif v.run.kind == "hold": hud.say("버텨라!", "%d초만 살아남으면 된다" % D.HOLD)
 	elif v.run.kind == "thief": hud.say("황금 도둑이다!", "도망치기 전에 잡아라")
 	elif v.run.kind == "trap": hud.say("사탕 볼링장", "굴러오는 사탕을 피하고, 적을 치이게 하라")
-	elif v.run.room == 0 and not fresh: hud.say("%d막  %s" % [v.run.act + 1, D.ACT[v.run.act].n], "난이도 %d" % v.run.tier)
+	elif v.run.room == 0 and not fresh: hud.say("%s  %s" % [D.where(v.run), D.ACT[v.run.act].n], "난이도 %d" % v.run.tier if not v.run.deep else "끝없는 탑")
 	hud.card = 0.0 if v.run.kind != "boss" and v.run.phase != "camp" else 9.0
 	fresh = false
 	if v.run.lunch and v.run.phase != "camp": # 모험 도시락
@@ -184,6 +195,7 @@ func resume() -> void:
 
 func on_clear() -> void:
 	var n := v.jot(v.run.kind)
+	v.count("room_" + v.run.kind)
 	arena.fx.text(arena.hero.p, "레시피 조각 +%d" % n, Color("ffe0a0"), 24, 3.0)
 	var go := func():
 		resume()
@@ -217,6 +229,7 @@ func choose(i: int) -> void: # 수상한 만남에서 고른 것
 		if l:
 			hud.bump[l[1]] = 1.0
 			hud.gift(l[1])
+			awake(v.combos().filter(func(k): return l[1] in D.COMBO[k].r))
 			say.call("%s → %s" % [D.RELIC[l[0]].n, D.RELIC[l[1]].n], Color("d8b0ff"))
 	if got.has("item"):
 		arena.put({"it": v.drop(got.item)}, Vector2(0, .5), 3)
@@ -236,6 +249,14 @@ func choose(i: int) -> void: # 수상한 만남에서 고른 것
 	h.refresh()
 	if o[2].has("mats"): v.checkpoint() # 확정 재료가 나갔을 수 있으니 얻은 것과 함께 저장한다
 	if got.has("relic"): reward(got.relic, resume)
+func awake(l: Array) -> void: # 유물 조합이 깨어났다
+	if l.is_empty(): return
+	for k in l: for id in D.COMBO[k].r: hud.bump[id] = 1.0
+	hud.say("유물 조합  %s" % D.COMBO[l[0]].n, D.COMBO[l[0]].d)
+	sfx.play("legend", 1.2)
+	if arena.hero:
+		arena.fx.ring(arena.hero.p, 6, Color("ff90c8"), .6)
+		arena.fx.candy(arena.hero.p, 40, 12)
 var after := Callable()
 var chest := ""        # 열어 둔 유물 상자의 종류
 func reward(src: String, then: Callable) -> void: # 유물 상자를 연다
@@ -257,7 +278,7 @@ func on_boss() -> void:
 	var got := v.secure()
 	got.note = v.run.note
 	var up := false
-	if a == 2:
+	if a == 2 and not v.run.deep:
 		up = v.win()
 		ui.tier = v.save.tier
 		v.leave()
@@ -272,7 +293,7 @@ func on_died() -> void:
 	arena.paused = true
 	hud.visible = false
 	v.run.note += D.NOTE_FALL
-	var sum := {"tier": v.run.tier, "act": v.run.act, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "note": v.run.note}
+	var sum := {"tier": v.run.tier, "act": v.run.act, "where": D.where(v.run), "deep": v.run.deep, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "note": v.run.note}
 	v.count("falls")
 	ui.fallen(v.lose(), sum)
 	if not bot: shade(.72, 0, .5)
@@ -283,6 +304,25 @@ func on_act(id: String, arg) -> void:
 			v.begin(arg)
 			fresh = true
 			travel(-1)
+		"climb":
+			v.begin(arg, true)
+			fresh = true
+			travel(-1)
+		"enter": pass_by(town)
+		"fresh":
+			v.fresh()
+			ui.tier = v.save.last
+			pass_by(town)
+		"swap":
+			v.undo()
+			options()
+			ui.tier = v.save.last
+			ui.intro()
+		"title": pass_by(opening)
+		"go":
+			sfx.play("gate" if arg == "gate" else "tap")
+			ui.now = ""
+			enter(arg)
 		"resume": pass_by(play)
 		"arrive": pass_by(play)
 		"quit":
@@ -298,10 +338,11 @@ func on_act(id: String, arg) -> void:
 				travel(v.run.act - 1))
 		"relic":
 			sfx.play("relic")
-			v.relic(arg)
+			var woke := v.relic(arg)
 			hud.bump[arg] = 1.0
 			arena.hero.refresh()
 			after.call()
+			awake(woke)
 		"again": # 까다로운 입맛: 유물 다시 뽑기
 			if v.run.again <= 0: return
 			v.run.again -= 1

@@ -202,7 +202,9 @@ func fresh() -> void:
 			f.stun = 99
 	for id in D.SKILL:
 		arm.call(D.SKILL[id].k, id, [F, Vector2(.4, 5)])
-		h.want.s1 = .2; run(3.2)
+		h.want.s1 = .2
+		if id == "jam": h.want.atk = 3.0 # 칼에 바르는 기술이라 베어야 드러난다
+		run(3.2)
 		var one: float = lost(0) / h.st.atk
 		ok(h.kind == D.SKILL[id].k and h.own[0] == id and h.cd[0] > 0 and one > .5 and one < 14 and not h.dead, "%s: 공격력의 %.0f%% + %.0f%%" % [D.SKILL[id].n, one * 100, lost(1) / h.st.atk * 100])
 		m.v.save.items.pop_back()

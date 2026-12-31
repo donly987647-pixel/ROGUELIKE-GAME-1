@@ -19,6 +19,7 @@ var spin := 0.0        # 꼬마 도넛
 var spin_t := 0.0
 var blows := 0         # 공격 횟수
 var boost := 0.0      # 대시 뒤에 세진 시간
+var jam := 0.0        # 딸기잼을 바른 시간
 var mad := 0.0        # 맞고 화난 시간
 var stack := 0        # 이 방에서 처치한 수
 var rest_t := 0.0
@@ -151,13 +152,14 @@ func tick(dt: float) -> void:
 	evade = maxf(0, evade - dt)
 	boost = maxf(0, boost - dt)
 	mad = maxf(0, mad - dt)
+	jam = maxf(0, jam - dt)
 	parry = maxf(0, parry - dt)
 	hurt_t = maxf(0, hurt_t - dt)
 	hit_t = maxf(0, hit_t - dt)
 	link -= dt
 	for i in 2: cd[i] = maxf(0, cd[i] - dt)
 	if charges < max_charges():
-		refill += dt * (1.0 + st.dashr / 100.0)
+		refill += dt * (1.0 + st.dashr / 100.0) * (.7 if a.v.run.tier >= 12 else 1.0)
 		if refill >= .9:
 			refill = 0
 			charges += 1
@@ -245,15 +247,16 @@ func attack() -> void:
 	want.atk = 0
 	if link <= 0: step = 0
 	var h: Array = D.WEAPON[kind].hits[step]
-	face = aim(16.0 if kind == "bow" else 6.0)
-	begin("atk", h[0], h[1], rate(), .55 if kind == "bow" else .42)
+	face = aim(h[3] if far() else 6.0)
+	begin("atk", h[0], h[1], rate(), {"bow": .55, "wand": .6, "dual": .66}.get(kind, .42))
 	act.step = step
-	slip = face * h[5] if kind == "bow" else face * reach(h[3])
+	slip = face * h[5] if far() else face * reach(h[3])
 	step = (step + 1) % 3
 	link = h[0] / rate() + .45
 	blows += 1
-	a.sfx.play("heavy" if kind == "great" else "bow" if kind == "bow" else "swing", 1.0 + act.step * .08)
+	a.sfx.play({"great": "heavy", "bow": "bow", "wand": "cast"}.get(kind, "swing"), (1.3 if kind == "dual" else 1.0) + act.step * .08)
 
+func far() -> bool: return kind in D.FAR
 func reach(z: float) -> float: # 닿지 않는 적에게는 그만큼 파고든다
 	var b := 99.0
 	for f in a.foes: if not f.gone() and (f.p - p).normalized().dot(face) > .5: b = minf(b, p.distance_to(f.p) - f.r)
@@ -264,7 +267,7 @@ func eager() -> bool: # 터치 자동 공격: 적이 닿을 거리에 있고, �
 	for f in a.foes:
 		if f.gone(): continue
 		var d: Vector2 = f.p - p
-		if d.length() - f.r < (11.0 if kind == "bow" else 3.2) and (m.length() < .2 or m.normalized().dot(d.normalized()) > .35): return true
+		if d.length() - f.r < (11.0 if far() else 2.8 if kind == "dual" else 3.2) and (m.length() < .2 or m.normalized().dot(d.normalized()) > .35): return true
 	return false
 
 func near() -> float:
@@ -298,12 +301,22 @@ func perform() -> void:
 				for k in ([-.13, 0, .13] if last else [0.0]):
 					arrow(face.rotated(k), h[2] * (.62 if last else 1.0), {"pierce": 3 if last else 1, "main": true, "push": w.push * (1.6 if last else 1.0)})
 				return
+			if kind == "wand": # 적을 쫓아가 터지는 마법 구슬
+				a.fx.star(p + face * 1.1, Color("ffb0e8"), .8, .6)
+				a.shot({"p": p + face * .9, "v": face * (15.0 if last else 18.0), "r": .55 if last else .4, "m": h[2], "life": .85, "mesh": "magic2" if last else "magic", "homing": 6.0 + 5.0 * int(fx("homing")), "main": true, "push": w.push * (2.4 if last else 1.0), "boom": [2.7, 1.1, false] if last else [1.6, .35, false]})
+				return
 			var s := 1.0 if act.step % 2 == 0 else -1.0
 			var c := Color(1, 1, 1, .95) if not last else Color("ffe070")
-			a.fx.slash(p, face.angle(), h[3] * 1.05, c, .17 if kind == "sword" else .24, s < 0)
+			a.fx.slash(p, face.angle(), h[3] * 1.05, c, .24 if kind == "great" else .17 if kind == "sword" else .13, s < 0)
 			var n := a.strike(p, h[3], h[2], {"arc": h[4], "dir": face, "push": w.push * (1.8 if last else 1.0), "main": true})
+			if kind == "dual": # 다른 손이 곧바로 따라 벤다
+				if jam > 0 and n > 0: heal(st.hp * .008)
+				var d := face
+				a.later(.06, func():
+					a.fx.slash(p, d.angle(), h[3] * 1.05, Color("ff8ab0") if jam > 0 else c, .13, s > 0)
+					a.strike(p, h[3], h[2], {"arc": h[4], "dir": d, "push": 1.0, "sec": true, "jam": true, "mute": true}))
 			if n > 0:
-				a.freeze(.045 + .035 * int(last) + (.03 if kind == "great" else 0.0))
+				a.freeze(.02 + .035 * int(last) if kind == "dual" else .045 + .035 * int(last) + (.03 if kind == "great" else 0.0))
 				a.fx.jolt((.42 if last else .12) * (1.5 if kind == "great" else 1.0))
 				a.kick(face * (.5 if last else .22) * (1.5 if kind == "great" else 1.0), .06 if last else .02)
 				a.sfx.play("punch", 1.0 + act.step * .08)
@@ -313,7 +326,7 @@ func perform() -> void:
 		"ult": Moves.ult(self)
 
 func arrow(d: Vector2, m: float, o: Dictionary) -> void:
-	var s := {"p": p + d * .8, "v": d * 27, "r": .35, "m": m, "life": .75, "mesh": "arrow", "homing": 7.0 if fx("homing") else 0.0}
+	var s := {"p": p + d * .8, "v": d * 27, "r": .35, "m": m, "life": .75, "mesh": {"wand": "magic", "dual": "dagger"}.get(kind, "arrow"), "homing": 7.0 if fx("homing") else 0.0}
 	s.merge(o, true)
 	a.shot(s)
 
@@ -337,7 +350,7 @@ func harm(dmg: float, from: Vector2) -> void: # 적에게 맞음
 		a.sfx.play("crack", 1.4)
 		return
 	var ar: float = st.armor
-	dmg *= 1.0 - ar / (ar + 130.0 * D.grow(D.ilv(a.v.run.tier, a.v.run.act)))
+	dmg *= 1.0 - ar / (ar + 130.0 * D.grow(D.lv(a.v.run)))
 	dmg *= 1.0 - st.guard / 100.0
 	if kind == "great" and act: dmg *= .7 # 대검은 휘두르는 동안 버틴다
 	dmg = maxf(1, dmg * randf_range(.92, 1.08))
@@ -449,11 +462,11 @@ func relics(dt: float) -> void:
 			a.fx.puff(c[0], Color("ffd0a0"))
 		elif c[2] <= 0:
 			c[2] = .45
-			var best := a.closest(c[0], 12.0 if kind == "bow" else 5.0)
+			var best := a.closest(c[0], 12.0 if far() else 5.0)
 			if not best: continue
 			var d := (best.p - c[0] as Vector2).normalized()
 			c[3] = d
-			if kind == "bow": a.shot({"p": c[0], "v": d * 27, "r": .35, "m": 1.0, "life": .75, "mesh": "arrow", "sec": true})
+			if far(): a.shot({"p": c[0], "v": d * 27, "r": .35, "m": 1.0, "life": .75, "mesh": "arrow" if kind == "bow" else "magic", "sec": true})
 			else:
 				if c[0].distance_to(best.p) > 2.2: c[0] = best.p - d * 1.8
 				a.fx.slash(c[0], d.angle(), 3.0, Color("ffd0a0"), .18, randf() < .5)
@@ -501,10 +514,14 @@ func hold() -> Array: # 무기의 [각도, 뒤집기, 손 자리]
 	var side := -1.0 if left else 1.0
 	var at := Vector2(6 * side, -8)
 	if kind == "bow": return [face.angle() if act or a.live else (0.3 if not left else PI - .3), left, at + face * 3]
+	if kind == "wand": # 겨눈 쪽으로 봉을 내민다
+		var push := sin(clampf(act.t / .22, 0, 1) * PI) if act else 0.0
+		if act and act.id == "ult": return [clock * 9, left, at + Vector2(0, -8)]
+		return [face.angle() - .5 * push * side if act or a.live else (-.9 if not left else PI + .9), left, at + face * (3 + 5 * push)]
 	if act:
 		var u: float = clampf((act.t - act.at * .4) / maxf(.05, act.at + .06), 0, 1)
 		var way := 1.0 if act.get("step", 0) % 2 == 0 else -1.0
-		if act.id == "ult" or act.id in ["s1", "s2"] and own[int(act.id == "s2")] in ["spin", "whirl", "flit"]: return [face.angle() + act.t * 26, left, at]
+		if act.id == "ult" or act.id in ["s1", "s2"] and own[int(act.id == "s2")] in ["spin", "whirl", "flit", "dance"]: return [face.angle() + act.t * 26, left, at]
 		return [face.angle() + lerpf(-1.9, 1.5, smoothstep(0, 1, u)) * way, way < 0, at + face * 4]
 	return [(-1.05 if not left else PI + 1.05) + sin(clock * 3) * .05, left, at]
 
@@ -520,7 +537,7 @@ func draw(c: CanvasItem) -> void:
 		return
 	if safe > 0 and hurt_t > .0 and int(hurt_t * 30) % 2 == 0: return
 	var w := hold()
-	var behind := face.y < -.35 and kind != "bow"
+	var behind := face.y < -.35 and not far()
 	var g := Color(1.6, 1.6, 1.6) if evade > .16 else Color.WHITE
 	if behind: weapon(c, q, w)
 	var z := Vector2.ONE
@@ -535,7 +552,11 @@ func draw(c: CanvasItem) -> void:
 	if fx("barrier") and barrier <= 0: Art.put(c, "shield", q + Vector2(0, -14), Vector2.ONE * (1.05 + .04 * sin(clock * 5)))
 	if fx("pet"): Art.put(c, "r_bee", q + Vector2((-17 if not left else 17), -26 + sin(clock * 5) * 3), Vector2(.7 if not left else -.7, .7))
 	if fx("orbit"): for k in 3: Art.put(c, "donutlet", q + donut(k) * Art.U + Vector2(0, -7), Vector2.ONE, spin * 2)
-func weapon(c: CanvasItem, q: Vector2, w: Array) -> void: Art.put(c, arm, q + w[2], Vector2(1, -1 if w[1] else 1), w[0])
+func weapon(c: CanvasItem, q: Vector2, w: Array) -> void:
+	if kind == "dual": # 왼손의 단검은 거울처럼 움직인다
+		var b: float = 2 * face.angle() - w[0] if act else PI - w[0]
+		Art.put(c, arm, q + Vector2(-w[2].x, w[2].y) if not act else q + Vector2(-6 if not left else 6, -8) + face * 4, Vector2(1, 1 if w[1] else -1), b)
+	Art.put(c, arm, q + w[2], Vector2(1, -1 if w[1] else 1), w[0])
 func draw_clone(c: CanvasItem, o: Array) -> void:
 	var q: Vector2 = o[0] * Art.U
 	Art.put(c, "shade", q, Vector2.ONE, 0, Color(.2, .05, .2, .25))

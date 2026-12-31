@@ -33,6 +33,7 @@ func _initialize() -> void:
 	up = "up" in a
 	for k in D.KINDS: if k in a: only = k
 	if a.size() > 1 and only: file += "_" + only
+	if "tower" in a: file += "_tower"
 	clumsy = "clumsy" in a
 	for t in a: if t.begins_with("kit="): kit = t.substr(4).split(",")
 	m = load("res://scripts/main.gd").new()
@@ -56,6 +57,7 @@ func best() -> void: # 전투력이 오르는 장비를 낀다
 
 func town() -> void:
 	var v: Vault = m.v
+	if "geared" in OS.get_cmdline_user_args() and v.save.runs == 0: for i in 40: v.own(Loot.roll("boss", tier, 2, 0, 0, v.rng)) # 한두 번 끝낸 사람처럼
 	for i in kit.size():
 		v.save.skill[kit[i]] = 1
 		v.pair(kit[i], i)
@@ -90,7 +92,7 @@ func _process(_dt: float) -> bool:
 		print("판 %d | 난이도 %d 전투력 %d 골드 %d 재료 %d 장비 %d 레시피 %d단계" % [runs - left, v.save.tier if up else tier, Vault.power(v.stats()), v.save.gold, v.save.mats, v.save.items.size(), v.save.cook.values().reduce(func(x, y): return x + y, 0)])
 		v.save.tier = maxi(v.save.tier, tier)
 		if up: tier = v.save.tier
-		m.on_act("begin", tier)
+		m.on_act("climb" if "tower" in OS.get_cmdline_user_args() else "begin", tier)
 	elif ui.now == "relics":
 		var l := ui.find_children("*", "Button", true, false).filter(func(b): return not b.has_meta("again"))
 		l[randi() % l.size()].pressed.emit()
@@ -103,7 +105,7 @@ func _process(_dt: float) -> bool:
 		else: m.on_act("close", null)
 	elif ui.now == "altar": m.on_act("offer" if v.run.hp > v.stats().hp * .75 else "close", null)
 	elif ui.now == "secured":
-		print("   %d막 확정: 보관 %d개 골드 %d | %.0f초" % [v.run.act + 1 if v.run else 3, v.save.items.size(), v.save.gold, clock])
+		print("   %s 확정: 보관 %d개 골드 %d | %.0f초" % [D.where(v.run) if v.run else "3막", v.save.items.size(), v.save.gold, clock])
 		if v.run: m.on_act("next", null)
 		else:
 			tally.win += 1
@@ -119,7 +121,7 @@ func play(dt: float) -> void:
 	var a: Arena = m.arena
 	var v: Vault = m.v
 	var h: Hero = a.hero
-	var k := "%d막 %d방 %s" % [v.run.act + 1, v.run.room + 1, v.run.kind]
+	var k := "%s %d방 %s" % [D.where(v.run), v.run.room + 1, v.run.kind]
 	if k != key:
 		if key: worst = maxf(worst, room_t)
 		if god or OS.get_cmdline_user_args().has("say"): print("     %s  생명력 %.0f/%.0f 공격 %.0f  지난 방 %.0f초" % [k, h.hp, h.st.hp, h.st.atk, room_t])
@@ -143,12 +145,12 @@ func play(dt: float) -> void:
 	var mv := Vector2.ZERO
 	if near:
 		var d := near.p - h.p
-		var reach := 9.0 if h.kind == "bow" else near.r + 2.0
+		var reach := 9.0 if h.far() else near.r + 2.0
 		if d.length() > reach: mv = d.normalized()
-		elif h.kind == "bow" and d.length() < 5: mv = -d.normalized() + d.normalized().orthogonal() * side * .6
+		elif h.far() and d.length() < 5: mv = -d.normalized() + d.normalized().orthogonal() * side * .6
 		else: pad.hold = true
-		if d.length() < 5.5 or h.kind == "bow":
-			pad.hold = pad.hold or h.kind == "bow"
+		if d.length() < 5.5 or h.far():
+			pad.hold = pad.hold or h.far()
 			h.want.s1 = .1
 			h.want.s2 = .1
 			if a.foes.size() > 2 or near.boss: h.want.ult = .1

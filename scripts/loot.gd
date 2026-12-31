@@ -35,10 +35,11 @@ static func pull(o: Array, rng: RandomNumberGenerator) -> int:
 static func rarity(src: String, tier: int, luck: float, pity: int, rng: RandomNumberGenerator) -> int: return pull(odds(src, tier, luck, pity), rng)
 
 # src: mob elite chest boss shop altar. act는 0부터
-static func roll(src: String, tier: int, act: int, luck: float, pity: int, rng: RandomNumberGenerator) -> Dictionary:
+static func roll(src: String, tier: int, act: int, luck: float, pity: int, rng: RandomNumberGenerator, lv := 0) -> Dictionary:
 	var r := rarity(src, tier, luck, pity, rng)
-	if r >= 3: return unique(pick_unique(src, r, tier, act, rng), D.ilv(tier, act), rng)
-	return plain(D.SLOTS[rng.randi() % 7], r, D.ilv(tier, act), rng)
+	if lv == 0: lv = D.ilv(tier, act)
+	if r >= 3: return unique(pick_unique(src, r, tier, act, rng), lv, rng)
+	return plain(D.SLOTS[rng.randi() % 7], r, lv, rng)
 
 static func pick_unique(src: String, r: int, tier: int, act: int, rng: RandomNumberGenerator) -> String:
 	var pool := "any"
@@ -55,7 +56,7 @@ static func pick_unique(src: String, r: int, tier: int, act: int, rng: RandomNum
 
 static func plain(slot: String, r: int, ilv: int, rng: RandomNumberGenerator, kind := "") -> Dictionary:
 	var it := {"slot": slot, "kind": kind, "r": r, "ilv": ilv, "u": "", "plus": 0, "lock": false, "rr": 0, "x": rng.randi() % 3 if kind == "" else 0}
-	if slot == "weapon" and kind == "": it.kind = D.KINDS[rng.randi() % 3]
+	if slot == "weapon" and kind == "": it.kind = D.KINDS[rng.randi() % D.KINDS.size()]
 	fill(it, rng)
 	var l: Array = D.NAMES[it.kind if slot == "weapon" else slot]
 	it.n = l[mini(r, 2)][it.x]

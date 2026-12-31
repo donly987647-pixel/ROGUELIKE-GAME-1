@@ -7,6 +7,7 @@ var step := 0
 var wait := 40
 func _initialize() -> void:
 	dir = OS.get_cmdline_user_args()[0]
+	if OS.get_cmdline_user_args().size() > 1: step = int(OS.get_cmdline_user_args()[1]) # 여기부터 찍는다
 	seed(4)
 	m = load("res://scripts/main.gd").new()
 	m.bot = true
@@ -49,7 +50,7 @@ func _process(_d: float) -> bool:
 	if wait > 0: return false
 	var v: Vault = m.v
 	match step:
-		40: snap("town2"); a.hero.p = Vector2(16, 6); m.hud.logo = 0; v.save.costume = "wizard"; a.hero.refresh(); wait = 20
+		40: snap("town2"); a.hero.p = Vector2(16, 6); v.save.costume = "wizard"; a.hero.refresh(); wait = 20
 		41: snap("town3"); m.ui.hunt(); wait = 3; step = 0
 		0: snap("town"); a.hero.p = a.door("smith"); wait = 20; step = 39
 		1: snap("hunt"); m.ui.codex(m.resume); wait = 3
@@ -136,5 +137,38 @@ func _process(_d: float) -> bool:
 		87: snap("buddy"); m.ui.pick = -1; m.ui.gear(m.resume); wait = 4
 		88: snap("gear3"); m.resume(); m.ui.clear(); m.ui.voyage(1, 0); wait = 60
 		89: snap("voyage2"); quit(); return true
+		200: v.had = false; m.opening(); wait = 90
+		201: snap("title"); v.had = true; v.save.gold = 1240; m.opening(); wait = 50
+		202: snap("title2"); m.town(); a.hero.p = Vector2(0, 6); wait = 25
+		203: snap("plaza"); a.hero.p = Vector2(-13, 3); wait = 25
+		204: snap("west"); a.hero.p = Vector2(14, 6); wait = 25
+		205: snap("east"); a.hero.p = Vector2(3, -7.6); wait = 25
+		206: snap("hill"); a.hero.p = Vector2(3, 10.6); wait = 25
+		207: snap("pond"); fake(40); v.save.gold = 45210; v.save.mats = 238; v.best_set(); m.ui.pick = -1; m.ui.gear(m.resume); wait = 4
+		208: snap("bag"); m.ui.pick = v.save.items[7].id; m.ui.gear(m.resume); wait = 4
+		209: snap("bag2"); m.ui.gear(m.resume, "smith"); wait = 4
+		210: snap("smith"); m.ui.gear(m.resume, "sell"); wait = 4
+		211: snap("sell"); for i in 8: v.store(v.save.items[-1].id)
+		212: m.ui.gear(m.resume, "stash"); wait = 4
+		213: snap("stash"); v.save.quest = []; v.board(); v.save.quest[0].at -= 999; v.save.stamps = 3; m.ui.board(); wait = 4
+		214: snap("board"); v.save.stamps = 4; m.ui.prize = v.claim(0); m.ui.board(); wait = 4
+		215: snap("board2"); v.save.tier = 12; v.save.deep = {"1": 7}; m.ui.tier = 12; m.ui.hunt(); wait = 4
+		216: snap("hunt"); m.ui.tier = 1; m.ui.tower(); wait = 4
+		217: snap("tower"); m.ui.guide(); wait = 4
+		218: snap("guide"); v.save.combo = {"butter": 1, "bingsu": 2}; for id in ["honey", "ice", "milk", "mint"]: v.save.relics[id] = 1
+		219: m.ui.tab = "combo"; m.ui.codex(m.resume); wait = 4
+		220: snap("combos"); m.ui.tab = "gear"; m.ui.clear(); v.begin(1, true); v.relic("honey"); v.relic("milk"); m.ui.relics(["butter", "crumb", "hole"], "room"); wait = 10
+		221: snap("cards"); m.ui.clear(); m.on_act("relic", "butter") if m.after.is_valid() else m.awake(v.relic("butter")); go(0, 0, "fight"); m.awake(["butter"]); wait = 50
+		222: snap("woke"); m.ui.look = "honey"; m.ui.pick = -1; m.ui.gear(m.resume); wait = 4
+		223: snap("relicinfo"); m.ui.look = ""; m.resume(); a.hero.kind = "wand"; v.save.equip.weapon = v.save.items.filter(func(i): return i.kind == "wand")[0].id; v.run.worn.weapon = v.save.equip.weapon; go(0, 1, "fight"); a.hero.refresh(); a.hero.want.atk = 9.0; wait = 60
+		224: snap("wand"); a.hero.want.s1 = .3; a.hero.cd = [0, 0]; wait = 25
+		225: snap("wand2"); a.hero.ult = 100; a.hero.want.ult = .3; wait = 40
+		226: snap("wandult"); v.run.worn.weapon = v.save.items.filter(func(i): return i.kind == "dual")[0].id; go(1, 1, "fight"); a.hero.refresh(); a.hero.want.atk = 9.0; wait = 75
+		227: snap("dual"); a.hero.want.s1 = .3; a.hero.cd = [0, 0]; wait = 16
+		228: snap("dual2"); a.hero.ult = 100; a.hero.want.ult = .3; wait = 30
+		229: snap("dualult"); v.run.phase = "boss"; m.on_boss(); wait = 95
+		230: snap("floor"); Run.next_act(v); m.ui.voyage(v.run.act, v.run.act - 1); wait = 80
+		231: snap("floor2"); m.ui.clear(); m.play(); m.on_died(); wait = 10
+		232: snap("fell"); quit(); return true
 	step += 1
 	return false

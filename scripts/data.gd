@@ -6,8 +6,9 @@ const RAR := ["일반", "희귀", "레어", "전설", "유니크", "신화", "�
 const RCOL := [Color("a8989c"), Color("4fbb62"), Color("3f92f2"), Color("f58a1e"), Color("b455f0"), Color("ff2f63"), Color("d49a00")]
 const SLOTS := ["weapon", "helm", "armor", "glove", "boot", "ring", "neck"]
 const SLOT_KO := {"weapon": "무기", "helm": "모자", "armor": "옷", "glove": "장갑", "boot": "장화", "ring": "반지", "neck": "목걸이"}
-const KINDS := ["sword", "great", "bow"]
-const KIND_KO := {"sword": "검", "great": "대검", "bow": "활"}
+const KINDS := ["sword", "great", "bow", "wand", "dual"]
+const KIND_KO := {"sword": "검", "great": "대검", "bow": "활", "wand": "마법봉", "dual": "쌍단검"}
+const FAR := ["bow", "wand"] # 멀리서 싸우는 무기
 
 # 능력치: 이름, 퍼센트 여부
 const STAT := {
@@ -19,7 +20,7 @@ const MORE := {"all": ["모든 피해", true], "guard": ["받는 피해 감소",
 const CAP := {"crit": 100, "aspd": 140, "mspd": 45, "cdr": 60, "guard": 60}
 # 부위별 기본 능력치 (아이템 레벨 1, 일반 기준)
 const BASE := {
-	"sword": {"atk": 12}, "great": {"atk": 15}, "bow": {"atk": 10},
+	"sword": {"atk": 12}, "great": {"atk": 15}, "bow": {"atk": 10}, "wand": {"atk": 9}, "dual": {"atk": 9},
 	"helm": {"hp": 22, "armor": 5}, "armor": {"hp": 30, "armor": 10}, "glove": {"atk": 3, "armor": 4},
 	"boot": {"armor": 5, "hp": 12}, "ring": {"atk": 4}, "neck": {"hp": 16, "atk": 2},
 }
@@ -56,6 +57,8 @@ const NAMES := { # 부위 → 등급 → 생김새 셋
 	"sword": [["와플 단검", "바게트 검", "쿠키 나이프"], ["막대사탕 검", "민트바 검", "딸기우유 검"], ["설탕유리 세검", "커스터드 검", "포도 소다 검"]],
 	"great": [["밀대", "꽈배기 몽둥이", "나무 주걱"], ["초코바 대검", "딸기바 대검", "생크림 대검"], ["케이크칼", "빙수 대검", "와플 메이스"]],
 	"bow": [["프레첼 활", "크래커 활", "시나몬 활"], ["막대사탕 활", "민트초코 활", "레몬 사탕 활"], ["포도맛 활", "딸기맛 활", "소다맛 활"]],
+	"wand": [["쿠키 요술봉", "꿀뜨개", "별과자 막대"], ["막대사탕 요술봉", "딸기꽃 요술봉", "솜사탕 요술봉"], ["별사탕 지팡이", "레몬 초승달 봉", "하트 젤리 봉"]],
+	"dual": [["와플 쌍단검", "꼬마 포크 한 쌍", "아몬드 쌍단검"], ["막대사탕 쌍단검", "민트초코 쌍단검", "딸기우유 쌍단검"], ["소다 유리 쌍단검", "포도 젤리 쌍단검", "멜론 크림 쌍단검"]],
 	"helm": [["종이 고깔", "밀짚 두건", "호두 베레모"], ["제빵사 모자", "딸기 베레모", "민트 비니"], ["컵케이크 모자", "별사탕 중절모", "하트 크림 모자"]],
 	"armor": [["밀가루 앞치마", "쌀겨 조끼", "줄무늬 앞치마"], ["솜사탕 조끼", "민트칩 조끼", "망고 조끼"], ["와플 갑옷", "포도 별 갑옷", "소다 하트 갑옷"]],
 	"glove": [["주방 장갑", "빵 장갑", "고무장갑"], ["오븐 장갑", "민트 오븐장갑", "별점 장갑"], ["은박 장갑", "포도 별 장갑", "딸기 하트 장갑"]],
@@ -133,6 +136,14 @@ const UNIQ := {
 	"star_armor": {"n": "별빛 로브", "slot": "armor", "r": 3, "src": "set5", "set": "star", "d": "별빛 마도사 세트"},
 	"star_glove": {"n": "별빛 장갑", "slot": "glove", "r": 3, "src": "set5", "set": "star", "d": "별빛 마도사 세트"},
 	"star_boot": {"n": "별빛 장화", "slot": "boot", "r": 3, "src": "set5", "set": "star", "d": "별빛 마도사 세트"},
+	"popwand": {"n": "팝콘 요술봉", "slot": "weapon", "k": "wand", "r": 3, "src": "any", "fx": "popkill", "d": "처치한 적이 팝콘처럼 폭발해 주변을 휩쓴다"},
+	"icewand": {"n": "눈꽃 요술봉", "slot": "weapon", "k": "wand", "r": 4, "src": "boss2", "fx": "frost", "s": {"skill": 25}, "d": "공격이 적을 느리게 하고, 겹치면 얼린다. 스킬 피해 +25%"},
+	"galaxywand": {"n": "은하수 요술봉", "slot": "weapon", "k": "wand", "r": 5, "src": "deep", "fx": ["chain", "candy"], "d": "5번째 타격마다 번개가 적 4명을 잇고, 공격 3번마다 사탕 4발이 적을 쫓아간다"},
+	"chopdual": {"n": "쌍둥이 젓가락", "slot": "weapon", "k": "dual", "r": 3, "src": "any", "fx": "double", "d": "공격이 25% 확률로 한 번 더 때린다"},
+	"candledual": {"n": "생일 촛불 단검", "slot": "weapon", "k": "dual", "r": 4, "src": "boss1", "fx": "burn", "s": {"aspd": 15}, "d": "공격이 적을 불태운다. 공격 속도 +15%"},
+	"fangdual": {"n": "초코 드래곤 송곳니", "slot": "weapon", "k": "dual", "r": 5, "src": "boss3", "fx": ["critboom", "feast"], "d": "치명타가 폭발해 주변 적까지 휩쓸고, 처치하면 생명력 2% 회복"},
+	"o_wand": {"n": "태초의 오로라 요술봉", "slot": "weapon", "k": "wand", "r": 6, "src": "origin", "fx": ["skillnova", "candy", "meteor"], "s": {"all": 25}, "d": "스킬마다 얼음이 폭발하고, 쫓아가는 사탕과 별똥별이 쏟아진다. 모든 피해 +25%"},
+	"o_dual": {"n": "태초의 쌍무지개", "slot": "weapon", "k": "dual", "r": 6, "src": "origin", "fx": ["double", "clone", "chain"], "s": {"all": 25}, "d": "공격이 25% 확률로 한 번 더 때리고, 대시하면 분신이 남고, 번개가 적을 잇는다. 모든 피해 +25%"},
 	"o_sword": {"n": "태초의 별빛 검", "slot": "weapon", "k": "sword", "r": 6, "src": "origin", "fx": ["wave", "chain", "double"], "s": {"all": 25}, "d": "크림 물결과 번개를 뿌리고, 공격이 25% 확률로 한 번 더 때린다. 모든 피해 +25%"},
 	"o_great": {"n": "태초의 은하 밀대", "slot": "weapon", "k": "great", "r": 6, "src": "origin", "fx": ["quake", "hole"], "s": {"all": 25}, "d": "마지막 타격이 땅을 폭발시키고 블랙홀을 연다. 모든 피해 +25%"},
 	"o_bow": {"n": "태초의 무지개 활", "slot": "weapon", "k": "bow", "r": 6, "src": "origin", "fx": ["homing", "candy", "critarrow"], "s": {"all": 25}, "d": "화살이 적을 쫓고, 사탕 4발과 화살 3발이 더 날아간다. 모든 피해 +25%"},
@@ -239,6 +250,8 @@ const WEAPON := {
 	"sword": {"hits": [[.27, .08, 1.0, 3.0, 2.2, 5.0], [.27, .08, 1.0, 3.0, 2.2, 5.0], [.4, .13, 1.9, 3.7, 3.6, 8.0]], "push": 6.0},
 	"great": {"hits": [[.46, .17, 1.9, 3.8, 2.5, 5.0], [.46, .17, 1.9, 3.8, 2.5, 5.0], [.66, .28, 3.8, 4.2, 2.8, 8.0]], "push": 13.0},
 	"bow": {"hits": [[.32, .1, 1.0, 16.0, 0.0, -1.0], [.32, .1, 1.0, 16.0, 0.0, -1.0], [.46, .16, 2.2, 18.0, 0.0, -4.0]], "push": 4.0},
+	"wand": {"hits": [[.36, .1, .95, 13.0, 0.0, 0.0], [.36, .1, .95, 13.0, 0.0, 0.0], [.52, .18, 1.6, 13.0, 0.0, -2.0]], "push": 3.0},
+	"dual": {"hits": [[.2, .05, .65, 2.7, 2.6, 6.0], [.2, .05, .65, 2.7, 2.6, 6.0], [.32, .09, 1.15, 3.1, 4.4, 9.0]], "push": 4.0},
 }
 
 # 적: 이름, 생명력, 피해, 속도, 크기, 행동
@@ -260,11 +273,23 @@ const SKILL := {
 	"flip": {"k": "bow", "n": "공중제비 사격", "d": "뒤로 물러나며 화살 5발을 110% 피해로 쏜다. 있던 자리는 260% 피해로 터진다", "cd": 6.0, "cost": 15},
 	"snipe": {"k": "bow", "n": "왕사탕 저격", "d": "줄지어 선 적을 모두 꿰뚫는 한 발. 700% 피해", "cd": 7.0, "cost": 25, "at": .3, "mv": .1},
 	"buddy": {"k": "bow", "n": "젤리 포수", "d": "7초 동안 함께 쏘는 젤리를 세운다. 발마다 62% 피해, 2마리까지", "cd": 9.0, "cost": 40},
+	"roller": {"k": "wand", "n": "왕사탕 굴리기", "d": "커다란 사탕이 굴러가며 0.4초마다 130% 피해를 주고 밀어낸다. 끝에서 200% 피해로 터진다", "cd": 5.5, "cost": 0},
+	"pop": {"k": "wand", "n": "톡톡 폭죽", "d": "고른 자리에서 폭죽이 3번 터진다. 번마다 170% 피해, 0.4초 기절", "cd": 6.5, "cost": 0},
+	"hop": {"k": "wand", "n": "별빛 순간이동", "d": "움직이는 쪽으로 순간 이동한다. 떠난 자리와 닿은 자리가 200% 피해로 터진다", "cd": 5.5, "cost": 15},
+	"beam": {"k": "wand", "n": "무지개 광선", "d": "1.3초 동안 앞을 꿰뚫는 광선을 쏜다. 12번, 번마다 75% 피해. 대시로 멈출 수 있다", "cd": 8.0, "cost": 25, "mv": .35},
+	"well": {"k": "wand", "n": "소용돌이 사탕", "d": "적을 2초 동안 한곳으로 빨아들이며 0.2초마다 70% 피해. 마지막에 250% 피해", "cd": 11.0, "cost": 40},
+	"cross": {"k": "dual", "n": "엇갈려 베기", "d": "무적으로 앞을 가르며 2번 벤다. 번마다 170% 피해", "cd": 4.5, "cost": 0},
+	"toss": {"k": "dual", "n": "단검 부메랑", "d": "단검 7자루를 던진다. 90% 피해로 모두 꿰뚫고, 돌아오며 한 번 더 벤다", "cd": 5.5, "cost": 0},
+	"jam": {"k": "dual", "n": "딸기잼 바르기", "d": "6초 동안 기본 공격 피해 +40%, 벨 때마다 생명력 0.8% 회복", "cd": 12.0, "cost": 15},
+	"shade": {"k": "dual", "n": "그림자 분신", "d": "분신 둘이 2.5초 동안 함께 싸운다. 번마다 120% 피해", "cd": 9.0, "cost": 25},
+	"dance": {"k": "dual", "n": "사탕 칼춤", "d": "1.1초 동안 무적으로 빠르게 누비며 10번 벤다. 번마다 80% 피해", "cd": 10.0, "cost": 40, "mv": 1.25},
 }
 const ULT := { # 무기마다 하나
 	"sword": {"n": "달콤한 난무", "d": "둘레를 9번 휩쓴다. 150%씩, 마지막은 500% 피해. 1.4초 무적"},
 	"great": {"n": "하늘에서 케이크", "d": "커다란 케이크가 떨어져 1200% 피해. 2초 기절시키고 180%씩 3번 더 울린다"},
 	"bow": {"n": "별사탕 유성우", "d": "적을 찾아 별사탕 30개가 쏟아진다. 개마다 85% 피해. 그동안 자유롭게 움직인다"},
+	"wand": {"n": "무지개 마법진", "d": "무지개 빛줄기가 돌며 둘레를 14번 태운다. 100%씩, 마지막은 400% 피해. 그동안 자유롭게 움직인다"},
+	"dual": {"n": "천 갈래 칼날", "d": "보이지 않는 칼날이 적을 20번 벤다. 100%씩, 마지막은 둘레 모두에게 450% 피해"},
 }
 const FOE := {
 	"jelly": ["딸기 젤리", 13, 6, 5.2, .48, "swarm"], "cookie": ["쿠키 병사", 24, 9, 3.7, .55, "melee"], "mallow": ["마시멜로 사수", 18, 8, 3.0, .45, "shoot"], "donut": ["도넛 거인", 80, 15, 2.1, .95, "slam"],
@@ -294,7 +319,8 @@ const HORDE_HP := .7     # 소굴의 적은 약하고 많다
 const ALTAR_HP := .35    # 솥에 바치는 생명력
 const TIER_HP := 1.75
 const TIER_DMG := 1.55
-const TIER_RULE := {2: "정예가 더 자주 나온다", 3: "적의 공격이 빨라진다", 4: "보스가 더 일찍 화를 낸다", 5: "회복량이 절반이 된다", 6: "정예의 특성이 하나 늘어난다"}
+const TIER_RULE := {2: "정예가 더 자주 나온다", 3: "적의 공격이 빨라진다", 4: "보스가 더 일찍 화를 낸다", 5: "회복량이 절반이 된다", 6: "정예의 특성이 하나 늘어난다",
+	7: "화난 보스가 부하를 부른다", 8: "쓰러진 적이 가끔 폭탄을 남긴다", 9: "싸우는 동안 하늘에서 사탕이 떨어진다", 10: "적의 공격이 한층 더 빨라진다", 11: "방마다 정예가 하나 더 나온다", 12: "대시가 30% 느리게 찬다"}
 const GRAZE := 1.3       # 아슬아슬하게 피하면 줄어드는 스킬 재사용 시간
 
 const ROOMS := 4         # 막마다 보스 앞의 방 수
@@ -344,6 +370,69 @@ static func ilv(tier: int, act: int) -> int: return (tier - 1) * 5 + act + 1 # a
 static func leg_mul(tier: int) -> float: return minf(3.0, 1.0 + .15 * (tier - 1))
 static func foe_hp(tier: int, act: int) -> float: return ACT_HP[act] * pow(TIER_HP, tier - 1)
 static func foe_dmg(tier: int, act: int) -> float: return ACT_DMG[act] * pow(TIER_DMG, tier - 1)
+# 끝없는 탑: 층마다 방 둘과 보스. 세 층마다 난이도 규칙이 하나씩 는다. run.deep은 1부터 세는 층
+const DEEP_ROOMS := 2
+const DEEP_HP := 1.75
+const DEEP_DMG := 1.36
+const DEEP_GIFT := 5 # 이만큼 새 기록을 세울 때마다 유니크 이상 장비
+static func rooms(run: Dictionary) -> int: return DEEP_ROOMS if run.get("deep", 0) else ROOMS
+static func lv(run: Dictionary) -> int: return ilv(run.base, 0) + roundi((run.deep - 1) * 1.7) if run.get("deep", 0) else ilv(run.tier, run.act)
+static func hp(run: Dictionary) -> float: return foe_hp(run.base, 0) * pow(DEEP_HP, run.deep - 1) if run.get("deep", 0) else foe_hp(run.tier, run.act)
+static func dmg(run: Dictionary) -> float: return foe_dmg(run.base, 0) * pow(DEEP_DMG, run.deep - 1) if run.get("deep", 0) else foe_dmg(run.tier, run.act)
+static func where(run: Dictionary) -> String: return "%d층" % run.deep if run.get("deep", 0) else "%d막" % (run.act + 1)
+
+# 유물 조합: 둘을 함께 지니면 깨어난다
+const COMBO := {
+	"cereal": {"n": "시리얼 아침밥", "r": ["milk", "crumb"], "d": "받는 피해 -10%, 방에 들어설 때마다 생명력 6% 회복", "s": {"guard": 10, "rest": 6}},
+	"butter": {"n": "허니버터", "r": ["honey", "butter"], "d": "공격력 +25%, 이동 속도 +6%", "s": {"atkp": 25, "mspd": 6}},
+	"toast": {"n": "잼 바른 크루아상", "r": ["jam", "croissant"], "d": "공격 속도 +18%, 처치하면 생명력 0.6% 회복", "s": {"aspd": 18, "kill": .6}},
+	"mintchoco": {"n": "민트초코", "r": ["mint", "chips"], "d": "재사용 시간 -12%, 치명타 피해 +40%", "s": {"cdr": 12, "critd": 40}},
+	"lemontea": {"n": "레몬 홍차", "r": ["lemon", "tea"], "d": "스킬 피해 +35%, 치명타 확률 +8%", "s": {"skill": 35, "crit": 8}},
+	"affogato": {"n": "아포가토", "r": ["espresso", "latte"], "d": "대시 횟수 +1", "fx": "dash1"},
+	"party": {"n": "두근두근 파티", "r": ["sprinkle", "bubble"], "d": "치명타 확률 +10%, 스킬 피해 +25%", "s": {"crit": 10, "skill": 25}},
+	"sweet": {"n": "당 충전", "r": ["sugar", "syrup"], "d": "공격력 +20%, 방에 들어설 때마다 궁극기가 35% 찬다", "s": {"atkp": 20}, "fx": "roomult"},
+	"float": {"n": "구름 코코아", "r": ["cloud", "cocoa"], "d": "최대 생명력 +30%, 받는 피해 -10%", "s": {"hpp": 30, "guard": 10}},
+	"fizz": {"n": "톡톡 소다", "r": ["popping", "soda"], "d": "대시한 자리에 폭탄도 두고 간다. 공격력 +20%", "s": {"atkp": 20}, "fx": "mines"},
+	"bingsu": {"n": "체리 빙수", "r": ["ice", "cherry"], "d": "스킬을 쓰면 얼음 폭발이 일어나 적을 얼린다", "fx": "skillnova"},
+	"dip": {"n": "추로스 찍먹", "r": ["churro", "fondue"], "d": "모든 피해 +25%, 공격이 적을 불태운다", "s": {"all": 25}, "fx": "burn"},
+	"shop": {"n": "도넛 가게", "r": ["donut", "coin"], "d": "처치할 때마다 그 방에서 모든 피해 +2%, 최대 50%. 골드 획득 +50%", "s": {"gold": 50}, "fx": "combo"},
+	"farm": {"n": "꿀벌 농장", "r": ["bee", "honey"], "d": "공격 3번마다 사탕 4발이 적을 쫓아간다", "fx": "candy"},
+	"treasure": {"n": "보물 사냥꾼", "r": ["clover", "piggy"], "d": "행운 +60%, 골드 획득 +60%", "s": {"luck": 60, "gold": 60}},
+	"movie": {"n": "영화관 세트", "r": ["popcorn", "pretzel"], "d": "치명타가 폭발해 주변 적까지 휩쓴다", "fx": "critboom"},
+	"street": {"n": "겨울 길거리", "r": ["bung", "chestnut"], "d": "맞아도 덜 아프다. 받는 피해 -18%, 최대 생명력 +20%", "s": {"guard": 18, "hpp": 20}},
+	"volcano": {"n": "화산 폭발", "r": ["chili", "lava"], "d": "모든 피해 +30%, 처치한 적이 폭발한다", "s": {"all": 30}, "fx": "popkill"},
+	"hell": {"n": "불지옥 한 입", "r": ["spicy", "wasabi"], "d": "모든 피해 +60%", "s": {"all": 60}},
+	"starry": {"n": "별 헤는 밤", "r": ["meteor", "rainbow"], "d": "모든 피해 +60%, 재사용 시간 -15%", "s": {"all": 60, "cdr": 15}},
+}
+static func pairs(id: String) -> Array: return COMBO.keys().filter(func(k): return id in COMBO[k].r) # 이 유물이 든 조합
+
+# 의뢰: 무엇을(n 이름, d 설명), k 세는 기록, g 목표들, z 보상 크기, ic 그림
+const QUEST := {
+	"clean": {"n": "간식 대청소", "d": "적 %d마리 물리치기", "k": "kills", "g": [250, 500], "z": 1.0, "ic": "u_fight"},
+	"elite": {"n": "덩치 큰 손님", "d": "정예 %d마리 물리치기", "k": "elites", "g": [4, 8], "z": 1.2, "ic": "u_elite"},
+	"boss": {"n": "대장을 혼내 줘", "d": "보스 %d번 물리치기", "k": "bosses", "g": [2, 4], "z": 1.7, "ic": "u_boss"},
+	"dodge": {"n": "종이 한 장 차이", "d": "아슬아슬하게 %d번 피하기", "k": "grazes", "g": [15, 30], "z": 1.0, "ic": "u_s_dash"},
+	"horde": {"n": "소굴 소탕", "d": "소굴 %d번 정리하기", "k": "room_horde", "g": [1, 2], "z": 1.2, "ic": "u_horde"},
+	"hold": {"n": "버티기 장인", "d": "버티기 방 %d번 살아남기", "k": "room_hold", "g": [1, 2], "z": 1.2, "ic": "u_hold"},
+	"thief": {"n": "도둑 잡기", "d": "황금 도둑 %d번 잡기", "k": "thieves", "g": [1, 2], "z": 1.4, "ic": "u_thief"},
+	"trap": {"n": "사탕 볼링", "d": "함정 방 %d번 지나기", "k": "room_trap", "g": [1, 2], "z": 1.0, "ic": "u_trap"},
+	"meet": {"n": "길 위의 인연", "d": "수상한 만남 %d번 겪기", "k": "room_event", "g": [1, 3], "z": .9, "ic": "u_event"},
+	"relic": {"n": "유물 수집가", "d": "유물 %d개 고르기", "k": "picks", "g": [10, 18], "z": 1.0, "ic": "u_chest"},
+	"combo": {"n": "맛의 조화", "d": "유물 조합 %d번 깨우기", "k": "combos", "g": [1, 3], "z": 1.5, "ic": "u_stamp"},
+	"shiny": {"n": "반짝이는 것", "d": "전설 이상 장비 %d개 줍기", "k": "legends", "g": [1, 3], "z": 1.5, "ic": "u_stamp"},
+	"forge": {"n": "단단하게 굽기", "d": "강화 %d번 성공하기", "k": "forged", "g": [4, 8], "z": 1.0, "ic": "u_s_atk"},
+	"sell": {"n": "가게 돕기", "d": "장비 %d개 팔기", "k": "sold", "g": [6, 12], "z": .8, "ic": "u_shop"},
+	"ult": {"n": "화려한 솜씨", "d": "궁극기 %d번 쓰기", "k": "ults", "g": [8, 15], "z": 1.0, "ic": "u_stamp"},
+	"full": {"n": "끝까지 가 보자", "d": "모험 %d번 완주하기", "k": "clears", "g": [1, 1], "z": 2.4, "ic": "u_boss"},
+	"climb": {"n": "탑 오르기", "d": "끝없는 탑 %d층 정리하기", "k": "floors", "g": [3, 6], "z": 1.9, "ic": "u_tower"},
+	"k_sword": {"n": "검 솜씨 자랑", "d": "검으로 보스 %d번 물리치기", "k": "k_sword", "g": [1, 2], "z": 1.6, "ic": "i_sword1"},
+	"k_great": {"n": "대검 솜씨 자랑", "d": "대검으로 보스 %d번 물리치기", "k": "k_great", "g": [1, 2], "z": 1.6, "ic": "i_great1"},
+	"k_bow": {"n": "활 솜씨 자랑", "d": "활로 보스 %d번 물리치기", "k": "k_bow", "g": [1, 2], "z": 1.6, "ic": "i_bow1"},
+	"k_wand": {"n": "마법봉 솜씨 자랑", "d": "마법봉으로 보스 %d번 물리치기", "k": "k_wand", "g": [1, 2], "z": 1.6, "ic": "i_wand1"},
+	"k_dual": {"n": "쌍단검 솜씨 자랑", "d": "쌍단검으로 보스 %d번 물리치기", "k": "k_dual", "g": [1, 2], "z": 1.6, "ic": "i_dual1"},
+}
+const STAMPS := 5 # 도장을 이만큼 모으면 특별 상자
+
 static func page(it: Dictionary) -> String: return it.u if it.u else (it.kind if it.slot == "weapon" else it.slot) + str(mini(it.r, 2)) + ["", "b", "c"][it.get("x", 0)] # 도감의 자리이자 그림 이름
 static func powers(o: Dictionary) -> Array: # 효과 이름들
 	var l := []

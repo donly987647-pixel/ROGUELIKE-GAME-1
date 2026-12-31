@@ -5,13 +5,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pix
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import numpy as np
 from PIL import Image
-import cast, icons, world, more, town, land, second
+import cast, icons, world, more, town, land, second, third
 from lib import S
 got = {}
 def add(n, s):  # 빈 가장자리를 잘라 낸다
     a = np.clip(s.a, 0, 255).astype('uint8'); ys, xs = np.nonzero(a[..., 3]); y0, x0 = ys.min(), xs.min()
     got[n] = (a[y0:ys.max() + 1, x0:xs.max() + 1], s.ox - x0, s.oy - y0)
-cast.sheets(add); icons.icons(add); world.fx_(add); land.land(add); second.extra(add)
+cast.sheets(add); icons.icons(add); world.fx_(add); land.land(add); second.extra(add); third.extra(add)
 for n, (f, w, h) in {**world.PROP, **town.PROP}.items(): s = S(w, h); f(s); add(n, s.outline())
 os.makedirs('art', exist_ok=True)
 W = 1024; x = y = mh = 0; at = {}
@@ -30,5 +30,5 @@ def out(n, s, z=1): Image.fromarray(np.repeat(np.repeat(np.clip(s.a, 0, 255).ast
 for i in range(3): out(f'floor{i}', world.floor(i)); out(f'cream{i}', world.cream(i))
 for n, s in world.skins().items(): out(n, s, 3)
 for i, n in enumerate(('scene0', 'scene1', 'scene2')): out(n, world.scene(i, got))
-out('town', town.ground())
+out('town', town.ground()); out('title', third.title(640, 360, got)); out('title_tall', third.title(360, 640, got))
 print(len(got), '장', sheet.shape)

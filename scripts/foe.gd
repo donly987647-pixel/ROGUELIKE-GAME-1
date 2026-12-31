@@ -70,16 +70,16 @@ func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 	boss = D.BOSS.has(id)
 	if boss:
 		var b: Array = D.BOSS[id]
-		top = b[0] * D.foe_hp(tier, act)
-		dmg = b[1] * D.foe_dmg(tier, act)
+		top = b[0] * D.hp(a.v.run)
+		dmg = b[1] * D.dmg(a.v.run)
 		speed = b[2]
 		r = b[3]
 		born = 1.6
 		cool = .6
 	else:
 		var f: Array = D.FOE[id]
-		top = f[1] * D.foe_hp(tier, act) * .82
-		dmg = f[2] * D.foe_dmg(tier, act) * D.MOB_DMG
+		top = f[1] * D.hp(a.v.run) * .82
+		dmg = f[2] * D.dmg(a.v.run) * D.MOB_DMG
 		if a.v.run.kind == "horde": top *= D.HORDE_HP
 		speed = f[3] * randf_range(.92, 1.08)
 		r = f[4]
@@ -399,6 +399,8 @@ func think_boss(k: float) -> void:
 		a.sfx.play("roar")
 		a.fx.text(p, "화났다!", Color("ff5a3a"), 70, 4)
 		if id == "dragon": r *= 1.1
+		if a.v.run.tier >= 7: # 부하를 부른다
+			for i in 6: a.spawn(D.ACT[a.act].small[i % 2], a.fit(p + Vector2.from_angle(TAU * i / 6) * 4.5, .5))
 	if mode == "dash":
 		t -= k
 		move(dash_v * k, k)
