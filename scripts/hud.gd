@@ -36,10 +36,10 @@ func say(t: String, s: String) -> void: banner = [t, s, 2.6]
 
 func buttons() -> Dictionary: # 이름 → [가운데, 반지름]
 	var s := size
-	if touch: return {"atk": [s + Vector2(-125, -125), 68.0], "dash": [s + Vector2(-262, -78), 48.0], "s1": [s + Vector2(-258, -190), 44.0], "s2": [s + Vector2(-178, -272), 44.0], "ult": [s + Vector2(-66, -282), 46.0]}
+	if touch: return {"atk": [s + Vector2(-134, -132), 80.0], "dash": [s + Vector2(-298, -92), 60.0], "s1": [s + Vector2(-274, -226), 53.0], "s2": [s + Vector2(-152, -306), 53.0], "ult": [s + Vector2(-392, -190), 50.0]}
 	var c := Vector2(s.x / 2, s.y - 50)
 	return {"atk": [c + Vector2(-152, 0), 34.0], "dash": [c + Vector2(-76, 0), 34.0], "s1": [c, 34.0], "s2": [c + Vector2(76, 0), 34.0], "ult": [c + Vector2(152, 0), 34.0]}
-func corner() -> Dictionary: return {"pause": Rect2(size.x - 68, 14, 54, 54), "bag": Rect2(size.x - 130, 14, 54, 54)}
+func corner() -> Dictionary: return {"pause": Rect2(size.x - 82, 14, 64, 64), "bag": Rect2(size.x - 156, 14, 64, 64)} if touch else {"pause": Rect2(size.x - 68, 14, 54, 54), "bag": Rect2(size.x - 130, 14, 54, 54)}
 
 func _input(e: InputEvent) -> void:
 	if not visible or a.paused: return
@@ -54,13 +54,11 @@ func _input(e: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 					emit_signal(k)
 					return
-			for k in buttons():
-				var b: Array = buttons()[k]
-				if p.distance_to(b[0]) < b[1] + 16:
-					held[e.index] = k
-					press(k)
-					return
-			if p.x < size.x * .5 and stick < 0:
+			var k := under(p, 34)
+			if k:
+				held[e.index] = k
+				press(k)
+			elif p.x < size.x * .5: # 어디를 짚든 그 자리가 스틱이 된다
 				stick = e.index
 				stick0 = p
 				stick1 = p
@@ -69,7 +67,12 @@ func _input(e: InputEvent) -> void:
 			if e.index == stick: stick = -1
 	elif e is InputEventScreenDrag and e.index == stick:
 		stick1 = t * (e.position as Vector2)
-		if stick0.distance_to(stick1) > 80: stick0 = stick1 + (stick0 - stick1).normalized() * 80
+		if stick0.distance_to(stick1) > 74: stick0 = stick1 + (stick0 - stick1).normalized() * 74
+	elif e is InputEventScreenDrag and held.has(e.index): # 손을 떼지 않고 옆 단추로 미끄러져도 눌린다
+		var k := under(t * (e.position as Vector2), 4)
+		if k and k != held[e.index]:
+			held[e.index] = k
+			press(k)
 	elif e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION:
 		touch = false
 		for k in corner():
@@ -104,26 +107,40 @@ func tip_text() -> String:
 	if v.save.seen or a.paused: return ""
 	match tip:
 		0: return "왼쪽 화면을 끌어 움직이세요" if touch else "왼쪽 스틱으로 움직이세요" if a.pad.joy else "WASD로 움직이세요"
-		1: return "큰 칼 단추를 누르고 있으면 계속 공격합니다" if touch else "X를 누르고 있으면 계속 공격합니다" if a.pad.joy else "J나 왼클릭을 누르고 있으면 계속 공격합니다"
+		1: return ("적에게 다가가면 저절로 공격합니다. 큰 칼 단추로도 공격합니다" if v.save.opt.auto else "큰 칼 단추를 누르고 있으면 계속 공격합니다") if touch else "X를 누르고 있으면 계속 공격합니다" if a.pad.joy else "J나 왼클릭을 누르고 있으면 계속 공격합니다"
 		2: return "바닥이 붉어지면 화살 단추로 대시하세요. 대시 중에는 맞지 않습니다" if touch else "바닥이 붉어지면 A로 대시하세요. 대시 중에는 맞지 않습니다" if a.pad.joy else "바닥이 붉어지면 Space로 대시하세요. 대시 중에는 맞지 않습니다"
 		3: return "작은 단추 둘은 기술입니다" if touch else "Y와 B는 기술입니다" if a.pad.joy else "K와 L은 기술입니다"
 		4: return "" if v.run.bag.is_empty() else "주운 장비는 오른쪽 위 상자를 열어 바로 낄 수 있습니다"
 		5: return "막 보스를 잡아야 미확정 전리품이 내 것이 됩니다"
 	return ""
 
+func under(p: Vector2, slack: float) -> String: # 손가락 밑의 단추. 어중간하면 가장 가까운 것
+	var best := ""
+	var bs := slack
+	for k in buttons():
+		var b: Array = buttons()[k]
+		var s: float = p.distance_to(b[0]) - b[1]
+		if s < bs:
+			bs = s
+			best = k
+	return best
+var tapped := {}         # 단추 → 눌린 뒤 지난 시간
 func press(k: String) -> void:
-	if a.hero: a.hero.want[k] = .22 if k != "atk" else .3
+	tapped[k] = 0.0
+	if a.hero: a.hero.want[k] = .34 if touch else .22 if k != "atk" else .3
+	if touch: a.buzz(8)
 func release() -> void:
 	stick = -1
 	held.clear()
 func move() -> Vector2:
 	if stick < 0: return Vector2.ZERO
-	var d := (stick1 - stick0) / 70.0
-	return d.limit_length(1) if d.length() > .15 else Vector2.ZERO
+	var d := (stick1 - stick0) / 74.0
+	return d.normalized() * clampf(d.length() * 2.2, .45, 1) if d.length() > .12 else Vector2.ZERO # 조금만 밀어도 달린다
 
 func _process(dt: float) -> void:
 	if not visible: return
 	guide(dt)
+	for k in tapped: tapped[k] += dt
 	for t in toasts: t[2] -= dt
 	toasts = toasts.filter(func(t): return t[2] > 0)
 	if banner:
@@ -218,7 +235,7 @@ func _draw() -> void:
 	if run.gold != gold_was:
 		if run.gold > gold_was: gold_pop = 1
 		gold_was = run.gold
-	var r := Rect2(size.x - 268, 80, 254, 90)
+	var r := Rect2(size.x - 268, 80 if not touch else 88, 254, 90)
 	plate("panel2", r)
 	txt(r.position + Vector2(17, 34), "미확정", 20, Color("e0783a"), HORIZONTAL_ALIGNMENT_LEFT, -1, big)
 	Icon.put(self, "coin", r.position + Vector2(98, 28), 27 + gold_pop * 8, Color.WHITE)
@@ -249,7 +266,7 @@ func _draw() -> void:
 		draw_string(f, q + Vector2(34, 0), t[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(t[1], k))
 	if banner:
 		var k := clampf(minf(banner[2] * 2, (2.6 - banner[2]) * 4), 0, 1)
-		var y := size.y * .36
+		var y := size.y * .27 # 싸움을 가리지 않게 위쪽
 		for s in [0, 1]: # 가운데가 짙은 먹빛 띠
 			var c0 := Color(0, 0, 0, 0)
 			var c1 := Color(.02, 0, 0, .85 * k)
@@ -303,12 +320,21 @@ func skills(h: Hero, u: float) -> void:
 			ready = h.ult >= 100
 			cd = 1.0 - h.ult / 100.0
 		elif k == "dash": ready = h.charges > 0
+		var hit: float = tapped.get(k, 9.0)
+		if hit < .25: # 눌린 순간이 손가락 밖으로 번져 보인다
+			draw_arc(p, r * (1.0 + hit * 2.2), 0, TAU, 48, Color(1, .75, .4, 1 - hit * 4), 5, true)
+			if touch: r *= 1.0 - .1 * (1 - hit * 4)
+		if touch:
+			draw_circle(p, r * 1.02, Color(.04, .02, .02, .55))
+			draw_arc(p, r * 1.02, 0, TAU, 56, Color(GILT if ready else Color("5a4c40"), .9), 3, true)
+			if cd > .02 and k != "atk": draw_arc(p, r * 1.02, -PI / 2, -PI / 2 + TAU * (1 - minf(cd, 1)), 56, Color("ffb050"), 6, true)
+			if k == "ult" and ready: draw_arc(p, r * 1.1, 0, TAU, 56, Color(1, .35, .1, .6 + .4 * sin(Time.get_ticks_msec() * .006)), 6, true)
 		var q := Rect2(p - Vector2(r, r), Vector2(r, r) * 2)
-		pic("slot_g" if ready else "slot", q)
-		var e := q.grow(-r * .23)
+		if not touch: pic("slot_g" if ready else "slot", q)
+		var e := q.grow(-r * (.23 if not touch else .3))
 		pic(ic, e, (Color(1.35, 1.25, 1.1) if on else Color.WHITE) if ready else Color(.42, .4, .42))
-		if cd > .02: draw_rect(Rect2(e.position, Vector2(e.size.x, e.size.y * minf(cd, 1))), Color(0, 0, 0, .6))
-		if k == "ult" and ready: draw_rect(q.grow(1), Color(1, .3, .1, .55 + .4 * sin(Time.get_ticks_msec() * .006)), false, 3)
+		if cd > .02 and not touch: draw_rect(Rect2(e.position, Vector2(e.size.x, e.size.y * minf(cd, 1))), Color(0, 0, 0, .6))
+		if k == "ult" and ready and not touch: draw_rect(q.grow(1), Color(1, .3, .1, .55 + .4 * sin(Time.get_ticks_msec() * .006)), false, 3)
 		if k == "dash":
 			for j in h.max_charges(): 
 				var g := p + Vector2((j - (h.max_charges() - 1) / 2.0) * 15, -r - 1)
@@ -317,9 +343,11 @@ func skills(h: Hero, u: float) -> void:
 		elif cd > 0 and k != "ult": txt(p + Vector2(-40, 9), "%.1f" % h.cd[0 if k == "s1" else 1], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 80)
 		if not touch: txt(p + Vector2(-34, r - 2), keys[k], 14, Color("cdbb98"), HORIZONTAL_ALIGNMENT_CENTER, 68)
 	if touch:
-		var s0 := stick0 if stick >= 0 else Vector2(150, size.y - 150)
+		var s0 := stick0 if stick >= 0 else Vector2(190, size.y - 165)
+		var lit := .6 if stick >= 0 else .3
 		draw_circle(s0, 78, Color(0, 0, 0, .3))
-		draw_arc(s0, 78, 0, TAU, 48, Color(GILT, .55), 3, true)
+		draw_arc(s0, 78, 0, TAU, 48, Color(GILT, lit), 3, true)
+		if stick >= 0 and move(): draw_arc(s0, 78, move().angle() - .5, move().angle() + .5, 16, Color("ffb050"), 7, true)
 		for i in 4: gem(s0 + Vector2.from_angle(i * PI / 2) * 78, 7, GILT)
 		var t := stick1 if stick >= 0 else s0
 		draw_circle(t, 32, Color("1a1412", .85))

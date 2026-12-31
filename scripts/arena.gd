@@ -4,6 +4,8 @@ extends Node3D
 signal cleared
 signal died
 signal boss_down
+signal boss_dead
+signal leave
 signal got(it: Dictionary)
 signal enter(kind: String)
 signal merchant
@@ -42,6 +44,15 @@ var glim := OmniLight3D.new() # 주인공이 든 불빛
 var soot: TextureRect    # 화면 가장자리 어둠
 var flames := []         # [빛, 세기]
 var look := Vector2.ZERO
+var bodies := []      # 쓰러진 몸 [모형, 속도, 높이 속도, 시간]
+var pots := []        # 부서지는 항아리와 궤짝 [자리, 모형, 종류]
+var jab := Vector2.ZERO # 때린 쪽으로 밀리는 카메라
+var punch := 0.0
+var near := 1.0       # 화면 거리 (휴대폰은 가깝게)
+const EXIT := .45
+var out := 0.0         # 문으로 나가는 중
+var going := ""
+var shown := 0.0      # 방에 들어온 뒤 지난 시간
 var hits := 0
 var rest := 0.0
 
@@ -114,6 +125,8 @@ func wipe() -> void:
 	gates.clear()
 	waves.clear()
 	rocks.clear()
+	bodies.clear()
+	pots.clear()
 	fx.wipe()
 	flames.clear()
 	if room: room.queue_free()
@@ -140,9 +153,12 @@ func start() -> void:
 	hero.setup(self)
 	hero.p = Vector2(0, half.y - 2.5)
 	look = hero.p
+	shown = 0
+	out = 0
 	thing_used = false
 	thing_near = false
 	if run.phase == "camp" : return
+	if kind != "boss": clutter(rng)
 	if kind == "boss":
 		waves = [[[D.ACT[run.act].boss, false]]]
 		sfx.play("roar")
@@ -157,6 +173,19 @@ func start() -> void:
 		Models.part(thing, Models.thing({"shop": "merchant", "chest": "chest", "spring": "spring", "altar": "altar"}[kind]))
 		rocks.append([Vector2(0, -1.5), 1.3])
 		open_gates()
+
+func clutter(rng: RandomNumberGenerator) -> void: # 벽 가까이에 모아 둔 항아리와 궤짝. 부수면 이따금 골드가 나온다
+	for i in rng.randi_range(4, 6):
+		var side := rng.randi() % 3
+		var c := Vector2(rng.randf_range(-half.x + 2, half.x - 2), -half.y + 1.1) if side == 0 else Vector2((half.x - 1.2) * (1 if side == 1 else -1), rng.randf_range(-half.y + 2, half.y - 3))
+		for j in rng.randi_range(2, 4):
+			var q := fit(c + Vector2.from_angle(j * 2.2 + i) * .85 * minf(1, j), .5)
+			if q.distance_to(hero.p) < 3 or gates.any(func(g): return g[1].distance_to(q) < 2.5): continue
+			var box := rng.randf() < .3
+			var n := Models.part(room, Models.thing("crate" if box else "urn"), Vector3(q.x, 0, q.y))
+			n.rotation.y = rng.randf() * TAU
+			n.scale = Vector3.ONE * rng.randf_range(.9, 1.25)
+			pots.append([q, n, box])
 
 func town() -> void: # 폐허가 된 성당의 모닥불 앞
 	wipe()
@@ -198,8 +227,8 @@ func dress() -> void: # 마을에 서 있는 모습
 	d.position = Vector3(1.0, 0, .2)
 	d.scale = Vector3.ONE * 1.35
 	d.rotation.y = .55
-	d.get_node("body/armR").rotation.x = -.5
-	d.get_node("body/armL").rotation.x = -.35
+	d.wind = .12
+	d.loop("ready" if w and w.kind == "great" else "idle")
 	room.add_child(d)
 
 var lamp: OmniLight3D
@@ -357,6 +386,7 @@ func walls(rng: RandomNumberGenerator, act: int, c: Color) -> void: # 고딕 벽
 
 func open_gates() -> void:
 	if gates: return
+	if v.run.phase != "camp": sfx.play("gate", 1.2)
 	var ks := Run.doors(v.run, v.rng)
 	var cols := {"fight": Color("ff9a4a"), "elite": Color("ff4a4a"), "shop": Color("f2cf45"), "chest": Color("6fd8a0"), "spring": Color("ff8fa0"), "horde": Color("c98aff"), "altar": Color("e0344a"), "boss": Color("ff3d74")}
 	for i in ks.size():
@@ -412,6 +442,29 @@ func fit(q: Vector2, r: float) -> Vector2:
 	return q.clamp(-half + Vector2(r, r), half - Vector2(r, r))
 func blocked(q: Vector2, r: float) -> bool: return rocks.any(func(o): return q.distance_to(o[0]) < o[1] + r)
 
+# 카메라가 때린 쪽으로 튀었다 돌아온다. z는 당김
+func kick(d: Vector2, z := 0.0) -> void:
+	if not fx.can_shake: return
+	jab = (jab + d).limit_length(1.2)
+	punch = clampf(punch + z, -.08, .12)
+func buzz(ms: int) -> void: # 휴대폰 진동
+	if touch and fx.can_shake and not Engine.is_editor_hint(): Input.vibrate_handheld(ms)
+var touch := false
+func token(f: Foe) -> bool: # 한꺼번에 달려들 수 있는 수를 묶어 피할 틈을 준다
+	var n := 0
+	for g in foes: if g != f and g.mode == "wind" and g.kind in ["melee", "swarm"]: n += 1
+	return n < 3 + v.run.act + int(v.run.tier >= 4) + 2 * int(v.run.kind == "horde")
+
+func smash(q: Vector2, r: float) -> void: # 항아리를 부순다
+	for o in pots.duplicate():
+		if o[0].distance_to(q) > r + .5: continue
+		pots.erase(o)
+		o[1].queue_free()
+		fx.chunks(o[0], Color("6a4a34") if o[2] else Color("7a5a44"), 9, 5, (o[0] - q).normalized())
+		fx.burst(o[0], Color("8a7a68"), 8, 4, .4, .2)
+		sfx.play("crack", randf_range(.9, 1.2))
+		if randf() < .4: put({"gold": roundi(randf_range(1, 4) * D.grow(D.ilv(v.run.tier, v.run.act)))}, o[0], 1.5)
+
 func later(t: float, f: Callable) -> void: events.append([t, f])
 func freeze(t: float) -> void: stop = maxf(stop, t)
 
@@ -419,6 +472,7 @@ func freeze(t: float) -> void: stop = maxf(stop, t)
 # o: arc dir push skill main(기본 공격) sec(딸린 효과) stun slow ice mute dot ult
 func strike(q: Vector2, r: float, m: float, o := {}) -> int:
 	var n := 0
+	smash(q + o.dir * r * .5 if o.has("arc") else q, r * (.6 if o.has("arc") else 1.0))
 	for f in foes.duplicate():
 		if f.gone(): continue
 		var d: Vector2 = f.p - q
@@ -456,11 +510,16 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 		f.shield -= x
 		x *= .25
 	f.hp -= x
+	f.last_d = d
+	f.last_m = x / f.top
 	f.struck()
+	if f.doll and not o.get("dot"): f.doll.lean = Vector2(-.45 if d.dot(f.face) < 0 else .45, d.cross(f.face) * .4) * (.35 if f.boss else 1.0)
 	fx.text(f.p, Fx.big(x) + ("!" if crit else ""), Color("ffd23f") if crit else Color("ff9a5a") if o.get("dot") else Color("fff4e0") if not o.get("skill") else Color("9fd8ff"), 62 if crit else 42 if not o.get("dot") else 32, 1.6 + f.r)
 	if not o.get("mute"):
 		fx.burst(f.p, gore(f), 11 if crit else 6, 7, 1.0, .15)
-		fx.burst(f.p, Color("ffd9a0"), 5 if crit else 2, 10, 1.1, .07, .25)
+		fx.burst(f.p, Color("ffd9a0"), 7 if crit else 3, 12, 1.1, .07, .25)
+		fx.star(f.p - d * f.r * .6, Color(1, .82, .5) if not crit else Color(1, .6, .25), 1.1 if not crit else 1.9, .9 + f.r * .4)
+		if crit: kick(d * .25, .03)
 		if crit or randf() < .35: fx.splat(f.p + d * randf_range(.5, 1.6), Color(gore(f).darkened(.55), .85), randf_range(1.0, 1.9))
 		sfx.play("crit" if crit else "hit", randf_range(.9, 1.1))
 	if not f.boss:
@@ -469,6 +528,12 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 			f.stun = maxf(f.stun, o.stun)
 			calm(f)
 			if f.mode == "wind": f.rest(.3)
+		elif not f.elite and f.r < .75 and o.get("main") and f.mode != "dash": # 가벼운 적은 맞으면 끊긴다. 준비 동작은 마지막 타격만 끊는다
+			if f.mode != "wind" or float(o.get("push", 0)) > hero_push() * 1.5:
+				f.stun = maxf(f.stun, .2)
+				if f.mode == "wind":
+					calm(f)
+					f.rest(.35)
 	if o.has("slow"): f.slow = maxf(f.slow, o.slow)
 	if not o.get("dot") and not o.get("ult"): hero.charge((1.1 if o.get("main") else .35) * (1.6 if hero.fx("ult") else 1.0))
 	if o.get("main") or o.get("skill"):
@@ -493,6 +558,8 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 			strike(f.p, 2.6, .8, {"sec": true, "mute": true})
 	if f.hp <= 0: kill(f)
 
+func hero_push() -> float: return D.WEAPON[hero.kind].push
+
 func chain(f: Foe) -> void:
 	var at := f.p
 	var seen := [f]
@@ -516,8 +583,12 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 	v.run.kills += 1
 	var c := gore(f)
 	for i in (6 if f.boss else 2): fx.splat(f.p + Vector2.from_angle(randf() * TAU) * randf() * f.r * (2.5 if f.boss else 1.0), Color(c.darkened(.55), .92), f.r * randf_range(3.2, 5.0))
+	drop_body(f, own, c)
 	fx.burst(f.p, c, 70 if f.boss else 34 if f.elite else 20, 13 if f.boss else 8, .9, .24, .75)
-	fx.disc(f.p, f.r * 2.4, Color(1, .35, .15, .35))
+	if not f.boss and live and foes.is_empty() and waves.is_empty(): # 방의 마지막 적
+		slowmo = .55
+		kick(f.last_d * .8, .1)
+		sfx.play("thud", .7)
 	sfx.play("die", randf_range(.9, 1.15))
 	if "volatile" in f.elite: zone({"p": f.p, "r": 3.4, "t": .9, "dmg": f.dmg, "boom": true})
 	if not own:
@@ -536,7 +607,60 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 		slowmo = 1.6
 		fx.jolt(1.2)
 		sfx.play("roar", .7)
-		later(1.6, func(): boss_down.emit())
+		var q := f.p
+		boss_dead.emit()
+		kick(f.last_d, .12)
+		buzz(200)
+		for i in 7: later(.25 + i * .16, func(): # 몸에서 빛이 새어 나오다 터진다
+			fx.ring(q, 1.5 + i * .5, Color(1, .75, .35, .8), .5)
+			fx.burst(q + Vector2.from_angle(randf() * TAU) * .9, Color("ffb050"), 12, 7, 1.0, .16)
+			fx.jolt(.25)
+			sfx.play("crack", .6 + i * .07))
+		later(1.45, func():
+			fx.disc(q, 9, Color(1, .8, .45, .8), .7)
+			fx.ring(q, 12, Color(1, .6, .2, 1), .8)
+			fx.burst(q, Color("ffb050"), 60, 15, 1.0, .22, .9)
+			fx.jolt(1.0)
+			sfx.play("boom", .8))
+		later(2.7, func(): boss_down.emit())
+
+const BONY := ["skel", "archer", "golem", "keeper"]
+func drop_body(f: Foe, own: bool, c: Color) -> void: # 뼈는 흩어지고, 몸은 맞은 쪽으로 날아가 쓰러진다
+	var d := f.last_d if f.last_d.length() > .1 else -f.face
+	var hard := f.last_m > .45 or own
+	if f.boss: fx.chunks(f.p, c.lightened(.1), 40, 9, Vector2.ZERO, 2.0)
+	elif f.id in BONY or not f.doll or (hard and randf() < .5):
+		fx.chunks(f.p, c.lightened(.15) if f.id in BONY else c, 14 if f.r < .8 else 24, 7, d, .8 + f.r)
+		if not (f.id in ["skel", "archer"] and not hard): return
+	if bodies.size() > 14:
+		var o: Array = bodies.pop_front()
+		if is_instance_valid(o[0]): o[0].queue_free()
+	var r: Node3D = f.rig
+	f.overlay(null)
+	r.scale = f.big
+	r.reparent(room)
+	r.position = Vector3(f.p.x, 0, f.p.y)
+	r.rotation.y = atan2(-d.x, -d.y)
+	f.doll.free_up()
+	f.doll.shot("die" if not f.boss else "die2", .55 if not f.boss else 2.2, .06)
+	bodies.append([r, d * (0.0 if f.boss else 11.0 / (.6 + f.r)), 0.0 if f.boss else 5.0, 0.0])
+
+func tick_bodies(dt: float) -> void:
+	for o in bodies.duplicate():
+		var r: Doll = o[0]
+		o[3] += dt
+		if o[3] > 1.9 and o[3] < 90 and not r.get_meta("boss", false): r.position.y -= dt * .7 # 땅으로 꺼진다
+		else:
+			o[2] -= dt * 24
+			r.position.y = maxf(0, r.position.y + o[2] * dt)
+			if r.position.y <= 0: o[1] *= maxf(0, 1 - dt * 7)
+		var q := fit(Vector2(r.position.x, r.position.z) + o[1] * dt, .4)
+		r.position.x = q.x
+		r.position.z = q.y
+		if o[3] < 2.5: r.drive(dt)
+		if o[3] > 3.6:
+			r.queue_free()
+			bodies.erase(o)
 
 func fall() -> void:
 	slowmo = 1.2
@@ -685,6 +809,7 @@ func tick_shots(dt: float, slow: float) -> void:
 				if is_instance_valid(s.get("src")): s.src.leech()
 				s.life = 0
 		else:
+			if pots: smash(s.p, s.r * .5)
 			for f in foes.duplicate():
 				if f.gone() or f in s.seen or s.p.distance_to(f.p) > s.r + f.r + .15: continue
 				s.seen.append(f)
@@ -717,7 +842,7 @@ func _process(dt: float) -> void:
 		if lamp and is_instance_valid(lamp):
 			var t := Time.get_ticks_msec() * .001
 			lamp.light_energy = 5.5 + sin(t * 9) * .5 + sin(t * 23) * .4
-			room.get_node("doll/body").position.y = .9 + sin(t * 1.8) * .015
+			room.get_node("doll").drive(dt)
 			if randf() < dt * 22: fx.burst(Vector2(3.0, .7) + Vector2(randf() - .5, randf() - .5), Color("ff7a2a"), 1, 1.4, .8, .05, 2.4, -1.4)
 			fx.tick(dt)
 			cam.position = Vector3(1.0 + sin(t * .2) * .25, 2.7, 7.6)
@@ -772,6 +897,8 @@ func step(dt: float) -> void:
 			o.node.queue_free()
 			land(o)
 	tick_shots(dt, k)
+	tick_bodies(dt)
+	if hero.dash > 0: smash(hero.p, .7)
 	for o in drops.duplicate():
 		o.t += dt
 		var u := minf(1, o.t / .45)
@@ -802,10 +929,19 @@ func step(dt: float) -> void:
 				if v.run.kind == "horde": put({"it": v.drop("chest")}, hero.p, 3)
 				later(.9, func(): cleared.emit())
 	if thing: visit()
+	if out > 0: # 문 안으로 걸어 들어간다
+		out -= dt
+		pad.move = Vector2(0, -1)
+		pad.hold = false
+		if out <= 0: enter.emit(going)
+		return
 	for g in gates:
 		if hero.p.distance_to(g[1]) < 1.5 and not hero.dead:
 			sweep()
-			enter.emit(g[0])
+			going = g[0]
+			out = EXIT
+			hero.safe = 99
+			leave.emit()
 			return
 
 func land(o: Dictionary) -> void:
@@ -870,8 +1006,12 @@ func follow(dt: float) -> void:
 	if boss: to = hero.p.lerp(boss.p, .3) + Vector2(0, -1.2)
 	to = to.clamp(-half * .55, half * .55)
 	look = look.lerp(to, minf(1, dt * 6))
-	var s := fx.shake * fx.shake * .45
+	var s := fx.shake * fx.shake * .3
+	jab = jab.lerp(Vector2.ZERO, minf(1, dt * 11))
+	punch = lerpf(punch, 0, minf(1, dt * 7))
+	shown += dt
 	var asp := get_viewport().get_visible_rect().size.aspect()
-	var back := clampf(1.7 / asp, 1.0, 2.2) # 좁은 화면이면 물러난다
-	cam.position = Vector3(look.x + randf_range(-s, s), 15.4 * back + randf_range(-s, s), look.y + 10.8 * back)
-	cam.look_at(Vector3(look.x + randf_range(-s, s) * .4, 0, look.y - .6))
+	var back := clampf(1.7 / asp, 1.0, 2.2) * near # 좁은 화면이면 물러난다
+	back *= 1.0 - punch + .35 * pow(maxf(0, 1.0 - shown / 1.1), 3) # 방에 들어서면 다가간다
+	cam.position = Vector3(look.x + jab.x + randf_range(-s, s), 15.4 * back + randf_range(-s, s), look.y + jab.y + 10.8 * back)
+	cam.look_at(Vector3(look.x + jab.x * .8 + randf_range(-s, s) * .4, 0, look.y + jab.y * .8 - .6))

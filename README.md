@@ -10,8 +10,8 @@
 
 | 조작 | 키보드·마우스 | 터치 |
 |---|---|---|
-| 이동 | WASD / 화살표 | 왼쪽 화면을 끌기 |
-| 공격 | J / 왼클릭 (누르고 있으면 연타) | 큰 단추 |
+| 이동 | WASD / 화살표 | 왼쪽 화면 어디든 끌기 |
+| 공격 | J / 왼클릭 (누르고 있으면 연타) | 다가가면 자동, 또는 큰 단추 |
 | 대시 (무적) | Space / Shift | 화살 단추 |
 | 기술 1, 2 | K, L / Q, E / 오른클릭 | 작은 단추 둘 |
 | 궁극기 | I / R | 폭발 단추 |
@@ -25,6 +25,8 @@
 - 고유·세트 장비의 색과 덧붙임은 `models.gd`의 `SKIN` 표 하나로 정하고, 그림과 캐릭터 모습이 함께 바뀐다. 세트 효과는 `data.gd`의 `SETS`
 - `tests/pad.gd` 게임패드 시험, `tools/shrink_fonts.py` 글꼴 줄이기. 새 글자를 쓰면 원본 글꼴로 다시 돌린다
 - `art/` 바닥·벽·액자·아이콘 그림. 직접 고치지 말고 `python3 tools/make_art.py`(numpy, Pillow)로 다시 만든 뒤 `godot --headless --path . --import`
+- `scripts/doll.gd` 뼈대와 동작 재생, `trail.gd` 칼 자취. 동작 묶음 `art/moves.res`는 `tools/make_moves.gd`가 원본 GLB에서 옮겨 만든다
+- 막 소개 풍경 `art/vista*.webp`는 `tools/make_vista.gd`로 게임 모형을 찍은 것
 - `scripts/ui.gd` 메뉴, `hud.gd` 계기판과 터치, `main.gd` 전체 흐름, `sfx.gd` 소리 합성
 - `music/`는 `python3 tools/make_music.py`로 다시 만든다
 
@@ -38,3 +40,5 @@ xvfb-run godot --fixed-fps 30 --path . -s tests/shots.gd -- <폴더>            
 tools/build_web.sh                                                              # 웹 빌드 → build/dist
 ```
 설계와 계획은 `docs/superpowers/`에 있다. 글꼴: Song Myung, Hahmlet (SIL OFL, `fonts/`)
+
+캐릭터 동작: [KayKit Character Pack: Skeletons](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0) (Kay Lousberg, CC0)의 동작을 우리 뼈대에 옮겨 썼다.

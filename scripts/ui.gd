@@ -653,30 +653,149 @@ func shop() -> void:
 		if v.restock(): sfx.play("coin")
 		shop(), false, v.purse() < v.restock_cost(), 21)
 
-func secured(got: Dictionary, a: int, up: bool) -> void: # 막 보스 처치
-	var c := center("secured", 820, .6)
-	title(c, "%d막 전리품 확정" % (a + 1), 62, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+func vista(a: int, dim: float, zoom := 1.0) -> TextureRect: # 막의 풍경을 화면 가득
+	var t := TextureRect.new()
+	t.texture = load("res://art/vista%d.webp" % a)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.modulate = Color(dim, dim, dim)
+	t.pivot_offset = get_viewport_rect().size * Vector2(.5, .45)
+	add_child(t)
+	move_child(t, 0)
+	if zoom != 1: t.create_tween().tween_property(t, "scale", Vector2.ONE * zoom, 9.0).from(Vector2.ONE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	return t
+
+func voyage(a: int, from: int) -> void: # 막 소개: 풍경, 여정 지도, 이름
+	screen("voyage", 0)
+	vista(a, 1.0, 1.12)
+	var c := Control.new()
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(c)
+	var s := {"t": 0.0, "gone": false}
+	var go := func():
+		if s.gone or s.t < .7: return
+		s.gone = true
+		act.emit("arrive", null)
+	c.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed: go.call())
+	c.draw.connect(func():
+		var z := c.size
+		var t: float = s.t
+		var no := Color(0, 0, 0, 0)
+		var ink := Color(.02, .01, .01, .94)
+		c.draw_polygon(PackedVector2Array([Vector2(0, z.y * .42), Vector2(z.x, z.y * .42), z, Vector2(0, z.y)]), PackedColorArray([no, no, ink, ink]))
+		var bar := 54.0 * (1 - pow(1 - minf(1, t * 1.6), 3))
+		c.draw_rect(Rect2(0, 0, z.x, bar), Color.BLACK)
+		c.draw_rect(Rect2(0, z.y - bar, z.x, bar), Color.BLACK)
+		var f := get_theme_default_font()
+		var show := func(at: float) -> float: return clampf((t - at) * 2.2, 0, 1)
+		var k: float = show.call(.35)
+		var x := 84.0 - 30 * (1 - k)
+		c.draw_string_outline(big, Vector2(x + 4, z.y - 262), "제%d막" % (a + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 38, 10, Color(INK, k))
+		c.draw_string(big, Vector2(x + 4, z.y - 262), "제%d막" % (a + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color(GILT, k))
+		k = show.call(.6)
+		c.draw_string_outline(big, Vector2(x, z.y - 158), D.ACT[a].n, HORIZONTAL_ALIGNMENT_LEFT, -1, 104, 18, Color(.12, .02, 0, k * .9))
+		c.draw_string(big, Vector2(x, z.y - 158), D.ACT[a].n, HORIZONTAL_ALIGNMENT_LEFT, -1, 104, Color(.97, .82, .56, k))
+		k = show.call(1.1)
+		c.draw_string_outline(f, Vector2(x + 4, z.y - 110), D.ACT[a].say, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color(INK, k))
+		c.draw_string(f, Vector2(x + 4, z.y - 110), D.ACT[a].say, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(BONE, k))
+		# 여정: 지나온 길은 금빛, 불꽃이 다음 땅으로 옮겨 간다
+		k = show.call(.5)
+		var o := Vector2(z.x - 500, z.y - 215)
+		var go_on := smoothstep(.9, 2.4, t)
+		var head := lerpf(maxf(from, 0), a, go_on)
+		for i in 2:
+			var p := o + Vector2(i * 190, 0)
+			c.draw_line(p + Vector2(34, 0), p + Vector2(156, 0), Color(.3, .24, .2, k), 3, true)
+			var u := clampf(head - i, 0, 1)
+			if u > 0: c.draw_line(p + Vector2(34, 0), p + Vector2(34 + 122 * u, 0), Color(1, .6, .2, k), 4, true)
+		for i in 3:
+			var p := o + Vector2(i * 190, 0)
+			var lit: bool = i <= head + .02
+			var r := 25.0 + (5 * sin(t * 4) if i == a and go_on >= 1 else 0.0)
+			c.draw_circle(p, r + 6, Color(0, 0, 0, .7 * k), true, -1, true)
+			c.draw_arc(p, r, 0, TAU, 40, Color(Color("ffb050") if i == a and lit else GILT if lit else Color("5a4a40"), k), 4, true)
+			Icon.put(c, "skull", p, 34, Color(Color(.55, .5, .46) if i < a else Color.WHITE if lit else Color(.35, .3, .28), k))
+			if i < a:
+				for d in [Vector2(1, 1), Vector2(1, -1)]: c.draw_line(p - d * 15, p + d * 15, Color(.85, .16, .08, k), 5, true)
+			c.draw_string_outline(f, p + Vector2(-90, 62), D.ACT[i].n, HORIZONTAL_ALIGNMENT_CENTER, 180, 19, 7, Color(INK, k))
+			c.draw_string(f, p + Vector2(-90, 62), D.ACT[i].n, HORIZONTAL_ALIGNMENT_CENTER, 180, 19, Color(BONE if i == a else DIM, k))
+		if go_on > 0 and go_on < 1:
+			var p := o + Vector2(head * 190, 0)
+			for i in 5: c.draw_circle(p, 26.0 - i * 5, Color(1, .4 + i * .12, .1 + i * .15, .25), true, -1, true))
+	var m := MarginContainer.new() # 게임패드와 손가락 모두 누를 수 있는 단추
+	m.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	m.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	m.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	m.add_theme_constant_override("margin_right", 60)
+	m.add_theme_constant_override("margin_bottom", 64)
+	add_child(m)
+	var b := button(m, "발을 들인다", go, true, false, 28)
+	b.custom_minimum_size = Vector2(260, 62)
+	b.modulate.a = 0
+	b.create_tween().tween_property(b, "modulate:a", 1.0, .4).set_delay(1.3)
+	var w := c.create_tween()
+	w.tween_method(func(x):
+		s.t = x
+		c.queue_redraw(), 0.0, 7.0, 7.0)
+	w.tween_callback(go)
+	sfx.play("stamp", .8)
+
+func secured(got: Dictionary, a: int, up: bool) -> void: # 막 보스 처치: 전리품을 하나씩 펼쳐 보인다
+	var m := screen("secured", .0)
+	vista(a, .34, 1.06)
+	var c := col(m, 14)
+	c.alignment = BoxContainer.ALIGNMENT_CENTER
+	label(c, "%s 처치" % D.ACT[a].bn, 26, Color("e0a070"), HORIZONTAL_ALIGNMENT_CENTER)
+	var t := title(c, "%d막 전리품 확정" % (a + 1), 84, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	t.modulate.a = 0
+	t.resized.connect(func(): t.pivot_offset = t.size / 2)
+	var w := t.create_tween() # 도장처럼 내려찍힌다
+	w.tween_interval(.25)
+	w.tween_property(t, "scale", Vector2.ONE, .2).from(Vector2.ONE * 2.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	w.parallel().tween_property(t, "modulate:a", 1.0, .12)
+	w.tween_callback(func(): sfx.play("stamp"))
+	rule(c)
 	var r := row(c, 10)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
-	money(r, got.gold, got.mats)
-	items_row(c, got.items, 66, 18)
-	if got.melted: label(c, "보관함이 가득 차 낮은 등급 %d개를 자동으로 분해했습니다" % got.melted, 20, BAD, HORIZONTAL_ALIGNMENT_CENTER)
-	if a == 2:
-		label(c, "난이도 %d 클리어!" % v.save.last + ("  다음 난이도가 열렸습니다." if up else ""), 26, GOOD, HORIZONTAL_ALIGNMENT_CENTER)
-		button(c, "마을로", func(): act.emit("home", null), true)
-	else:
-		label(c, "이제 이 전리품은 죽어도 잃지 않습니다. 다음 막에서 얻는 것만 걸립니다.", 21, DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
-		var b := row(c)
-		button(b, "마을로 귀환", func(): act.emit("home", null)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button(b, "다음 막: %s" % D.ACT[a + 1].n, func(): act.emit("next", null), true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for i in c.get_child_count():
-		var k: Control = c.get_child(i)
+	r.add_child(Icon.make("coin", 44, Color.WHITE))
+	var g := label(r, "0", 34, GOLD)
+	r.add_child(Icon.make("shard", 40, Color.WHITE))
+	var h := label(r, "0", 34, Color("a8dcd2"))
+	c.create_tween().tween_method(func(k): # 차르륵 올라간다
+		g.text = num(got.gold * k)
+		h.text = num(got.mats * k)
+		if k < 1: sfx.play("coin", .8 + k * .5), 0.0, 1.0, .9).set_delay(.5).set_ease(Tween.EASE_OUT)
+	items_row(c, got.items, 78, 20)
+	var f: Control = c.get_child(-1)
+	for i in f.get_child_count(): # 낮은 등급부터 차례로, 좋은 것은 맨 끝에
+		var k: Control = f.get_child(i)
+		var n := f.get_child_count() - 1 - i
+		k.pivot_offset = Vector2(39, 39)
 		k.modulate.a = 0
-		create_tween().tween_property(k, "modulate:a", 1.0, .25).set_delay(.15 * i)
+		var q := k.create_tween()
+		q.tween_interval(.7 + n * .07)
+		q.tween_callback(func(): sfx.play("legend" if i < got.items.size() and i == 0 and got.items.any(func(it): return it.r >= 3) else "pick", 1.0 if i == 0 else .9 + n * .03))
+		q.tween_property(k, "scale", Vector2.ONE, .22).from(Vector2.ONE * 1.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		q.parallel().tween_property(k, "modulate:a", 1.0, .1)
+	if got.melted: label(c, "보관함이 가득 차 낮은 등급 %d개를 자동으로 분해했습니다" % got.melted, 20, BAD, HORIZONTAL_ALIGNMENT_CENTER)
+	if a == 2: label(c, "난이도 %d 클리어!" % v.save.last + ("  다음 난이도가 열렸습니다." if up else ""), 28, GOOD, HORIZONTAL_ALIGNMENT_CENTER)
+	else: label(c, "이제 죽어도 잃지 않습니다. 다음 막에서 얻는 것만 걸립니다.", 22, BONE, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var b := row(c, 16)
+	b.alignment = BoxContainer.ALIGNMENT_CENTER
+	if a == 2: button(b, "마을로", func(): act.emit("home", null), true, false, 28).custom_minimum_size = Vector2(320, 66)
+	else:
+		button(b, "마을로 귀환", func(): act.emit("home", null), false, false, 24).custom_minimum_size = Vector2(260, 66)
+		button(b, "다음 막: %s" % D.ACT[a + 1].n, func(): act.emit("next", null), true, false, 28).custom_minimum_size = Vector2(380, 66)
+	b.modulate.a = 0
+	b.create_tween().tween_property(b, "modulate:a", 1.0, .3).set_delay(.9)
 	guard()
 
 func fallen(lost: Dictionary, sum: Dictionary) -> void: # 사망 정산
-	var c := center("fallen", 820, .7)
+	var c := center("fallen", 820, .35)
+	vista(sum.act, .3).modulate = Color(.42, .2, .18)
 	title(c, "쓰러졌습니다", 68, Color("c8281c"), HORIZONTAL_ALIGNMENT_CENTER)
 	label(c, "난이도 %d · %d막 · 처치 %d · %d분 %02d초" % [sum.tier, sum.act + 1, sum.kills, int(sum.time) / 60, int(sum.time) % 60], 21, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	label(c, "잃은 것 (%d막 미확정)" % (sum.act + 1), 22, BAD, HORIZONTAL_ALIGNMENT_CENTER)
@@ -703,13 +822,14 @@ func paused() -> void:
 	button(c, "장비", func(): gear(paused))
 	button(c, "설정", func(): options(paused))
 	button(c, "포기하고 마을로", func(): ask("이번 막에서 얻은 장비와 골드를 잃습니다. 포기할까요?", "포기", func(): act.emit("quit", null), paused))
-	label(c, "이동 WASD · 공격 J/왼클릭 · 대시 Space\n기술 K, L (Q, E) · 궁극기 I (R) · 가방 Tab\n게임패드: X 공격 · A 대시 · Y, B 기술 · RB 궁극기", 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	if DisplayServer.is_touchscreen_available(): label(c, "왼쪽 화면 어디든 끌어 이동 · 적에게 다가가면 자동 공격\n오른쪽 단추: 큰 칼 공격, 푸른 화살 대시, 나머지는 기술", 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	else: label(c, "이동 WASD · 공격 J/왼클릭 · 대시 Space\n기술 K, L (Q, E) · 궁극기 I (R) · 가방 Tab\n게임패드: X 공격 · A 대시 · Y, B 기술 · RB 궁극기", 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 func options(from: Callable) -> void:
 	var c := center("options", 460)
 	title(c, "설정", 42, GILT, HORIZONTAL_ALIGNMENT_CENTER)
 	var o: Dictionary = v.save.opt
-	for k in [["sound", "효과음"], ["music", "음악"], ["shake", "화면 흔들림"], ["low", "낮은 화질 (느린 기기용)"]]:
+	for k in [["sound", "효과음"], ["music", "음악"], ["shake", "화면 흔들림과 진동"], ["auto", "터치 자동 공격"], ["low", "낮은 화질 (느린 기기용)"]]:
 		button(c, "%s: %s" % [k[1], "켬" if o[k[0]] else "끔"], func():
 			o[k[0]] = not o[k[0]]
 			v.write()

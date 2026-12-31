@@ -42,6 +42,19 @@ var last := -1
 var raged := false
 var tag: Label3D
 var swing := 0.0
+var doll: Doll       # 뼈대가 있으면
+var big := Vector3.ONE # 본디 크기
+var was := Vector2.ZERO
+var pace := 0.0
+var last_d := Vector2.ZERO # 마지막에 맞은 방향과 세기
+var last_m := 0.0
+const CLIP := { # 서 있기, 걷기, 공격, 걷기 빠르기
+	"skel": ["ready", "walk", "cut1", .55], "archer": ["ready", "walk", "draw", .5], "ghoul": ["bare", "run2", "claw1", .32], "golem": ["bare", "walk2", "big3", .62],
+	"shaman": ["idle2", "walk", "cast", .5], "icer": ["ready", "walk", "draw", .5], "guard": ["block", "walk", "cut3", .5], "imp": ["bare", "run3", "throw", .3],
+	"hellk": ["idle2", "walk", "big3", .5], "priest": ["idle2", "walk", "raise", .5],
+	"keeper": ["idle2", "walk2", "big1", .5], "knight": ["idle2", "walk", "big1", .4], "lord": ["bare", "walk2", "big1", .45],
+}
+const SIGN := {"keeper": ["", "big3", "summon", "cast", "raise"], "knight": ["thrust", "raise", "cast", "cut2", "big2"], "lord": ["raise", "big3", "cast", "summon", "roar"]} # 보스 공격마다 하는 몸짓
 
 func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 	a = ar
@@ -93,6 +106,10 @@ func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 	hp = top
 	side = 1.0 if randf() < .5 else -1.0
 	add_child(rig)
+	doll = rig as Doll
+	big = rig.scale
+	was = p
+	if doll: doll.shot("spawn", born, 0)
 	for n in rig.find_children("*", "MeshInstance3D", true, false): meshes.append(n)
 	if elite: # 정예는 발밑에 금빛 고리
 		var g := Models.part(self, Mesher.flat("ring", TAU, .8), Vector3(0, .06, 0))
@@ -111,7 +128,9 @@ func tick(dt: float) -> void:
 	if born > 0:
 		born -= dt
 		pose(dt)
-		if born <= 0 and boss: a.fx.jolt(.8)
+		if born <= 0 and boss:
+			a.fx.jolt(.8)
+			if doll: doll.shot("taunt", .9, .15)
 		return
 	if burn > 0:
 		burn -= dt
@@ -178,12 +197,15 @@ func think(k: float) -> void:
 			if far:
 				go = n if l > 9 else -n if l < 5.5 else n.orthogonal() * side
 				if l < 9 and randf() < k * .4: side = -side
+			elif kind in ["melee", "swarm"] and l < r + 3.2 and not a.token(self): # 차례가 아니면 빙 돌며 틈을 본다
+				go = n.orthogonal() * side * .55 - n * (.5 if l < r + 2.2 else 0.0)
+				if randf() < k * .5: side = -side
 			elif l < r + 1.0: go = Vector2.ZERO
 			var step := go * speed * k * (.6 if far and l < 9 else 1.0)
 			if a.blocked(p + go * 1.5, r): step = step.rotated(side * 1.1)
 			move(step, k)
 			walk += step.length() * 2.6
-			if cool <= 0 and not a.hero.dead: start(l, n)
+			if cool <= 0 and not a.hero.dead and (kind not in ["melee", "swarm"] or a.token(self)): start(l, n)
 		"wind":
 			t -= k * fast()
 			swing = 1.0
@@ -209,6 +231,7 @@ func rest(x: float) -> void:
 func wind(x: float) -> void:
 	mode = "wind"
 	t = x
+	if doll: doll.act("ready" if kind == "charge" else CLIP[id][2] if kind != "swarm" or randf() < .5 else "claw2", x / fast(), .5, .1, 1.7)
 
 func start(l: float, n: Vector2) -> void:
 	var f := fast()
@@ -262,6 +285,9 @@ func fire(n: Vector2) -> void:
 			t = .42
 			bit = false
 			dash_v = face * 21
+			if doll:
+				doll.free_up()
+				doll.loop("run", 2.2, .05)
 			a.sfx.play("dash", .7)
 			return
 		"bomb":
@@ -292,13 +318,14 @@ func think_boss(k: float) -> void:
 		a.calm(self)
 		busy = 1.4
 		mode = "move"
+		if doll: doll.shot("roar", 1.4, .15, .6)
 		a.fx.ring(p, 9, Color(1, .3, .2, 1), .8)
 		a.fx.burst(p, Color("ff4a2a"), 60, 12)
 		a.fx.jolt(1.0)
 		a.sfx.play("roar")
 		a.fx.text(p, "격노", Color("ff5a3a"), 70, 4)
 		if id == "lord":
-			rig.scale *= 1.18
+			big *= 1.18
 			r *= 1.1
 	if mode == "dash":
 		t -= k
@@ -321,6 +348,7 @@ func think_boss(k: float) -> void:
 	var i := randi() % n
 	if i == last: i = (i + 1) % n
 	last = i
+	if doll and SIGN[id][i]: doll.act(SIGN[id][i], .75 / fast(), .7, .15, 1.5)
 	call("%s%d" % [id, i])
 	cool = .5 if raged else .9
 
@@ -335,6 +363,8 @@ func lunge(v: float, x: float) -> void:
 	t = x
 func cleave(rr: float, arc: float, x: float) -> void:
 	swing = 1
+	if doll: doll.act("big2" if arc > 6 else "big1" if side > 0 else "cut2", x / fast(), .5, .12, 1.7)
+	side = -side
 	warn({"p": p, "r": rr, "arc": arc, "dir": look(), "t": x / fast(), "swing": true})
 	then(x, func(): swing = 0)
 func rain(n: int, x: float, rr: float, wide := 13.0) -> void:
@@ -430,6 +460,7 @@ func struck() -> void:
 	flash = .09
 	hit_mat.albedo_color = Color(1, .95, .85, .85)
 	overlay(hit_mat)
+	if doll and not doll.acting and not boss: doll.shot(["hit", "hit2"][randi() % 2], .4, .04)
 func chill() -> void:
 	frozen = 1.4
 	hit_mat.albedo_color = Color(.45, .8, 1, .6)
@@ -439,15 +470,32 @@ func chill() -> void:
 
 func pose(dt: float) -> void:
 	position = Vector3(p.x, 0, p.y)
-	if born > 0: position.y = -born * (2.2 if boss else 2.6)
+	var v := p.distance_to(was) / maxf(dt, .001)
+	was = p
+	pace = lerpf(pace, minf(v, 12), minf(1, dt * 8))
+	var pop := maxf(0, flash) * 1.6
+	rig.scale = big * Vector3(1 + pop, 1 - pop * .5, 1 + pop) # 맞으면 눌렸다 펴진다
+	if doll:
+		rig.rotation.y = lerp_angle(rig.rotation.y, ang(), minf(1, dt * 14))
+		if mode == "dash": doll.loop("run", 2.0, .05)
+		elif stun <= 0:
+			var c: Array = CLIP[id]
+			if pace > .5: doll.loop(c[1], clampf(pace * c[3] / big.y, .5, 2.4))
+			else: doll.loop(c[0])
+		doll.wind = minf(1, pace * .15) + (.5 if mode == "dash" else 0.0)
+		doll.drive(dt)
+		return
+	if born > 0: position.y = -born * 2.6
 	rig.rotation.y = ang()
-	if rig.has_node("legL"):
-		rig.get_node("legL").rotation.x = sin(walk) * .62
-		rig.get_node("legR").rotation.x = -sin(walk) * .62
-		var ar: Node3D = rig.get_node("body/armR")
-		ar.rotation.x = lerpf(ar.rotation.x, -2.6 if swing > 0 else -.5 - sin(walk) * .3, minf(1, dt * (9 if swing > 0 else 22)))
-		rig.get_node("body/armL").rotation.x = lerpf(rig.get_node("body/armL").rotation.x, -1.4 if swing > 0 else -.5 + sin(walk) * .3, minf(1, dt * 9))
 	var b: Node3D = rig.get_node("body")
-	b.rotation.x = lerpf(b.rotation.x, -.25 if swing > 0 else .12, minf(1, dt * 10))
-	b.scale = Vector3.ONE * (1.0 + maxf(0, flash) * 1.2)
-	if kind == "bomb" and mode == "wind": b.scale = Vector3.ONE * (1.25 + sin(t * 50) * .12)
+	var h: float = rig.get_meta("hip")
+	if rig.get_node_or_null("body/leg0"): # 네발: 앞뒤가 엇갈려 뛴다
+		var g := sin(walk * .8)
+		var run := clampf(pace * .3, 0, 1) if mode != "dash" else 1.4
+		for i in 4: b.get_node("leg%d" % i).rotation.x = (sin(walk * .8 + (0.0 if i < 2 else 2.4) + .5 * (i % 2)) * .8 * run) if mode != "wind" else (.5 if i < 2 else -.5)
+		b.position.y = lerpf(b.position.y, h + absf(g) * .16 * run - (.14 if mode == "wind" else 0.0), minf(1, dt * 16))
+		b.rotation.x = lerpf(b.rotation.x, .24 if mode == "wind" else -.2 if mode == "dash" else g * .14 * run, minf(1, dt * 12))
+	else: # 벌레: 몸을 늘였다 줄이며 긴다
+		var g := sin(walk * 1.6)
+		b.scale = Vector3(1 - g * .08, 1 + g * .12, 1 - g * .14)
+		if kind == "bomb" and mode == "wind": b.scale = Vector3.ONE * (1.25 + sin(t * 50) * .12)

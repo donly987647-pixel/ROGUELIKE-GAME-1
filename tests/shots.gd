@@ -62,15 +62,16 @@ func _process(_d: float) -> bool:
 		11: snap("boss3"); go(0, 3, "shop"); wait = 60
 		12: snap("shoproom"); m.hold(m.ui.shop); wait = 4
 		13: snap("shop"); m.resume(); m.hold(func(): m.ui.boons(v.boon_choices())); wait = 25
-		14: snap("boons"); v.run.gold = 1240; v.run.mats = 9; bag(9); m.arena.paused = false; m.on_boss(); wait = 70
-		15: snap("secured"); m.on_act("next", null); v.run.gold = 300; bag(4); m.hud.touch = true; wait = 100
-		16: snap("touch"); m.on_died(); wait = 5
-		17: snap("fallen"); m.on_act("home", null); v.begin(1); v.save.seen = false; m.hud.touch = false; go(1, 2, "horde"); wait = 150
-		18: snap("horde"); go(0, 2, "altar"); wait = 70
-		19: snap("altarroom"); a.hero.p = Vector2(0, -a.half.y + 4.2); wait = 30
-		20: snap("gates"); m.hold(m.ui.altar); wait = 45
-		21: snap("altar"); a.quality(true); m.resume(); go(0, 1, "fight"); wait = 90
-		22: snap("low"); m.resume(); m.hold(func(): m.ui.codex(m.ui.paused)); wait = 5
-		23: snap("codex2"); quit(); return true
+		14: snap("boons"); v.run.gold = 1240; v.run.mats = 9; bag(9); m.arena.paused = false; m.on_boss(); wait = 95
+		15: snap("secured"); m.on_act("next", null); v.run.gold = 300; bag(4); m.arena.paused = true; m.hud.visible = false; m.ui.voyage(1, 0); wait = 105
+		16: snap("voyage"); m.on_act("arrive", null); m.hud.touch = true; wait = 130
+		17: snap("touch"); m.on_died(); wait = 5
+		18: snap("fallen"); m.on_act("home", null); v.begin(1); v.save.seen = false; m.hud.touch = false; go(1, 2, "horde"); wait = 150
+		19: snap("horde"); go(0, 2, "altar"); wait = 70
+		20: snap("altarroom"); a.hero.p = Vector2(0, -a.half.y + 4.2); wait = 30
+		21: snap("gates"); m.hold(m.ui.altar); wait = 45
+		22: snap("altar"); a.quality(true); m.resume(); go(0, 1, "fight"); wait = 90
+		23: snap("low"); m.resume(); m.hold(func(): m.ui.codex(m.ui.paused)); wait = 5
+		24: snap("codex2"); quit(); return true
 	step += 1
 	return false

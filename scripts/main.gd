@@ -9,6 +9,7 @@ var veil := ColorRect.new()
 var bot := false        # 시험용: 입력을 밖에서 준다
 var file := ""
 var fade: Tween
+var fresh := false     # 막 소개를 막 보고 왔다
 
 func _ready() -> void:
 	v = Vault.new(file)
@@ -26,7 +27,8 @@ func _ready() -> void:
 	ui.v = v
 	ui.sfx = sfx
 	l.add_child(ui)
-	veil.color = Color("050304")
+	veil.material = ShaderMaterial.new()
+	veil.material.shader = load("res://shaders/veil.gdshader")
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_child(veil)
@@ -39,9 +41,12 @@ func _ready() -> void:
 	arena.boss_down.connect(on_boss)
 	arena.merchant.connect(func(): hold(ui.shop))
 	arena.altar.connect(func(): hold(ui.altar))
+	arena.leave.connect(func():
+		sfx.play("gate")
+		drop(arena.EXIT))
+	arena.boss_dead.connect(func(): hud.say(D.ACT[v.run.act].bn, "쓰러졌다"))
 	arena.enter.connect(func(k):
 		Run.enter(v, k)
-		sfx.play("dash", .7)
 		play())
 	options()
 	ui.tier = v.save.last
@@ -56,10 +61,27 @@ func options() -> void:
 	if sfx.now: sfx.song(sfx.now)
 
 func lift() -> void: # 장막이 걷힌다
+	shade(1, 0, .6)
+func drop(s: float) -> void: shade(0, 1, s) # 장막이 내려온다
+func shade(x: float, y: float, s: float) -> void:
 	if fade: fade.kill()
-	veil.modulate.a = 1
+	veil.material.set_shader_parameter("wide", get_viewport().get_visible_rect().size.aspect())
+	veil.material.set_shader_parameter("k", x)
 	fade = create_tween()
-	fade.tween_property(veil, "modulate:a", 0.0, .35)
+	fade.tween_method(func(k): veil.material.set_shader_parameter("k", k), x, y, s)
+func pass_by(f: Callable) -> void: # 장막을 내리고, 바꾸고, 걷는다
+	if bot: return f.call()
+	drop(.4)
+	ui.guard()
+	fade.tween_callback(f)
+
+func travel(from: int) -> void: # 막과 막 사이: 다음 땅의 풍경과 여정
+	if bot: return play()
+	pass_by(func():
+		hud.visible = false
+		sfx.song(D.ACT[v.run.act].song)
+		ui.voyage(v.run.act, from)
+		lift())
 
 func town() -> void:
 	arena.paused = true
@@ -83,7 +105,8 @@ func play() -> void:
 		ui.secured({"gold": v.run.wong, "mats": 0, "items": v.run.won.map(func(i): return v.find(i)).filter(func(i): return not i.is_empty()), "melted": 0}, v.run.act, false)
 	elif v.run.kind == "boss": hud.say(D.ACT[v.run.act].bn, "쓰러뜨리면 이 막의 전리품이 확정된다")
 	elif v.run.kind == "horde": hud.say("소굴", "몰려오는 적을 모두 쓸어버려라")
-	elif v.run.room == 0: hud.say("%d막  %s" % [v.run.act + 1, D.ACT[v.run.act].n], "난이도 %d" % v.run.tier)
+	elif v.run.room == 0 and not fresh: hud.say("%d막  %s" % [v.run.act + 1, D.ACT[v.run.act].n], "난이도 %d" % v.run.tier)
+	fresh = false
 
 func hold(f: Callable) -> void:
 	if arena.paused or arena.hero.dead: return
@@ -129,17 +152,20 @@ func on_act(id: String, arg) -> void:
 		"hunt": ui.hunt()
 		"begin":
 			v.begin(arg)
-			play()
-		"resume": play()
+			fresh = true
+			travel(-1)
+		"resume": pass_by(play)
+		"arrive": pass_by(play)
 		"quit":
 			v.lose()
 			town()
 		"home":
 			if v.run: v.leave()
-			town()
+			pass_by(town)
 		"next":
 			Run.next_act(v)
-			play()
+			fresh = true
+			travel(v.run.act - 1)
 		"boon":
 			sfx.play("boon")
 			v.boon(arg)
@@ -174,8 +200,10 @@ func _process(dt: float) -> void:
 		float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
 	if j.length() > .3 and not m: m = j # 게임패드 왼쪽 스틱
+	arena.touch = hud.touch
+	arena.near = .84 if hud.touch else 1.0 # 작은 화면에서는 가까이서 본다
 	arena.pad.move = m.normalized() if m else hud.move()
-	arena.pad.hold = Input.is_physical_key_pressed(KEY_J) or Input.is_joy_button_pressed(0, JOY_BUTTON_X) or "atk" in hud.held.values() or (not hud.touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+	arena.pad.hold = Input.is_physical_key_pressed(KEY_J) or Input.is_joy_button_pressed(0, JOY_BUTTON_X) or "atk" in hud.held.values() or (not hud.touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) or (hud.touch and v.save.opt.auto and arena.hero.eager())
 	if arena.pad.mouse:
 		var q := get_viewport().get_mouse_position()
 		var o := arena.cam.project_ray_origin(q)

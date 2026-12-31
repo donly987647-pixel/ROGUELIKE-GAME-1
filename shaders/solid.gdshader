@@ -8,12 +8,22 @@ uniform float rim = 0.0;
 uniform vec3 rimcol : source_color = vec3(.55, .62, .8);
 uniform float gain = 1.0;
 uniform float top = 99.0; // 이 높이로 갈수록 어둠에 잠긴다
+uniform float skin = 0.0; // 뼈대 모형: UV에 기본 자세 좌표, UV2.y에 주된 면
 varying vec3 op;
+varying vec3 ax;
 varying vec3 on;
-void vertex() { op = VERTEX; on = NORMAL; }
+void vertex() {
+	op = VERTEX;
+	on = NORMAL;
+	ax = abs(NORMAL);
+	if (skin > .5) {
+		op = vec3(UV, UV2.x);
+		ax = vec3(UV2.y < .5 ? 1.0 : 0.0, UV2.y > .5 && UV2.y < 1.5 ? 1.0 : 0.0, UV2.y > 1.5 ? 1.0 : 0.0);
+	}
+}
 void fragment() {
 	float m = 1.0 - COLOR.a;
-	vec3 w = pow(abs(on), vec3(5.0));
+	vec3 w = pow(ax + .001, vec3(5.0));
 	w /= w.x + w.y + w.z;
 	vec3 a = texture(tex, vec2(op.z, -op.y) * size).rgb;
 	vec3 b = texture(tex, op.xz * size).rgb;

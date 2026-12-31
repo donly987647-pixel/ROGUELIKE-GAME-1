@@ -107,20 +107,22 @@ static func bone_arm(id: String, c: Color, l := .62) -> ArrayMesh:
 		m.cone(V(0, -l * .5, -.02), V(0, -l * .92, .08), .03, .025, c.darkened(.1), 5)
 		for i in 3: m.cone(V((i - 1) * .02, -l * .92, .08), V((i - 1) * .035, -l * 1.08, .13), .018, .008, c, 4))
 
-# 뼈대: 몸통, 다리 둘, 팔 둘. armR에 무기를 붙인다. hip은 허리 높이
-static func rig(id: String, body: Callable, l: Mesh, r: Mesh, size := 1.0, wide := .27, hip := .9, sh := .54, gap := .12) -> Node3D:
-	var n := Node3D.new()
-	var b := part(n, keep(id, body), V(0, hip, 0), "body")
-	part(n, l, V(-gap, hip, 0), "legL")
-	part(n, l, V(gap, hip, 0), "legR")
-	part(b, r, V(wide, sh, 0), "armL")
-	part(b, r, V(-wide, sh, 0), "armR")
-	n.set_meta("hip", hip)
+# 뼈대에 얹은 몸: 몸통, 다리 둘, 팔 둘. hip은 허리 높이, al은 팔 길이, neck보다 위는 머리
+static func rig(id: String, body: Callable, l: Mesh, r: Mesh, size := 1.0, wide := .27, hip := .9, sh := .54, gap := .12, al := .62, neck := -1.0, cape: Mesh = null) -> Doll:
+	var n := Doll.build(id, {"body": keep(id, body), "legL": l, "legR": l, "armL": r, "armR": r, "cape": cape}, {"hip": hip, "wide": wide, "sh": sh, "gap": gap, "al": al, "neck": neck if neck > 0 else sh + .1})
 	n.scale = Vector3.ONE * size
 	return n
 
-static func hold(r: Node3D, mesh: Mesh, right := true, p := Vector3(0, -.59, .1)) -> MeshInstance3D:
-	return part(r.get_node("body/armR" if right else "body/armL"), mesh, p, "weapon")
+static func hold(r: Doll, mesh: Mesh, right := true) -> MeshInstance3D: return r.attach(mesh, right)
+
+# 네발·벌레처럼 뼈대가 없는 것
+static func beast(id: String, body: Callable, l: Mesh, size: float, hip: float, legs: Array) -> Node3D:
+	var n := Node3D.new()
+	var b := part(n, keep(id, body), V(0, hip, 0), "body")
+	for i in legs.size(): part(b, l, legs[i], "leg%d" % i)
+	n.set_meta("hip", hip)
+	n.scale = Vector3.ONE * size
+	return n
 
 static func rags(m: Mesher, y0: float, y1: float, r0: float, r1: float, c: Color, n := 9, seed := 1) -> void: # 찢어진 옷자락
 	for i in n:
@@ -229,7 +231,7 @@ static func shine(w: Dictionary) -> Color: # 무기 문양의 빛
 	return Color.TRANSPARENT if not w or w.r < 2 else Color(SKIN[w.u][2]) if w.u else D.RCOL[2]
 
 # 입은 장비가 그대로 보인다. kit: 부위 → 장비
-static func hero(kind: String, glow := Color.TRANSPARENT, kit := {}) -> Node3D:
+static func hero(kind: String, glow := Color.TRANSPARENT, kit := {}) -> Doll:
 	var id := "hero"
 	var tone := {}
 	for s in ["helm", "armor", "glove", "boot"]:
@@ -279,15 +281,17 @@ static func hero(kind: String, glow := Color.TRANSPARENT, kit := {}) -> Node3D:
 			if H.g >= 2: m.cone(V(0, .835, -.01), V(0, .865, -.01), .162, .162, H.trim, 10)
 			m.metal = 0.0
 			if H.g == 2 or H.add in ["horn", "plain", "fang", "skull"]:
+				m.tag = 1
 				for s in [-1, 1]: m.tube([V(.13 * s, .87, 0), V(.27 * s, .9, .0), V(.33 * s, 1.08, .04)], [.045, .034, .004], BONE.darkened(.1), 6)
+			m.tag = 1
 			if H.add in ["crown", "spike", "horn"]:
 				for i in 5: m.cone(V((i - 2) * .06, .93, .06 - absf(i - 2) * .035), V((i - 2) * .09, 1.16 - absf(i - 2) * .05, .06 - absf(i - 2) * .05), .026, 0, H.trim, 4)
 			m.metal = .9
 		m.box(V(0, .77, .105), V(.17, .06, .1), Color("0b0808"), .7)
 		m.metal = 0.0
+		m.tag = 0
 		eyes(m, .785, .162 if H.g >= 1 else .146, H.glow, .042, .038 if H.u else .034)
-		, leg(id, Color("1f1a1b"), tone.boot.plate.darkened(.1)), arm(id, Color("262023"), tone.glove.glow.darkened(.6) if tone.glove.u else LEATHER, tone.glove.plate.darkened(.05)))
-	part(r.get_node("body"), cloak("cape" + cloth.to_html(), cloth, .27, 1.3), V(0, .6, -.06), "cape").rotation.x = .1
+		, leg(id, Color("1f1a1b"), tone.boot.plate.darkened(.1)), arm(id, Color("262023"), tone.glove.glow.darkened(.6) if tone.glove.u else LEATHER, tone.glove.plate.darkened(.05)), 1.0, .27, .9, .54, .12, .62, -1.0, cloak("cape" + cloth.to_html(), cloth, .27, 1.3))
 	hold(r, weapon(kind, glow), kind != "bow")
 	return r
 
@@ -337,7 +341,7 @@ static func foe(id: String) -> Node3D:
 				eyes(m, .59, .588, Color("ffe08a"), .045, .034), leg(id, Color("6c6c56"), Color.TRANSPARENT, .74, .075), keep("claw", func(m: Mesher):
 				var c := Color("6c6c56")
 				m.tube([V(0, 0, 0), V(0, -.36, -.04), V(0, -.72, .1)], [.07, .045, .04], c, 6)
-				for i in 4: m.cone(V((i - 1.5) * .025, -.72, .1), V((i - 1.5) * .06, -.95, .2), .018, 0, Color("cbbd96"), 4)), 1.0, .2, .74, .42)
+				for i in 4: m.cone(V((i - 1.5) * .025, -.72, .1), V((i - 1.5) * .06, -.95, .2), .018, 0, Color("cbbd96"), 4)), 1.0, .2, .74, .42, .12, .84, .46)
 		"golem": # 무덤돌을 뭉친 거인
 			r = rig(id, func(m: Mesher):
 				var c := Color("5d5a55")
@@ -355,9 +359,9 @@ static func foe(id: String) -> Node3D:
 				var c := Color("55524d")
 				m.cone(V(0, 0, 0), V(0, -.4, 0), .14, .12, c, 7)
 				m.cone(V(0, -.36, 0), V(0, -.7, .06), .13, .2, c.lightened(.06), 7)
-				m.ball(V(0, -.78, .08), V(.23, .2, .22), c.darkened(.1), 7, 5)), 1.6, .5, .62, .58, .2)
+				m.ball(V(0, -.78, .08), V(.23, .2, .22), c.darkened(.1), 7, 5)), 1.6, .5, .62, .58, .2, .86, 9.0)
 		"wolf":
-			r = rig(id, func(m: Mesher):
+			r = beast(id, func(m: Mesher):
 				var c := Color("5a636e")
 				m.tube([V(0, .16, -.62), V(0, .2, -.3), V(0, .24, .1), V(0, .3, .36), V(0, .42, .5)], [.1, .17, .2, .22, .14], c, 9)
 				m.ball(V(0, .46, .6), V(.13, .125, .17), c.lightened(.05), 8, 6)
@@ -368,8 +372,7 @@ static func foe(id: String) -> Node3D:
 					for i in 2: m.cone(V(.03 * s, .4, .87 - i * .06), V(.03 * s, .33, .87 - i * .06), .012, 0, Color("e0dcc8"), 3)
 				for i in 9: for s in [-1, 0, 1]: m.cone(V(.08 * s, .36, .42 - i * .1), V(.15 * s, .52 - i * .014 - absf(s) * .08, .28 - i * .11), .06, 0, c.lightened(.06 + .1 * (i % 2)), 4)
 				m.tube([V(0, .18, -.6), V(0, .22, -.82), V(0, .08, -1.05)], [.07, .09, .01], c.darkened(.1), 6)
-				for s in [-1, 1]: m.tube([V(.12 * s, .1, -.5), V(.14 * s, -.2, -.6), V(.14 * s, -.5, -.5)], [.09, .05, .03], c.darkened(.15), 6)
-				eyes(m, .5, .745, Color("8fdcff"), .055, .035), leg(id, Color("4c545e"), Color.TRANSPARENT, .5, .065), leg(id, Color("4c545e")), 1.25, .13, .52, .12, .1)
+				eyes(m, .5, .745, Color("8fdcff"), .055, .035), leg(id, Color("4c545e"), Color.TRANSPARENT, .56, .065), 1.25, .52, [V(-.13, .06, .3), V(.13, .06, .3), V(-.13, .04, -.48), V(.13, .04, -.48)])
 		"shaman", "priest":
 			var fire := id == "priest"
 			var glow := Color("ff8a2a") if fire else Color("8fe4ff")
@@ -386,10 +389,12 @@ static func foe(id: String) -> Node3D:
 				else:
 					skull(m, V(0, .77, .03), 1.0, Color("a7a28c"), glow)
 					m.cone(V(0, .62, -.03), V(0, .84, -.05), .18, .15, c, 9)
+					m.tag = 1
 					for s in [-1, 1]:
 						m.tube([V(.09 * s, .88, 0), V(.22 * s, 1.06, -.02), V(.2 * s, 1.28, .05)], [.035, .026, .006], Color("8a7a60"), 5)
 						m.cone(V(.2 * s, 1.03, -.01), V(.36 * s, 1.14, .03), .02, 0, Color("8a7a60"), 4)
-				for i in 3: m.ball(V(.1 - i * .1, .12, .2), V(.045, .05, .045), BONE, 6, 4), keep("noleg", func(m: Mesher): m.box(V(0, -.8, .05), V(.1, .08, .2), Color("171112"))), arm(id, Color("45100e") if fire else Color("22303f"), Color("6a5a48")), 1.06, .24)
+				m.tag = 0
+				for i in 3: m.ball(V(.1 - i * .1, .12, .2), V(.045, .05, .045), BONE, 6, 4), bone_leg("robe", Color("171112")), arm(id, Color("45100e") if fire else Color("22303f"), Color("6a5a48")), 1.06, .24)
 			hold(r, keep("staff" + id, func(m: Mesher):
 				m.tube([V(0, -.7, 0), V(.02, 0, 0), V(-.01, .7, .02)], [.022, .028, .03], Color("3a281b"), 6)
 				for i in 4: m.tube([V(0, .68, .02), V(cos(i * 1.57) * .13, .82, .02 + sin(i * 1.57) * .13), V(cos(i * 1.57) * .05, 1.06, .02 + sin(i * 1.57) * .05)], [.025, .02, .004], Color("2b2420"), 4)
@@ -418,7 +423,9 @@ static func foe(id: String) -> Node3D:
 				m.metal = 0.0
 				for s in [-1, 1]:
 					pauldron(m, s, c, .34, .58, 1.5, 2)
+					m.tag = 1
 					m.tube([V(.12 * s, .92, 0), V(.27 * s, 1.02, 0), V(.3 * s, 1.2, .06)], [.04, .03, .005], Color("8b8f8a"), 6)
+					m.tag = 0
 				m.glow = true
 				m.box(V(0, .82, .155), V(.17, .025, .02), Color("8fe4ff")), leg(id, Color("1b2129"), Color("4b5663"), .9, .13), arm(id, Color("1b2129"), Color("3a434e"), Color("4b5663"), .1), 1.32, .36, .9, .56, .16)
 			hold(r, keep("mace", func(m: Mesher):
@@ -427,7 +434,7 @@ static func foe(id: String) -> Node3D:
 				m.ball(V(0, 0, .88), V(.13, .13, .14), Color("5a626c"), 8, 6)
 				for i in 8: m.cone(V(cos(i * .785) * .1, sin(i * .785) * .1, .88), V(cos(i * .785) * .23, sin(i * .785) * .23, .88 + .05 * (i % 2)), .035, 0, Color("8c949c"), 4)
 				m.cone(V(0, 0, 1.0), V(0, 0, 1.18), .04, 0, Color("8c949c"), 5)))
-			part(r.get_node("body/armL"), keep("shield", func(m: Mesher):
+			r.attach(keep("shield", func(m: Mesher):
 				var c := Color("39434f")
 				m.metal = .8
 				for s in [-1, 1]:
@@ -436,7 +443,7 @@ static func foe(id: String) -> Node3D:
 					m.quad(V(0, .42, .1), V(.3 * s, .36, 0), V(.27 * s, -.12, 0), V(0, -.6, .04), c.darkened(.4), V(0, 0, -1))
 					m.tube([V(0, .43, .13), V(.3 * s, .37, .03), V(.27 * s, -.12, .03), V(0, -.63, .08)], [.022, .022, .022, .022], Color("7b8590"), 4)
 				m.metal = 0.0
-				skull(m, V(0, .1, .17), 1.0, Color("8c949c"), Color("8fe4ff"))), V(.05, -.38, .14), "shield")
+				skull(m, V(0, .1, .17), 1.0, Color("8c949c"), Color("8fe4ff"))), false)
 		"imp":
 			r = rig(id, func(m: Mesher):
 				var c := Color("7a1e12")
@@ -452,7 +459,7 @@ static func foe(id: String) -> Node3D:
 					m.sheet(w[0], w[3], w[4], V(.1 * s, .12, -.12), Color("4a100b"), .3)
 					for j in [1, 2, 4]: m.cone(w[0], w[j], .022, .006, Color("2c0b08"), 4)
 				m.tube([V(0, .0, -.1), V(0, -.1, -.34), V(.1, .06, -.52)], [.04, .025, .01], c, 5)
-				eyes(m, .56, .262, Color("ffd24a"), .05, .04), leg(id, Color("6a1a10"), Color.TRANSPARENT, .5, .065), arm(id, Color("6a1a10"), Color("2c0b08"), Color.TRANSPARENT, .05, .46), 1.12, .19, .52, .36, .09)
+				eyes(m, .56, .262, Color("ffd24a"), .05, .04), leg(id, Color("6a1a10"), Color.TRANSPARENT, .5, .065), arm(id, Color("6a1a10"), Color("2c0b08"), Color.TRANSPARENT, .05, .46), 1.12, .19, .52, .36, .09, .46, .43)
 		"larva":
 			r = Node3D.new()
 			part(r, keep(id, func(m: Mesher):
@@ -477,7 +484,9 @@ static func foe(id: String) -> Node3D:
 				m.metal = 0.0
 				for s in [-1, 1]:
 					pauldron(m, s, c.lightened(.05), .33, .58, 1.4, 3)
+					m.tag = 1
 					m.tube([V(.1 * s, .88, 0), V(.28 * s, .96, .0), V(.36 * s, 1.12, .1), V(.3 * s, 1.26, .2)], [.05, .04, .026, .004], Color("8a7a60"), 6)
+					m.tag = 0
 				m.glow = true
 				m.box(V(0, .77, .135), V(.16, .025, .02), Color("ff6a1a"))
 				for q in [[0, .5, .2, .06], [.05, .42, .21, -.08], [-.02, .32, .19, .07]]: m.cone(V(q[0], q[1], q[2]), V(q[0] + q[3], q[1] - .1, q[2]), .014, .006, Color("ff5a12"), 4), leg(id, Color("140d0d"), Color("2f2628"), .9, .12), arm(id, Color("140d0d"), Color("2f2628"), Color("2f2628"), .1), 1.36, .34, .9, .56, .15)
@@ -485,8 +494,8 @@ static func foe(id: String) -> Node3D:
 	return r
 
 # ---------- 보스 ----------
-static func boss(id: String) -> Node3D:
-	var r: Node3D
+static func boss(id: String) -> Doll:
+	var r: Doll
 	match id:
 		"keeper": # 무덤지기: 큰 낫을 든 해골
 			r = rig(id, func(m: Mesher):
@@ -507,7 +516,7 @@ static func boss(id: String) -> Node3D:
 				m.cone(V(.24, -.02, .16), V(.24, -.14, .18), .01, .01, IRON, 4)
 				m.box(V(.24, -.22, .19), V(.1, .15, .1), DARK, .8)
 				m.glow = true
-				m.ball(V(.24, -.22, .2), V(.065, .055, .065), Color("b8ff8a"), 7, 5), keep("noleg", func(_m: Mesher): _m.box(V(0, -.8, .05), V(.1, .08, .2), Color("171112"))), bone_arm(id, BONE), 2.3, .29, 1.0)
+				m.ball(V(.24, -.22, .2), V(.065, .055, .065), Color("b8ff8a"), 7, 5), bone_leg("robe2", Color("171112"), 1.0), bone_arm(id, BONE), 2.3, .29, 1.0)
 			hold(r, keep("scythe", func(m: Mesher):
 				m.tube([V(0, 0, -.9), V(.02, 0, 0), V(-.02, 0, .8), V(0, 0, 1.4)], [.025, .03, .03, .035], Color("33241a"), 6)
 				m.metal = .9
@@ -532,17 +541,18 @@ static func boss(id: String) -> Node3D:
 				m.cone(V(0, .58, 0), V(0, .9, .0), .15, .145, c, 10)
 				m.box(V(0, .74, .13), V(.04, .3, .06), c.lightened(.2))
 				m.metal = 0.0
+				m.tag = 1
 				for i in 7: # 얼음 왕관
 					var a := lerpf(-1.9, 1.9, i / 6.0)
 					m.cone(V(sin(a) * .13, .88, cos(a) * .13), V(sin(a) * .22, 1.2 + .16 * cos(a), cos(a) * .15 - .04), .042, 0, ice, 5)
+				m.tag = 0
 				for s in [-1, 1]:
 					pauldron(m, s, c, .37, .58, 1.75, 0)
 					for i in 5: m.cone(V((.32 + i * .05) * s, .66 - i * .03, .02 - i * .04), V((.42 + i * .13) * s, 1.12 - i * .13, -.1 - i * .06), .055, 0, ice.darkened(.07 * i), 5)
 				m.glow = true
 				m.box(V(0, .79, .162), V(.19, .03, .02), Color("9ae8ff"))
-				m.box(V(0, .43, .235), V(.05, .1, .02), Color("9ae8ff")), leg(id, Color("161c24"), Color("465466"), .9, .14), arm(id, Color("161c24"), Color("3a4656"), Color("465466"), .11), 2.15, .38, .9, .57, .17)
+				m.box(V(0, .43, .235), V(.05, .1, .02), Color("9ae8ff")), leg(id, Color("161c24"), Color("465466"), .9, .14), arm(id, Color("161c24"), Color("3a4656"), Color("465466"), .11), 2.15, .38, .9, .57, .17, .62, -1.0, cloak("kcape", Color("14233c"), .38, 1.4))
 			hold(r, weapon("great", Color("8fe4ff"))).scale = Vector3.ONE * 1.15
-			part(r.get_node("body"), cloak("kcape", Color("14233c"), .38, 1.4), V(0, .62, -.12), "cape")
 		"lord": # 잿불 군주
 			r = rig(id, func(m: Mesher):
 				var c := Color("3a1a16")
@@ -552,7 +562,9 @@ static func boss(id: String) -> Node3D:
 					for i in 3: m.ball(V(.07 * s, .26 - i * .1, .165), V(.065, .05, .04), c.lightened(.05), 6, 4)
 					m.ball(V(.38 * s, .55, 0), V(.19, .17, .19), c.lightened(.05), 8, 6)
 					for i in 3: m.cone(V((.36 + i * .05) * s, .66 - i * .03, -.04), V((.46 + i * .1) * s, .9 - i * .07, -.14), .045, 0, Color("1a0f0e"), 5)
+					m.tag = 1
 					m.tube([V(.1 * s, .84, .08), V(.3 * s, .96, .02), V(.44 * s, 1.14, .1), V(.38 * s, 1.36, .28), V(.26 * s, 1.44, .4)], [.075, .07, .05, .028, .004], Color("2a1c18"), 8)
+					m.tag = 0
 					var k := [V(.12 * s, .5, -.2), V(.75 * s, 1.35, -.55), V(1.65 * s, 1.1, -.75), V(1.35 * s, .55, -.75), V(1.0 * s, .1, -.7), V(.55 * s, -.25, -.55)]
 					for q in [[1, 2, 3], [1, 3, 4], [1, 4, 5]]: # 날개막
 						m.sheet(k[q[0]], k[q[1]], k[q[1]].lerp(k[q[2]], .5) + V(-.12 * s, .1, 0), k[q[2]], Color("4a1210").darkened(.1 * q[0]), .3)
@@ -568,7 +580,7 @@ static func boss(id: String) -> Node3D:
 				m.glow = true
 				for q in [[0, .52, .29, .0, -.16], [.0, .36, .25, .14, -.1], [0, .36, .25, -.14, -.1], [.02, .24, .21, .05, -.2], [.24, .5, .22, .1, .08], [-.24, .5, .22, -.1, .08]]: m.cone(V(q[0], q[1], q[2]), V(q[0] + q[3], q[1] + q[4], q[2] - .02), .018, .005, Color("ff5a12"), 5)
 				m.glow = false
-				eyes(m, .8, .285, Color("ffb52a"), .065, .05), leg(id, Color("2e1512"), Color.TRANSPARENT, .9, .15), arm(id, Color("3a1a16"), Color("1a0b0a"), Color.TRANSPARENT, .13, .7), 2.5, .42, .9, .54, .17)
+				eyes(m, .8, .285, Color("ffb52a"), .065, .05), leg(id, Color("2e1512"), Color.TRANSPARENT, .9, .15), arm(id, Color("3a1a16"), Color("1a0b0a"), Color.TRANSPARENT, .13, .7), 2.5, .42, .9, .54, .17, .7)
 			hold(r, weapon("great", Color("ff5a1f"))).scale = Vector3.ONE * 1.2
 	return r
 
@@ -666,6 +678,20 @@ static func thing(id: String) -> ArrayMesh:
 			"shard":
 				m.glow = true
 				for i in 3: m.cone(V((i - 1) * .07, 0, 0), V((i - 1) * .14, .3 - absf(i - 1) * .1, 0), .05, 0, Color("6fd0c0"), 5)
+			"urn":
+				var c := Color("6e4c36")
+				m.tube([V(0, 0, 0), V(0, .12, 0), V(0, .4, 0), V(0, .62, 0), V(0, .72, 0), V(0, .8, 0)], [.17, .25, .33, .2, .14, .2], c, 10)
+				m.cone(V(0, .795, 0), V(0, .8, 0), .15, .15, Color("120c0a"), 10)
+				m.cone(V(0, .42, 0), V(0, .47, 0), .335, .32, c.lightened(.25), 10)
+				for s in [-1, 1]: m.tube([V(.17 * s, .7, 0), V(.33 * s, .68, 0), V(.32 * s, .5, 0)], [.03, .03, .02], c.darkened(.2), 5)
+			"crate":
+				var w := Color("4a3122")
+				m.box(V(0, .36, 0), V(.68, .7, .68), w)
+				for s in [-1, 1]:
+					for y in [.07, .66]:
+						m.box(V(0, y, .35 * s), V(.76, .1, .05), w.lightened(.18))
+						m.box(V(.35 * s, y, 0), V(.05, .1, .76), w.lightened(.18))
+					for u in [-1, 1]: m.box(V(.35 * s, .36, .35 * u), V(.09, .74, .09), w.lightened(.12))
 			"arrow":
 				m.cone(V(0, 0, -.55), V(0, 0, .35), .018, .018, Color("6b5238"), 4)
 				m.glow = true

@@ -13,6 +13,9 @@ var can_shake := true
 var few := false    # 낮은 화질
 var blood := MultiMesh.new() # 바닥에 남는 핏자국
 var drops := 0
+const SHARDS := 150
+var bones := []  # 굴러다니는 조각 [자리, 속도, 돌림축, 돌기, 각, 남은 시간, 크기, 색]
+var bm := MultiMesh.new()
 var font: Font = load("res://fonts/SongMyung-Regular.ttf")
 
 func _ready() -> void:
@@ -42,6 +45,15 @@ func _ready() -> void:
 	j.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	j.custom_aabb = i.custom_aabb
 	add_child(j)
+	bm.transform_format = MultiMesh.TRANSFORM_3D
+	bm.use_colors = true
+	bm.mesh = Models.keep("shardbit", func(m: Mesher): m.tube([Vector3(0, 0, -.5), Vector3(.05, 0, -.36), Vector3(0, .03, .3), Vector3(-.04, 0, .5)], [.16, .1, .12, .2], Color.WHITE, 5))
+	bm.instance_count = SHARDS
+	bm.visible_instance_count = 0
+	var b := MultiMeshInstance3D.new()
+	b.multimesh = bm
+	b.custom_aabb = i.custom_aabb
+	add_child(b)
 	for k in 36:
 		var l := Label3D.new()
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -74,6 +86,24 @@ func burst(p: Vector2, c: Color, n: int, v := 6.0, y := .8, size := .16, life :=
 		var s := randf_range(.3, 1.0) * v
 		var t := life * randf_range(.6, 1.2)
 		bits.append([Vector3(p.x, y, p.y), Vector3(cos(a) * s, randf_range(.2, 1.0) * v * .8, sin(a) * s), c.lightened(randf() * .3), t, t, size * randf_range(.5, 1.2), fall])
+
+# 뼛조각·돌조각·파편. d 쪽으로 쏟아지고 바닥에서 튀며 굴러간다
+func chunks(p: Vector2, c: Color, n: int, v: float, d := Vector2.ZERO, z := 1.0) -> void:
+	if few: n = ceili(n * .5)
+	for i in n:
+		if bones.size() >= SHARDS: bones.pop_front()
+		var a := Vector2.from_angle(randf() * TAU) * randf() * v * .6 + d * v * randf_range(.3, 1.2)
+		bones.append([Vector3(p.x, randf_range(.3, 1.4) * z, p.y), Vector3(a.x, randf_range(2, 7.5), a.y), Vector3(randf() - .5, randf() - .5, randf() - .5).normalized(), randf_range(6, 20), randf() * TAU, randf_range(1.6, 3.2), randf_range(.14, .4) * z, c.lightened(randf() * .2).darkened(randf() * .25)])
+
+func star(p: Vector2, c: Color, z: float, y := 1.0) -> void: # 맞는 순간의 빛살
+	var i := MeshInstance3D.new()
+	i.mesh = Mesher.flat("star")
+	i.material_override = Mesher.veil(c, true, true)
+	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	i.position = Vector3(p.x, y, p.y)
+	i.rotation = Vector3(.6, randf() * TAU, 0)
+	add_child(i)
+	flashes.append([i, .13, .13, Vector3.ONE * z * .5, Vector3.ONE * z, 1.0])
 
 func flash(mesh: Mesh, p: Vector2, ang: float, c: Color, life: float, s0: Vector3, s1: Vector3, y := .5, tilt := 0.0) -> void:
 	var i := MeshInstance3D.new()
@@ -140,6 +170,25 @@ func tick(dt: float) -> void:
 		mm.set_instance_color(k, b[2])
 		k += 1
 	mm.visible_instance_count = k
+	k = 0
+	for i in range(bones.size() - 1, -1, -1):
+		var b: Array = bones[i]
+		b[5] -= dt
+		if b[5] <= 0:
+			bones.remove_at(i)
+			continue
+		b[1].y -= 22 * dt
+		b[0] += b[1] * dt
+		b[4] += b[3] * dt
+		if b[0].y < b[6] * .2:
+			b[0].y = b[6] * .2
+			b[1] = Vector3(b[1].x * .55, -b[1].y * .35 if b[1].y < -2 else 0.0, b[1].z * .55)
+			b[3] *= .5
+	for b in bones:
+		bm.set_instance_transform(k, Transform3D(Basis(b[2], b[4]).scaled(Vector3.ONE * b[6] * minf(1, b[5] * 2.5)), b[0]))
+		bm.set_instance_color(k, b[7])
+		k += 1
+	bm.visible_instance_count = k
 	for i in range(flashes.size() - 1, -1, -1):
 		var f: Array = flashes[i]
 		f[1] -= dt
@@ -171,6 +220,7 @@ func wipe() -> void:
 	drops = 0
 	blood.visible_instance_count = 0
 	bits.clear()
+	bones.clear()
 	for f in flashes: f[0].queue_free()
 	flashes.clear()
 	for l in texts: l.visible = false

@@ -4,6 +4,8 @@ extends RefCounted
 var lit := [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
 var bright := [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
 var glow := false
+var tag := 0 # 1이면 머리에 붙는다 (뼈대 모형)
+var tags := [PackedByteArray(), PackedByteArray()]
 var metal := 0.0 # 0 천·돌·뼈, 1 쇠
 var at := Transform3D.IDENTITY # 앞으로 그릴 도형의 자리
 static var mats := {}
@@ -19,6 +21,11 @@ func tri(a: Vector3, b: Vector3, c: Vector3, col: Color, out: Vector3, ns := [])
 	else: s[1].append_array([n, n, n])
 	var k := col if glow else Color(col, 1.0 - metal)
 	s[2].append_array([k, k, k])
+	if tag: # 앞쪽의 빈칸은 0으로 둔다
+		var g: PackedByteArray = tags[int(glow)]
+		g.resize(s[0].size())
+		for i in 3: g[-1 - i] = tag
+		tags[int(glow)] = g
 
 func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, out: Vector3, ns := []) -> void:
 	tri(a, b, c, col, out, [ns[0], ns[1], ns[2]] if ns else [])
@@ -87,6 +94,8 @@ func done(kind := "body") -> ArrayMesh:
 		a[Mesh.ARRAY_COLOR] = s[2]
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		m.surface_set_material(m.get_surface_count() - 1, mat(true) if g else solid(kind))
+		tags[int(g)].resize(s[0].size())
+		m.set_meta("tag%d" % (m.get_surface_count() - 1), tags[int(g)])
 	return m
 
 static func mat(_g := true) -> StandardMaterial3D: # 스스로 빛나는 면
@@ -107,6 +116,7 @@ static func solid(kind: String) -> ShaderMaterial:
 	if not mats.has(kind):
 		mats[kind] = shade("solid", {
 			"body": {"tex": "detail", "size": 1.5, "bump": .9, "rim": .75, "gain": 2.5},
+			"skin": {"tex": "detail", "size": 1.5, "bump": .9, "rim": 1.9, "gain": 3.1, "skin": 1.0},
 			"wall": {"tex": "wall", "size": .3, "bump": 1.5, "top": 6.4},
 			"rock": {"tex": "detail", "size": .5, "bump": 1.6, "rim": .3, "gain": 2.6}}[kind])
 	return mats[kind]
@@ -123,6 +133,14 @@ static func flat(id: String, arc := TAU, inner := 0.0) -> ArrayMesh:
 			vs.append(Vector3(p[0], 0, p[1]))
 			cs.append(Color.WHITE)
 			uv.append(Vector2(p[1], p[0] + .5))
+	elif id == "star": # 가운데가 하얀 네 갈래 빛살
+		for i in 16:
+			var a := TAU * i / 16
+			var b := TAU * (i + 1) / 16
+			var f := func(j: int) -> float: return [1.0, .16, .42, .16][j % 4]
+			vs.append_array([Vector3.ZERO, Vector3(sin(a), 0, cos(a)) * f.call(i), Vector3(sin(b), 0, cos(b)) * f.call(i + 1)])
+			cs.append_array([Color.WHITE, Color(1, 1, 1, .0 if i % 2 == 0 else .5), Color(1, 1, 1, .0 if i % 2 else .5)])
+			for k2 in 3: uv.append(Vector2.ZERO)
 	else:
 		var n := maxi(6, int(arc / TAU * 40))
 		for i in n:
@@ -144,7 +162,7 @@ static func flat(id: String, arc := TAU, inner := 0.0) -> ArrayMesh:
 	ar[Mesh.ARRAY_TEX_UV] = uv
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
-	if id != "line": m.set_meta("tex", "slash" if id == "slash" else "zone")
+	if id not in ["line", "star"]: m.set_meta("tex", "slash" if id == "slash" else "zone")
 	mats[k] = m
 	return m
 

@@ -8,7 +8,9 @@ var face := Vector2(0, -1)
 var hp := 100.0
 var ult := 0.0
 var r := .5
-var rig: Node3D
+var rig: Doll
+var edge := Trail.new() # 칼이 지나간 자취
+var tilt := 0.0
 var kind := "sword"
 var charges := 2
 var refill := 0.0
@@ -33,6 +35,8 @@ var dead := false
 
 func setup(ar: Arena) -> void:
 	a = ar
+	a.add_child(edge)
+	tree_exiting.connect(edge.queue_free)
 	refresh()
 	hp = a.v.run.hp
 	ult = a.v.run.ult
@@ -47,6 +51,7 @@ func refresh() -> void: # 장비·축복이 바뀔 때마다
 	rig = Models.hero(kind, Models.shine(w), a.v.kit())
 	rig.scale = Vector3.ONE * 1.38
 	add_child(rig)
+	edge.tone(Models.shine(w))
 	act = {}
 	charges = mini(charges, max_charges())
 
@@ -96,6 +101,10 @@ func tick(dt: float) -> void:
 			charges += 1
 	var mv: Vector2 = a.pad.move.limit_length(1)
 	if want.dash > 0 and charges > 0 and dash <= 0: start_dash(mv)
+	if act.get("id", "") == "atk" and act.done and mv.length() > .3 and not a.pad.hold and want.atk <= 0: # 때린 뒤에는 바로 움직일 수 있다
+		act = {}
+		rig.free_up()
+	if act.get("id", "") == "atk" and act.done and ((want.s1 > 0 and cd[0] <= 0) or (want.s2 > 0 and cd[1] <= 0) or (want.ult > 0 and ult >= 100)): act = {} # 때린 뒤 바로 기술로 잇는다
 	if dash > 0:
 		dash -= dt
 		p += dash_dir * dash_v * dt
@@ -128,7 +137,7 @@ func tick(dt: float) -> void:
 			aura = .4
 			a.fx.ring(p, 3.2, Color(1, .45, .15, .5), .4)
 			a.strike(p, 3.2, .45, {"sec": true, "mute": true})
-	p = a.fit(p, r)
+	if a.out <= 0: p = a.fit(p, r)
 	pose(mv, dt)
 
 func start_dash(mv: Vector2) -> void:
@@ -136,6 +145,8 @@ func start_dash(mv: Vector2) -> void:
 	charges -= 1
 	if act and not act.done and act.id in ["s1", "s2"]: cd[int(act.id == "s2")] = 0 # 나가기 전에 끊은 기술은 돌려준다
 	act = {}
+	rig.free_up()
+	rig.shot("dodge", .3, .04)
 	dash_dir = mv.normalized() if mv.length() > .1 else face
 	face = dash_dir
 	dash = .17
@@ -161,10 +172,24 @@ func attack() -> void:
 	face = aim(16.0 if kind == "bow" else 6.0)
 	begin("atk", h[0], h[1], rate(), .45 if kind == "bow" else .25)
 	act.step = step
-	slip = face * h[5] * (1.0 if kind == "bow" or near() > 1.6 else .2)
+	rig.act(["cut1", "cut2", "cut3"][step] if kind == "sword" else ["big1", "cut2", "big3"][step] if kind == "great" else "draw", h[1] / rate(), (h[0] - h[1]) / rate() + .12, .05)
+	slip = face * h[5] if kind == "bow" else face * reach(h[3])
 	step = (step + 1) % 3
 	link = h[0] / rate() + .45
 	a.sfx.play("heavy" if kind == "great" else "bow" if kind == "bow" else "swing", 1.0 + act.step * .08)
+
+func reach(z: float) -> float: # 닿지 않는 적에게는 그만큼 파고든다
+	var b := 99.0
+	for f in a.foes: if not f.gone() and (f.p - p).normalized().dot(face) > .5: b = minf(b, p.distance_to(f.p) - f.r)
+	return 5.0 if b > 6 else sqrt(120 * clampf(b - z * .55, .01, 1.7))
+
+func eager() -> bool: # 터치 자동 공격: 적이 닿을 거리에 있고, 달아나는 중이 아닐 때
+	var m: Vector2 = a.pad.move
+	for f in a.foes:
+		if f.gone(): continue
+		var d: Vector2 = f.p - p
+		if d.length() - f.r < (11.0 if kind == "bow" else 3.2) and (m.length() < .2 or m.normalized().dot(d.normalized()) > .35): return true
+	return false
 
 func near() -> float:
 	var b := 99.0
@@ -175,6 +200,9 @@ func skill(i: int) -> void:
 	want["s%d" % (i + 1)] = 0
 	cd[i] = D.WEAPON[kind]["s%d" % (i + 1)][1] * (1.0 - st.cdr / 100.0)
 	face = aim(14)
+	if kind == "sword": rig.shot("spin", .5, .05) if i == 0 else rig.act("cut2", .05, .4, .03)
+	elif kind == "great": rig.act("big3" if i == 0 else "leap", .22 if i == 0 else .44, .4, .05)
+	else: rig.act("draw", .05 if i == 0 else .12, .4, .04)
 	begin("s%d" % (i + 1), .42, .22 if kind == "great" else .05, 1.0, .5 if kind != "great" else .1)
 
 func perform() -> void:
@@ -191,12 +219,15 @@ func perform() -> void:
 					arrow(face.rotated(k), h[2] * (.62 if last else 1.0), {"pierce": 3 if last else 1, "main": true, "push": w.push * (1.6 if last else 1.0)})
 				return
 			var s := 1.0 if act.step % 2 == 0 else -1.0
-			var c := Color(1, .86, .6, .95) if not last else Color(1, .6, .3, 1)
+			var c := Color(1, .86, .6, .4) if not last else Color(1, .6, .3, .6)
 			a.fx.flash(Mesher.flat("slash", h[4], .45), p, atan2(face.x, face.y), c, .2 if kind == "sword" else .28, Vector3.ONE * h[3] * .75, Vector3.ONE * h[3], .8, .12 * s)
 			var n := a.strike(p, h[3], h[2], {"arc": h[4], "dir": face, "push": w.push * (1.8 if last else 1.0), "main": true})
 			if n > 0:
-				a.freeze(.03 + .02 * int(last) + (.035 if kind == "great" else 0.0))
-				a.fx.jolt((.45 if last else .16) * (1.6 if kind == "great" else 1.0))
+				a.freeze(.045 + .035 * int(last) + (.03 if kind == "great" else 0.0))
+				a.fx.jolt((.42 if last else .12) * (1.5 if kind == "great" else 1.0))
+				a.kick(face * (.5 if last else .22) * (1.5 if kind == "great" else 1.0), .06 if last else .02)
+				a.buzz(28 if last or kind == "great" else 12)
+				if last: a.sfx.play("thud")
 			if last:
 				if fx("wave"): a.shot({"p": p + face, "v": face * 17, "r": 1.3, "m": 1.3, "pierce": 99, "life": .8, "mesh": "wave", "sec": true})
 				if fx("quake"):
@@ -259,6 +290,8 @@ func perform() -> void:
 					a.strike(g, 3.4, .75, {"skill": true, "slow": .6, "mute": i % 2 == 0}))
 		"ult":
 			ult = 0
+			rig.shot("spin", .36, .05)
+			for i in [1, 2]: a.later(i * .36, func(): rig.shot("spin", .36, .0))
 			want.ult = 0
 			safe = 1.4
 			a.slow_foes = 1.6
@@ -297,6 +330,9 @@ func harm(dmg: float, from: Vector2) -> void: # 적에게 맞음
 	a.fx.jolt(.6)
 	a.freeze(.05)
 	a.sfx.play("hurt")
+	a.buzz(60)
+	a.kick((p - from).normalized() * .7, -.03)
+	rig.lean = Vector2(-.5, 0) if (from - p).dot(face) > 0 else Vector2(.5, 0)
 	if a.pad.joy and a.fx.can_shake: Input.start_joy_vibration(0, .3, .7, .18)
 	if fx("thorns"):
 		a.fx.ring(p, 4, Color(.8, .9, 1, .9))
@@ -314,6 +350,7 @@ func harm(dmg: float, from: Vector2) -> void: # 적에게 맞음
 		else:
 			hp = 0
 			dead = true
+			rig.shot("die2", 1.6, .1)
 			a.fall()
 
 func charge(n: float) -> void:
@@ -328,29 +365,19 @@ func heal(n: float) -> void:
 
 func pose(mv: Vector2, dt: float) -> void:
 	position = Vector3(p.x, 0, p.y)
-	rig.rotation.y = atan2(face.x, face.y)
-	var b: Node3D = rig.get_node("body")
-	var ar: Node3D = rig.get_node("body/armR")
-	var al: Node3D = rig.get_node("body/armL")
-	var m := 0.0 if dash > 0 or act else mv.length()
-	rig.get_node("legL").rotation.x = sin(walk) * .75 * m
-	rig.get_node("legR").rotation.x = -sin(walk) * .75 * m
-	b.position.y = .9 + absf(sin(walk)) * .07 * m + sin(Time.get_ticks_msec() * .003) * .012
-	b.rotation = Vector3(.16 * m + (.6 if dash > 0 else 0.0), 0, 0)
-	b.get_node("cape").rotation.x = lerpf(b.get_node("cape").rotation.x, .15 + m * .6 + (1.1 if dash > 0 else 0.0) + sin(walk) * .1 * m, minf(1, dt * 10))
-	ar.rotation = Vector3(-.25 - sin(walk) * .6 * m, 0, 0)
-	al.rotation = Vector3(-.25 + sin(walk) * .6 * m, 0, 0)
-	if act:
-		var u: float = act.t / act.at if act.t < act.at else 1.0 + (act.t - act.at) / maxf(.01, act.dur - act.at)
-		if kind == "bow":
-			al.rotation = Vector3(-1.5, 0, 0)
-			ar.rotation = Vector3(-1.5, .5 * minf(u, 1), 0)
-			b.rotation.y = -.3
-		else:
-			var s := -1.0 if act.get("step", 0) == 1 else 1.0
-			var z := lerpf(-1.5, 0, minf(u * 1.2, 1)) if u < 1 else lerpf(0, 1.7, minf((u - 1) * 3, 1))
-			b.rotation.y = -z * .55 * s
-			ar.rotation = Vector3(-1.45 if act.get("step", 0) < 2 else lerpf(-2.9, -.7, clampf(u - .5, 0, 1)), -z * s, 0)
-			if act.id == "s1" and kind == "sword": rig.rotation.y += act.t * 28
-	visible = hurt_t <= 0 or int(hurt_t * 30) % 2 == 0
-	if dead: rig.rotation.x = lerpf(rig.rotation.x, -1.5, minf(1, dt * 6))
+	var was := rig.rotation.y
+	rig.rotation.y = lerp_angle(was, atan2(face.x, face.y), minf(1, dt * (40 if act else 20)))
+	var sp: float = mv.length() * (1.0 + st.mspd / 100.0)
+	if dash <= 0 and not dead:
+		if sp > .1: rig.loop("run" if kind != "great" else "run2", (1.25 if kind != "great" else 1.6) * maxf(.6, sp), .1)
+		else: rig.loop("idle" if kind != "great" else "idle2", 1.0, .18)
+	tilt = lerpf(tilt, clampf(wrapf(rig.rotation.y - was, -PI, PI) / maxf(dt, .001) * .03, -.22, .22) if not act else 0.0, minf(1, dt * 10)) # 돌 때 안쪽으로 기운다
+	rig.rotation.z = tilt
+	rig.wind = 1.0 if dash > 0 else .75 if act else sp * .6
+	var cut: bool = act and kind != "bow" and (act.id != "atk" or (act.t > act.at * .35 and act.t < act.at + .12))
+	var n := 5 if cut else 1 # 휘두르는 동안은 잘게 나눠 매끈한 자취를 남긴다
+	for i in n:
+		rig.drive(dt / n)
+		if cut: edge.add(rig.hand(.35), rig.hand(2.15 if kind == "great" else 1.45))
+	edge.tick(dt)
+	rig.visible = safe <= 0 or hurt_t <= .2 or int(hurt_t * 24) % 2 == 0

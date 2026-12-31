@@ -130,9 +130,9 @@ const FOE := {
 	"imp": ["화염 임프", 22, 7, 6.0, .42, "swarm"], "larva": ["폭발 유충", 26, 18, 4.6, .5, "bomb"], "priest": ["심연 사제", 38, 12, 2.8, .52, "cast"], "hellk": ["지옥 기사", 110, 17, 3.0, .85, "charge"],
 }
 const ACT := [
-	{"n": "잿빛 묘지", "foes": ["skel", "ghoul", "archer", "golem"], "small": ["skel", "ghoul"], "boss": "keeper", "bn": "묘지기 모르간", "song": "grave"},
-	{"n": "얼어붙은 성채", "foes": ["guard", "wolf", "icer", "shaman"], "small": ["wolf", "icer"], "boss": "knight", "bn": "서리 기사 이스발", "song": "frost"},
-	{"n": "불타는 심연", "foes": ["imp", "hellk", "larva", "priest"], "small": ["imp", "larva"], "boss": "lord", "bn": "심연의 군주", "song": "abyss"},
+	{"n": "잿빛 묘지", "foes": ["skel", "ghoul", "archer", "golem"], "small": ["skel", "ghoul"], "boss": "keeper", "bn": "묘지기 모르간", "song": "grave", "say": "종이 울리지 않는 밤마다, 묻힌 자들이 스스로 무덤을 연다"},
+	{"n": "얼어붙은 성채", "foes": ["guard", "wolf", "icer", "shaman"], "small": ["wolf", "icer"], "boss": "knight", "bn": "서리 기사 이스발", "song": "frost", "say": "맹세를 버린 기사는 성과 함께 얼어, 백 년째 문을 지킨다"},
+	{"n": "불타는 심연", "foes": ["imp", "hellk", "larva", "priest"], "small": ["imp", "larva"], "boss": "lord", "bn": "심연의 군주", "song": "abyss", "say": "모든 잿불이 시작된 곳. 꺼뜨리거나, 삼켜지거나"},
 ]
 const BOSS := {"keeper": [2100, 19, 3.4, 1.4], "knight": [3000, 21, 4.2, 1.3], "lord": [4200, 23, 3.2, 1.7]} # 생명력, 피해, 속도, 크기
 const ELITE := {"swift": "신속", "volatile": "폭발", "shield": "보호막", "vampire": "흡혈", "storm": "낙뢰"}

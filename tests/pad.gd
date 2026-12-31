@@ -23,8 +23,17 @@ func _initialize() -> void:
 	for e in ["", ".bak"]: if FileAccess.file_exists(m.file + e): DirAccess.remove_absolute(m.file + e)
 	root.add_child(m)
 var x0 := 0.0
+var late := 0
+var seen := false
 func _process(_d: float) -> bool:
 	n += 1
+	if n == 59 and (m.arena.hero == null or m.arena.paused) and late < 600: # 막 소개를 A로 넘기고 방에 들어설 때까지
+		n = 58
+		late += 1
+		if m.ui.now == "voyage" and late % 20 == 0:
+			seen = true
+			hit(JOY_BUTTON_A)
+			hit(JOY_BUTTON_A, false)
 	var who := root.gui_get_focus_owner()
 	match n:
 		10: hit(JOY_BUTTON_DPAD_DOWN); hit(JOY_BUTTON_DPAD_DOWN, false)
@@ -39,7 +48,7 @@ func _process(_d: float) -> bool:
 		38: ok(who != null and m.ui.now == "gear", "장비창에서도 움직인다"); m.ui.town()
 		44: hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
 		50: hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
-		60: ok(m.arena.hero != null and not m.arena.paused, "판이 시작된다"); x0 = m.arena.hero.p.x; tilt(JOY_AXIS_LEFT_X, 1.0)
+		60: ok(m.arena.hero != null and not m.arena.paused and seen, "막 소개를 넘기고 판이 시작된다"); x0 = m.arena.hero.p.x; tilt(JOY_AXIS_LEFT_X, 1.0)
 		80: ok(m.arena.hero.p.x > x0 + .5, "스틱으로 이동"); hit(JOY_BUTTON_A)
 		82: ok(m.arena.hero.dash > 0, "A로 대시"); hit(JOY_BUTTON_A, false); tilt(JOY_AXIS_LEFT_X, 0.0)
 		110: hit(JOY_BUTTON_X)
