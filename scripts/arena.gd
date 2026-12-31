@@ -7,6 +7,7 @@ signal boss_down
 signal got(it: Dictionary)
 signal enter(kind: String)
 signal merchant
+signal altar
 signal opened
 
 var v: Vault
@@ -71,7 +72,9 @@ func quality(low: bool) -> void:
 	fx.few = low
 	sun.shadow_enabled = not low
 	world.environment.glow_enabled = not low
-	if is_inside_tree(): get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
+	if is_inside_tree(): 
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
+		get_viewport().scaling_3d_scale = .7 if low else 1.0
 
 # ---------- 방 ----------
 func wipe() -> void:
@@ -99,7 +102,7 @@ func start() -> void:
 	var kind: String = run.kind
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([run.act, run.room, run.tier, v.save.runs])
-	half = Vector2(17, 13) if kind == "boss" else Vector2(11, 8) if kind in ["shop", "chest", "spring"] else Vector2(rng.randf_range(13, 16), rng.randf_range(9.5, 12))
+	half = Vector2(17, 13) if kind == "boss" else Vector2(11, 8) if kind in ["shop", "chest", "spring", "altar"] else Vector2(rng.randf_range(13, 16), rng.randf_range(9.5, 12))
 	rate = 1.2 if run.tier >= 3 else 1.0
 	heal_mul = .5 if run.tier >= 5 else 1.0
 	build(rng, kind)
@@ -115,7 +118,7 @@ func start() -> void:
 	if kind == "boss":
 		waves = [[[D.ACT[run.act].boss, false]]]
 		sfx.play("roar")
-	elif kind in ["fight", "elite"]: waves = Run.waves(run, v.rng)
+	elif kind in ["fight", "elite", "horde"]: waves = Run.waves(run, v.rng)
 	if waves:
 		live = true
 		rest = .5
@@ -123,7 +126,7 @@ func start() -> void:
 		thing = Node3D.new()
 		thing.position = Vector3(0, 0, -1.5)
 		room.add_child(thing)
-		Models.part(thing, Models.thing({"shop": "merchant", "chest": "chest", "spring": "spring"}[kind]))
+		Models.part(thing, Models.thing({"shop": "merchant", "chest": "chest", "spring": "spring", "altar": "altar"}[kind]))
 		rocks.append([Vector2(0, -1.5), 1.3])
 		open_gates()
 
@@ -170,7 +173,7 @@ var lamp: OmniLight3D
 
 const LOOK := [
 	{"sky": "0c0a12", "amb": "6a6888", "sun": "a9b4e8", "sp": .95, "tile": "3a3a44", "alt": "484650", "edge": "2b2a34", "torch": "ff9438"},
-	{"sky": "0a111b", "amb": "5f7896", "sun": "b8d2f0", "sp": .95, "tile": "38495a", "alt": "46596c", "edge": "2a3848", "torch": "5fc8ff"},
+	{"sky": "0a111b", "amb": "4d6078", "sun": "a8bfdc", "sp": .75, "tile": "26323f", "alt": "303e4d", "edge": "1e2935", "torch": "ffb070"},
 	{"sky": "120608", "amb": "7a5254", "sun": "e8a684", "sp": .95, "tile": "3a2a2e", "alt": "463236", "edge": "261a1e", "torch": "ff5a1a"},
 ]
 func build(rng: RandomNumberGenerator, kind: String, act := -1) -> void:
@@ -230,7 +233,7 @@ func build(rng: RandomNumberGenerator, kind: String, act := -1) -> void:
 			o.omni_range = 11
 			o.position = tp + Vector3(0, .4, .6)
 			room.add_child(o)
-	if kind in ["fight", "elite", "boss"]:
+	if kind in ["fight", "elite", "boss", "horde"]:
 		for i in (4 if kind == "boss" else rng.randi_range(3, 5)):
 			for tries in 20:
 				var q := Vector2(rng.randf_range(-half.x + 3, half.x - 3), rng.randf_range(-half.y + 3.4, half.y - 4.5))
@@ -244,7 +247,7 @@ func build(rng: RandomNumberGenerator, kind: String, act := -1) -> void:
 func open_gates() -> void:
 	if gates: return
 	var ks := Run.doors(v.run, v.rng)
-	var cols := {"fight": Color("ff9a4a"), "elite": Color("ff4a4a"), "shop": Color("f2cf45"), "chest": Color("6fd8a0"), "spring": Color("ff8fa0"), "boss": Color("ff3d74")}
+	var cols := {"fight": Color("ff9a4a"), "elite": Color("ff4a4a"), "shop": Color("f2cf45"), "chest": Color("6fd8a0"), "spring": Color("ff8fa0"), "horde": Color("c98aff"), "altar": Color("e0344a"), "boss": Color("ff3d74")}
 	for i in ks.size():
 		var q := Vector2(0 if ks.size() == 1 else (i * 2 - 1) * minf(5.5, half.x * .5), -half.y + .2)
 		gates.append([ks[i], q])
@@ -338,7 +341,7 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 		x *= .25
 	f.hp -= x
 	f.struck()
-	fx.text(f.p, str(maxi(1, roundi(x))) + ("!" if crit else ""), Color("ffd23f") if crit else Color("ff9a5a") if o.get("dot") else Color("fff4e0") if not o.get("skill") else Color("9fd8ff"), 62 if crit else 42 if not o.get("dot") else 32, 1.6 + f.r)
+	fx.text(f.p, Fx.big(x) + ("!" if crit else ""), Color("ffd23f") if crit else Color("ff9a5a") if o.get("dot") else Color("fff4e0") if not o.get("skill") else Color("9fd8ff"), 62 if crit else 42 if not o.get("dot") else 32, 1.6 + f.r)
 	if not o.get("mute"):
 		fx.burst(f.p, [Color("d8cfb4"), Color("bfe6ff"), Color("ff8a4a")][v.run.act], 7 if crit else 4, 7)
 		sfx.play("crit" if crit else "hit", randf_range(.9, 1.1))
@@ -349,7 +352,7 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 			calm(f)
 			if f.mode == "wind": f.rest(.3)
 	if o.has("slow"): f.slow = maxf(f.slow, o.slow)
-	if not o.get("dot") and not o.get("ult"): hero.ult = minf(100, hero.ult + (1.1 if o.get("main") else .35) * (1.6 if hero.fx("ult") else 1.0))
+	if not o.get("dot") and not o.get("ult"): hero.charge((1.1 if o.get("main") else .35) * (1.6 if hero.fx("ult") else 1.0))
 	if o.get("main") or o.get("skill"):
 		if hero.fx("burn"): f.burn = 3.0
 		if hero.fx("frost"):
@@ -365,7 +368,8 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 		hits += 1
 		if hero.fx("chain") and hits % 5 == 0: chain(f)
 		if crit and hero.fx("critarrow") and o.get("main"):
-			for i in 3: later(.05 + i * .05, func(): if is_instance_valid(f): hero.arrow((f.p - hero.p).normalized().rotated((i - 1) * .2), .5, {"pierce": 1, "sec": true}))
+			var who := f.get_instance_id() # 그사이 죽어 사라질 수 있다
+			for i in 3: later(.05 + i * .05, func(): if is_instance_id_valid(who): hero.arrow((instance_from_id(who).p - hero.p).normalized().rotated((i - 1) * .2), .5, {"pierce": 1, "sec": true}))
 		if crit and hero.fx("critboom"):
 			fx.disc(f.p, 2.6, Color(1, .35, .2, .8), .3)
 			strike(f.p, 2.6, .8, {"sec": true, "mute": true})
@@ -651,7 +655,7 @@ func step(dt: float) -> void:
 				continue
 		o.node.position = Vector3(o.p.x, .1 + sin(o.t * 3) * .06, o.p.y)
 		o.node.get_node("b").rotation.y += dt * 2
-	if live and foes.is_empty():
+	if live and foes.size() <= (4 if waves and v.run.kind == "horde" else 0): # 소굴은 다 잡기 전에 다음 떼가 온다
 		rest -= dt
 		if rest <= 0:
 			if waves:
@@ -661,6 +665,7 @@ func step(dt: float) -> void:
 				live = false
 				sfx.play("clear")
 				fx.ring(hero.p, 12, Color(1, .8, .4, .8), .8)
+				if v.run.kind == "horde": put({"it": v.drop("chest")}, hero.p, 3)
 				later(.9, func(): cleared.emit())
 	if thing: visit()
 	for g in gates:
@@ -689,11 +694,21 @@ func land(o: Dictionary) -> void:
 			hero.harm(o.dmg, q)
 			if is_instance_valid(o.get("src")): o.src.leech()
 
+func offer() -> void: # 제단에 피를 바친다
+	thing_used = true
+	hero.hp -= hero.st.hp * D.ALTAR_HP
+	v.run.hp = hero.hp
+	put({"it": v.drop("altar")}, Vector2(0, .5), 3)
+	fx.burst(hero.p, Color("c02a2a"), 40, 7)
+	fx.jolt(.7)
+	sfx.play("roar", 1.4)
+
 func visit() -> void: # 상인·상자·샘에 다가감
 	var near := hero.p.distance_to(Vector2(0, -1.5)) < 3.0
 	if near and not thing_near:
 		match v.run.kind:
 			"shop": merchant.emit()
+			"altar": if not thing_used: altar.emit()
 			"spring":
 				if not thing_used:
 					thing_used = true

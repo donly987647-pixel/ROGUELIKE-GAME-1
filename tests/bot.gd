@@ -1,12 +1,14 @@
 extends SceneTree
 # 봇이 실제 게임을 처음부터 끝까지 한다.
-# godot --headless --fixed-fps 30 --path . -s tests/bot.gd -- [판 수] [씨앗] [난이도] [god]
+# godot --headless --fixed-fps 30 --path . -s tests/bot.gd -- [판 수] [씨앗] [난이도] [god] [up] [clumsy] [sword|great|bow]
 var m: Node
 var runs := 3
 var left := 0
+var file := ""
 var tier := 1
 var god := false
 var clumsy := false  # 공격의 절반쯤을 보지 못한다
+var only := ""      # 이 무기만 쓴다 (sword great bow)
 var up := false     # 열린 가장 높은 난이도에 도전
 var frame := 0
 var stuck := 0.0
@@ -28,20 +30,24 @@ func _initialize() -> void:
 	god = "god" in a
 	left = runs
 	up = "up" in a
+	for k in D.KINDS: if k in a: only = k
+	if a.size() > 1 and only: file += "_" + only
 	clumsy = "clumsy" in a
 	m = load("res://scripts/main.gd").new()
 	m.bot = true
-	m.file = "user://test_bot%s.json" % (a[1] if a.size() > 1 else "1")
+	m.file = "user://test_bot%s%s.json" % [a[1] if a.size() > 1 else "1", file]
 	for e in ["", ".bak"]: if FileAccess.file_exists(m.file + e): DirAccess.remove_absolute(m.file + e)
 	root.add_child(m)
 
 func best() -> void: # 전투력이 오르는 장비를 낀다
 	var v: Vault = m.v
 	var its: Array = (v.run.bag if v.run else []) + v.save.items
+	if only and v.at("weapon").kind != only:
+		for it in its: if it.slot == "weapon" and it.kind == only: v.equip(it.id)
 	for s in D.SLOTS:
 		var top := Vault.power(v.stats())
 		for it in its:
-			if it.slot == s and Vault.power(v.stats(it)) > top:
+			if it.slot == s and (s != "weapon" or only in ["", it.kind]) and Vault.power(v.stats(it)) > top:
 				top = Vault.power(v.stats(it))
 				v.equip(it.id)
 	if m.arena.hero and v.run: m.arena.hero.refresh()
@@ -81,6 +87,7 @@ func _process(_dt: float) -> bool:
 	elif ui.now == "shop":
 		for i in 5: if v.run.shop[i] and v.run.shop[i].r >= 2 and v.price(v.run.shop[i]) <= v.run.gold: v.buy(i)
 		m.on_act("close", null)
+	elif ui.now == "altar": m.on_act("offer" if v.run.hp > v.stats().hp * .75 else "close", null)
 	elif ui.now == "secured":
 		print("   %d막 확정: 보관 %d개 골드 %d | %.0f초" % [v.run.act + 1 if v.run else 3, v.save.items.size(), v.save.gold, clock])
 		if v.run: m.on_act("next", null)
@@ -131,7 +138,7 @@ func play(dt: float) -> void:
 			h.want.s1 = .1
 			h.want.s2 = .1
 			if a.foes.size() > 2 or near.boss: h.want.ult = .1
-	elif a.thing and not a.thing_used and v.run.kind != "shop" or (a.thing and v.run.kind == "shop" and not a.thing_near and room_t < 3): mv = (Vector2(0, 0) - h.p).normalized()
+	elif a.thing and not a.thing_used and v.run.kind not in ["shop", "altar"] or (a.thing and v.run.kind in ["shop", "altar"] and not a.thing_near and room_t < 3): mv = (Vector2(0, 0) - h.p).normalized()
 	elif a.gates and room_t > 2.5: mv = (a.gates[randi() % a.gates.size() if key == "" else 0][1] - h.p).normalized()
 	# 위험한 자리에서 비켜난다
 	for o in a.zones:

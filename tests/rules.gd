@@ -106,6 +106,11 @@ func _init() -> void:
 	ok(v.find(top.id).plus == 10 and fails > 0 and v.enhance(top.id) == -1, "강화 +10까지, 실패 %d번에도 장비 그대로" % fails)
 	var old: Array = v.find(top.id).aff[1].duplicate()
 	ok(v.reroll(top.id, 1) and v.find(top.id).aff[1][0] != old[0], "옵션 하나만 다시 뽑기")
+	v.begin(1); v.leave()
+	var nw := Loot.unique("doom", 6, rng); v.own(nw); v.equip(top.id)
+	ok(v.move_plus(nw.id) and nw.plus == 10 and v.find(top.id).plus == 0 and not v.move_plus(nw.id), "강화 옮기기: 새 장비 +10, 원래 것 +0")
+	var pw := Vault.power(v.stats()); v.best_set()
+	ok(Vault.power(v.stats()) > pw and v.best_set() == 0 and v.at("weapon").kind == "great", "가장 강하게 입기: 무기 종류는 그대로")
 	v.save.gold = 0
 	ok(v.enhance(v.save.items[0].id) == -1 and v.save.gold == 0, "돈이 없으면 강화 불가")
 	ok(v.salvage(v.save.equip.weapon) == 0, "착용 장비는 분해 불가")

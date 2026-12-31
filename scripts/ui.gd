@@ -6,6 +6,7 @@ var v: Vault
 var sfx: Sfx
 var big: Font = load("res://fonts/BlackHanSans-Regular.ttf")
 var now := ""
+var shut := false       # 막 열려서 아직 누를 수 없다
 var tier := 1
 var pick := -1          # 장비창에서 고른 아이템
 var only := ""          # 부위 거르기
@@ -119,8 +120,18 @@ func scroll(to: Node) -> ScrollContainer:
 	to.add_child(s)
 	return s
 
+func guard() -> void: # 전투 중 두드리던 손이 단추를 잘못 누르지 않게 잠깐 막는다
+	var g := Control.new()
+	g.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(g)
+	shut = true
+	var t := g.create_tween() # 화면이 먼저 닫히면 함께 사라진다
+	t.tween_interval(.55)
+	t.tween_callback(func(): shut = false)
+	t.tween_callback(g.queue_free)
 func clear() -> void:
 	now = ""
+	shut = false
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
@@ -278,6 +289,14 @@ func gear(from: Callable) -> void:
 		only = ""
 		gear(Callable()), false, false, 19).custom_minimum_size.y = 40
 	gap(h)
+	button(h, "가장 강하게 입기", func():
+		var n := v.best_set()
+		note = "%d곳을 바꿔 입었습니다" % n if n else "이미 가장 강한 조합입니다"
+		note_col = Color("9fe8a0")
+		pick = -1
+		sfx.play("pick")
+		act.emit("wear", null)
+		gear(Callable()), false, false, 19).custom_minimum_size.y = 40
 	if v.run: label(h, "◢ 미확정", 20, Color("ff7f27"))
 	var sc := scroll(mid)
 	sc.name = "grid"
@@ -293,8 +312,11 @@ func gear(from: Callable) -> void:
 		if v.unsafe(a.id) != v.unsafe(b.id): return v.unsafe(a.id)
 		if a.r != b.r: return a.r > b.r
 		return a.ilv > b.ilv if a.ilv != b.ilv else a.id > b.id)
+	var kit := v.kit()
+	var pw := Vault.power(st)
 	for it in its:
 		var c := Cell.make(it, 76)
+		c.up = it.id not in wear and v.better(it, kit, pw)
 		c.on = it.id in wear
 		c.unsafe = v.unsafe(it.id)
 		c.sel = it.id == pick
@@ -342,6 +364,15 @@ func gear(from: Callable) -> void:
 			sfx.play("forge" if ok == 1 else "no", 1.0 + it.plus * .05)
 			gear(Callable()), false, not v.can_pay(pc), 20)
 	else: label(d, "최대 강화", 21, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var worn := v.at(it.slot)
+	if not on and worn and worn.plus > it.plus:
+		var mc := v.move_cost(it, worn.plus)
+		button(d, "낀 장비의 +%d 옮겨 오기   골드 %s" % [worn.plus, num(mc)], func():
+			v.move_plus(it.id)
+			note = "강화 +%d을 옮겼습니다" % it.plus
+			note_col = Color("9fe8a0")
+			sfx.play("forge", 1.3)
+			gear(Callable()), false, v.save.gold < mc, 20)
 	var b := row(d, 8)
 	button(b, "옵션 뽑기", func(): reroll(it), false, it.aff.is_empty(), 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button(b, "잠금 풀기" if it.lock else "잠금", func():
@@ -447,8 +478,8 @@ func codex(from: Callable) -> void:
 	s.add_child(g)
 	label(g, "", 20)
 	for i in 5: label(g, D.RAR[i], 21, D.RCOL[i])
-	for k in {"mob": 1, "elite": 1, "chest": 1, "boss": 1, "shop": 1}:
-		label(g, {"mob": "일반 적 (드랍 12%)", "elite": "정예", "chest": "보물 상자", "boss": "막 보스 (3개)", "shop": "상점"}[k], 21, DIM)
+	for k in {"mob": 1, "elite": 1, "chest": 1, "altar": 1, "boss": 1, "shop": 1}:
+		label(g, {"mob": "일반 적 (드랍 12%)", "elite": "정예", "chest": "보물 상자·소굴", "altar": "제단", "boss": "막 보스 (3개)", "shop": "상점"}[k], 21, DIM)
 		for x in Loot.odds(k, t, 0, 0 if k == "shop" else v.save.pity): label(g, ("%.2f%%" if x < 1 and x > 0 else "%.1f%%") % x, 21)
 
 # ---------- 판 안 ----------
@@ -480,6 +511,18 @@ func boons(l: Array) -> void:
 		var t := create_tween().set_parallel()
 		t.tween_property(b, "scale", Vector2.ONE, .25).set_delay(i * .07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.tween_property(b, "modulate:a", 1.0, .15).set_delay(i * .07)
+	guard()
+
+func altar() -> void:
+	var c := center("altar", 620)
+	title(c, "피의 제단", 42, Color("ff6a7a"), HORIZONTAL_ALIGNMENT_CENTER)
+	var ok: bool = v.run.hp > v.stats().hp * (D.ALTAR_HP + .02)
+	label(c, "생명력 %d%%를 바치면 희귀 이상의 장비 하나를 얻습니다.\n전설 이상이 나올 확률은 %.0f%%입니다." % [D.ALTAR_HP * 100, Loot.odds("altar", v.run.tier, v.stats().luck, v.run.pity)[3] + Loot.odds("altar", v.run.tier, v.stats().luck, v.run.pity)[4]], 23, BONE, HORIZONTAL_ALIGNMENT_CENTER, true)
+	if not ok: label(c, "생명력이 모자랍니다", 20, Color("ff9a7a"), HORIZONTAL_ALIGNMENT_CENTER)
+	var r := row(c)
+	button(r, "지나간다", func(): act.emit("close", null)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button(r, "피를 바친다", func(): act.emit("offer", null), true, not ok).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	guard()
 
 func shop() -> void:
 	var m := screen("shop", .88)
@@ -539,6 +582,7 @@ func secured(got: Dictionary, a: int, up: bool) -> void: # 막 보스 처치
 		var k: Control = c.get_child(i)
 		k.modulate.a = 0
 		create_tween().tween_property(k, "modulate:a", 1.0, .25).set_delay(.15 * i)
+	guard()
 
 func fallen(lost: Dictionary, sum: Dictionary) -> void: # 사망 정산
 	var c := center("fallen", 820, .7)
@@ -559,6 +603,7 @@ func fallen(lost: Dictionary, sum: Dictionary) -> void: # 사망 정산
 		if won: items_row(c, won, 54, 12)
 	else: label(c, "이번 판에는 확정한 전리품이 없습니다. 원래 장비는 그대로입니다.", 20, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	button(c, "마을로", func(): act.emit("home", null), true)
+	guard()
 
 func paused() -> void:
 	var c := center("paused", 460)

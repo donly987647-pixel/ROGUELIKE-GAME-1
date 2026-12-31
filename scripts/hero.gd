@@ -16,6 +16,7 @@ var dash := 0.0        # 남은 대시 시간
 var dash_dir := Vector2.ZERO
 var dash_v := 0.0
 var safe := 0.0        # 무적
+var evade := 0.0       # 방금 시작한 대시의 회피 시간
 var hurt_t := 0.0
 var slip := Vector2.ZERO # 공격할 때 밀려 나가는 속도
 var act := {}          # 진행 중인 동작 {id, t, dur, at, done, step}
@@ -84,6 +85,7 @@ func spot(reach: float) -> Vector2: # 스킬이 떨어질 자리
 func tick(dt: float) -> void:
 	for k in want: want[k] = maxf(0, want[k] - dt)
 	safe = maxf(0, safe - dt)
+	evade = maxf(0, evade - dt)
 	hurt_t = maxf(0, hurt_t - dt)
 	link -= dt
 	for i in 2: cd[i] = maxf(0, cd[i] - dt)
@@ -132,12 +134,14 @@ func tick(dt: float) -> void:
 func start_dash(mv: Vector2) -> void:
 	want.dash = 0
 	charges -= 1
+	if act and not act.done and act.id in ["s1", "s2"]: cd[int(act.id == "s2")] = 0 # 나가기 전에 끊은 기술은 돌려준다
 	act = {}
 	dash_dir = mv.normalized() if mv.length() > .1 else face
 	face = dash_dir
 	dash = .17
 	dash_v = 27.0
 	safe = maxf(safe, .26)
+	evade = .26
 	if fx("dashbolt"):
 		var q := p
 		a.later(.12, func():
@@ -172,13 +176,12 @@ func skill(i: int) -> void:
 	cd[i] = D.WEAPON[kind]["s%d" % (i + 1)][1] * (1.0 - st.cdr / 100.0)
 	face = aim(14)
 	begin("s%d" % (i + 1), .42, .22 if kind == "great" else .05, 1.0, .5 if kind != "great" else .1)
-	if fx("skillnova"):
-		a.fx.ring(p, 5, Color(.6, .9, 1, .9), .4)
-		a.strike(p, 5, 1.2, {"sec": true, "ice": 3, "skill": true})
 
 func perform() -> void:
 	var w: Dictionary = D.WEAPON[kind]
-	var q := p
+	if act.id in ["s1", "s2"] and fx("skillnova"):
+		a.fx.ring(p, 5, Color(.6, .9, 1, .9), .4)
+		a.strike(p, 5, 1.2, {"sec": true, "ice": 3, "skill": true})
 	match act.id:
 		"atk":
 			var h: Array = w.hits[act.step]
@@ -276,13 +279,14 @@ func arrow(d: Vector2, m: float, o: Dictionary) -> void:
 func harm(dmg: float, from: Vector2) -> void: # 적에게 맞음
 	if dead: return
 	if safe > 0:
-		if (dash > 0 or safe > .05) and fx("timeslow") and a.slow_foes <= 0 and act.is_empty():
+		if evade > 0 and fx("timeslow") and a.slow_foes <= 0:
 			a.slow_foes = 1.5
 			a.fx.text(p, "시간 정지", Color("9fd8ff"), 40, 2.6)
 		return
 	var ar: float = st.armor
 	dmg *= 1.0 - ar / (ar + 130.0 * D.grow(D.ilv(a.v.run.tier, a.v.run.act)))
 	dmg *= 1.0 - minf(.6, st.guard / 100.0)
+	if kind == "great" and act: dmg *= .7 # 대검은 휘두르는 동안 버틴다
 	dmg = maxf(1, dmg * randf_range(.92, 1.08))
 	hp -= dmg
 	safe = .45
@@ -310,6 +314,12 @@ func harm(dmg: float, from: Vector2) -> void: # 적에게 맞음
 			hp = 0
 			dead = true
 			a.fall()
+
+func charge(n: float) -> void:
+	if ult < 100 and ult + n >= 100: # 다 찬 순간을 알린다
+		a.fx.ring(p, 3.5, Color(1, .6, .2, 1), .5)
+		a.sfx.play("boon", 1.3)
+	ult = minf(100, ult + n)
 
 func heal(n: float) -> void:
 	if dead or n <= 0: return

@@ -164,10 +164,31 @@ func gear(it: Dictionary) -> Dictionary: # 강화까지 더한 장비 한 점의
 	for a in it.aff: o[a[0]] = o.get(a[0], 0) + a[1]
 	return o
 
-func stats(swap := {}) -> Dictionary: # swap: 비교용으로 바꿔 낄 장비
+func kit() -> Dictionary: # 부위 → 낀 장비
+	var o := {}
+	for s in D.SLOTS: o[s] = at(s)
+	return o
+
+func better(it: Dictionary, k: Dictionary, now: int) -> bool: # 바꿔 끼면 강해지는가. 무기는 같은 종류끼리만 견준다
+	if it.slot == "weapon" and k.weapon and k.weapon.kind != it.kind: return false
+	return power(stats(it, k)) > now
+
+func all() -> Array: return (run.bag + save.items) if run else save.items
+
+func best_set() -> int: # 가장 강한 조합으로 갈아입고 바꾼 개수를 준다
+	var n := {}
+	for turn in 2:
+		for s in D.SLOTS:
+			for it in all():
+				if it.slot == s and better(it, kit(), power(stats())):
+					equip(it.id)
+					n[s] = 1
+	return n.size()
+
+func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 낄 장비, eq: 미리 찾아 둔 kit()
 	var s := {"atk": 8, "hp": 100, "armor": 0, "heal": 0, "crit": 5, "critd": 50, "aspd": 0, "mspd": 0, "skill": 0, "cdr": 0, "gold": 0, "luck": 0, "guard": 0, "atkp": 0, "hpp": 0, "fx": {}, "kind": "sword"}
 	for slot in D.SLOTS:
-		var it: Dictionary = swap if swap and swap.slot == slot else at(slot)
+		var it: Dictionary = swap if swap and swap.slot == slot else eq[slot] if eq else at(slot)
 		if not it: continue
 		var g := gear(it)
 		for k in g: s[k] += g[k]
@@ -217,6 +238,18 @@ func enhance(id: int) -> int: # 1 성공, 0 실패, -1 불가. 실패해도 장�
 	if ok: it.plus += 1
 	write()
 	return 1 if ok else 0
+
+func move_cost(it: Dictionary, n: int) -> int: return roundi(60 * D.grow(it.ilv) * n)
+func move_plus(id: int) -> bool: # 낀 장비의 강화를 새 장비로 옮긴다. 원래 것은 +0이 된다
+	var it := find(id)
+	if run or not it: return false
+	var old := at(it.slot)
+	if not old or old.id == id or old.plus <= it.plus or save.gold < move_cost(it, old.plus): return false
+	save.gold -= move_cost(it, old.plus)
+	it.plus = old.plus
+	old.plus = 0
+	write()
+	return true
 
 func reroll(id: int, i: int) -> bool:
 	var it := find(id)

@@ -2,10 +2,11 @@
 
 디아블로식 아이템 파밍과 하데스식 조작을 합친 3D 핵앤슬래시 로그라이트. Godot 4.5, 키보드·마우스·폰 터치(가로) 지원.
 
-- 한 판은 3막. 막마다 방 6개와 보스가 있다.
+- 한 판은 3막. 막마다 방 6개(전투·정예·소굴·상점·보물·샘·제단)와 보스가 있다.
 - **막 보스를 잡아야 그 막에서 얻은 장비와 골드가 확정된다.** 그 전에 죽으면 그 막에서 얻은 것만 잃는다.
 - 확정한 장비·골드·강화는 다음 판에도 이어지고, 3막을 깨면 더 센 난이도가 열린다.
 - 장비 5등급, 고유 효과를 가진 전설·신화 24개. 보스 전용·상점 전용·고난도 전용이 따로 있다.
+- 강화는 새 장비로 옮길 수 있고, 지금 것보다 강한 장비에는 초록 화살표가 붙는다.
 
 | 조작 | 키보드·마우스 | 터치 |
 |---|---|---|
@@ -29,7 +30,7 @@
 godot --path .                                                                  # 실행
 godot --headless --path . -s tests/rules.gd                                     # 확률·확정·저장·강화 규칙
 godot --headless --fixed-fps 60 --path . -s tests/effects.gd                    # 고유 효과 24개
-godot --headless --fixed-fps 30 --path . -s tests/bot.gd -- 6 1 1 up clumsy     # 봇이 6판 (난이도 확인)
+godot --headless --fixed-fps 30 --path . -s tests/bot.gd -- 6 1 1 up clumsy     # 봇이 6판 (난이도 확인, 끝에 bow·great를 붙이면 그 무기만)
 xvfb-run godot --fixed-fps 30 --path . -s tests/shots.gd -- <폴더>              # 화면 캡처
 tools/build_web.sh                                                              # 웹 빌드 → build/dist
 ```

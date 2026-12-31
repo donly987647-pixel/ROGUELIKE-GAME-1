@@ -44,7 +44,7 @@ func _process(_d: float) -> bool:
 			snap("codex")
 			fake(46)
 			v.save.gold = 45210; v.save.mats = 238
-			for s in D.SLOTS:
+			for s in D.SLOTS.slice(0, 5): # 반지·목걸이는 비워 더 강한 것 표시를 본다
 				for it in v.save.items: if it.slot == s and it.r >= 2 and Vault.power(v.stats(it)) > Vault.power(v.stats()): v.equip(it.id)
 			m.ui.pick = v.save.items.filter(func(i): return i.r >= 3)[0].id
 			m.ui.gear(m.ui.town); wait = 3
@@ -62,6 +62,9 @@ func _process(_d: float) -> bool:
 		14: snap("boons"); v.run.gold = 1240; v.run.mats = 9; bag(9); m.arena.paused = false; m.on_boss(); wait = 70
 		15: snap("secured"); m.on_act("next", null); v.run.gold = 300; bag(4); m.hud.touch = true; wait = 100
 		16: snap("touch"); m.on_died(); wait = 5
-		17: snap("fallen"); quit(); return true
+		17: snap("fallen"); m.on_act("home", null); v.begin(1); v.save.seen = false; m.hud.touch = false; go(1, 2, "horde"); wait = 150
+		18: snap("horde"); go(0, 2, "altar"); wait = 70
+		19: snap("altarroom"); m.hold(m.ui.altar); wait = 45
+		20: snap("altar"); quit(); return true
 	step += 1
 	return false

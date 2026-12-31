@@ -358,6 +358,15 @@ static func thing(id: String) -> ArrayMesh:
 				m.ball(Vector3(-.8, 1.25, .9), Vector3(.14, .18, .14), Color("ff3d74"), 5)
 				m.ball(Vector3(0, 1.25, .9), Vector3(.14, .18, .14), Color("f2cf45"), 5)
 				m.ball(Vector3(.8, 1.25, .9), Vector3(.14, .18, .14), Color("5f9dff"), 5)
+			"altar":
+				m.cone(Vector3.ZERO, Vector3(0, .35, 0), 1.7, 1.5, Color("3a3440"), 8)
+				m.box(Vector3(0, .75, 0), Vector3(1.7, .8, 1.0), Color("4a4250"), .85)
+				m.box(Vector3(0, 1.2, 0), Vector3(2.1, .16, 1.3), Color("5a5062"))
+				for x in [-1.25, 1.25]: m.cone(Vector3(x, .3, -.3), Vector3(x * .8, 2.6, -.5), .2, .02, Color("d8cfb4"), 5)
+				m.glow = true
+				m.cone(Vector3(0, 1.28, 0), Vector3(0, 1.31, 0), .6, .6, Color("e0344a"), 9)
+				m.cone(Vector3(0, 1.7, 0), Vector3(0, 2.2, 0), .18, 0, Color("ff5a6a"), 4)
+				m.cone(Vector3(0, 1.7, 0), Vector3(0, 1.45, 0), .18, 0, Color("ff5a6a"), 4)
 			"gate":
 				for x in [-1.5, 1.5]:
 					m.box(Vector3(x, 1.5, 0), Vector3(.6, 3.0, .7), Color("565464"), .85)

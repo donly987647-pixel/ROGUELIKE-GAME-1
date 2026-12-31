@@ -33,11 +33,12 @@ func _ready() -> void:
 	ui.act.connect(on_act)
 	hud.pause.connect(func(): hold(ui.paused))
 	hud.bag.connect(open_bag)
-	arena.got.connect(hud.toast)
+	arena.got.connect(func(it): hud.toast(it, v.better(it, v.kit(), Vault.power(v.stats()))))
 	arena.cleared.connect(on_clear)
 	arena.died.connect(on_died)
 	arena.boss_down.connect(on_boss)
 	arena.merchant.connect(func(): hold(ui.shop))
+	arena.altar.connect(func(): hold(ui.altar))
 	arena.enter.connect(func(k):
 		Run.enter(v, k)
 		sfx.play("dash", .7)
@@ -75,12 +76,13 @@ func play() -> void:
 	hud.blag = 1
 	arena.start()
 	arena.paused = false
-	sfx.song(D.ACT[v.run.act].song)
+	sfx.song("boss" if v.run.kind == "boss" and v.run.phase != "camp" else D.ACT[v.run.act].song)
 	lift()
 	if v.run.phase == "camp":
 		arena.paused = true
 		ui.secured({"gold": v.run.wong, "mats": 0, "items": v.run.won.map(func(i): return v.find(i)).filter(func(i): return not i.is_empty()), "melted": 0}, v.run.act, false)
 	elif v.run.kind == "boss": hud.say(D.ACT[v.run.act].bn, "쓰러뜨리면 이 막의 전리품이 확정된다")
+	elif v.run.kind == "horde": hud.say("소굴", "몰려오는 적을 모두 쓸어버려라")
 	elif v.run.room == 0: hud.say("%d막  %s" % [v.run.act + 1, D.ACT[v.run.act].n], "난이도 %d" % v.run.tier)
 
 func hold(f: Callable) -> void:
@@ -147,12 +149,27 @@ func on_act(id: String, arg) -> void:
 		"wear":
 			if arena.hero: arena.hero.refresh()
 			else: arena.dress()
-		"bought": hud.toast(arg)
+		"bought": hud.toast(arg, false)
+		"offer":
+			resume()
+			arena.offer()
 		"close": resume()
 		"opt": options()
 
-func _process(_dt: float) -> void:
+var slow_t := 0.0
+func watch(dt: float) -> void: # 계속 느리면 한 번만 화질을 낮춰 준다
+	if v.save.opt.low or v.save.opt.get("tried", false): return
+	slow_t = maxf(0, slow_t + (dt if dt > 1 / 32.0 else -dt * 2))
+	if slow_t < 5: return
+	v.save.opt.low = true
+	v.save.opt.tried = true
+	v.write()
+	options()
+	hud.say("화질을 낮췄습니다", "설정에서 되돌릴 수 있습니다")
+
+func _process(dt: float) -> void:
 	if bot or arena.paused or not arena.hero: return
+	watch(dt)
 	var m := Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
 		float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
 	arena.pad.move = m.normalized() if m else hud.move()
@@ -173,10 +190,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey) or not e.pressed or e.echo: return
 	var k: int = e.physical_keycode
 	if arena.paused:
-		if ui.now == "boons" and k >= KEY_1 and k <= KEY_3:
+		if ui.now == "boons" and not ui.shut and k >= KEY_1 and k <= KEY_3:
 			var l := ui.find_children("*", "Button", true, false)
 			if k - KEY_1 < l.size(): l[k - KEY_1].pressed.emit()
-		elif k in [KEY_ESCAPE, KEY_TAB] and hud.visible and ui.now in ["paused", "gear", "shop"]: resume()
+		elif k in [KEY_ESCAPE, KEY_TAB] and hud.visible and ui.now in ["paused", "gear", "shop", "altar"]: resume()
 		return
 	if k in [KEY_J, KEY_K, KEY_L, KEY_I]: arena.pad.mouse = false # 자판만 쓰면 자동 조준
 	if KEYS.has(k):

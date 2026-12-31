@@ -38,6 +38,9 @@ func _ready() -> void:
 		add_child(l)
 		texts.append(l)
 
+# 피해 숫자가 화면을 덮지 않게 줄여 쓴다
+static func big(n: float) -> String: return "%.1f억" % (n / 1e8) if n >= 1e8 else "%d만" % int(n / 1e4) if n >= 1e5 else str(maxi(1, roundi(n)))
+
 func burst(p: Vector2, c: Color, n: int, v := 6.0, y := .8, size := .16, life := .5) -> void:
 	if few: n = ceili(n * .5)
 	for i in n:

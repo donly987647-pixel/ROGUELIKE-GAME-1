@@ -24,8 +24,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-func toast(it: Dictionary) -> void:
-	toasts.push_front([it.n, D.RCOL[it.r], 4.0, Icon.of(it)])
+func toast(it: Dictionary, up: bool) -> void:
+	toasts.push_front([it.n + ("  ▲ 더 강함" if up else ""), D.RCOL[it.r], 4.0, Icon.of(it)])
 	if toasts.size() > 5: toasts.pop_back()
 func say(t: String, s: String) -> void: banner = [t, s, 2.6]
 
@@ -73,6 +73,39 @@ func _input(e: InputEvent) -> void:
 				emit_signal(k)
 				return
 
+# 처음 하는 사람에게 하나씩 알려 준다. 해 보면 다음으로 넘어간다
+var tip := 0
+var tip_t := 0.0
+func guide(dt: float) -> void:
+	if v.save.seen or not a.hero or a.paused: return
+	var h := a.hero
+	var did := false
+	match tip:
+		0: did = a.pad.move.length() > .3
+		1: did = h.act.get("id", "") == "atk"
+		2: did = h.dash > 0 and h.evade > 0
+		3: did = h.act.get("id", "") in ["s1", "s2"]
+		4: did = v.run.bag.size() > 0 and tip_t > 6
+		5: did = tip_t > 7
+	if tip == 4 and v.run.bag.is_empty(): tip_t = 0
+	else: tip_t += dt
+	if did and tip_t > (1.2 if tip < 4 else 0.0):
+		tip += 1
+		tip_t = 0
+		if tip > 5:
+			v.save.seen = true
+			v.write()
+func tip_text() -> String:
+	if v.save.seen or a.paused: return ""
+	match tip:
+		0: return "왼쪽 화면을 끌어 움직이세요" if touch else "WASD로 움직이세요"
+		1: return "큰 칼 단추를 누르고 있으면 계속 공격합니다" if touch else "J나 왼클릭을 누르고 있으면 계속 공격합니다"
+		2: return "바닥이 붉어지면 화살 단추로 대시하세요. 대시 중에는 맞지 않습니다" if touch else "바닥이 붉어지면 Space로 대시하세요. 대시 중에는 맞지 않습니다"
+		3: return "작은 단추 둘은 기술입니다" if touch else "K와 L은 기술입니다"
+		4: return "" if v.run.bag.is_empty() else "주운 장비는 오른쪽 위 상자를 열어 바로 낄 수 있습니다"
+		5: return "막 보스를 잡아야 미확정 전리품이 내 것이 됩니다"
+	return ""
+
 func press(k: String) -> void:
 	if a.hero: a.hero.want[k] = .22 if k != "atk" else .3
 func release() -> void:
@@ -85,6 +118,7 @@ func move() -> Vector2:
 
 func _process(dt: float) -> void:
 	if not visible: return
+	guide(dt)
 	for t in toasts: t[2] -= dt
 	toasts = toasts.filter(func(t): return t[2] > 0)
 	if banner:
@@ -146,6 +180,25 @@ func _draw() -> void:
 			draw_rect(Rect2(p.x - w / 2 - 2, p.y - 2, w + 4, 9), INK)
 			draw_rect(Rect2(p.x - w / 2, p.y, w * f.hp / f.top, 5), Color("ffb03a") if f.elite else Color("e0483a"))
 			if f.shield > 0: draw_rect(Rect2(p.x - w / 2, p.y - 5, w * f.shield / (f.top * .15), 4), Color("8fd0ff"))
+	# 화면 밖의 적과 문
+	var far := []
+	for f in a.foes: if f.born <= 0: far.append([f.p, Color("ff4a4a") if not f.elite else Color("ffb03a")])
+	for g in a.gates: far.append([g[1], Color("ffe08a")])
+	for q in far:
+		var p := a.cam.unproject_position(Vector3(q[0].x, .8, q[0].y))
+		var rc := Rect2(Vector2.ZERO, size).grow(-8)
+		if rc.has_point(p): continue
+		var e := p.clamp(rc.position + Vector2(26, 26), rc.end - Vector2(26, 26))
+		var n := (p - size / 2).normalized()
+		draw_colored_polygon(PackedVector2Array([e + n * 20, e + n.orthogonal() * 13 - n * 8, e - n.orthogonal() * 13 - n * 8]), INK)
+		draw_colored_polygon(PackedVector2Array([e + n * 15, e + n.orthogonal() * 9 - n * 5, e - n.orthogonal() * 9 - n * 5]), q[1])
+	var say := tip_text()
+	if say:
+		var w := get_theme_default_font().get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 48
+		var tr := Rect2(size.x / 2 - w / 2, size.y * .7, w, 50)
+		draw_rect(tr, Color(INK, .88))
+		draw_rect(tr, Color("ffb14a"), false, 2)
+		txt(tr.position + Vector2(0, 34), say, 24, BONE, HORIZONTAL_ALIGNMENT_CENTER, w)
 	# 미확정 전리품
 	if run.gold != gold_was:
 		if run.gold > gold_was: gold_pop = 1

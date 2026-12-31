@@ -5,6 +5,7 @@ var it := {}
 var on := false      # 착용 중
 var unsafe := false  # 미확정
 var sel := false
+var up := false      # 지금 것보다 강하다
 var slot := ""
 
 static func make(i: Dictionary, z: float, s := "") -> Cell:
@@ -32,4 +33,7 @@ func _draw() -> void:
 	if on:
 		draw_rect(Rect2(4, size.y - 24, 40, 20), Color("2f6b4a"))
 		draw_string(f, Vector2(4, size.y - 8), "착용", HORIZONTAL_ALIGNMENT_CENTER, 40, 16, Color.WHITE)
+	elif up:
+		draw_colored_polygon(PackedVector2Array([Vector2(4, size.y - 5), Vector2(14, size.y - 22), Vector2(24, size.y - 5)]), Color("120d14"))
+		draw_colored_polygon(PackedVector2Array([Vector2(7, size.y - 7), Vector2(14, size.y - 19), Vector2(21, size.y - 7)]), Color("7dff8a"))
 	if unsafe: draw_colored_polygon(PackedVector2Array([Vector2(size.x - 24, size.y - 2), Vector2(size.x - 2, size.y - 24), Vector2(size.x - 2, size.y - 2)]), Color("ff7f27"))

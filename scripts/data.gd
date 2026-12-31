@@ -34,7 +34,7 @@ const GROW := 1.09 # 아이템 레벨 1당
 # 드랍표 (%). 일반, 마법, 희귀, 전설, 신화
 const DROP := {
 	"mob": [60.0, 30.0, 8.95, 1.0, .05], "elite": [0.0, 60.0, 34.8, 5.0, .2], "chest": [0.0, 40.0, 52.0, 7.5, .5],
-	"boss": [0.0, 0.0, 78.0, 20.0, 2.0], "shop": [20.0, 45.0, 30.0, 4.9, .1],
+	"boss": [0.0, 0.0, 78.0, 20.0, 2.0], "shop": [20.0, 45.0, 30.0, 4.9, .1], "altar": [0.0, 0.0, 86.0, 13.0, 1.0],
 }
 const MOB_DROP := .12
 const PITY_STEP := .1
@@ -97,7 +97,7 @@ const BOON := {
 # 무기: 타격마다 [전체 시간, 판정 시점, 배율, 거리, 부채꼴 각도, 전진]
 const WEAPON := {
 	"sword": {"hits": [[.27, .08, 1.0, 3.0, 2.2, 5.0], [.27, .08, 1.0, 3.0, 2.2, 5.0], [.4, .13, 1.9, 3.7, 3.6, 8.0]], "push": 6.0, "s1": ["회전 베기", 5.0], "s2": ["꿰뚫는 질주", 7.0]},
-	"great": {"hits": [[.5, .2, 1.7, 3.8, 2.5, 5.0], [.5, .2, 1.7, 3.8, 2.5, 5.0], [.72, .32, 3.4, 4.2, 2.8, 8.0]], "push": 13.0, "s1": ["대지 강타", 6.0], "s2": ["도약 강습", 8.0]},
+	"great": {"hits": [[.46, .17, 1.9, 3.8, 2.5, 5.0], [.46, .17, 1.9, 3.8, 2.5, 5.0], [.66, .28, 3.8, 4.2, 2.8, 8.0]], "push": 13.0, "s1": ["대지 강타", 6.0], "s2": ["도약 강습", 8.0]},
 	"bow": {"hits": [[.32, .1, 1.0, 16.0, 0.0, -1.0], [.32, .1, 1.0, 16.0, 0.0, -1.0], [.46, .16, 2.2, 18.0, 0.0, -4.0]], "push": 4.0, "s1": ["부채 사격", 5.0], "s2": ["화살비", 8.0]},
 }
 
@@ -108,22 +108,24 @@ const FOE := {
 	"imp": ["화염 임프", 22, 7, 6.0, .42, "swarm"], "larva": ["폭발 유충", 26, 18, 4.6, .5, "bomb"], "priest": ["심연 사제", 38, 12, 2.8, .52, "cast"], "hellk": ["지옥 기사", 110, 17, 3.0, .85, "charge"],
 }
 const ACT := [
-	{"n": "잿빛 묘지", "foes": ["skel", "ghoul", "archer", "golem"], "boss": "keeper", "bn": "묘지기 모르간", "song": "grave"},
-	{"n": "얼어붙은 성채", "foes": ["guard", "wolf", "icer", "shaman"], "boss": "knight", "bn": "서리 기사 이스발", "song": "frost"},
-	{"n": "불타는 심연", "foes": ["imp", "hellk", "larva", "priest"], "boss": "lord", "bn": "심연의 군주", "song": "abyss"},
+	{"n": "잿빛 묘지", "foes": ["skel", "ghoul", "archer", "golem"], "small": ["skel", "ghoul"], "boss": "keeper", "bn": "묘지기 모르간", "song": "grave"},
+	{"n": "얼어붙은 성채", "foes": ["guard", "wolf", "icer", "shaman"], "small": ["wolf", "icer"], "boss": "knight", "bn": "서리 기사 이스발", "song": "frost"},
+	{"n": "불타는 심연", "foes": ["imp", "hellk", "larva", "priest"], "small": ["imp", "larva"], "boss": "lord", "bn": "심연의 군주", "song": "abyss"},
 ]
 const BOSS := {"keeper": [2100, 19, 3.4, 1.4], "knight": [3000, 21, 4.2, 1.3], "lord": [4200, 23, 3.2, 1.7]} # 생명력, 피해, 속도, 크기
 const ELITE := {"swift": "신속", "volatile": "폭발", "shield": "보호막", "vampire": "흡혈", "storm": "낙뢰"}
 const ACT_HP := [1.1, 2.1, 3.7]
 const ACT_DMG := [1.6, 2.4, 3.4]
+const HORDE_HP := .55    # 소굴의 적은 약하고 많다
+const ALTAR_HP := .35    # 제단에 바치는 생명력
 const TIER_HP := 1.75
 const TIER_DMG := 1.55
 const TIER_RULE := {2: "정예가 더 자주 나온다", 3: "적의 공격이 빨라진다", 4: "보스가 새 공격을 쓴다", 5: "회복량이 절반이 된다", 6: "정예의 특성이 하나 늘어난다"}
 
 const ROOMS := 6
-const ROOM_KO := {"fight": "전투", "elite": "정예", "shop": "상점", "chest": "보물", "spring": "샘", "boss": "보스"}
-const ROOM_GIFT := {"fight": "축복", "elite": "축복 + 장비", "shop": "장비 구매", "chest": "장비 + 골드", "spring": "생명력 회복", "boss": "전리품 확정"}
-const ROOM_W := {"fight": 50, "elite": 22, "shop": 12, "chest": 8, "spring": 8}
+const ROOM_KO := {"fight": "전투", "elite": "정예", "shop": "상점", "chest": "보물", "spring": "샘", "horde": "소굴", "altar": "제단", "boss": "보스"}
+const ROOM_GIFT := {"fight": "축복", "elite": "축복 + 장비", "shop": "장비 구매", "chest": "장비 + 골드", "spring": "생명력 회복", "horde": "적 떼 + 장비", "altar": "피의 거래", "boss": "전리품 확정"}
+const ROOM_W := {"fight": 50, "elite": 22, "shop": 12, "chest": 8, "spring": 8, "horde": 14, "altar": 8}
 
 const PLUS := [100, 100, 100, 100, 100, 80, 65, 50, 40, 30] # +n에서 +n+1로 갈 확률
 const PLUS_UP := .08
