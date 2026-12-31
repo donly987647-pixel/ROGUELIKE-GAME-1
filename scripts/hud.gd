@@ -39,7 +39,7 @@ func note(s: String, c := Color.WHITE) -> void:
 func pads() -> Dictionary:
 	var tall := size.y > size.x
 	var k := 1.0 if tall else 1.1
-	var y := size.y - (150 if tall else 120)
+	var y := size.y - (200 if tall else 120)
 	var x := size.x
 	return {
 		"left": [Vector2(92 * k, y), 80.0 * k], "right": [Vector2(262 * k, y), 80.0 * k],
@@ -67,6 +67,11 @@ func txt(p: Vector2, s: String, z: int, c := Color.WHITE, center := false) -> vo
 	draw_string_outline(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, maxi(8, int(z / 5.0)), INK)
 	draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c)
 
+# 기울어진 막대
+func slab(x: float, y: float, w: float, h: float, c: Color) -> void:
+	var d := h * .28
+	draw_colored_polygon(PackedVector2Array([Vector2(x + d, y), Vector2(x + w + d, y), Vector2(x + w - d, y + h), Vector2(x - d, y + h)]), c)
+
 func arrow(c: Vector2, r: float, dir: int, col: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([c + Vector2(dir * r * .5, 0), c + Vector2(-dir * r * .32, -r * .5), c + Vector2(-dir * r * .32, r * .5)]), col)
 
@@ -83,10 +88,10 @@ func _draw() -> void:
 	# 순위
 	txt(Vector2(20, 100), str(k.rank), 104, YEL if k.rank <= race.conf.need else Color.WHITE)
 	txt(Vector2(30 + font.get_string_size(str(k.rank), HORIZONTAL_ALIGNMENT_LEFT, -1, 104).x, 100), "/%d등" % race.karts.size(), 36)
-	txt(Vector2(22, 142), "%d등 안에 들어오면 통과" % race.conf.need if race.conf.need > 1 else "%s을 이겨라" % race.karts[0].name, 24, Color("d9ecff"))
-	txt(Vector2(22, 178), "%d/%d바퀴" % [race.lap_of(k), race.laps], 30)
-	draw_texture_rect(icons.coin, Rect2(150, 150, 34, 34), false)
-	txt(Vector2(190, 178), str(k.coins), 30, YEL)
+	txt(Vector2(22, 148), "%d등 안에 들어오면 통과" % race.conf.need if race.conf.need > 1 else "%s을 이겨라" % race.karts[0].name, 32, Color("d9ecff"))
+	txt(Vector2(22, 200), "%d/%d바퀴" % [race.lap_of(k), race.laps], 42)
+	draw_texture_rect(icons.coin, Rect2(196, 164, 42, 42), false)
+	txt(Vector2(246, 200), str(k.coins), 42, YEL)
 	# 미니맵
 	var mc := Vector2(W - 100, 190)
 	if not map.is_empty():
@@ -100,19 +105,21 @@ func _draw() -> void:
 		var q: Vector2 = mc + (k.pos - get_meta("c")) * get_meta("k")
 		draw_circle(q, 12, INK)
 		draw_circle(q, 9, YEL)
-	# 게이지: 가운데 아래
+	# 드리프트 게이지: 카트를 가리지 않게 맨 아래. 세로 화면에서는 폭 전체를 쓴다
 	var a := pads()
-	var gw := minf(W * .5, 380)
-	var gy := size.y - (492 if tall else 60)
+	var gw := W - 72 if tall else 380.0
 	var gx := W / 2 - gw / 2
-	draw_rect(Rect2(gx - 5, gy - 5, gw + 10, 34), INK)
-	draw_rect(Rect2(gx, gy, gw * k.gauge, 24), Color("36c5ff") if k.drift == 0 else YEL)
-	draw_rect(Rect2(gx, gy, gw * k.gauge, 8), Color(1, 1, 1, .45))
-	for i in int(race.st.rack):
-		var r := Rect2(gx + i * 56, gy - 64, 50, 54)
-		draw_rect(r, Color(INK, .75))
-		if i < k.stock: draw_texture_rect(icons.boost, r.grow(-4), false)
-	txt(Vector2(gx + gw - 96, gy - 14), str(int(k.v * 5.2)), 50, Color("8fe8ff") if k.boost > 0 or k.snap > 0 else Color.WHITE)
+	var gy := size.y - (76 if tall else 60)
+	var fill := Color("36c5ff") if k.drift == 0 else [YEL, Color("4fd0ff"), Color("ff8a2a")][race.level(k)] as Color
+	slab(gx - 6, gy - 6, gw + 12, 42, INK)
+	var cells := 20 if tall else 12
+	for i in cells:
+		var f := clampf(k.gauge * cells - i, 0, 1)
+		var cw := gw / cells
+		slab(gx + i * cw + 2, gy, cw - 4, 30, Color(1, 1, 1, .13))
+		if f > 0: slab(gx + i * cw + 2, gy, (cw - 4) * f, 30, fill)
+	var sp := Vector2(W * .605, gy - 46) if tall else Vector2(W / 2, gy - 18)
+	txt(sp, str(int(k.v * 5.2)), 60, Color("8fe8ff") if k.boost > 0 or k.snap > 0 else Color.WHITE, true)
 	# 단추
 	for id in a:
 		var c: Vector2 = a[id][0]
@@ -133,10 +140,13 @@ func _draw() -> void:
 			"drift": txt(c + Vector2(0, 13), "드리프트", 36, Color.WHITE, true)
 			"boost":
 				draw_texture_rect(icons.boost, Rect2(c - Vector2(r, r) * .62, Vector2(r, r) * 1.24), false, Color(1, 1, 1, 1.0 if k.stock > 0 else .3))
-				txt(c + Vector2(r * .6, r * .8), "x%d" % k.stock, 32, Color.WHITE, true)
+				for i in int(race.st.rack): # 보관 칸
+					var q := c + Vector2.from_angle(-PI / 2 + (i - (race.st.rack - 1) / 2.0) * .5) * (r + 2)
+					draw_circle(q, 15, INK)
+					draw_circle(q, 11, YEL if i < k.stock else Color("56617a"))
 			"item": if k.item != "": draw_texture_rect(icons[k.item], Rect2(c - Vector2(r, r) * .7, Vector2(r, r) * 1.4), false)
 			"pause": for s in [-1, 1]: draw_rect(Rect2(c + Vector2(s * 9 - 5, -14), Vector2(10, 28)), Color.WHITE)
-	if not touch: txt(Vector2(W / 2, size.y - 16), "방향키 조향  /  Shift 드리프트  /  Ctrl 또는 X 부스터  /  Z 아이템", 22, Color("d9ecff"), true)
+	if not touch: txt(Vector2(W / 2, size.y - 14), "방향키 조향  /  Shift 드리프트  /  Ctrl 또는 X 부스터  /  Z 아이템", 22, Color("d9ecff"), true)
 	# 알림
 	var cy := size.y * (.27 if tall else .26)
 	if k.done == 0: for i in notes.size(): txt(Vector2(W / 2, cy + i * 62), notes[i].s, 50, Color(notes[i].c, minf(1, notes[i].t * 3)), true)

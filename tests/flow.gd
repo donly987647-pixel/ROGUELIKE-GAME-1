@@ -48,9 +48,12 @@ func _process(_d: float) -> bool:
 	var order := ["이어서", "새 시즌", "시즌 시작", "출발선으로", "부품 고르기", "다시 도전", "계속"]
 	for o in order:
 		for b in bs:
-			if b.text.begins_with(o):
+			if name_of(b).begins_with(o):
 				b.pressed.emit()
 				return false
-	if main.mode == "route": bs = bs.filter(func(b): return b.text.contains("전") or b.text.contains("경주") or b.text.contains("난장판") or b.text.contains("코인"))
+	if main.mode == "route": bs = bs.filter(func(b): return ["전", "경주", "난장판", "코인"].any(func(w): return name_of(b).contains(w)))
 	bs.pick_random().pressed.emit()
 	return false
+
+func name_of(b: Button) -> String: # 카드는 글자가 자식에 있어 이름표를 읽는다
+	return b.get_meta("t", b.text)

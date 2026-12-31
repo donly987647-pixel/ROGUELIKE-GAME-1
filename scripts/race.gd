@@ -64,6 +64,7 @@ var demo := false
 var boxes := []   # {s, lat, off}
 var coins := []   # {s, lat, got}
 var traps := []   # {s, lat, k, by, t}
+var looks := {}   # 내 카트에 붙여 보일 부품
 var pads := []    # 가속 발판 {s, lat}
 var ramps := []   # 점프대 {s} (도약하는 끝 지점)
 var rockets := [] # {s, lat, to, by, t}

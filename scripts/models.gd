@@ -2,17 +2,22 @@ class_name Models
 extends RefCounted
 # 카트, 운전사, 소품 모형. 카트는 -Z를 바라본다.
 
-static func wheel(m: Mesher, p: Vector3, r: float, w: float) -> void:
+static func wheel(m: Mesher, p: Vector3, r: float, w: float, hub := Color("c9ced8"), ring := Color.TRANSPARENT) -> void:
 	m.fin = Vector2(.12, 0)
 	m.tube(p - Vector3(w / 2, 0, 0), p + Vector3(w / 2, 0, 0), r, r, Color("1a1b22"), 18, Color("3b3f4c"))
 	m.fin = Vector2(2, 0)
 	for s in [-1, 1]:
 		var q := p + Vector3(s * w * .51, 0, 0)
-		m.tube(q, q + Vector3(s * .03, 0, 0), r * .56, r * .5, Color("c9ced8"), 10)
+		m.tube(q, q + Vector3(s * .03, 0, 0), r * .56, r * .5, hub, 10)
+		if ring.a > 0: # 끈끈이 타이어의 초록 띠
+			m.fin = Vector2(.2, .5)
+			m.tube(q - Vector3(s * .02, 0, 0), q + Vector3(s * .012, 0, 0), r * .86, r * .86, ring, 16)
+			m.fin = Vector2(2, 0)
 	m.fin = Vector2.ZERO
 
-static func kart(kind: String, col: Color, body: Color) -> ArrayMesh:
+static func kart(kind: String, col: Color, body: Color, parts := {}) -> ArrayMesh:
 	var m := Mesher.new()
+	var lv := func(id: String) -> int: return int(parts.get(id, 0))
 	var dark := body.darkened(.35)
 	m.fin = Vector2(.9, 0) # 반짝이는 도장
 	m.box(Vector3(0, .42, .1), Vector3(1.5, .34, 2.7), dark)
@@ -25,7 +30,8 @@ static func kart(kind: String, col: Color, body: Color) -> ArrayMesh:
 		m.fin = Vector2(.6, .5)
 		m.ball(Vector3(s * .42, .84, -1.3), Vector3(.17, .15, .17), Color("fff7c8"), 10)
 		m.fin = Vector2(2, 0)
-		m.tube(Vector3(s * .42, .74, 1.3), Vector3(s * .42, .8, 1.75), .17, .2, Color("9aa4b4"), 8, Color("14151a"))
+		var tb: int = lv.call("turbo")
+		m.tube(Vector3(s * .42, .74, 1.3), Vector3(s * .42, .8, 1.75 + tb * .05), .17, .2 + tb * .05, Color("9aa4b4"), 8, Color("14151a"))
 		m.fin = Vector2(.9, 0)
 	m.fin = Vector2(.15, 0)
 	m.box(Vector3(0, .82, .95), Vector3(1.1, .7, .3), Color("33363f"), .85)
@@ -35,7 +41,7 @@ static func kart(kind: String, col: Color, body: Color) -> ArrayMesh:
 	for s in [-1, 1]: m.box(Vector3(s * .62, .86, 1.12), Vector3(.24, .12, .06), Color("ff2a20"))
 	m.fin = Vector2(.9, 0)
 	for s in [-1, 1]: m.box(Vector3(s * .72, 1.06, 1.42), Vector3(.1, .5, .3), dark)
-	for p in [[-.92, -1.02, .4], [.92, -1.02, .4], [-1.0, 1.02, .5], [1.0, 1.02, .5]]: wheel(m, Vector3(p[0], p[2], p[1]), p[2], .42)
+	for p in [[-.92, -1.02, .4], [.92, -1.02, .4], [-1.0, 1.02, .5], [1.0, 1.02, .5]]: wheel(m, Vector3(p[0] + signf(p[0]) * lv.call("tire") * .03, p[2], p[1]), p[2], .42 + lv.call("tire") * .06, Color("ffc928") if lv.call("gear") > 0 else Color("c9ced8"), Color("4fd86a") if lv.call("tire") > 0 else Color.TRANSPARENT)
 	m.fin = Vector2(.15, 0)
 	m.tube(Vector3(0, .95, -.5), Vector3(0, 1.12, -.3), .24, .24, Color("33363f"), 10)
 	m.fin = Vector2.ZERO
@@ -90,9 +96,101 @@ static func kart(kind: String, col: Color, body: Color) -> ArrayMesh:
 			m.box(h + Vector3(0, -.24, -.5), Vector3(.4, .07, .1), Color("ff4b3e"))
 			m.box(Vector3(0, 1.62, 1.44), Vector3(2.3, .1, .5), Color("ffc928"))
 			for s in [-1, 1]: m.box(Vector3(s * 1.1, 1.5, 1.44), Vector3(.1, .7, .6), Color("ffc928"))
+	if not parts.is_empty(): gear_up(m, parts)
 	if kind != "boss": # 안전모 띠
 		m.tube(h + Vector3(0, .2, .06), h + Vector3(0, .36, .1), .575, .5, body, 14)
 	return m.done()
+
+# 단 부품을 카트에 붙인다. 달릴 때 보이는 뒤쪽을 우선으로 자리를 나눴다
+static func gear_up(m: Mesher, parts: Dictionary) -> void:
+	var gold := Color("ffc02e")
+	var steel := Color("c9ced8")
+	for id in parts:
+		var l := int(parts[id])
+		if l <= 0: continue
+		match id:
+			"engine": # 단계마다 굴뚝이 늘어난다
+				m.fin = Vector2(2, 0)
+				m.box(Vector3(0, 1.22, .98), Vector3(1.0, .18, .4), steel)
+				for i in l:
+					var x := (i - (l - 1) / 2.0) * .22
+					m.tube(Vector3(x, 1.25, 1.0), Vector3(x * 1.5, 1.72, 1.2), .07, .1, Color("f0f3f8"), 8, Color("14151a"))
+			"gauge": # 뒤판의 파란 충전등
+				m.fin = Vector2(0, 1.0)
+				for i in l: m.box(Vector3((i - (l - 1) / 2.0) * .13, .72, 1.13), Vector3(.08, .3, .06), Color("36c5ff"))
+			"snap":
+				m.fin = Vector2(0, .8)
+				for s in [-1, 1]: m.tube(Vector3(s * .42, .775, 1.55), Vector3(s * .42, .785, 1.55 + .05 * l), .26, .26, Color("ff7a1e"), 12)
+			"tank":
+				m.fin = Vector2(.9, 0)
+				for s in [-1, 1]:
+					m.tube(Vector3(s * .82, 1.06, -.2 - l * .08), Vector3(s * .82, 1.06, .5 + l * .08), .15 + l * .025, .15 + l * .025, Color("2f8cf0"), 12, steel)
+			"rack":
+				m.fin = Vector2(.9, 0)
+				m.box(Vector3(0, 1.41, 1.42), Vector3(1.0, .06, .3), Color("33363f"))
+				for i in 1 + l: m.tube(Vector3((i - l / 2.0) * .3, 1.44, 1.42), Vector3((i - l / 2.0) * .3, 1.78, 1.42), .11, .09, Color("f03d30"), 10, steel)
+			"chain":
+				m.fin = Vector2(2, 0)
+				for s in [-1, 1]:
+					for i in 7: m.ball(Vector3(s * 1.08, .52 + .07 * (i % 2), -.46 + i * .16), Vector3(.07, .12, .13), gold if l > 1 else steel, 6)
+			"draft":
+				m.fin = Vector2(.9, .1)
+				for s in [-1, 1]:
+					for i in l: m.box(Vector3(s * (1.02 + i * .1), .72 + i * .14, -1.62), Vector3(.05, .3, .5), Color("36c5ff"), .6)
+			"bumper":
+				m.fin = Vector2(2, 0)
+				for y in [.48, .8]: m.tube(Vector3(-.85, y, -1.98), Vector3(.85, y, -1.98), .07, .07, steel, 8)
+				for s in [-1, 1]:
+					m.tube(Vector3(s * .5, .4, -1.98), Vector3(s * .5, .95, -1.98), .06, .06, steel, 8)
+					m.tube(Vector3(s * .72, .85, -1.98), Vector3(s * 1.0, 1.25, -2.15), .11, .01, Color("fff4dc"), 8)
+			"wall":
+				m.fin = Vector2(.15, 0)
+				for s in [-1, 1]:
+					for i in l: m.tube(Vector3(s * 1.2, .42 + i * .24, -.5), Vector3(s * 1.2, .42 + i * .24, .5), .12, .12, Color("ff8a1e") if i % 2 else Color("23252e"), 10, gold)
+			"magnet":
+				m.fin = Vector2(.7, .1)
+				for s in [-1, 1]:
+					m.tube(Vector3(s * .16 * l, .95, -.95), Vector3(s * .16 * l, 1.0, -1.35), .08, .08, Color("f03d30"), 8)
+					m.tube(Vector3(s * .16 * l, 1.0, -1.35), Vector3(s * .16 * l, 1.02, -1.5), .08, .08, Color.WHITE, 8)
+				m.tube(Vector3(-.16 * l - .07, .95, -.95), Vector3(.16 * l + .07, .95, -.95), .08, .08, Color("f03d30"), 8)
+			"greed":
+				m.fin = Vector2(2, .15)
+				m.box(Vector3(0, 1.33, 1.66), Vector3(1.86, .14, .06), gold)
+				m.box(Vector3(0, .9, -.95), Vector3(.24, .04, 1.0), gold)
+				if l > 1: for s in [-1, 1]: m.box(Vector3(s * .82, .9, .2), Vector3(.26, .06, 1.25), gold)
+			"lap":
+				m.fin = Vector2(2, 0)
+				m.tube(Vector3(-.98, .9, 1.25), Vector3(-1.02, 2.75, 1.4), .025, .02, steel, 6)
+				m.fin = Vector2.ZERO
+				for i in 4:
+					for j in 3: m.box(Vector3(-1.02, 2.62 - j * .16, 1.48 + i * .16), Vector3(.03, .16, .16), Color.WHITE if (i + j) % 2 else Color("1b1d26"))
+			"guard":
+				for s in ([-1] if l == 1 else [-1, 1]):
+					m.fin = Vector2(2, 0)
+					m.tube(Vector3(s * .82, .88, .95), Vector3(s * .82, 1.12, .95), .13, .13, steel, 10)
+					m.fin = Vector2(.8, .7)
+					m.ball(Vector3(s * .82, 1.16, .95), Vector3(.14, .16, .14), Color("4fe0ff"), 10)
+			"bag":
+				m.fin = Vector2(.5, 0)
+				m.box(Vector3(.62, 1.6, 1.4), Vector3(.42, .4, .4), Color("8f5be8"))
+				m.box(Vector3(.62, 1.6, 1.4), Vector3(.1, .42, .42), gold)
+				for s in [-1, 1]: m.ball(Vector3(.62 + s * .1, 1.86, 1.4), Vector3(.11, .07, .06), gold, 8)
+			"late":
+				m.fin = Vector2(.9, .1)
+				for s in [-1, 1]: m.box(Vector3(s * .95, 1.38 + l * .08, 1.45), Vector3(.07, .5 + l * .16, .62), Color("3fbf5a"), .55)
+			"flame":
+				for s in [-1, 1]:
+					for i in 3:
+						m.fin = Vector2(0, .7)
+						var z := -.45 + i * .42
+						m.tri(Vector3(s * 1.05, .48, z), Vector3(s * 1.05, .78, z), Vector3(s * 1.05, .66, z + .62), Color("ff7a1e") if i % 2 == 0 else Color("ffc928"), Vector3(s, 0, 0))
+				for s in [-1, 1]: m.box(Vector3(s * .55, 1.38, 1.5), Vector3(.5, .03, .24), Color("ff7a1e"))
+			"sticker":
+				m.fin = Vector2(.5, .1)
+				for s in ([1] if l == 1 else [-1, 1]):
+					m.tube(Vector3(s * .7, 1.32, 1.6), Vector3(s * .7, 1.32, 1.66), .19, .19, Color("ff7fae"), 12)
+					m.tube(Vector3(s * .7, 1.32, 1.66), Vector3(s * .7, 1.32, 1.68), .1, .1, Color.WHITE, 5)
+	m.fin = Vector2.ZERO
 
 static func flame() -> ArrayMesh:
 	var m := Mesher.new()

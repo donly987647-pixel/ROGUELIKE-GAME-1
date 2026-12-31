@@ -127,7 +127,7 @@ func setup(r: Race) -> void:
 	build_track(W)
 	build_world(W)
 	for k in r.karts:
-		var n := add(Models.kart(k.kind, k.col, k.body), Vector3.ZERO, true)
+		var n := add(Models.kart(k.kind, k.col, k.body, r.looks if k == r.me else {}), Vector3.ZERO, true)
 		var fl := []
 		for s in [-1, 1]:
 			var f := MeshInstance3D.new()
