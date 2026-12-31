@@ -54,6 +54,7 @@ static func skin(n: String, pad := 0, tint := Color.WHITE) -> StyleBoxTexture: #
 
 # 설명에서 능력과 숫자를 색으로 칠한다
 const TONE := [
+	["대시 회복 속도", "0c8c9c"],
 	["생명력|회복|일어선다", "1f9a3c"], ["공격력", "e0304c"], ["치명타 확률|치명타 피해|치명타", "d86a00"], ["모든 피해", "e0304c"], ["받는 피해|막아", "7a48d8"], ["방어력", "6a7090"],
 	["스킬 피해|스킬|궁극기|재사용 시간|재사용 단축", "2a68e0"], ["공격 속도|이동 속도|대시 회복 속도|대시한|대시할|대시로|대시 횟수|대시를|대시", "0c8c9c"], ["골드 획득|골드|상점 가격", "b87400"], ["행운", "3a9a10"],
 	["번개", "b88a00"], ["얼음 폭발|얼음|얼린다|얼리고|느리게|느려진다", "1a90d8"], ["불태운다|불길|태운다", "f0581c"], ["크림 유령|크림 물결|충격파|별똥별|블랙홀|분신|도넛 3개|사탕 4발|팝콘처럼|톡톡 폭탄|폭탄|꿀벌|젤리가|쫓아가|쏟아진|유도|화살 3발|바로 처치|폭발한다|폭발시킨다|폭발", "c02ac0"],
@@ -478,6 +479,169 @@ func hunt() -> void: # 난이도 고르기
 	button(b, "돌아가기", func(): act.emit("close", null)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button(b, "출발", func(): act.emit("begin", tier), true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
+# ---------- 비밀 주방 ----------
+static func dish(id: String, n: int) -> String: # n단계일 때의 설명
+	var o: Dictionary = D.COOK[id]
+	return o.d[n - 1] if o.d is Array else o.d % (o.k * n)
+func kitchen() -> void:
+	again = kitchen
+	var keep := seen_at("dishes")
+	var m := screen("cook")
+	var all := col(m, 10)
+	var head := row(all, 14)
+	title(head, "비밀 주방", 36)
+	var hint := "방을 깰 때마다 레시피 조각이 모이고, 쓰러져도 잃지 않습니다"
+	if not tall: label(head, hint, 20, CREAM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	gap(head)
+	var mr := row(panel(head, 12, "card"), 8)
+	mr.add_child(Icon.make("u_note", 34, Color.WHITE))
+	label(mr, "조각 %s" % num(v.save.note), 24, GOLD)
+	button(head, "닫기", func(): act.emit("close", null)).custom_minimum_size.x = 110
+	if tall: label(all, hint, 20, CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var sc := scroll(all)
+	sc.name = "dishes"
+	var g := shelf(sc, 1 if tall else 3)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for k in ["h_separation", "v_separation"]: g.add_theme_constant_override(k, 10)
+	for id in D.COOK:
+		var o: Dictionary = D.COOK[id]
+		var n := v.cook(id)
+		var full: bool = n >= o.cost.size()
+		var p := panel(g, 16 if tall else 12, "card", Color.WHITE if v.ready(id) or n else Color("eadcdc"))
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var q: BoxContainer = row(p, 14) if tall else col(p, 6)
+		var top := row(q, 12) if not tall else q
+		var ic := Icon.make("u_k_" + id, 64, Color.WHITE)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(ic)
+		var t := col(top, 4)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.alignment = BoxContainer.ALIGNMENT_CENTER
+		label(t, o.n, 24, ROSE)
+		var dots := Control.new() # 단계만큼 채워지는 사탕
+		dots.custom_minimum_size = Vector2(150, 18)
+		dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dots.draw.connect(func():
+			for i in o.cost.size():
+				dots.draw_rect(Rect2(i * 26, 0, 20, 16), INK)
+				dots.draw_rect(Rect2(i * 26 + 3, 3, 14, 10), Color("ff8a3c") if i < n else Color("d8c4c0")))
+		t.add_child(dots)
+		var w := col(t if tall else q, 2)
+		w.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		if n: rich(w, "지금  " + dish(id, n), 20, TXT, false)
+		if not full: rich(w, "다음  " + dish(id, n + 1), 20, DIM, false)
+		var b := button(q, "다 배웠어요" if full else "배우기  %d" % o.cost[n], func():
+			if v.learn(id):
+				sfx.play("relic")
+				act.emit("wear", null)
+				kitchen(), v.ready(id), not v.ready(id))
+		b.custom_minimum_size = Vector2(170 if tall else 0, 52 if tall else 46)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sc.set_deferred("scroll_vertical", keep)
+
+# ---------- 수상한 만남 ----------
+func event() -> void:
+	again = event
+	var o: Dictionary = D.EVENT[v.run.event]
+	var c := center("event", 760)
+	var top := row(c, 18)
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	var face_ := Control.new()
+	var at: Array = Atlas.AT[Arena.EV[v.run.event]]
+	var z := 3.0 if at[2] < 48 else 2.0
+	face_.custom_minimum_size = Vector2(at[2], at[3]) * z
+	face_.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	face_.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face_.draw.connect(func(): Art.put(face_, Arena.EV[v.run.event], Vector2(at[4], at[5]) * z, Vector2(z, z)))
+	top.add_child(face_)
+	var t := col(top, 6)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.alignment = BoxContainer.ALIGNMENT_CENTER
+	title(t, o.n, 36, Color("9a48e0"))
+	label(t, o.say, 24, TXT, HORIZONTAL_ALIGNMENT_LEFT, true)
+	for i in o.o.size():
+		var x: Array = o.o[i]
+		var ok := v.can(x)
+		var p := panel(c, 16, "card", Color.WHITE if ok else Color("e0d4d8"))
+		var r := row(p, 14)
+		var d := col(r, 2)
+		d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		d.alignment = BoxContainer.ALIGNMENT_CENTER
+		rich(d, x[1], 24, TXT if ok else DIM, false)
+		if x[2].has("gold"): label(d, "지금 내면 %s 골드" % num(int(v.run.gold * x[2].gold)), 20, GOLD)
+		if x[2].has("swap") and ok:
+			var id := v.low_relic()
+			label(d, "내놓을 유물: %s (%s)" % [D.RELIC[id].n, D.RAR[D.RELIC[id].r]], 20, D.RCOL[D.RELIC[id].r].darkened(.35))
+		if not ok: label(d, "치를 것이 모자랍니다", 20, BAD)
+		var b := button(r, x[0], func(): act.emit("choose", i), i == 0, not ok)
+		b.custom_minimum_size.x = 190
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button(c, "지나간다", func(): act.emit("close", null))
+	guard()
+
+# ---------- 자동 정리 ----------
+func melt_name() -> String:
+	var o: Dictionary = v.save.opt
+	return (D.RAR[o.melt] + (" 이하" if o.melt else "") if o.melt >= 0 else "약한 것") if o.melt >= 0 or o.weak else "끔"
+func tidy(from: Callable) -> void:
+	again = func(): tidy(from)
+	var o: Dictionary = v.save.opt
+	var set_ := func(k: String, x):
+		o[k] = x
+		v.write()
+		tidy(from)
+	var c := center("tidy", 720)
+	title(c, "자동 정리", 42, ROSE, HORIZONTAL_ALIGNMENT_CENTER)
+	label(c, "던전에서 줍는 순간 바로 재료로 바꿉니다", 24, TXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var f := flow(c, 8)
+	f.alignment = FlowContainer.ALIGNMENT_CENTER
+	for i in range(-1, 3):
+		var b := button(f, "끔" if i < 0 else D.RAR[i] + (" 이하" if i else ""), func(): set_.call("melt", i), o.melt == i)
+		b.custom_minimum_size.x = 140
+	button(c, "지금 것보다 약한 장비도 정리: %s" % ("켬" if o.weak else "끔"), func(): set_.call("weak", not o.weak), o.weak)
+	rule(c)
+	for s in ["지금 낀 것보다 강한 장비는 언제나 남깁니다", "전설부터는 정리하지 않습니다", "정리한 장비도 도감에는 기록됩니다"]: label(c, "·  " + s, 20, DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
+	button(c, "닫기", from, true)
+
+# ---------- 저장 옮기기 ----------
+func move(from: Callable, msg := "", tone := GOOD) -> void:
+	again = func(): move(from, msg, tone)
+	var c := center("move", 720)
+	title(c, "저장 옮기기", 42, ROSE, HORIZONTAL_ALIGNMENT_CENTER)
+	label(c, "저장은 이 브라우저에만 있습니다. 코드로 꺼내 두면 다른 기기로 옮기거나, 지워졌을 때 되살릴 수 있습니다.", 24, TXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+	if msg: label(c, msg, 24, tone, HORIZONTAL_ALIGNMENT_CENTER, true)
+	button(c, "내 저장 꺼내기", func():
+		Porter.give(v.export_code())
+		if not Porter.web(): move(from, "저장 코드를 복사했습니다"), true).custom_minimum_size.y = 66
+	button(c, "다른 저장 넣기", func(): Porter.take(func(t):
+		if now != "move": return
+		var d := Vault.import_code(t)
+		if d.is_empty(): move(from, "읽을 수 없는 코드입니다. 처음부터 끝까지 모두 복사했는지 확인해 주세요.", BAD)
+		else: moving(d, from))).custom_minimum_size.y = 66
+	if v.has_old(): button(c, "옮기기 전의 저장으로 되돌리기", func(): ask("바로 전에 쓰던 저장으로 되돌릴까요?", "되돌리기", func():
+		if v.undo(): act.emit("moved", null)
+		else: move(from, "되돌리지 못했습니다", BAD), func(): move(from)))
+	button(c, "닫기", from)
+func moving(d: Dictionary, from: Callable) -> void: # 덮어쓰기 전에 둘을 나란히 보여 준다
+	again = func(): moving(d, from)
+	var c := center("moving", 720)
+	title(c, "이 저장으로 바꿀까요?", 42, ROSE, HORIZONTAL_ALIGNMENT_CENTER)
+	var g := shelf(c, 3)
+	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	g.add_theme_constant_override("h_separation", 40)
+	g.add_theme_constant_override("v_separation", 8)
+	for t in ["", "지금 저장", "가져온 저장"]: label(g, t, 24, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	for x in [["열린 난이도", "tier"], ["골드", "gold"], ["장비", "items"], ["모험 횟수", "runs"], ["처치", "kills"]]:
+		label(g, x[0], 24)
+		for s in [v.save, d]: label(g, num(s.items.size() + s.get("stash", []).size() if x[1] == "items" else s.get(x[1], 0)), 24, TXT if s == v.save else JADE, HORIZONTAL_ALIGNMENT_RIGHT)
+	label(c, "지금 저장은 따로 보관해 두므로 되돌릴 수 있습니다", 20, DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var r := row(c)
+	button(r, "취소", func(): move(from)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button(r, "바꾸기", func():
+		if v.replace(d): act.emit("moved", null)
+		else: move(from, "바꾸지 못했습니다. 지금 저장은 그대로입니다.", BAD), true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
 # ---------- 장비창 (가방, 대장간, 판매점, 창고) ----------
 const JOB := {"bag": "가방", "smith": "대장간", "sell": "판매점", "stash": "창고"}
 func redo() -> void: gear(Callable(), job)
@@ -552,6 +716,7 @@ func gear(from: Callable, job_ := "bag") -> void:
 	label(h, "가방 %d / %d" % [v.save.items.size(), D.BAG], 20, DIM if v.save.items.size() < D.BAG else BAD)
 	gap(h)
 	if v.run: label(h, "◢ 미확정", 20, Color("e8601c"))
+	if job == "bag": button(h, "자동 정리: " + melt_name() if not tall else "자동 정리", func(): tidy(redo), false, false, 19).custom_minimum_size.y = 46
 	if job == "bag": button(h, "가장 강하게 입기", func():
 		var n := v.best_set()
 		say("%d곳을 바꿔 입었습니다" % n if n else "이미 가장 강한 조합입니다", GOOD, "pick")
@@ -1150,6 +1315,11 @@ func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드�
 			s.left -= 1
 			if s.left == 0: focus())
 	odds_row(c, Loot.relic_odds(src, v.stats().luck))
+	if v.run.again > 0: # 까다로운 입맛
+		var again_b := button(c, "다시 뽑기  %d번 남음" % v.run.again, func(): act.emit("again", null))
+		again_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		again_b.custom_minimum_size.x = 260
+		again_b.set_meta("again", true)
 	guard()
 
 func altar() -> void:
@@ -1331,6 +1501,8 @@ func secured(got: Dictionary, a: int, up: bool) -> void: # 막 보스 처치: �
 	var g := label(r, "0", 34, GOLD)
 	r.add_child(Icon.make("u_mats", 48, Color.WHITE))
 	var h := label(r, "0", 34, JADE)
+	r.add_child(Icon.make("u_note", 48, Color.WHITE))
+	label(r, num(got.get("note", 0)), 34, Color("c8601c"))
 	c.create_tween().tween_method(func(k): # 차르륵 올라간다
 		g.text = num(got.gold * k)
 		h.text = num(got.mats * k)
@@ -1347,7 +1519,7 @@ func secured(got: Dictionary, a: int, up: bool) -> void: # 막 보스 처치: �
 		q.tween_callback(func(): sfx.play("legend" if i < got.items.size() and i == 0 and got.items.any(func(it): return it.r >= 3) else "pick", 1.0 if i == 0 else .9 + n * .03))
 		q.tween_property(k, "scale", Vector2.ONE, .22).from(Vector2.ONE * 1.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		q.parallel().tween_property(k, "modulate:a", 1.0, .1)
-	if got.get("stashed"): label(c, "가방이 가득 차 %d개를 창고로 보냈습니다" % got.stashed, 20, CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+	if got.get("stashed"): label(c, "가방이 가득 차 %d개를 창고로 보냈습니다%s" % [got.stashed, "" if v.save.opt.melt >= 0 or v.save.opt.weak else ". 장비 화면의 자동 정리를 켜면 줄어듭니다"], 20, CREAM, HORIZONTAL_ALIGNMENT_CENTER)
 	if got.melted: label(c, "창고까지 가득 차 낮은 등급 %d개를 자동으로 분해했습니다" % got.melted, 20, BAD, HORIZONTAL_ALIGNMENT_CENTER)
 	if a == 2: label(c, "난이도 %d 클리어!" % v.save.last + ("  다음 난이도가 열렸습니다." if up else ""), 24, Color("ffe070"), HORIZONTAL_ALIGNMENT_CENTER)
 	else: label(c, "이제 쓰러져도 잃지 않습니다. 다음 막에서 얻는 것만 걸립니다.", 24, CREAM, HORIZONTAL_ALIGNMENT_CENTER, true).add_theme_constant_override("outline_size", 10)
@@ -1382,6 +1554,13 @@ func fallen(lost: Dictionary, sum: Dictionary) -> void: # 사망 정산
 		label(q, num(sum.wong), 24, GOLD)
 		if won: items_row(c, won, 54, 12)
 	else: label(c, "이번 판에는 확정한 전리품이 없습니다. 원래 장비는 그대로입니다.", 20, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	var np := panel(c, 14, "card", Color("fff0c8"))
+	var nr := row(np, 12)
+	nr.alignment = BoxContainer.ALIGNMENT_CENTER
+	nr.add_child(Icon.make("u_note", 48, Color.WHITE))
+	var nt := col(nr, 2)
+	label(nt, "레시피 조각 +%d" % sum.note, 24, Color("c8601c"))
+	label(nt, "비밀 주방에서 배울 수 있는 것이 있습니다!" if D.COOK.keys().any(v.ready) else "져도 남습니다. 모두 %s개" % num(v.save.note), 20, GOOD if D.COOK.keys().any(v.ready) else DIM)
 	button(c, "마을로", func(): act.emit("home", null), true)
 	guard()
 
@@ -1398,13 +1577,17 @@ func paused() -> void:
 
 func options(from: Callable) -> void:
 	again = func(): options(from)
-	var c := center("options", 460)
+	var c := center("options", 460 if tall else 900)
 	title(c, "설정", 42, ROSE, HORIZONTAL_ALIGNMENT_CENTER)
 	var o: Dictionary = v.save.opt
+	var g := shelf(c, 1 if tall else 2)
+	for k in ["h_separation", "v_separation"]: g.add_theme_constant_override(k, 14)
 	for k in [["sound", "효과음"], ["music", "음악"], ["shake", "화면 흔들림과 진동"], ["num", "피해 숫자"], ["auto", "터치 자동 공격"], ["low", "낮은 화질 (느린 기기용)"]]:
-		button(c, "%s: %s" % [k[1], "켬" if o.get(k[0], true) else "끔"], func():
+		button(g, "%s: %s" % [k[1], "켬" if o.get(k[0], true) else "끔"], func():
 			o[k[0]] = not o.get(k[0], true)
 			v.write()
 			act.emit("opt", null)
-			options(from))
+			options(from)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button(g, "자동 정리: " + melt_name(), func(): tidy(func(): options(from))).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not v.run: button(g, "저장 옮기기", func(): move(func(): options(from))).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button(c, "닫기", from, true)

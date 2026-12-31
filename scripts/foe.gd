@@ -45,7 +45,7 @@ var clock := randf() * 9
 var hop := 0.0       # 공격 직후 몸을 내미는 시간
 var last_d := Vector2.ZERO # 마지막에 맞은 방향과 세기
 var last_m := 0.0
-const JAM := {"jelly": "ff4a70", "cookie": "c88848", "mallow": "ffd0dc", "donut": "ff86b0", "pop": "58b8ec", "cone": "9cf0d8", "macaron": "b888f4", "waffle": "e8ac4a", "choco": "7c4430", "popping": "ff5a4a", "espresso": "8a4a30", "brownie": "ff7a3c", "cake": "ffb0c8", "sundae": "9cf0e0", "dragon": "ff8a3c"} # 터질 때 튀는 색
+const JAM := {"thief": "ffd23f", "jelly": "ff4a70", "cookie": "c88848", "mallow": "ffd0dc", "donut": "ff86b0", "pop": "58b8ec", "cone": "9cf0d8", "macaron": "b888f4", "waffle": "e8ac4a", "choco": "7c4430", "popping": "ff5a4a", "espresso": "8a4a30", "brownie": "ff7a3c", "cake": "ffb0c8", "sundae": "9cf0e0", "dragon": "ff8a3c"} # 터질 때 튀는 색
 
 func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 	a = ar
@@ -147,7 +147,33 @@ func warn(o: Dictionary) -> void: # 예고 표시. 죽거나 얼면 취소된다
 	o.dmg = o.get("dmg", dmg)
 	a.zone(o)
 
+func flee(k: float) -> void: # 황금 도둑: 구석에 몰리지 않게 트인 쪽으로 달아나다 이따금 숨을 고른다
+	cool -= k
+	if mode == "rest":
+		t -= k
+		if t <= 0:
+			mode = "move"
+			cool = randf_range(2.2, 3.2)
+		return
+	var best := -1e9
+	var go := Vector2.ZERO
+	for i in 12:
+		var d := Vector2.from_angle(TAU * i / 12)
+		var q := p + d * 3.0
+		var s := minf(q.distance_to(a.hero.p), 12) + d.dot(face) * 1.2 - (9.0 if a.blocked(q, r) else 0.0)
+		s -= 4.0 * (maxf(0, absf(q.x) - a.half.x + 2.5) + maxf(0, absf(q.y) - a.half.y + 2.5))
+		if s > best:
+			best = s
+			go = d
+	turn(go, minf(1, k * 9))
+	move(face * speed * k, k)
+	walk += speed * k * 2.6
+	if cool <= 0:
+		rest(.9)
+		a.fx.text(p, "헥헥", Color("fff0b0"), 24, 1.6)
+
 func think(k: float) -> void:
+	if kind == "thief": return flee(k)
 	var d := a.hero.p - p
 	var l := d.length()
 	var n := d / maxf(l, .01)

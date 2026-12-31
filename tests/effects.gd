@@ -159,8 +159,47 @@ func _process(_d: float) -> bool:
 	m.reward("room", m.resume); ok(m.ui.shut and m.ui.get_child(-1).mouse_filter == Control.MOUSE_FILTER_STOP, "유물 화면은 잠깐 눌리지 않음"); m.ui.clear()
 	stage("", [F]); a.zone({"p": Vector2.ZERO, "r": 3.0, "t": .3, "dmg": 10.0, "src": a.foes[0]}); a.kill(a.foes[0]); run(.5); ok(h.hp == h.st.hp, "죽은 적의 공격은 취소")
 	stage("", []); a.zone({"p": Vector2.ZERO, "r": 9.0, "t": .1, "dmg": 10.0}); h.want.dash = .2; run(.13); ok(h.hp == h.st.hp, "대시 중 무적")
-	stage("", []); h.harm(1e6, F); var st: Dictionary = m.v.run; a.fx.wipe(); for i in 90: if m.ui.now != "fallen": a.step(1 / 60.0)
-	ok(m.ui.now == "fallen" and m.v.run.is_empty(), "사망 정산 화면")
+	print("특별한 방")
+	var room := func(k: String, ev := ""):
+		stage("", []); m.v.run.kind = k; m.v.run.event = ev; m.play(); a = m.arena; a.set_process(false); h = a.hero; m.ui.clear(); a.paused = false
+	room.call("hold"); var most := 0; var kinds := 0
+	for i in 60 * (D.HOLD + 3):
+		h.hp = h.st.hp; h.safe = 1; a.paused = false; if m.ui.now != "relics": a.step(1 / 60.0)
+		most = maxi(most, a.foes.size())
+		if i == 60 * (D.HOLD - 4): for f in a.foes.duplicate(): a.kill(f, true)
+		if i == 60 * (D.HOLD - 3): kinds = int(a.live)
+	ok(most > 9 and most < 40 and kinds == 1 and m.ui.now == "relics" and a.foes.is_empty() and m.v.run.note > 0, "버티기: 시간이 다 돼야 끝나고 유물이 나온다 (한때 %d마리)" % most)
+	room.call("thief"); var th: Foe = a.thief; run(2.5); var far := th.p.distance_to(h.p)
+	ok(far > 2 and a.timer < D.THIEF and th.p.abs() <= a.half, "황금 도둑: 멀리 달아난다")
+	a.hurt(th, .1, {"sec": true}); for f in a.foes.duplicate(): if f != th: a.kill(f, true)
+	a.kill(th); ok(a.thief == null and a.timer == 0 and a.drops.any(func(o): return o.has("it")) and a.drops.size() > 10, "잡으면 골드와 장비")
+	room.call("thief"); th = a.thief; a.waves.clear(); for i in 60 * (D.THIEF + 3): h.hp = h.st.hp; h.safe = 1; h.p = Vector2(-9, 9); a.paused = false; if m.ui.now != "relics": a.step(1 / 60.0)
+	ok(a.thief == null and m.ui.now == "relics" and not a.drops.any(func(o): return o.has("it")), "놓치면 장비 없이 끝난다")
+	room.call("trap"); var rolled := false; var struck := false
+	for i in 60 * 9:
+		h.hp = h.st.hp; h.safe = 1; a.step(1 / 60.0)
+		rolled = rolled or a.shots.any(func(s): return s.has("roll"))
+		struck = struck or a.foes.any(func(f): return f.hp < f.top)
+	ok(rolled and struck, "함정: 사탕이 굴러와 적도 친다 %s %s %s %d" % [rolled, struck, a.live, a.foes.size()])
+	a.foes.clear(); a.waves.clear(); a.shots.clear(); a.zones.clear(); a.shot({"p": h.p, "v": Vector2(.01, 0), "r": 1.0, "dmg": 9.0, "life": 1.0, "mesh": "roll0", "roll": true}); h.safe = 0; h.hp = h.st.hp; a.step(1 / 60.0); ok(h.hp < h.st.hp and a.shots.size() == 1, "사탕에 치이면 다치고 사탕은 계속 구른다")
+	for k in D.EVENT:
+		for i in D.EVENT[k].o.size():
+			room.call("event", k); m.v.run.gold = 200; m.v.run.mats = 5; m.v.relic("sugar"); h.refresh(); h.p = Vector2(0, .5)
+			for j in 20: if m.ui.now == "": a.step(1 / 60.0)
+			var open: bool = m.ui.now == "event"
+			m.on_act("choose", i)
+			var fight := a.live
+			if fight:
+				run(1.5)
+				for f in a.foes.duplicate(): a.kill(f)
+			for j in 200: if m.ui.now == "": a.paused = false; a.step(1 / 60.0)
+			if m.ui.now == "relics": m.on_act("relic", "honey")
+			ok(open and a.thing_used and a.gates.size() == 2 and not h.dead and h.hp <= h.st.hp + .01, "%s: %s%s" % [D.EVENT[k].n, D.EVENT[k].o[i][0], " (싸움)" if fight else ""])
+	m.v.save.cook = {"lunch": 1, "taste": 2}; stage("", []); m.v.save.cook = {}
+	ok(m.ui.now == "relics" and m.v.run.again == 2, "모험 도시락: 출발하며 유물을 고른다"); m.on_act("again", null); ok(m.ui.now == "relics" and m.v.run.again == 1, "유물 다시 뽑기"); m.on_act("relic", "honey"); ok(m.ui.now == "" and m.v.run.relics.has("honey"), "고르면 이어진다")
+	stage("", []); m.v.save.opt.melt = 2; m.v.save.opt.weak = true; var junk := Loot.plain("weapon", 0, 1, m.v.rng, m.v.at("weapon").get("kind", "sword")); junk.base = {"atk": 1}; junk.aff = []; m.v.save.equip.weapon = m.v.save.items[0].id; m.v.run.worn.weapon = m.v.save.items[0].id; a.put({"it": junk}, h.p, 1); a.sweep(); ok(m.v.run.bag.is_empty() and m.v.run.mats > 0, "자동 정리: 주우면 재료"); m.v.save.opt.melt = -1; m.v.save.opt.weak = false
+	stage("", []); var n0: int = m.v.save.note; h.harm(1e6, F); var st: Dictionary = m.v.run; a.fx.wipe(); for i in 90: if m.ui.now != "fallen": a.step(1 / 60.0)
+	ok(m.ui.now == "fallen" and m.v.run.is_empty() and m.v.save.note >= n0 + D.NOTE_FALL, "사망 정산 화면, 첫 방에서 져도 조각이 남는다")
 	print("결과: ", "모두 통과" if bad == 0 else "실패 %d" % bad)
 	quit(bad)
 	return true

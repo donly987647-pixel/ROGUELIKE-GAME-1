@@ -101,7 +101,14 @@ def brownie(s):
     s.fill(s.poly((-10, -24), (-13, -31), (-5, -25)), 'fff0d8'); s.fill(s.poly((10, -24), (13, -31), (5, -25)), 'fff0d8')
     a = s.arm; l = s.fill(s.line(4, (4, -5), (22, -6 - max(a, 0) * 10)), 'ffffff')
     for i in range(4): s.tone(s.line(2, (7 + i * 5, -14 - max(a, 0) * 6), (9 + i * 5, 0)) & l, 'e83050', .95)
-FOES = {'jelly': (jelly, 28, 26), 'cookie': (cookie, 32, 26), 'mallow': (mallow, 22, 24), 'donut': (donut, 48, 40), 'waffle': (waffle, 40, 36), 'pop': (pop, 40, 30), 'macaron': (macaron, 36, 38),
+def thief(s):  # 황금 마시멜로 도둑: 복면과 금화 자루
+    feet(s, '8a5a20', 3, 1.8)
+    s.fill(s.el(-9, -9, 6.4, 6.6), 'b07a48', gloss=True); s.fill(s.el(-9, -16, 2.6, 1.8), 'b07a48'); s.fill(s.star(-9, -9, 3), 'ffd84a', flat=True)
+    s.fill(s.rect(-6, -17, 8, -3, 4), 'ffd23c', gloss=True)
+    s.fill(s.rect(-6.6, -13.6, 8.6, -8.6, 1.4), '4a3a78'); s.fill(s.poly((-6, -12), (-11, -16), (-10, -11)), '4a3a78')
+    s.eyes(2, -11, 2.8, s.eye, white=True, blush=None); s.mouth(2, -6, s.mou)
+    s.fill(s.el(1, -18, 6, 2.6), '4a3a78')
+FOES = {'thief': (thief, 40, 32), 'jelly': (jelly, 28, 26), 'cookie': (cookie, 32, 26), 'mallow': (mallow, 22, 24), 'donut': (donut, 48, 40), 'waffle': (waffle, 40, 36), 'pop': (pop, 40, 30), 'macaron': (macaron, 36, 38),
         'cone': (cone, 38, 32), 'choco': (choco, 24, 26), 'popping': (popping, 34, 30), 'espresso': (espresso, 36, 38), 'brownie': (brownie, 58, 42)}
 
 # ---- 보스

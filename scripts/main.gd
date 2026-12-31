@@ -50,11 +50,14 @@ func _ready() -> void:
 	arena.boss_down.connect(on_boss)
 	arena.merchant.connect(func(): hold(ui.shop))
 	arena.altar.connect(func(): hold(ui.altar))
+	arena.event.connect(func(): hold(ui.event))
+	arena.junked.connect(func(it, n): hud.toast(it, false, n))
 	arena.leave.connect(func():
 		sfx.play("gate")
 		drop(arena.EXIT))
 	arena.boss_dead.connect(func(): hud.say(D.ACT[v.run.act].bn, "냠냠! 전리품이 쏟아진다"))
 	arena.enter.connect(func(k):
+		if v.run.kind not in D.FIGHTS: v.jot(v.run.kind)
 		Run.enter(v, k)
 		play())
 	options()
@@ -136,6 +139,7 @@ func enter(id: String) -> void:
 			ui.suit = ""
 			ui.wardrobe()
 		"codex": ui.codex(resume)
+		"cook": ui.kitchen()
 		_: ui.gear(resume, id)
 
 func play() -> void:
@@ -151,12 +155,19 @@ func play() -> void:
 	lift()
 	if v.run.phase == "camp":
 		arena.paused = true
-		ui.secured({"gold": v.run.wong, "mats": 0, "items": v.run.won.map(func(i): return v.seek(i)).filter(func(i): return not i.is_empty()), "melted": 0}, v.run.act, false)
+		ui.secured({"gold": v.run.wong, "mats": 0, "note": v.run.note, "items": v.run.won.map(func(i): return v.seek(i)).filter(func(i): return not i.is_empty()), "melted": 0}, v.run.act, false)
 	elif v.run.kind == "boss": hud.intro = 2.3
 	elif v.run.kind == "horde": hud.say("간식 소굴", "끝없이 몰려온다! 모두 쓸어버려라")
+	elif v.run.kind == "hold": hud.say("버텨라!", "%d초만 살아남으면 된다" % D.HOLD)
+	elif v.run.kind == "thief": hud.say("황금 도둑이다!", "도망치기 전에 잡아라")
+	elif v.run.kind == "trap": hud.say("사탕 볼링장", "굴러오는 사탕을 피하고, 적을 치이게 하라")
 	elif v.run.room == 0 and not fresh: hud.say("%d막  %s" % [v.run.act + 1, D.ACT[v.run.act].n], "난이도 %d" % v.run.tier)
 	hud.card = 0.0 if v.run.kind != "boss" and v.run.phase != "camp" else 9.0
 	fresh = false
+	if v.run.lunch and v.run.phase != "camp": # 모험 도시락
+		var good: bool = v.run.lunch > 1
+		v.run.lunch = 0
+		reward("elite" if good else "room", resume)
 
 func hold(f: Callable) -> void:
 	if arena.paused or arena.hero.dead: return
@@ -171,14 +182,66 @@ func resume() -> void:
 	if arena.home: greet()
 
 func on_clear() -> void:
-	reward("elite" if v.run.kind in ["elite", "horde"] else "room", func():
+	var n := v.jot(v.run.kind)
+	arena.fx.text(arena.hero.p, "레시피 조각 +%d" % n, Color("ffe0a0"), 24, 3.0)
+	var go := func():
 		resume()
-		arena.open_gates())
+		arena.open_gates()
+	if v.run.kind == "event":
+		v.run.event = ""
+		if not arena.prize: return go.call()
+	reward("elite" if v.run.kind in D.GOOD_ROOMS or arena.prize else "room", go)
+func choose(i: int) -> void: # 수상한 만남에서 고른 것
+	var o: Array = D.EVENT[v.run.event].o[i]
+	if arena.thing_used or not v.can(o): return
+	v.cost(o)
+	arena.thing_used = true
+	resume()
+	var h := arena.hero
+	var got: Dictionary = o[3]
+	var say := func(t: String, c: Color):
+		arena.fx.text(h.p, t, c, 36, 2.8)
+		arena.fx.ring(h.p, 4, c, .5)
+		arena.fx.candy(h.p, 20, 8)
+		sfx.play("relic")
+	if got.has("flip"):
+		if v.rng.randf() < .5: got = {"item": "chest"}
+		else:
+			say.call("장난이었다!", Color("ff8a6a"))
+			return arena.duel(1, false)
+	if got.has("duel"): return arena.duel(got.duel, true)
+	v.run.event = ""
+	if o[2].has("swap"):
+		var l := v.swap()
+		if l:
+			hud.bump[l[1]] = 1.0
+			hud.gift(l[1])
+			say.call("%s → %s" % [D.RELIC[l[0]].n, D.RELIC[l[1]].n], Color("d8b0ff"))
+	if got.has("item"):
+		arena.put({"it": v.drop(got.item)}, Vector2(0, .5), 3)
+		arena.fx.candy(Vector2(0, -.5), 30, 9)
+		sfx.play("rare")
+	if got.has("mod"):
+		v.bless(got.mod)
+		say.call("몸이 달라졌다!", Color("ffd080"))
+	if got.has("heal"):
+		v.run.hp = h.hp
+		h.heal(h.st.hp * got.heal)
+		v.run.hp = h.hp
+		say.call("생명력 회복", Color("ff9aa4"))
+	if got.has("note"):
+		v.run.note += got.note
+		say.call("레시피 조각 +%d" % got.note, Color("ffe0a0"))
+	h.refresh()
+	if o[2].has("mats"): v.checkpoint() # 확정 재료가 나갔을 수 있으니 얻은 것과 함께 저장한다
+	if got.has("relic"): reward(got.relic, resume)
 var after := Callable()
+var chest := ""        # 열어 둔 유물 상자의 종류
 func reward(src: String, then: Callable) -> void: # 유물 상자를 연다
 	var l := v.relic_choices(src)
 	if l.is_empty(): return then.call()
 	after = then
+	chest = src
 	arena.paused = true
 	hud.release()
 	sfx.play("chest")
@@ -189,7 +252,9 @@ func on_boss() -> void:
 	arena.paused = true
 	hud.release()
 	var a: int = v.run.act
+	v.jot("boss")
 	var got := v.secure()
+	got.note = v.run.note
 	var up := false
 	if a == 2:
 		up = v.win()
@@ -205,7 +270,8 @@ func on_boss() -> void:
 func on_died() -> void:
 	arena.paused = true
 	hud.visible = false
-	var sum := {"tier": v.run.tier, "act": v.run.act, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong}
+	v.run.note += D.NOTE_FALL
+	var sum := {"tier": v.run.tier, "act": v.run.act, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "note": v.run.note}
 	v.count("falls")
 	ui.fallen(v.lose(), sum)
 	if not bot: shade(.72, 0, .5)
@@ -235,6 +301,17 @@ func on_act(id: String, arg) -> void:
 			hud.bump[arg] = 1.0
 			arena.hero.refresh()
 			after.call()
+		"again": # 까다로운 입맛: 유물 다시 뽑기
+			if v.run.again <= 0: return
+			v.run.again -= 1
+			sfx.play("chest")
+			ui.now = ""
+			ui.relics(v.relic_choices(chest), chest)
+		"choose": choose(arg)
+		"moved": # 저장을 바꿨다
+			options()
+			ui.tier = v.save.last
+			town()
 		"wear":
 			arena.hero.refresh()
 		"bought": hud.toast(arg, false)
@@ -306,7 +383,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			var l := ui.find_children("*", "Button", true, false)
 			if k - KEY_1 < l.size() and not l[k - KEY_1].disabled: l[k - KEY_1].pressed.emit()
 		elif arena.home and k in [KEY_ESCAPE, KEY_TAB]: ui.cancel()
-		elif k in [KEY_ESCAPE, KEY_TAB] and hud.visible and ui.now in ["paused", "gear", "shop", "altar"]: resume()
+		elif k in [KEY_ESCAPE, KEY_TAB] and hud.visible and ui.now in ["paused", "gear", "shop", "altar", "event"]: resume()
 		return
 	if k in [KEY_J, KEY_K, KEY_L, KEY_I]: arena.pad.mouse = false # 자판만 쓰면 자동 조준
 	if arena.home and k in [KEY_ENTER, KEY_KP_ENTER, KEY_F]: return arena.use()

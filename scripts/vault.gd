@@ -15,8 +15,8 @@ func _init(file := "") -> void:
 
 static func blank() -> Dictionary:
 	return {"v": VER, "gold": 0, "mats": 0, "items": [], "equip": {}, "tier": 1, "last": 1, "pity": 0, "codex": {}, "relics": {}, "next": 1, "run": {},
-		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": true}, "seen": false,
-		"stash": [], "stash_up": 0, "costume": "chef", "costumes": {"chef": 1}, "n": {}}
+		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": true, "melt": -1, "weak": false}, "seen": false,
+		"stash": [], "stash_up": 0, "costume": "chef", "costumes": {"chef": 1}, "n": {}, "note": 0, "cook": {}}
 
 # ---------- 파일 ----------
 func load_file() -> void:
@@ -33,6 +33,7 @@ func load_file() -> void:
 			save.merge(d, true)
 			save.opt = opt
 			run = save.run.duplicate(true)
+			if run: run.merge({"note": 0, "met": [], "event": "", "mod": {}, "again": 0, "lunch": 0}) # 옛 저장의 모험
 			if not d.has("stash"): upgrade()
 			got = true
 			break
@@ -68,6 +69,56 @@ func write() -> void: # save.run은 마지막 checkpoint 그대로다
 		a.rename(path, path + ".bak")
 	a.rename(path + ".tmp", path)
 
+# ---------- 저장 옮기기 ----------
+const MARK := "DESSERT1"
+func export_code() -> String: # 저장 전체를 글자로. 눈에 안 보이는 손상은 요약값으로 잡는다
+	var raw := JSON.stringify(save).to_utf8_buffer()
+	return "%s.%d.%s.%s" % [MARK, raw.size(), raw.get_string_from_utf8().md5_text().left(8), Marshalls.raw_to_base64(raw.compress(FileAccess.COMPRESSION_GZIP))]
+static func import_code(t: String) -> Dictionary: # 읽을 수 없으면 빈 것
+	for c in [" ", "\n", "\r", "\t", "\u200b", "\u2060"]: t = t.replace(c, "")
+	var l := t.split(".")
+	if l.size() != 4 or l[0] != MARK or not l[1].is_valid_int() or l[3].length() > 4000000: return {}
+	var n := int(l[1])
+	if n < 10 or n > 20000000 or l[3].length() % 4 or not RegEx.create_from_string("^[A-Za-z0-9+/]+={0,2}$").search(l[3]): return {}
+	var zip := Marshalls.base64_to_raw(l[3])
+	if zip.size() < 20 or zip[0] != 0x1f or zip[1] != 0x8b: return {}
+	var raw := zip.decompress(n, FileAccess.COMPRESSION_GZIP)
+	if raw.size() != n: return {}
+	var s := raw.get_string_from_utf8()
+	if s.md5_text().left(8) != l[2]: return {}
+	var j := JSON.new()
+	if j.parse(s) != OK or not j.data is Dictionary: return {}
+	var d: Dictionary = tidy(j.data)
+	return d if sound(d) else {}
+static func sound(d: Dictionary) -> bool: # 이 게임이 읽을 수 있는 저장인가
+	if int(d.get("v", 0)) != VER: return false
+	var base := blank()
+	for k in base:
+		if not d.has(k): continue
+		var num: bool = base[k] is int
+		if num and not (d[k] is int or d[k] is float) or not num and typeof(d[k]) != typeof(base[k]): return false
+	for k in ["items", "equip", "gold", "tier", "next"]: if not d.has(k): return false
+	for i in d.items + d.get("stash", []):
+		if not i is Dictionary or not i.has_all(["id", "slot", "kind", "r", "ilv", "u", "plus", "lock", "rr", "n", "base", "aff"]): return false
+		if i.slot not in D.SLOTS or i.slot == "weapon" and i.kind not in D.KINDS or i.u and not D.UNIQ.has(i.u) or not Atlas.AT.has(Icon.of(i)): return false
+	if d.get("run") and not d.run.get("relics", {}).keys().all(func(k): return D.RELIC.has(k)): return false
+	return D.COSTUME.has(d.get("costume", "chef"))
+func replace(d: Dictionary) -> bool: # 지금 저장은 옆에 남겨 두고 바꾼다
+	if not sound(d): return false
+	write()
+	var a := DirAccess.open(path.get_base_dir())
+	if FileAccess.file_exists(path + ".old"): a.remove(path + ".old")
+	if a.copy(path, path + ".old") != OK: return false
+	save = d
+	write()
+	load_file()
+	return true
+func has_old() -> bool: return FileAccess.file_exists(path + ".old")
+func undo() -> bool: # 옮기기 전의 저장으로. 한 번 더 누르면 다시 바뀐다
+	if not has_old(): return false
+	var j := JSON.new()
+	return j.parse(FileAccess.get_file_as_string(path + ".old")) == OK and j.data is Dictionary and replace(tidy(j.data))
+
 func checkpoint() -> void: # 방의 시작 상태를 남긴다. 앱을 끄면 여기서 이어진다
 	save.run = run.duplicate(true)
 	write()
@@ -87,7 +138,7 @@ func begin(tier: int) -> void:
 	save.last = tier
 	save.runs += 1
 	run = {"tier": tier, "act": 0, "room": 0, "kind": "fight", "phase": "room", "gold": 0, "mats": 0, "bag": [], "worn": save.equip.duplicate(), "relics": {}, "hp": 0.0, "ult": 0.0,
-		"pity": save.pity, "shop": [], "shops": 0, "once": {}, "revived": false, "kills": 0, "time": 0.0, "won": [], "wong": 0}
+		"pity": save.pity, "shop": [], "shops": 0, "once": {}, "revived": false, "kills": 0, "time": 0.0, "won": [], "wong": 0, "note": 0, "met": [], "event": "", "mod": {}, "again": cook("taste"), "lunch": cook("lunch")}
 	run.hp = stats().hp
 	checkpoint()
 
@@ -99,7 +150,74 @@ func drop(src: String) -> Dictionary: # 추첨과 불운 보정
 
 func take(it: Dictionary) -> void:
 	run.bag.append(it)
-	save.codex[D.page(it)] = int(save.codex.get(D.page(it), 0)) + 1
+	seen(it)
+func seen(it: Dictionary) -> void: save.codex[D.page(it)] = int(save.codex.get(D.page(it), 0)) + 1
+
+# 자동 정리: 줍자마자 재료로 바꿀 장비인가. 전설부터와 지금보다 강한 것은 언제나 남긴다
+func junk(it: Dictionary) -> bool:
+	var o: Dictionary = save.opt
+	if it.r >= 3 or (it.r > o.melt and not o.weak): return false
+	if better(it, kit(), power(stats())): return false
+	if it.r <= o.melt: return true
+	return it.slot != "weapon" or it.kind == at("weapon").get("kind", "") # 약한 것만 정리할 때 다른 종류의 무기는 견줄 수 없으니 남긴다
+func mince(it: Dictionary) -> int: # 정리해서 얻은 재료 수. 정리할 것이 아니면 0
+	if not junk(it): return 0
+	seen(it)
+	run.mats += D.MATS[it.r]
+	return D.MATS[it.r]
+
+# ---------- 비밀 레시피 ----------
+func cook(id: String) -> int: return int(save.cook.get(id, 0))
+func ready(id: String) -> bool: return cook(id) < D.COOK[id].cost.size() and save.note >= D.COOK[id].cost[cook(id)]
+func learn(id: String) -> bool:
+	var c: Array = D.COOK[id].cost
+	var n := cook(id)
+	if run or n >= c.size() or save.note < c[n]: return false
+	save.note -= c[n]
+	save.cook[id] = n + 1
+	write()
+	return true
+func jot(kind: String) -> int: # 방을 깨고 얻은 조각. 판이 끝날 때 내 것이 되고, 져도 잃지 않는다
+	var n := roundi((D.NOTE[kind] + run.act * (5 if kind == "boss" else 1)) * (1 + .25 * (run.tier - 1)))
+	run.note += n
+	return n
+
+# ---------- 수상한 만남 ----------
+func fits(k: String) -> bool: # 치를 것이 있는 만남만 나온다
+	match k:
+		"fairy": return run.gold >= 60
+		"trader": return low_relic() != ""
+	return true
+func can(o: Array) -> bool:
+	var c: Dictionary = o[2]
+	return (not c.has("gold") or run.gold >= 2) and (not c.has("hp") or run.hp > stats().hp * (c.hp + .02)) and (not c.has("mats") or run.mats + save.mats >= c.mats) and (not c.has("swap") or low_relic() != "")
+func cost(o: Array) -> void:
+	var c: Dictionary = o[2]
+	if c.has("gold"): run.gold -= int(run.gold * c.gold)
+	if c.has("hp"): run.hp -= stats().hp * c.hp
+	if c.has("mats"):
+		var a := mini(run.mats, c.mats)
+		run.mats -= a
+		save.mats -= c.mats - a
+func low_relic() -> String: # 바꿀 수 있는 가장 낮은 등급의 유물
+	var l: Array = run.relics.keys().filter(func(k): return up_relics(k).size() > 0)
+	l.sort_custom(func(a, b): return D.RELIC[a].r < D.RELIC[b].r)
+	return l[0] if l else ""
+func up_relics(id: String) -> Array: return D.RELIC.keys().filter(func(k): return D.RELIC[k].r == D.RELIC[id].r + 1 and int(run.relics.get(k, 0)) < D.RELIC[k].m)
+func swap() -> Array: # [준 유물, 받은 유물]
+	var a := low_relic()
+	if a == "": return []
+	var l := up_relics(a)
+	var b: String = l[rng.randi() % l.size()]
+	run.relics[a] -= 1
+	if run.relics[a] <= 0: run.relics.erase(a)
+	relic(b)
+	run.hp = minf(run.hp, stats().hp)
+	return [a, b]
+func bless(m: Dictionary) -> void: # 이번 판 동안의 변화
+	var before: float = stats().hp
+	for k in m: run.mod[k] = int(run.mod.get(k, 0)) + m[k]
+	run.hp = clampf(run.hp / before, 0, 1) * stats().hp
 
 # 막 보스 처치: 미확정분이 모두 내 것이 된다. 얻은 내역을 돌려준다
 func secure() -> Dictionary:
@@ -149,6 +267,7 @@ func lose() -> Dictionary:
 func leave() -> void:
 	if run:
 		save.kills += run.kills
+		save.note += run.note
 		run = {}
 	save.run = {}
 	write()
@@ -244,7 +363,13 @@ func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 �
 		for b in run.relics:
 			var o: Dictionary = D.RELIC[b]
 			gift(s, o, run.relics[b])
+		for k in run.mod: s[k] += run.mod[k]
 	gift(s, D.COSTUME[save.costume])
+	for id in save.cook: # 비밀 레시피
+		if not D.COOK.has(id): continue
+		var o: Dictionary = D.COOK[id]
+		for k in o.get("s", {}): s[k] += o.s[k] * cook(id)
+		if o.has("fx") and cook(id): s.fx[o.fx] = s.fx.get(o.fx, 0) + cook(id)
 	s.atk *= 1.0 + s.atkp / 100.0
 	s.hp *= 1.0 + s.hpp / 100.0
 	for k in D.CAP: s[k] = minf(s[k], D.CAP[k])

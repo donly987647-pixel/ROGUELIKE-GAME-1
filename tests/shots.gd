@@ -109,6 +109,18 @@ func _process(_d: float) -> bool:
 		60: crowd(); wait = 3
 		61: snap("busy2"); a.hero.safe = 0; a.hero.harm(60, a.hero.p + Vector2(-3, 1)); wait = 4
 		62: snap("hurt"); go(2, 4, "boss"); m.hud.intro = 2.3; wait = 48
-		63: snap("intro"); quit(); return true
+		63: snap("intro"); v.run.kind = "event"; v.run.event = "fairy"; v.run.gold = 640; go(0, 2, "event"); wait = 60
+		64: snap("eventroom"); m.hold(m.ui.event); wait = 45
+		65: snap("event"); m.resume(); go(0, 1, "hold"); wait = 200
+		66: snap("hold"); go(1, 1, "thief"); wait = 110
+		67: snap("thief"); go(2, 1, "trap"); wait = 72
+		68: snap("trap"); v.run.event = "twins"; m.hold(m.ui.event); wait = 5
+		69: snap("event2"); m.resume(); v.lose(); m.town(); m.ui.clear(); a.paused = false; v.save.note = 47; v.save.cook = {"rice": 2, "hand": 1, "lunch": 1}; a.hero.p = a.door("cook"); wait = 20
+		70: snap("town4"); m.ui.kitchen(); wait = 4
+		71: snap("cook"); m.ui.tidy(m.resume); wait = 4
+		72: snap("tidy"); m.ui.move(m.resume, "읽을 수 없는 코드입니다. 처음부터 끝까지 모두 복사했는지 확인해 주세요.", Ui.BAD); wait = 4
+		73: snap("move"); m.ui.moving(Vault.blank(), m.resume); wait = 4
+		74: snap("moving"); m.ui.options(m.resume); wait = 4
+		75: snap("options"); quit(); return true
 	step += 1
 	return false

@@ -26,7 +26,7 @@ var intro := 0.0         # 보스 등장 연출
 var card := 9.0          # 방 이름표가 나온 뒤 지난 시간
 var ping := {}           # 기술 → 다시 쓸 수 있게 된 뒤 지난 시간
 var was := {}
-const FULL := ["gear", "wear", "codex", "shop", "reroll"] # 화면을 다 덮는 메뉴
+const FULL := ["gear", "wear", "codex", "shop", "reroll", "cook"] # 화면을 다 덮는 메뉴
 var bump := {}           # 방금 얻은 유물 → 남은 시간
 const INK := Color("4a2036")
 const CREAM := Color("fff6ea")
@@ -35,8 +35,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-func toast(it: Dictionary, up: bool) -> void:
-	toasts.push_front([it.n + (" ▲" if up else ""), D.tint(it), 4.0, Icon.of(it)])
+func gift(id: String) -> void: toasts.push_front([D.RELIC[id].n, D.RCOL[D.RELIC[id].r], 4.0, "r_" + id])
+func toast(it: Dictionary, up: bool, junk := 0) -> void:
+	toasts.push_front([it.n + (" ▲" if up else " → 재료 %d" % junk if junk else ""), D.tint(it), 4.0, Icon.of(it)])
 	if toasts.size() > 5: toasts.pop_back()
 func say(t: String, s: String) -> void: banner = [t, s, 2.4]
 func wow(it: Dictionary) -> void: jack = [it, 2.0]
@@ -226,7 +227,7 @@ func _draw() -> void:
 	for f in a.foes: if f.boss and f.born <= 0: boss = f
 	# 화면 밖의 적과 문
 	var far := []
-	for f in a.foes: if f.born <= 0: far.append([f.p, Color("ff5070") if not f.elite else Color("ffb030")])
+	for f in a.foes: if f.born <= 0: far.append([f.p, Color("ffe070") if f == a.thief else Color("ff5070") if not f.elite else Color("ffb030")])
 	for g in a.gates: far.append([g[1], Color("ffe070")])
 	for q in far:
 		var p := a.to_screen(q[0], .8)
@@ -285,6 +286,12 @@ func _draw() -> void:
 				draw_rect(Rect2(p - Vector2(z, z), Vector2(z, z) * 2), INK)
 				z -= 4
 				draw_rect(Rect2(p - Vector2(z, z), Vector2(z, z) * 2), Color("ff5a8a") if i == run.room else Color("ffe070") if i < run.room else Color("b890a0"))
+		if a.timer > 0 and a.live: # 버티기와 도둑의 남은 시간
+			var hold: bool = run.kind == "hold"
+			var gp := Vector2(cx - 150, 82) if not tall else Vector2(size.x - 306, 176) # 세로에서는 미확정 칸 아래
+			gauge(Rect2(gp, Vector2(292, 30)), a.timer / a.timer_all, 0, Color("7ad86a") if hold else Color("ffc030"))
+			pic(Arena.SIGN[run.kind], gp + Vector2(0, 14), 42)
+			txt(gp + Vector2(0, 23), "%s %d초" % ["버티기" if hold else "도망까지", ceili(a.timer)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 292)
 	draw_set_transform(Vector2.ZERO)
 	if intro > 0:
 		boss_card()
@@ -388,12 +395,19 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 		p.y = maxf(p.y, 144)
 		var w := Ui.B11.get_string_size(o.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 32
 		draw_rect(Rect2(p.x - w / 2, p.y - 32, w, 40), Color("ff5a8a") if on or id == "gate" else Color(INK, .85))
+		if id == "cook" and D.COOK.keys().any(v.ready): # 배울 수 있는 레시피가 있다
+			var b := p + Vector2(w / 2 + 2, -34 + sin(a.clock * 5) * 4)
+			draw_circle(b, 16, INK)
+			draw_circle(b, 12, Color("ffd23f"))
+			draw_string(Ui.B11, b + Vector2(-20, 9), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, INK)
 		txt(p - Vector2(100, 3), o.n, 24, Color("fff0b0") if on else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200)
-	draw_style_box(Ui.skin("dark", 0, Color(1, 1, 1, .88)), Rect2(14, 14, 330, 92))
+	draw_style_box(Ui.skin("dark", 0, Color(1, 1, 1, .88)), Rect2(14, 14, 420, 92))
 	pic("u_gold", Vector2(44, 42), 36)
 	txt(Vector2(68, 50), Ui.num(v.save.gold), 24, Color("ffe070"))
 	pic("u_mats", Vector2(214, 42), 36)
 	txt(Vector2(238, 50), Ui.num(v.save.mats), 24, Color("a0f0dc"))
+	pic("u_note", Vector2(334, 42), 36)
+	txt(Vector2(358, 50), Ui.num(v.save.note), 24, Color("ffe0b0"))
 	txt(Vector2(34, 86), "전투력 %s · 난이도 %d" % [Ui.num(Vault.power(h.st)), v.save.tier], 20, Color.WHITE)
 	for k in corner():
 		plate("btn", corner()[k])
@@ -450,7 +464,7 @@ static func rays(c: CanvasItem, o: Vector2, r: float, k: Color, spin: float, n: 
 func doors() -> void: # 문 이름표
 	for g in a.gates:
 		var p := a.to_screen(g[1], 3.9)
-		p.y = maxf(p.y, 150 if not tall else 240)
+		p.y = maxf(p.y, 150 if not tall else 300)
 		txt(p - Vector2(150, 24), D.ROOM_KO[g[0]], 24, Color("ffe070"), HORIZONTAL_ALIGNMENT_CENTER, 300)
 		txt(p - Vector2(150, 0), D.ROOM_GIFT[g[0]], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 300)
 

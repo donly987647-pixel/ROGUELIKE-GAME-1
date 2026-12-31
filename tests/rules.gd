@@ -198,6 +198,63 @@ func _init() -> void:
 	ok(fine and shops == 300, "방 4개 뒤 보스, 상점 문은 막마다 나옴")
 	v.begin(1); v.secure()
 	ok(v.win() and v.save.tier == 2 and not v.win(), "3막 클리어 → 다음 난이도 한 번만 열림")
+	print("비밀 레시피")
+	v = fresh(); v.begin(1); v.jot("fight"); v.jot("elite"); v.run.gold = 50; v.lose()
+	ok(v.save.note == 5 and v.save.gold == 0, "져도 조각은 남고 골드는 잃는다")
+	v.begin(1); v.jot("fight"); v.checkpoint(); v.jot("fight"); v.write(); w = Vault.new(F)
+	ok(w.run.note == 2 and w.save.note == 5, "방 도중에 껐다 켜도 조각이 불어나지 않는다")
+	w.lose(); v = w
+	ok(not v.learn("rice") and v.save.note == 7, "모자라면 못 배운다")
+	v.save.note = 100000
+	var s0 := v.stats()
+	for k in D.COOK: for i in D.COOK[k].cost.size():
+		if not v.learn(k): bad += 1
+	var s1 := v.stats()
+	ok(D.COOK.keys().all(func(k): return not v.learn(k) and Atlas.AT.has("u_k_" + k) and Ui.dish(k, 1) != "") and is_equal_approx(s1.hp / s0.hp, 1.2) and is_equal_approx(s1.atk / s0.atk, 1.15) and s1.fx.dash1 == 1 and s1.gold == s0.gold + 24, "끝까지 배우면 생명력 +20%, 공격력 +15%, 대시 +1")
+	v.begin(1); ok(v.run.again == 3 and v.run.lunch == 2 and not v.learn("rice"), "다시 뽑기 3번, 좋은 도시락, 던전에서는 못 배운다"); v.leave()
+	print("자동 정리")
+	v = fresh(); v.begin(1)
+	var low := Loot.plain("weapon", 0, 1, rng, "sword"); low.base = {"atk": 1}; low.aff = []; v.stamp(low)
+	ok(v.mince(low) == 0, "처음에는 꺼져 있다")
+	v.save.opt.melt = 1
+	var myth := Loot.unique("doom", 1, rng); var strong := Loot.plain("ring", 0, 1, rng)
+	ok(v.mince(low) == 1 and v.run.mats == 1 and v.save.codex.has(D.page(low)) and v.run.bag.is_empty(), "낮은 등급은 재료가 되고 도감에 남는다")
+	ok(v.mince(strong) == 0 and v.mince(myth) == 0, "더 강한 장비와 전설 이상은 남긴다")
+	v.save.opt.melt = -1; v.save.opt.weak = true
+	var bow1 := Loot.plain("weapon", 2, 1, rng, "bow"); low.r = 2
+	ok(v.mince(low) == D.MATS[2] and v.mince(bow1) == 0, "약한 것만 정리: 다른 종류의 무기는 남긴다")
+	v.leave()
+	print("수상한 만남")
+	for k in D.EVENT:
+		v = fresh(); v.begin(1); v.run.gold = 100; v.run.mats = 3; v.relic("sugar"); v.run.event = k
+		var fine_ := Arena.EV.has(k) and Atlas.AT.has(Arena.EV[k])
+		for o in D.EVENT[k].o:
+			v.run.hp = v.stats().hp
+			fine_ = fine_ and v.can(o)
+			v.cost(o)
+			if o[2].has("swap"):
+				var sw := v.swap()
+				fine_ = fine_ and D.RELIC[sw[1]].r == D.RELIC[sw[0]].r + 1 and not v.run.relics.has("sugar") and v.run.relics.has(sw[1])
+			if o[3].has("mod"): v.bless(o[3].mod)
+			fine_ = fine_ and v.run.gold >= 0 and v.run.mats >= 0 and v.save.mats >= 0 and v.run.hp > 0 and v.run.hp <= v.stats().hp + .01
+		ok(fine_, "%s: 고를 수 있고 값이 맞다" % D.EVENT[k].n)
+	v = fresh(); v.begin(1)
+	ok(not v.fits("trader") and not v.fits("fairy") and not v.can(D.EVENT.lost.o[0]), "치를 것이 없으면 나오지 않거나 고를 수 없다")
+	print("저장 옮기기")
+	v = fresh(); v.save.gold = 777; v.save.note = 9; v.save.cook.rice = 2
+	for i in 200: v.own(Loot.roll("boss", 3, i % 3, 0, 0, rng))
+	v.save.stash = v.save.items.slice(60); v.save.items = v.save.items.slice(0, 60); v.write()
+	var code := v.export_code()
+	print("   장비 200개의 코드 %d글자" % code.length())
+	var d_ := Vault.import_code(" " + code.left(500) + "\n" + code.substr(500) + " \n")
+	ok(d_.gold == 777 and d_.items.size() == 60 and d_.stash.size() == v.save.stash.size() and d_.cook.rice == 2, "코드로 꺼냈다 다시 읽는다 (줄바꿈이 섞여도)")
+	ok([code.left(code.length() - 9), code.replace("DESSERT1", "X"), "", "안녕", "DESSERT1.99999999999.aaaaaaaa.AAAA", "DESSERT1.50.aaaaaaaa." + Marshalls.raw_to_base64("그냥 글자입니다 아무거나".to_utf8_buffer()), code.substr(0, 60) + ("A" if code[60] != "A" else "B") + code.substr(61)].all(func(t): return Vault.import_code(t).is_empty()), "잘리거나 바뀐 코드는 받지 않는다")
+	var odd: Dictionary = d_.duplicate(true); odd.items[0].u = "없는물건"
+	var odd2: Dictionary = d_.duplicate(true); odd2.erase("equip")
+	ok(not Vault.sound(odd) and not Vault.sound(odd2) and Vault.sound(Vault.blank()), "모르는 장비나 빠진 칸이 있으면 받지 않는다")
+	v = fresh(); v.save.gold = 5; v.write()
+	ok(v.replace(d_) and v.save.gold == 777 and Vault.new(F).save.gold == 777 and v.undo() and v.save.gold == 5 and v.undo() and v.save.gold == 777, "바꾼 뒤 되돌리고, 다시 바꾼다")
+	DirAccess.remove_absolute(F + ".old")
 	fresh()
 	print("결과: ", "모두 통과" if bad == 0 else "실패 %d" % bad)
 	quit(bad)

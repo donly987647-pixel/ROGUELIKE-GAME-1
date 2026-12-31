@@ -40,7 +40,14 @@ def spring(s, dry=False):
         for x in (-10, 10): s.fill(s.line(3, (x, -26), (x * 1.25, -8)), 'ffb0d0', flat=True)
     s.fill(s.heart(0, -33, 6), 'c8a8b0' if dry else R, gloss=True)
 def altar(s): s.fill(s.el(-11, -2, 3) | s.el(11, -2, 3), '3a2860'); s.fill(s.el(0, -13, 17, 13), '6a48b8', gloss=True); s.fill(s.el(0, -23, 14, 4.4), '9cf060'); [s.fill(s.el(x, y, r), 'c8ff90') for x, y, r in ((-5, -28, 3), (5, -32, 2.4), (0, -38, 1.8))]; s.fill(s.heart(0, -11, 5), R)
+def e_fairy(s): [s.fill(s.el(k * 9, -24, 7, 5, k * .5), 'd8f6ff', flat=True) for k in (-1, 1)]; s.fill(s.poly((-7, -8), (7, -8), (4, -20), (-4, -20)), 'ff90c8', gloss=True); s.fill(s.el(0, -26, 7.4), 'ffd8b4'); s.fill(s.el(0, -31, 7.6, 4.4), 'ffe070', gloss=True); s.eyes(0, -25, 3, 'o'); s.mouth(0, -22, 'D'); s.fill(s.line(1.4, (7, -13), (14, -22)), CARA); s.fill(s.star(15, -24, 4), Y, flat=True)
+def e_oven(s): s.fill(s.rect(-20, -34, 20, 0, 3), 'e8586c', gloss=True); s.fill(s.rect(-22, -38, 22, -32, 2), W); s.fill(s.rect(-14, -22, 14, -4, 3), '4a2036', flat=True); s.fill(s.poly((-11, -5), (-7, -15), (-3, -9), (1, -19), (5, -9), (9, -15), (12, -5)), O, flat=True); s.fill(s.poly((-5, -5), (0, -12), (5, -5)), Y, flat=True); [s.fill(s.el(x, -28, 2), Y) for x in (-12, -4, 4, 12)]
+def e_twins(s):
+    for k, c in ((-1, K), (1, B)): x = k * 17; s.fill(s.rect(x - 12, -16, x + 12, 0, 2), c); s.fill(s.rect(x - 14, -22, x + 14, -14, 2), W); s.fill(s.rect(x - 2, -22, x + 2, 0), Y); s.fill(s.el(x - 5, -25, 5, 3.4), Y); s.fill(s.el(x + 5, -25, 5, 3.4), Y)
+def e_trader(s): s.fill(s.poly((-13, 0), (13, 0), (7, -20), (-7, -20)), '6a48b8', gloss=True); s.fill(s.el(0, -24, 8, 7.4), 'f0c090'); s.fill(s.poly((-10, -27), (10, -27), (4, -40), (-2, -36)), '6a48b8'); s.fill(s.rect(-11, -29, 11, -26, 1), Y); s.eyes(0, -23, 3, 'o'); s.mouth(0, -20, 'u'); s.fill(s.rect(8, -14, 22, 0, 2), CARA); s.fill(s.el(15, -16, 4), G, gloss=True); s.fill(s.star(12, -7, 3), Y, flat=True)
+def e_cake(s): s.fill(s.rect(-2, -12, 2, 0), W); s.fill(s.el(0, -13, 20, 6), 'fff0f4', gloss=True); s.fill(s.poly((-9, -15), (10, -15), (10, -25), (-9, -21)), 'f8d8a0'); s.fill(s.poly((-9, -18), (10, -20), (10, -18), (-9, -16)), R, flat=True); s.fill(s.poly((-10, -21), (10, -25), (10, -29), (2, -29)), W, gloss=True); s.fill(s.el(6, -31, 3), R, gloss=True)
 PROP = {
+    'ev_fairy': (e_fairy, 44, 44), 'ev_oven': (e_oven, 52, 46), 'ev_twins': (e_twins, 72, 36), 'ev_trader': (e_trader, 54, 48), 'ev_cake': (e_cake, 48, 42),
     'big0_0': (lambda s: lolly(s, K, W), 30, 60), 'big0_1': (lambda s: cotton(s, 'ffb0d8'), 44, 50), 'big0_2': (lambda s: lolly(s, Y, O, 26), 30, 52), 'rock0_0': (lambda s: gum(s, '7cd870'), 30, 26), 'rock0_1': (berry, 32, 36),
     'big1_0': (icetree, 34, 46), 'big1_1': (cane, 34, 46), 'big1_2': (lambda s: cotton(s, 'e0f4ff'), 44, 50), 'rock1_0': (icerock, 32, 24), 'rock1_1': (lambda s: gum(s, '80c8f8'), 30, 26),
     'big2_0': (vent, 36, 26), 'big2_1': (lambda s: cotton(s, '8a5038'), 44, 50), 'big2_2': (lambda s: lolly(s, O, '7c2a20', 28), 30, 52), 'rock2_0': (chocorock, 32, 24), 'rock2_1': (lambda s: gum(s, 'c86030'), 30, 26),
@@ -53,6 +60,7 @@ PROP = {
 def fx_(add):
     def mk(n, w, h, f, line=True): s = S(w, h, w / 2, h / 2); f(s); add(n, s.outline() if line else s)
     mk('soul', 14, 14, lambda s: (s.fill(s.el(0, 0, 5), W), s.dot(-2, 0, INK, 1, 2), s.dot(2, 0, INK, 1, 2)))
+    for i, (c, d) in enumerate((('ff6a94', W), ('8ad4f8', W), ('7a4430', O))): mk(f'roll{i}', 44, 44, lambda s: (s.fill(s.el(0, 0, 18), c, gloss=True), [s.fill(s.line(4.4, (0, 0), (15 * math.cos(g), 15 * math.sin(g))), d, flat=True, edge=False) for g in (0, 2.09, 4.19)], s.fill(s.el(0, 0, 5), c)))
     mk('candy', 14, 12, lambda s: (s.fill(s.poly((-2, 0), (-6, -4), (-6, 4)), Y), s.fill(s.poly((2, 0), (6, -4), (6, 4)), Y), s.fill(s.el(0, 0, 3.4), P, gloss=True)))
     mk('star', 16, 16, lambda s: s.fill(s.star(0, 0, 7), Y, gloss=True)); mk('meteor', 26, 26, lambda s: (s.fill(s.poly((2, -2), (-9, -11), (-4, 2)), O, flat=True), s.fill(s.star(3, 3, 9), Y, gloss=True)))
     mk('shield', 34, 34, lambda s: (s.fill(s.ring(0, 0, 15, 2), 'ffb0d0', flat=True), s.tone(s.el(0, 0, 13), 'ffffff', .3)), False)

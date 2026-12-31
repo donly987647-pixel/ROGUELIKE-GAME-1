@@ -62,6 +62,11 @@ func town() -> void:
 			if it.plus < 5 and v.enhance(id) >= 0: any = true
 		if not any: break
 	v.salvage_all(1)
+	for k in 40: # 싼 레시피부터 배운다
+		var l := D.COOK.keys().filter(v.ready)
+		if l.is_empty(): break
+		l.sort_custom(func(a, b): return D.COOK[a].cost[v.cook(a)] < D.COOK[b].cost[v.cook(b)])
+		v.learn(l[0])
 
 func _process(_dt: float) -> bool:
 	frame += 1
@@ -77,16 +82,20 @@ func _process(_dt: float) -> bool:
 			return true
 		left -= 1
 		town()
-		print("판 %d | 난이도 %d 전투력 %d 골드 %d 재료 %d 장비 %d" % [runs - left, v.save.tier if up else tier, Vault.power(v.stats()), v.save.gold, v.save.mats, v.save.items.size()])
+		print("판 %d | 난이도 %d 전투력 %d 골드 %d 재료 %d 장비 %d 레시피 %d단계" % [runs - left, v.save.tier if up else tier, Vault.power(v.stats()), v.save.gold, v.save.mats, v.save.items.size(), v.save.cook.values().reduce(func(x, y): return x + y, 0)])
 		v.save.tier = maxi(v.save.tier, tier)
 		if up: tier = v.save.tier
 		m.on_act("begin", tier)
 	elif ui.now == "relics":
-		var l := ui.find_children("*", "Button", true, false)
+		var l := ui.find_children("*", "Button", true, false).filter(func(b): return not b.has_meta("again"))
 		l[randi() % l.size()].pressed.emit()
 	elif ui.now == "shop":
 		for i in 5: if v.run.shop[i] and v.run.shop[i].r >= 2 and v.price(v.run.shop[i]) <= v.run.gold: v.buy(i)
 		m.on_act("close", null)
+	elif ui.now == "event":
+		var l := range(D.EVENT[v.run.event].o.size()).filter(func(i): return v.can(D.EVENT[v.run.event].o[i]))
+		if l and v.run.hp > v.stats().hp * .4: m.on_act("choose", l[randi() % l.size()])
+		else: m.on_act("close", null)
 	elif ui.now == "altar": m.on_act("offer" if v.run.hp > v.stats().hp * .75 else "close", null)
 	elif ui.now == "secured":
 		print("   %d막 확정: 보관 %d개 골드 %d | %.0f초" % [v.run.act + 1 if v.run else 3, v.save.items.size(), v.save.gold, clock])
@@ -138,7 +147,7 @@ func play(dt: float) -> void:
 			h.want.s1 = .1
 			h.want.s2 = .1
 			if a.foes.size() > 2 or near.boss: h.want.ult = .1
-	elif a.thing and not a.thing_used and v.run.kind not in ["shop", "altar"] or (a.thing and v.run.kind in ["shop", "altar"] and not a.thing_near and room_t < 3): mv = (Vector2(0, 0) - h.p).normalized()
+	elif a.thing and not a.thing_used and v.run.kind not in ["shop", "altar", "event"] or (a.thing and v.run.kind in ["shop", "altar", "event"] and not a.thing_near and room_t < 3): mv = (Vector2(0, 0) - h.p).normalized()
 	elif a.gates and room_t > 2.5: mv = (a.gates[randi() % a.gates.size() if key == "" else 0][1] - h.p).normalized()
 	# 위험한 자리에서 비켜난다
 	for o in a.zones:
