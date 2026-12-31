@@ -128,8 +128,23 @@ def nest(act, hurt):  # 간식 둥지: 막마다 재료가 다르고, 많이 맞
     return f
 def mark(s): s.fill(s.poly((-6, -8), (6, -8), (0, 1)), 'fff0a0', gloss=True)  # 쓸 수 있는 장치 위의 표시
 
+def feast(s):  # 축제 케이크: 삼단에 촛불
+    s.fill(s.el(0, -4, 38, 8), 'fff6ea', gloss=True); s.fill(s.rect(-34, -4, 34, -1), 'e8d4dc', flat=True)
+    for w, y, h, c, t in ((30, -6, 20, 'f4c080', 'ffb0c8'), (21, -26, 17, 'ffd8e4', 'fff4f0'), (12, -43, 14, 'f4c080', 'ff8cb0')):
+        s.fill(s.rect(-w, y - h, w, y, 3), c, gloss=True); s.fill(s.rect(-w, y - h * .55, w, y - h * .35), 'c86a4c', flat=True)
+        s.fill(s.el(0, y - h, w + 2, 4.6), t); [s.fill(s.el(x, y - h + 4 + (i % 2) * 2.4, 3.6, 4.4), t, edge=False) for i, x in enumerate(np.linspace(-w + 1, w - 1, max(3, w // 4)))]
+    for i, x in enumerate((-24, -8, 8, 24)): s.fill(s.el(x, -30, 3.4), ['ff5a8c', 'ffd23f', '6cc8f4', '8ad47a'][i], gloss=True)
+    for x in (-7, 0, 7): s.fill(s.rect(x - 1.5, -71, x + 1.5, -58), ['fff0a0', 'a0e0ff', 'ffb0e0'][(x + 7) // 7]); s.fill(s.el(x, -74, 2, 3.4), 'ffd23f', edge=False)
+def lantern(c):
+    def f(s): s.fill(s.rect(-1, -18, 1, -13), '7a4030', flat=True); s.fill(s.el(0, -8, 7, 6.6), c, gloss=True); s.fill(s.rect(-4, -15, 4, -13), GOLD, flat=True); s.fill(s.rect(-4, -3, 4, -1), GOLD, flat=True); s.fill(s.el(0, -8, 2.6, 4), 'fffbe0', flat=True, edge=False)
+    return f
+def hammer(s): s.fill(s.line(4, (-8, 9), (3, -3)), CARA, gloss=True); s.fill(s.poly((-4, -8), (2, -12), (11, -1), (6, 4)), 'b8c4dc', gloss=True)
+def medal(s): s.fill(s.poly((-8, -11), (-2, -11), (2, 0), (-3, 2)), '6cb0f0'); s.fill(s.poly((8, -11), (2, -11), (-2, 0), (3, 2)), 'ff7aa0'); s.fill(s.el(0, 4, 7.4), GOLD, gloss=True); s.fill(s.star(0, 4, 4.4), 'fffbe0', flat=True)
+
 def extra(add):
     def mk(n, w, h, f): s = S(w, h); f(s); add(n, s.outline())
+    def ico(n, f): s = S(24, 24, 12, 12); f(s); add(n, s.outline())
+    mk('feast', 84, 84, feast); [mk(f'lantern{i}', 18, 22, lantern(c)) for i, c in enumerate(('ff9ab8', 'ffc850', '8ad8f0', 'b8a0f8'))]; ico('u_hammer', hammer); ico('u_medal', medal)
     for n, f in RIG.items(): mk('rig_' + n, 60, 84, f(True)); mk('rig_' + n + '_x', 72, 84, f(False))
     for i in range(3): mk(f'nest{i}', 68, 56, nest(i, False)); mk(f'nest{i}_x', 68, 56, nest(i, True))
     mk('rigmark', 18, 14, mark)

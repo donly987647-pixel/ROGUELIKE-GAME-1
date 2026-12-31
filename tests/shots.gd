@@ -19,6 +19,12 @@ func snap(t: String) -> void:
 	root.get_texture().get_image().save_png("%s/%02d_%s.png" % [dir, step, t])
 func fake(n: int) -> void:
 	for i in n: m.v.own(Loot.roll("boss" if i % 4 == 0 else "elite", 2, i % 3, 60, 0, m.v.rng))
+func luck(a: float, b: float) -> void: # 다음 주사위가 이 사이에 나오게
+	for i in 9999:
+		m.v.rng.seed = i
+		var x: float = m.v.rng.randf() * 100
+		m.v.rng.seed = i
+		if x > a and x < b: return
 func bag(n: int) -> void:
 	for i in n: m.v.take(m.v.drop("elite"))
 func crowd() -> void: # 예고가 겹겹이 쌓인 때
@@ -180,5 +186,29 @@ func _process(_d: float) -> bool:
 		230: snap("floor"); Run.next_act(v); m.ui.voyage(v.run.act, v.run.act - 1); wait = 80
 		231: snap("floor2"); m.ui.clear(); m.play(); m.on_died(); wait = 10
 		232: snap("fell"); quit(); return true
+		400: fake(110); v.save.gold = 1234567; v.save.mats = 800; v.best_set(); m.ui.gear(m.resume, "bag"); wait = 4
+		401: snap("bag"); m.ui.pick = v.save.items.filter(func(i): return not v.safe(i))[2].id; m.ui.gear(m.resume, "bag"); wait = 4
+		402: snap("bagpick"); m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "~레어")[0].pressed.emit(); wait = 4
+		403: snap("bulk"); m.ui.tidy(m.resume); wait = 4
+		404: snap("tidy"); m.ui.pick = v.save.equip.weapon; v.at("weapon").plus = 8; m.ui.gear(m.resume, "smith"); wait = 4
+		405: snap("smith8"); v.at("weapon").plus = 14; v.save.items[7].plus = 17; v.save.items[8].plus = 20; m.ui.gear(m.resume, "smith"); wait = 4
+		406: snap("smith14"); m.ui.pick = v.save.items.filter(func(i): return i.slot == "weapon" and not v.safe(i))[0].id; m.ui.gear(m.resume, "smith"); wait = 4
+		407: snap("smithmove"); m.ui.pick = v.save.equip.weapon; m.ui.dared = "%d+14" % v.save.equip.weapon; m.ui.gear(m.resume, "smith"); wait = 4
+		408: m.ui.strike(v.at("weapon")); wait = 16
+		409: snap("strike"); m.ui.clear(); v.at("weapon").plus = 8; m.ui.gear(m.resume, "smith"); wait = 4
+		410: luck(0, 40); m.ui.strike(v.at("weapon")); wait = 8
+		411: snap("ok"); m.ui.clear(); v.at("weapon").plus = 8; m.ui.gear(m.resume, "smith"); wait = 40
+		412: luck(70, 100); m.ui.strike(v.at("weapon")); wait = 8
+		413: snap("fail"); m.ui.clear(); v.at("weapon").plus = 12; m.ui.gear(m.resume, "smith"); wait = 40
+		414: luck(98, 100); m.ui.strike(v.at("weapon")); wait = 34
+		415: snap("broken"); m.ui.pick = -1; m.ui.gear(m.resume, "sell"); wait = 30
+		416: snap("sell"); m.ui.clear(); v.begin(1); bag(14); v.run.act = 2; v.run.time = 731.0; v.run.kills = 412; m.ui.pick = v.run.bag[3].id; m.ui.gear(m.resume, "bag"); wait = 4
+		417: snap("runbag"); m.ui.pick = -1; m.ui.clear(); v.run.phase = "boss"; m.on_boss(); wait = 95
+		418: snap("secured"); m.ui.ending(); wait = 45
+		419: snap("ending"); m.on_act("home", null); m.ui.clear(); wait = 60
+		420: snap("feast"); a.paused = false; a.hero.p = Vector2(5, 6); a.look = a.hero.p; wait = 40
+		421: snap("feast2"); m.ui.tab = "wins"; m.ui.codex(m.resume); wait = 4
+		422: snap("wins"); m.ui.tier = 1; m.ui.hunt(); wait = 4
+		423: snap("hunt"); quit(); return true
 	step += 1
 	return false

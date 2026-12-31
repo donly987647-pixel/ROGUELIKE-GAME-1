@@ -14,7 +14,7 @@ signal enter(kind: String)
 signal merchant
 signal altar
 signal event
-signal junked(it: Dictionary, n: int) # 자동 정리
+signal junked(it: Dictionary, t: String) # 자동 정리
 signal opened
 signal visited(id: String) # 마을 건물에 들어감
 
@@ -290,7 +290,7 @@ func town() -> void:
 	add_child(hero)
 	hero.setup(self)
 	hero.p = Vector2(0, -.4)
-	mood.material.set_shader_parameter("tint", Color(.3, .16, .4, .28))
+	mood.material.set_shader_parameter("tint", Color(.2, .1, .5, .42) if v.save.fest else Color(.3, .16, .4, .28))
 	hero.left = false
 	look = Vector2(0, -.8)
 	spot = ""
@@ -306,7 +306,7 @@ const PLACES := {
 	"sell": {"p": Vector2(8.6, -.4), "w": 3.1, "h": 5.8, "n": "판매점", "d": "장비를 골드로", "who": "cookie", "say": ["뭐든 삽니다! 바삭하게!", "잘못 팔면 되살 수 있어요"]},
 	"stash": {"p": Vector2(17.2, -.6), "w": 2.9, "h": 6.1, "n": "창고", "d": "장비 보관", "who": "waffle", "say": ["내가 지키면 안전해", "칸은 골드로 넓힐 수 있어"]},
 	"cook": {"p": Vector2(19.4, 11.6), "w": 3.0, "h": 7.2, "n": "비밀 주방", "d": "레시피로 영원히 강해지기", "who": "donut", "say": ["져도 레시피는 남는단다", "배운 요리는 평생 가지!"]},
-	"smith": {"p": Vector2(-17.6, -1.6), "w": 3.1, "h": 6.4, "n": "대장간", "d": "강화 · 옵션 · 분해", "who": "brownie", "say": ["단단하게 구워 줄게!", "강화는 실패해도 안 부서져", "재료는 분해하면 나와"]},
+	"smith": {"p": Vector2(-17.6, -1.6), "w": 3.1, "h": 6.4, "n": "대장간", "d": "강화 · 옵션 · 분해", "who": "brownie", "say": ["단단하게 구워 줄게!", "+10까지는 안 부서져", "그 위로는 각오해야 해!", "분해한 재료로 옵션을 바꿔"]},
 	"codex": {"p": Vector2(-20.4, 6.6), "w": 3.1, "h": 6.0, "n": "도감관", "d": "수집 기록과 확률표", "who": "espresso", "say": ["쉿, 도서관이에요", "아직 못 본 건 ???로 남아요"]},
 	"dojo": {"p": Vector2(-15.4, 12), "w": 3.6, "h": 4.9, "n": "수련장", "d": "기술 배우기 · 고르기", "who": "mochi", "say": ["하나, 둘, 쫀득!", "기술은 둘까지 가져간다", "무기마다 필살기가 달라"]},
 }
@@ -845,7 +845,7 @@ func gather(o: Dictionary) -> void:
 		var n := v.mince(o.it)
 		if n: # 자동 정리
 			sfx.play("coin", .7)
-			junked.emit(o.it, n)
+			junked.emit(o.it, ("골드 %s" if v.save.opt.cash else "재료 %s") % Ui.num(n))
 		else:
 			v.take(o.it)
 			sfx.play("pick")
@@ -1381,6 +1381,47 @@ func life(l: Array, c: CanvasItem) -> void: # 마을에서 움직이는 것들
 				c.draw_line(last, q, Color("4a2036"), 1)
 				if k < 12: c.draw_colored_polygon(PackedVector2Array([q + Vector2(-3, 0), q + Vector2(3, 0), q + Vector2(sin(clock * 3 + k), 7)]), [Color("ff6a8c"), Color("ffd060"), Color("5ab8f0"), Color("6acb70")][k % 4])
 				last = q])
+const RING := ["jelly_0", "cone_0", "waffle_0", "donut_0", "mallow_0", "choco_0", "pop_0", "cookie_0", "macaron_0", "mochi_0"]
+const PEN := [Color("ffe070"), Color("ff9ad0"), Color("8ae0ff"), Color("a8f0a0"), Color("c8a8ff"), Color.WHITE]
+func festival(l: Array, c: CanvasItem) -> void: # 완주한 뒤의 마을: 등불, 큰 케이크, 춤추는 이웃과 화해한 보스들
+	for i in 9: # 광장 위에 매단 등불
+		var u := i / 8.0
+		for s in [0, 1]:
+			var a := Vector2(-6.4, 1.0 + s * 5.4)
+			var b := Vector2(6.3, 1.2 + s * 5.4)
+			var q := (a.lerp(b, u) - Vector2(0, 2.7)) * Art.U + Vector2(0, sin(u * PI) * 14)
+			l.append([a.y + .3, func():
+				if i: c.draw_line(q, (a.lerp(b, u - .125) - Vector2(0, 2.7)) * Art.U + Vector2(0, sin((u - .125) * PI) * 14), Color("4a2036"), 1)])
+	l.append([7.6, func():
+		Art.put(c, "shade", Vector2(0, 7.6) * Art.U, Vector2(4.4, 3), 0, Color(.2, .1, .2, .28))
+		Art.put(c, "feast", Vector2(0, 7.6) * Art.U)])
+	for i in RING.size(): # 분수를 도는 춤
+		var g := clock * .55 + TAU * i / RING.size()
+		var q := Vector2(cos(g) * 4.4, 3.8 + sin(g) * 2.5)
+		var hop := absf(sin(clock * 6 + i * PI / 2))
+		l.append([q.y, func():
+			Art.put(c, "shade", q * Art.U, Vector2.ONE * (.75 - hop * .2), 0, Color(.2, .1, .2, .28))
+			Art.put(c, "%s_%d" % [RING[i].trim_suffix("_0"), int(clock * 4 + i) % 2], q * Art.U - Vector2(0, hop * 7), Vector2(-1 if sin(g) > 0 else 1, 1), sin(clock * 6 + i) * .12)])
+	for i in 3: # 물리친 보스들도 손님으로 왔다
+		var id: String = D.ACT[i].boss[int(clock / 20) % 2 if v.save.n.get("b_" + D.ACT[i].boss[1], 0) else 0]
+		var q := Vector2([-7.2, 7.4, 3.9][i], [7.4, 4.4, 8.0][i])
+		l.append([q.y, func():
+			Art.put(c, "shade", q * Art.U, Vector2.ONE * 1.6, 0, Color(.2, .1, .2, .28))
+			Art.put(c, "%s_0" % id, q * Art.U, Vector2(1 + .04 * sin(clock * 5 + i), 1 - .04 * sin(clock * 5 + i)) * .62)])
+static func sparks(c: CanvasItem, area: Rect2, t: float, z: float, n := 4) -> void: # 불꽃놀이와 색종이
+	for i in n:
+		var life_ := t * .55 + i * .37
+		var u := fmod(life_, 1.0)
+		var s := int(life_) * 7 + i * 13
+		var q := area.position + Vector2(fmod(s * .618, 1.0), fmod(s * .377, 1.0)) * area.size
+		if u < .25: # 솟아오른다
+			c.draw_line(q + Vector2(0, (1 - u * 4) * 130 * z), q + Vector2(0, ((1 - u * 4) * 130 + 16) * z), Color(1, .95, .7, .9), 2 * z)
+			continue
+		var k := (u - .25) / .75
+		var r := (1 - pow(1 - k, 3)) * 56 * z
+		for j in 18: for w in 2:
+			var d := Vector2.from_angle(j * TAU / 18 + w * .17) * r * (1.0 - w * .42) + Vector2(0, 22 * k * k * z)
+			c.draw_rect(Rect2(q + d - Vector2.ONE * 1.5 * z, Vector2.ONE * 3 * z * (1.2 - k)), Color(PEN[(s + w) % PEN.size()], 1 - k * k))
 func sky_life(c: CanvasItem) -> void: # 굴뚝 연기, 나비, 열기구
 	for o in [[Vector2(-15.3, -8), 0.0], [Vector2(21, 4.6), .5]]:
 		for i in 4:
@@ -1412,6 +1453,7 @@ func draw_home() -> void: # 마을: 건물, 가게 주인, 놀러 나온 젤리�
 			Art.put(c, "%s_%d" % [o.who, int(clock * 2 + absf(o.p.x)) % 2], q, Vector2(-1 if hero.p.x < o.p.x + o.w * .62 else 1, 1))])
 	for o in rocks: if o[2]: l.append([o[0].y, func(): Art.put(c, o[2], o[0] * Art.U)])
 	life(l, c)
+	if v.save.fest: festival(l, c)
 	for o in FOLK:
 		var t: float = clock * .35 + o[2]
 		var p: Vector2 = o[1] + Vector2(sin(t) * 1.7, cos(t * 1.7) * .6)
@@ -1423,3 +1465,13 @@ func draw_home() -> void: # 마을: 건물, 가게 주인, 놀러 나온 젤리�
 	l.sort_custom(func(a, b): return a[0] < b[0])
 	for o in l: o[1].call()
 	sky_life(c)
+	if v.save.fest: # 어스름 위로 등불과 불꽃만 빛난다
+		c.draw_rect(Rect2(-half * Art.U * 2, half * Art.U * 4), Color(.17, .07, .4, .4))
+		for o in YARD: if o[0] == "lamp": Art.put(c, "glow", o[1] * Art.U - Vector2(0, 34), Vector2.ONE * 1.5, 0, Color(1, .85, .5, .75))
+		for i in 9: for s in 2:
+			var q := Vector2(lerpf(-6.4, 6.3, i / 8.0), 1.0 + s * 5.4 - 2.7) * Art.U + Vector2(0, sin(i / 8.0 * PI) * 14 + 11)
+			Art.put(c, "lantern%d" % ((i + s) % 4), q + Vector2(0, 10), Vector2.ONE, sin(clock * 1.6 + i) * .12)
+			Art.put(c, "glow", q, Vector2.ONE * (.9 + .1 * sin(clock * 3 + i)), 0, Color(1, .8, .4, .6))
+		for i in 3: Art.put(c, "glow", Vector2(0, 7.6) * Art.U + Vector2(i * 7 - 7, -74), Vector2.ONE * (.4 + .06 * sin(clock * 11 + i * 2)), 0, Color(1, .8, .3, .9))
+		Art.put(c, "glow", hero.p * Art.U - Vector2(0, 12), Vector2.ONE * 1.6, 0, Color(1, .9, .7, .35))
+		sparks(c, Rect2(hero.p * Art.U - Vector2(300, 190), Vector2(600, 260)), clock, 1.0)

@@ -95,13 +95,13 @@ func _init() -> void:
 
 	print("보관함·강화")
 	v = fresh()
-	for i in 125: v.own(Loot.plain("helm", 0 if i < 100 else 2, 1, rng))
+	for i in 185: v.own(Loot.plain("helm", 0 if i < 100 else 2, 1, rng))
 	v.save.items[5].lock = true
 	var keep: int = v.save.items[5].id
 	v.begin(1)
 	var top := Loot.unique("doom", 1, rng); v.stamp(top); v.take(top)
 	got = v.secure()
-	ok(v.save.items.size() == D.BAG and v.save.stash.size() == D.STASH and got.melted == 5 + 125 + 1 - D.BAG - D.STASH and got.stashed == 60 and v.find(keep) and v.find(top.id) and v.at("weapon"), "가방이 넘치면 창고로, 창고도 차면 분해, 잠금·착용 보호")
+	ok(v.save.items.size() == D.BAG and v.save.stash.size() == D.STASH and got.melted == 5 + 185 + 1 - D.BAG - D.STASH and got.stashed == 60 and got.cash > 0 and v.save.gold == got.cash and v.find(keep) and v.find(top.id) and v.at("weapon"), "가방이 넘치면 창고로, 창고도 차면 판매, 잠금·착용 보호")
 	v.leave()
 	print("팔기·창고·코스튬")
 	var x: Dictionary = v.save.items.filter(func(i): return not v.safe(i))[0]
@@ -137,16 +137,52 @@ func _init() -> void:
 	var fails := 0
 	for i in 400:
 		var p: int = v.find(top.id).plus
+		if p >= 10: break
 		var r := v.enhance(top.id)
 		if r == 0:
 			fails += 1
 			if v.find(top.id).plus != p or p < 5: bad += 1
-	ok(v.find(top.id).plus == 10 and fails > 0 and v.enhance(top.id) == -1, "강화 +10까지, 실패 %d번에도 장비 그대로" % fails)
+	ok(v.find(top.id).plus == 10 and fails > 0, "강화 +10까지, 실패 %d번에도 장비 그대로" % fails)
+	top.lock = true
+	var g0: int = v.save.gold
+	ok(v.risky(top) and v.enhance(top.id) == -1 and v.save.gold == g0, "잠근 장비는 부서질 수 있는 강화를 하지 않는다")
+	top.lock = false
+	for i in D.PLUS.size():
+		if D.PLUS[i][0] + D.PLUS[i][1] > 100 or i and (D.PLUS[i][0] > D.PLUS[i - 1][0] or D.PLUS[i][1] < D.PLUS[i - 1][1] or Vault.fee(top, i) <= Vault.fee(top, i - 1)) or i < 10 and D.PLUS[i][1]: bad += 1
+	var hit := [0, 0, 0] # 실제로 +15에서 3천 번 두드려 본다
+	for i in 3000:
+		var q := Loot.plain("ring", 0, 1, rng); q.plus = 15; v.own(q)
+		hit[[1, 0, -2].find(v.enhance(q.id))] += 1
+		v.save.items.erase(q)
+	ok(absf(hit[0] / 30.0 - D.PLUS[15][0]) < 3 and absf(hit[2] / 30.0 - D.PLUS[15][1]) < 2, "+15에서 성공·실패·파괴 %s%%" % [hit.map(func(n): return n / 30.0)])
+	var broke := 0
+	var broke0 := v.tally("broken")
+	var tops := 0
+	for i in 300: # 부서지면 사라지고 재료를 건진다. 무기를 부숴도 빈손이 되지 않는다
+		var axe := Loot.plain("weapon", 1, 3, rng, "bow"); axe.plus = 19; v.own(axe); v.equip(axe.id)
+		var m0: int = v.save.mats - v.plus_cost(axe)[1]
+		var r := v.enhance(axe.id)
+		if r == -2:
+			broke += 1
+			if v.find(axe.id) or v.save.mats != m0 + v.scrap(axe) or v.at("weapon").get("kind", "") != "bow": bad += 1
+		elif r == 1:
+			tops += 1
+			if axe.plus != 20 or v.enhance(axe.id) != -1: bad += 1
+		elif r != 0 or axe.plus != 19: bad += 1
+		v.save.items.erase(axe)
+	ok(broke > 15 and tops > 15 and v.tally("broken") == broke + broke0 and v.tally("top_plus") == 20, "+20: 300번 중 성공 %d, 파괴 %d" % [tops, broke])
+	for r in 7: for n in 20: # 강화해서 되파는 것은 언제나 손해다
+		var w0 := {"r": r, "ilv": 10, "plus": n}; var w1 := {"r": r, "ilv": 10, "plus": n + 1}
+		if v.value(w1) - v.value(w0) >= Vault.fee(w0, n) * 100.0 / D.PLUS[n][0]: bad += 1
 	var old: Array = v.find(top.id).aff[1].duplicate()
 	ok(v.reroll(top.id, 1) and v.find(top.id).aff[1][0] != old[0], "옵션 하나만 다시 뽑기")
 	v.begin(1); v.leave()
 	var nw := Loot.unique("doom", 6, rng); v.own(nw); v.equip(top.id)
 	ok(v.move_plus(nw.id) and nw.plus == 10 and v.find(top.id).plus == 0 and not v.move_plus(nw.id), "강화 옮기기: 새 장비 +10, 원래 것 +0")
+	top.plus = 17; v.equip(top.id); g0 = v.save.gold
+	ok(v.move_plus(nw.id) and nw.plus == 15 and v.save.gold < g0 and Vault.moved(11) == 10 and Vault.moved(7) == 7, "+10을 넘으면 옮길 때 두 단계 깎인다")
+	var toy := Loot.plain("weapon", 0, 1, rng, "great"); toy.plus = 20; var lux := Loot.unique("doom", 40, rng)
+	ok(v.move_cost(lux, toy) > .95 * Vault.spent(lux, 18), "싸구려로 올려 옮겨도 값은 다 낸다"); nw.plus = 10
 	var pw := Vault.power(v.stats()); v.best_set()
 	ok(Vault.power(v.stats()) > pw and v.best_set() == 0 and v.at("weapon").kind == "great", "가장 강하게 입기: 무기 종류는 그대로")
 	v.save.gold = 0
@@ -217,14 +253,36 @@ func _init() -> void:
 	v = fresh(); v.begin(1)
 	var low := Loot.plain("weapon", 0, 1, rng, "sword"); low.base = {"atk": 1}; low.aff = []; v.stamp(low)
 	ok(v.mince(low) == 0, "처음에는 꺼져 있다")
-	v.save.opt.melt = 1
+	v.save.opt.melt = 1; v.save.opt.cash = false
 	var myth := Loot.unique("doom", 1, rng); var strong := Loot.plain("ring", 0, 1, rng)
 	ok(v.mince(low) == 1 and v.run.mats == 1 and v.save.codex.has(D.page(low)) and v.run.bag.is_empty(), "낮은 등급은 재료가 되고 도감에 남는다")
 	ok(v.mince(strong) == 0 and v.mince(myth) == 0, "더 강한 장비와 전설 이상은 남긴다")
 	v.save.opt.melt = -1; v.save.opt.weak = true
 	var bow1 := Loot.plain("weapon", 2, 1, rng, "bow"); low.r = 2
 	ok(v.mince(low) == D.MATS[2] and v.mince(bow1) == 0, "약한 것만 정리: 다른 종류의 무기는 남긴다")
-	v.leave()
+	v.save.opt.cash = true; g0 = v.run.gold
+	ok(v.mince(low) == v.value(low) and v.run.gold == g0 + v.value(low), "골드로 정리")
+	print("던전에서 팔기")
+	v.save.opt.weak = false
+	for i in 6: v.take(v.drop("elite") if i else Loot.plain("ring", 0, 1, rng).merged({"id": 90001}))
+	var one: Dictionary = v.run.bag[0]; g0 = v.run.gold; var h0: int = v.save.gold
+	ok(v.sell(one.id) == v.value(one) and v.run.gold == g0 + v.value(one) and v.save.gold == h0 and not v.find(one.id), "주운 것은 미확정 골드가 된다")
+	var mine: Dictionary = v.save.items.filter(func(i): return i.slot == "weapon" and i.id != v.save.equip.weapon)[0]
+	ok(v.sell(v.run.worn.weapon) == 0 and v.sell(mine.id) > 0 and v.save.gold > h0, "내 장비는 확정 골드가 되고, 입은 것은 못 판다")
+	v.leave(); v = fresh()
+	for i in 90: v.own(Loot.plain("helm", i % 4, 1, rng))
+	v.save.items[20].lock = true; v.save.items[21].plus = 1
+	var keep_: Array = [v.save.items[20].id, v.save.items[21].id, v.save.equip.weapon]
+	var gone := v.heap(3); g0 = v.save.gold; var gain := v.sell_all(3)
+	ok(gone.size() == 87 and v.save.items.filter(func(i): return i.slot == "weapon").size() == 5 and gain > 0 and v.save.gold == g0 + gain and keep_.all(func(i): return v.find(i)) and v.tally("sold") == gone.size(), "한꺼번에 팔기 %d개: 잠근 것, 강화한 것, 입은 것, 더 좋은 것은 남는다" % gone.size())
+	v.save.gold = 600
+	ok(v.sew() and v.save.gold == 0 and v.pocket() == D.BAG + D.BAG_UP and not v.sew(), "가방 넓히기")
+	print("완주 기록")
+	v.begin(1); v.run.act = 2; v.run.time = 700.0; v.secure(); var n0: int = v.save.note
+	ok(v.win() and v.save.won.sword.n == 1 and v.save.won.sword.time == 700 and v.feast.first and v.save.note == n0 + 20 and v.save.fest == 1 and v.feast.gold > 0, "처음 완주: 기록, 선물, 축제")
+	v.leave(); v.begin(2); ok(v.save.fest == 0, "떠나면 축제가 끝난다"); v.run.time = 650.0; v.win()
+	ok(v.save.won.sword.n == 2 and v.save.won.sword.time == 650 and v.feast.fast and not v.feast.first and v.save.won.sword.t == [1, 2] and not v.crowned(), "더 빠르면 새 기록")
+	v.leave(); v.load_file(); ok(v.save.won.sword.t.max() == 2 and Vault.sound(v.save), "기록은 저장된다")
 	print("수상한 만남")
 	for k in D.EVENT:
 		v = fresh(); v.begin(1); v.run.gold = 100; v.run.mats = 3; v.relic("sugar"); v.run.event = k

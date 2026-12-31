@@ -62,13 +62,14 @@ func town() -> void:
 		v.save.skill[kit[i]] = 1
 		v.pair(kit[i], i)
 	best()
-	for k in 60: # 가진 돈으로 강화하고 남는 것은 분해한다
+	for k in 200: # 가진 돈으로 강화하고 남는 것은 분해한다
 		var any := false
 		for id in v.save.equip.values():
 			var it := v.find(id)
-			if it.plus < 5 and v.enhance(id) >= 0: any = true
+			if it and it.plus < (10 if v.save.tier > 2 else 5) and v.enhance(id) >= 0: any = true
 		if not any: break
-	v.salvage_all(1)
+	v.salvage_all(0)
+	v.sell_all(3)
 	for k in 40: # 싼 레시피부터 배운다
 		var l := D.COOK.keys().filter(v.ready)
 		if l.is_empty(): break

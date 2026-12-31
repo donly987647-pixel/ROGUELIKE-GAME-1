@@ -47,7 +47,9 @@ const BOSS_OWN := .5  # 보스의 전설 이상 중 전용템 비율
 const SHOP_OWN := .3
 const DEEP_OWN := .2
 const DEEP_TIER := 3
-const BAG := 60       # 가방 칸
+const BAG := 120      # 가방의 처음 칸
+const BAG_UP := 20    # 한 번 넓힐 때
+const BAG_MAX := 6
 const STASH := 60     # 창고의 처음 칸
 const STASH_UP := 20  # 한 번 넓힐 때
 const STASH_MAX := 10
@@ -364,8 +366,12 @@ const EVENT := {
 	"lost": {"n": "길 잃은 꼬마 젤리", "say": "집에 가는 길을 잃어버렸어요...", "o": [["간식을 나눠 준다", "재료 3개를 주고 레시피 조각 12개를 얻는다", {"mats": 3}, {"note": 12}], ["길을 알려 준다", "레시피 조각 4개를 얻는다", {}, {"note": 4}]]},
 }
 
-const PLUS := [100, 100, 100, 100, 100, 80, 65, 50, 40, 30] # +n에서 +n+1로 갈 확률
-const PLUS_UP := .08
+# +n에서 +n+1로 갈 때 [성공, 파괴] %. 나머지는 실패(그대로). +10까지는 부서지지 않는다
+const PLUS := [[100, 0], [100, 0], [100, 0], [100, 0], [100, 0], [90, 0], [80, 0], [70, 0], [60, 0], [50, 0],
+	[45, 2], [40, 3], [35, 4], [30, 5], [27, 6], [24, 7], [21, 8], [18, 9], [15, 10], [12, 12]]
+const PLUS_COST := 1.28 # 한 단계마다 골드가 이만큼 곱해진다
+static func plus(n: int) -> float: return 1.0 + .08 * mini(n, 10) + .11 * clampi(n - 10, 0, 5) + .15 * maxi(n - 15, 0) # 기본 능력치 배수
+static func plus_col(n: int) -> Color: return Color("ffe070") if n < 10 else Color("ffb040") if n < 15 else Color("ff9cf0") if n < 20 else Color("a8fff4")
 const MATS := [1, 2, 5, 14, 24, 45, 100]
 const PRICE := [30, 70, 160, 480, 900, 1700, 5000]
 

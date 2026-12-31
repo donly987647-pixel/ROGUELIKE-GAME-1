@@ -26,6 +26,7 @@ var intro := 0.0         # 보스 등장 연출
 var card := 9.0          # 방 이름표가 나온 뒤 지난 시간
 var ping := {}           # 기술 → 다시 쓸 수 있게 된 뒤 지난 시간
 var was := {}
+const FEST := ["축제다! 오늘은 다 같이 놀자!", "왕국을 구해 줘서 고마워요!", "케이크 먹고 가!", "보스들도 사과하러 왔대요", "불꽃놀이 좀 봐!"]
 const FULL := ["gear", "wear", "codex", "shop", "reroll", "cook", "board"] # 화면을 다 덮는 메뉴
 var bump := {}           # 방금 얻은 유물 → 남은 시간
 const INK := Color("4a2036")
@@ -36,8 +37,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func gift(id: String) -> void: toasts.push_front([D.RELIC[id].n, D.RCOL[D.RELIC[id].r], 4.0, "r_" + id])
-func toast(it: Dictionary, up: bool, junk := 0) -> void:
-	toasts.push_front([it.n + (" ▲" if up else " → 재료 %d" % junk if junk else ""), D.tint(it), 4.0, Icon.of(it)])
+func toast(it: Dictionary, up: bool, junk := "") -> void:
+	toasts.push_front([it.n + (" ▲" if up else " → " + junk if junk else ""), D.tint(it), 4.0, Icon.of(it)])
 	if toasts.size() > 5: toasts.pop_back()
 func say(t: String, s: String) -> void: banner = [t, s, 2.4]
 func wow(it: Dictionary) -> void: jack = [it, 2.0]
@@ -428,7 +429,8 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 		t = "%s   %s" % [o.d, "분홍 단추" if touch else "X" if a.pad.joy else "E 또는 클릭"]
 		if o.who: # 가게 주인이 한마디 한다
 			var p := a.to_screen(o.p + Vector2(o.w * .62, .7), 2.7)
-			var s: String = o.say[int(a.clock / 4) % o.say.size()]
+			var talk: Array = FEST if v.save.fest else o.say
+			var s: String = talk[int(a.clock / 4 + (o.p.x if v.save.fest else 0)) % talk.size()]
 			var w := Ui.F9.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 24
 			var r := Rect2(clampf(p.x - w / 2, 8, size.x - w - 8), p.y - 36, w, 34)
 			draw_rect(r.grow(4), INK)

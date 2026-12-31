@@ -43,7 +43,7 @@ func _draw() -> void:
 	var f: Font = Ui.F11
 	if it.plus:
 		draw_string_outline(f, Vector2(8, 24), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color("4a2036"))
-		draw_string(f, Vector2(8, 24), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("ffe070"))
+		draw_string(f, Vector2(8, 24), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, D.plus_col(it.plus))
 	if it.lock: Art.fit(self, "u_lock", Vector2(size.x - 16, 17), 24)
 	if on:
 		draw_rect(Rect2(3, size.y - 25, size.x - 6, 22), Color("2a9440"))

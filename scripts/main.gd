@@ -52,7 +52,7 @@ func _ready() -> void:
 	arena.merchant.connect(func(): hold(ui.shop))
 	arena.altar.connect(func(): hold(ui.altar))
 	arena.event.connect(func(): hold(ui.event))
-	arena.junked.connect(func(it, n): hud.toast(it, false, n))
+	arena.junked.connect(func(it, t): hud.toast(it, false, t))
 	arena.leave.connect(func():
 		sfx.play("gate")
 		drop(arena.EXIT))
@@ -328,6 +328,11 @@ func on_act(id: String, arg) -> void:
 		"quit":
 			v.lose()
 			town()
+		"ending":
+			sfx.play("secure")
+			pass_by(func():
+				ui.ending()
+				lift())
 		"home":
 			if v.run: v.leave()
 			pass_by(town)
