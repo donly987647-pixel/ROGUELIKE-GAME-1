@@ -31,7 +31,8 @@ func setup(r: Race) -> void:
 	set_meta("k", k)
 
 func note(s: String, c := Color.WHITE) -> void:
-	if notes.size() > 2: notes.pop_front()
+	notes = notes.filter(func(n): return n.s != s) # 같은 말은 쌓지 않는다
+	if notes.size() > 1: notes.pop_front()
 	notes.append({"s": s, "c": c, "t": 1.3})
 
 # 단추 배치: 왼손은 방향, 오른손은 드리프트·부스터·아이템
@@ -81,7 +82,7 @@ func _draw() -> void:
 	var W := size.x
 	# 순위
 	txt(Vector2(20, 100), str(k.rank), 104, YEL if k.rank <= race.conf.need else Color.WHITE)
-	txt(Vector2(84, 100), "/%d등" % race.karts.size(), 36)
+	txt(Vector2(30 + font.get_string_size(str(k.rank), HORIZONTAL_ALIGNMENT_LEFT, -1, 104).x, 100), "/%d등" % race.karts.size(), 36)
 	txt(Vector2(22, 142), "%d등 안에 들어오면 통과" % race.conf.need if race.conf.need > 1 else "%s을 이겨라" % race.karts[0].name, 24, Color("d9ecff"))
 	txt(Vector2(22, 178), "%d/%d바퀴" % [race.lap_of(k), race.laps], 30)
 	draw_texture_rect(icons.coin, Rect2(150, 150, 34, 34), false)
@@ -98,11 +99,11 @@ func _draw() -> void:
 			if o != k: draw_circle(mc + (o.pos - get_meta("c")) * get_meta("k"), 7, o.body)
 		var q: Vector2 = mc + (k.pos - get_meta("c")) * get_meta("k")
 		draw_circle(q, 12, INK)
-		draw_circle(q, 9, RED)
+		draw_circle(q, 9, YEL)
 	# 게이지: 가운데 아래
 	var a := pads()
 	var gw := minf(W * .5, 380)
-	var gy := size.y - (430 if tall else 60)
+	var gy := size.y - (492 if tall else 60)
 	var gx := W / 2 - gw / 2
 	draw_rect(Rect2(gx - 5, gy - 5, gw + 10, 34), INK)
 	draw_rect(Rect2(gx, gy, gw * k.gauge, 24), Color("36c5ff") if k.drift == 0 else YEL)
@@ -123,7 +124,8 @@ func _draw() -> void:
 		if id == "drift": col = RED
 		elif id == "boost" and k.stock > 0: col = Color("1787d8")
 		elif id == "item" and k.item != "": col = Color("7b4fd6")
-		draw_circle(c, r, Color(col.lightened(.25) if on else col, .8 if id != "pause" else .6))
+		if on: r *= .93
+		draw_circle(c, r, Color(col.darkened(.35) if on else col, .8 if id != "pause" else .6))
 		draw_arc(c, r, 0, TAU, 48, Color(1, 1, 1, .9), 5)
 		match id:
 			"left": arrow(c, r, -1, Color.WHITE)
@@ -137,7 +139,7 @@ func _draw() -> void:
 	if not touch: txt(Vector2(W / 2, size.y - 16), "방향키 조향  /  Shift 드리프트  /  Ctrl 또는 X 부스터  /  Z 아이템", 22, Color("d9ecff"), true)
 	# 알림
 	var cy := size.y * (.27 if tall else .26)
-	for i in notes.size(): txt(Vector2(W / 2, cy + i * 62), notes[i].s, 50, Color(notes[i].c, minf(1, notes[i].t * 3)), true)
+	if k.done == 0: for i in notes.size(): txt(Vector2(W / 2, cy + i * 62), notes[i].s, 50, Color(notes[i].c, minf(1, notes[i].t * 3)), true)
 	if race.count > 0 and race.count < 3: txt(Vector2(W / 2, size.y * .42), str(ceili(race.count)), 190, YEL, true)
 	if race.count > 0: txt(Vector2(W / 2, size.y * .42 + 70), "%s  /  %s" % [D.WORLDS[clampi(int(race.stage / 3.0), 0, 2)].name, race.conf.name], 38, Color.WHITE, true)
 	if race.count <= 0 and race.time < .8: txt(Vector2(W / 2, size.y * .42), "출발!", 130, YEL, true)

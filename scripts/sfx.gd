@@ -5,6 +5,7 @@ var sounds := {}
 var voices: Array[AudioStreamPlayer] = []
 var engine := AudioStreamPlayer.new()
 var screech := AudioStreamPlayer.new()
+var music := AudioStreamPlayer.new()
 var mute := false
 var turn := 0
 var last := {}
@@ -14,7 +15,7 @@ func _ready() -> void:
 		"count": tone([520, 520], .16, .35), "go": tone([1040, 1040], .5, .4), "boost": tone([160, 620], .55, .4, .55), "snap": tone([300, 780], .2, .3, .4),
 		"stock": tone([660, 880, 1320], .24, .3), "coin": tone([1180, 1760], .1, .18), "wall": tone([150, 60], .18, .4, .6), "bump": tone([200, 120], .1, .3, .4),
 		"hit": tone([700, 90], .6, .4, .3), "block": tone([900, 1400], .18, .3), "box": tone([600, 760, 900, 1200], .26, .25), "use": tone([420, 840], .14, .3),
-		"rocket": tone([1200, 900, 1200, 900], .5, .3), "storm": tone([120, 40], .5, .45, .8), "lap": tone([784, 988, 1175], .35, .3), "finish": tone([523, 659, 784, 1047], .7, .35),
+		"rocket": tone([1200, 900, 1200, 900], .5, .3), "storm": tone([120, 40], .5, .45, .8), "lap": tone([784, 988, 1175], .35, .3), "jump": tone([260, 700], .3, .3), "pad": tone([300, 900], .35, .35, .3), "turn": tone([500, 400], .2, .3), "finish": tone([523, 659, 784, 1047], .7, .35),
 		"pick": tone([523, 659, 784, 1047], .4, .28), "tap": tone([500, 620], .05, .2), "over": tone([392, 311, 247, 165], .9, .35),
 	}
 	for i in 8:
@@ -23,6 +24,8 @@ func _ready() -> void:
 		voices.append(p)
 	engine.stream = loop_wave(0.0)
 	screech.stream = loop_wave(.8)
+	add_child(music)
+	music.volume_db = -11
 	add_child(engine)
 	add_child(screech)
 
@@ -53,6 +56,20 @@ func loop_wave(noise: float) -> AudioStreamWAV:
 	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	w.loop_end = n
 	return w
+
+# 대륙별 배경음악. 같은 곡이면 이어서 튼다
+func song(id: String, pitch := 1.0) -> void:
+	if music.get_meta("id", "") != id:
+		var w: AudioStreamWAV = load("res://music/%s.wav" % id)
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = int(round(w.get_length() * w.mix_rate))
+		music.stop()
+		music.stream = w
+		music.set_meta("id", id)
+	music.pitch_scale = pitch
+	if mute: music.stop()
+	elif not music.playing: music.play()
 
 func drive(on: bool, speed: float, drift: bool, boost: bool) -> void:
 	on = on and not mute

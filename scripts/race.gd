@@ -3,6 +3,7 @@ extends RefCounted
 # 경기 한 판의 계산. 화면 없이 step()만으로 돌아간다(tests/bot.gd).
 
 const D := preload("res://scripts/data.gd")
+const AIR := .78
 
 class Kart:
 	var id := 0
@@ -45,6 +46,8 @@ class Kart:
 	var done := 0
 	var finish := 0.0
 	var bump := 0.0
+	var air := 0.0      # 점프 남은 시간
+	var wrong := 0.0    # 거꾸로 달린 시간
 
 var track: Track
 var conf := {}
@@ -61,6 +64,8 @@ var demo := false
 var boxes := []   # {s, lat, off}
 var coins := []   # {s, lat, got}
 var traps := []   # {s, lat, k, by, t}
+var pads := []    # 가속 발판 {s, lat}
+var ramps := []   # 점프대 {s} (도약하는 끝 지점)
 var rockets := [] # {s, lat, to, by, t}
 var ev := []      # 화면·소리로 보낼 사건 [이름, 카트, 글]
 var stage := 0
@@ -123,12 +128,35 @@ func setup(run: Dictionary, kind: String, is_demo := false) -> void:
 		var s := i * track.length / (int(track.length / 190) + 1)
 		if conf.get("items", false):
 			for j in 4: boxes.append({"s": s, "lat": -6 + j * 4.0, "off": 0.0})
+	place_gimmicks()
 	var c := 60.0
 	while c < track.length - 30:
 		var a := randf_range(-6, 6)
 		for j in 5: coins.append({"s": c + j * 5, "lat": clampf(a + track.bend(c, 30) * 60 * j / 4.0, -7, 7), "off": 0.0})
 		c += randf_range(75, 120) / conf.coin
 	rank()
+
+func place_gimmicks() -> void:
+	var spots := []
+	for i in range(30, track.n - 12, 3): # 앞뒤로 곧은 자리만 고른다
+		var s := i * Track.DS
+		var worst := 0.0
+		for j in range(-4, 17): worst = maxf(worst, absf(track.curv[(i + j) % track.n]))
+		if worst < .012: spots.append(s)
+	spots.shuffle()
+	var used := []
+	for s in spots:
+		if used.any(func(u): return absf(u - s) < 46): continue
+		used.append(s)
+		if ramps.size() < 1 + int(stage >= 3): ramps.append({"s": s})
+		elif pads.size() < 4:
+			var side: float = [-4.5, 0.0, 4.5].pick_random()
+			pads.append({"s": s, "lat": side})
+	for i in range(20, track.n, 5): # 곧은 길이 모자라면 코너 출구에 발판을 놓는다
+		var s := i * Track.DS
+		if pads.size() < 3 and absf(track.bend(s, 14)) < .02 and absf(track.bend(s - 20, 16)) > .022 and used.all(func(u): return absf(u - s) > 46):
+			used.append(s)
+			pads.append({"s": s, "lat": 0.0})
 
 func place(k: Kart) -> void:
 	k.s = fposmod(k.prog, track.length)
@@ -150,7 +178,7 @@ func step(dt: float) -> void:
 			ev.append(["snap", me, "출발 부스터!"])
 	time += dt
 	for k in karts:
-		k.safe -= dt; k.slow -= dt; k.pull -= dt; k.shield -= dt; k.boost -= dt; k.snap -= dt; k.bump -= dt
+		k.safe -= dt; k.slow -= dt; k.pull -= dt; k.shield -= dt; k.boost -= dt; k.snap -= dt; k.bump -= dt; k.air -= dt
 		if k.spin > 0:
 			k.spin -= dt
 			if k.spin <= 0: k.safe = 1.6
@@ -212,7 +240,8 @@ func step_me(k: Kart, dt: float) -> void:
 	k.v += (top - k.v) * dt * ((1.0 * st.acc if k.v < top else 1.1) + (2.2 if pw > 1 and k.v < top else 0.0) + (2.5 if k.spin > 0 else 0.0))
 	var u := clampf(k.v / 12, 0, 1)
 	# 드리프트 시작과 끝
-	if in_drift and k.drift == 0 and absf(k.steer) > .3 and k.v > 14 and k.spin <= 0:
+	var fly := k.air > 0
+	if in_drift and not fly and k.drift == 0 and absf(k.steer) > .3 and k.v > 14 and k.spin <= 0:
 		k.drift = 1 if k.steer > 0 else -1
 		k.drift_t = 0
 		k.combo = k.since < 1.0
@@ -230,13 +259,13 @@ func step_me(k: Kart, dt: float) -> void:
 		charge(k, add)
 		if not in_drift or k.spin > 0 or slip * k.drift < -.05:
 			if k.drift_t > .4 and k.spin <= 0:
-				k.snap = .45 + .14 * st.snap
-				ev.append(["snap", k, ""])
+				k.snap = [.45, .75, 1.05][level(k)] + .14 * st.snap # 길게 끌수록 오래 간다
+				ev.append(["snap", k, ["", "좋은 드리프트!", "완벽한 드리프트!"][level(k)]])
 			k.drift = 0
 			k.since = 0
 	else:
 		k.th += k.steer * lerpf(1.7, 1.12, clampf(k.v / D.TOP, 0, 1)) * st.turn * u * dt
-		k.va += angle_difference(k.va, k.th) * minf(1, dt * lerpf(4, 9, clampf(k.since * 2.5, 0, 1)) * rain)
+		if not fly: k.va += angle_difference(k.va, k.th) * minf(1, dt * lerpf(4, 9, clampf(k.since * 2.5, 0, 1)) * rain)
 		if in_drift and in_steer == 0: k.v -= k.v * .5 * dt # 드리프트만 누르면 제동
 	k.pos += Vector2.from_angle(k.va) * k.v * dt
 	var q2 := track.locate(k.pos, k.s)
@@ -259,6 +288,14 @@ func step_me(k: Kart, dt: float) -> void:
 			k.th = lerp_angle(k.th, k.va, .5)
 			if into > .45: k.drift = 0
 	pass_line(k, before)
+	var off := angle_difference(track.angle(k.s), k.th)
+	k.wrong = k.wrong + dt if absf(off) > 2.0 and k.spin <= 0 else 0.0
+	if k.wrong > 1.0: # 거꾸로 달리면 바로 돌려세운다
+		k.wrong = 0
+		k.th = track.angle(k.s)
+		k.va = k.th
+		k.drift = 0
+		ev.append(["turn", k, "이쪽이야!"])
 	# 버튼
 	if in_boost and k.stock > 0 and k.boost <= 0 and k.spin <= 0:
 		k.stock -= 1
@@ -272,6 +309,10 @@ func step_me(k: Kart, dt: float) -> void:
 		if o != k and gap > 3 and gap < 20 and absf(o.lat - k.lat) < 2.6: tail = true
 	k.draft = minf(1, k.draft + dt * 1.3) if tail and k.v > 22 else maxf(0, k.draft - dt * 2)
 	if k.draft > .5 and st.draft: charge(k, .09 * st.draft * dt)
+
+# 드리프트 단계: 0 기본, 1 파란 불꽃, 2 주황 불꽃
+func level(k: Kart) -> int:
+	return 2 if k.drift_t > 1.7 else 1 if k.drift_t > .95 else 0
 
 func charge(k: Kart, x: float) -> void:
 	k.gauge += x
@@ -403,6 +444,18 @@ func use(k: Kart) -> void:
 	ev.append(["use", k, i])
 
 func things(dt: float) -> void:
+	for k in karts:
+		if k.air > 0 or k.spin > 0: continue
+		for p in pads:
+			if near(k, p.s, p.lat, 2.3) and k.snap < .5:
+				k.snap = .95
+				if k != me or not me.player: k.boost = maxf(k.boost, .8)
+				ev.append(["pad", k, ""])
+		for r in ramps:
+			if near(k, r.s, 0, 3.4) and k.v > 16:
+				k.air = AIR
+				k.drift = 0
+				ev.append(["jump", k, ""])
 	for b in boxes:
 		b.off -= dt
 		if b.off > 0: continue
@@ -424,7 +477,7 @@ func things(dt: float) -> void:
 	for t in traps:
 		t.t -= dt
 		for k in karts:
-			if k.safe <= 0 and k.spin <= 0 and near(k, t.s, t.lat, 1.7 if t.k == "peel" else 2.9) and not (k == t.by and t.k == "oil") and time > 1:
+			if k.safe <= 0 and k.spin <= 0 and k.air <= 0 and near(k, t.s, t.lat, 1.7 if t.k == "peel" else 2.9) and not (k == t.by and t.k == "oil") and time > 1:
 				if k == t.by and t.t > 38.5: continue
 				hit(k, "바나나" if t.k == "peel" else "기름")
 				t.t = 0

@@ -123,7 +123,10 @@ func setup(r: Race) -> void:
 	smoke.instance_count = SMOKE
 	skid = MultiMesh.new()
 	skid.transform_format = MultiMesh.TRANSFORM_3D
-	skid.mesh = blob(.5, Color(.05, .05, .08, .5), 4)
+	var strip := Mesher.new()
+	strip.quad(Vector3(-.5, 0, -.17), Vector3(.5, 0, -.17), Vector3(.5, 0, .17), Vector3(-.5, 0, .17), Color(.05, .05, .08, .45), Vector3.UP)
+	skid.mesh = strip.done(true)
+	skid.mesh.surface_set_material(0, Mesher.mat(true, true))
 	skid.instance_count = SKID
 	for m in [smoke, skid]:
 		for i in m.instance_count: m.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * .001), Vector3(0, -40, 0)))
@@ -139,9 +142,40 @@ func setup(r: Race) -> void:
 		im.mesh = b.done(true)
 		im.name = "Rain"
 		root.add_child(im)
+	build_gimmicks()
 	cam_a = r.track.angle(r.me.s)
 	cam_p = Vector3.ZERO
 	sync(0)
+
+# 바닥에서 떠 있는 높이: 점프대 오르막 + 포물선
+func lift(k) -> float:
+	if k.air > 0:
+		var u: float = 1 - k.air / Race.AIR
+		return 1.3 * (1 - u) + 8.0 * u * (1 - u)
+	if absf(k.lat) < 3.4:
+		for r in race.ramps:
+			var g := wrapf(r.s - k.s, -race.track.length / 2, race.track.length / 2)
+			if g > 0 and g < 6: return 1.3 * (1 - g / 6)
+	return 0.0
+
+func build_gimmicks() -> void:
+	var m := Mesher.new()
+	for p in race.pads:
+		var a := [w3(p.s - 3, p.lat - 2.2, .05), w3(p.s - 3, p.lat + 2.2, .05), w3(p.s + 3, p.lat + 2.2, .05), w3(p.s + 3, p.lat - 2.2, .05)]
+		m.quad(a[0], a[1], a[2], a[3], Color("0f78d8"), Vector3.UP)
+		for i in 3:
+			var s: float = p.s - 2.6 + i * 1.8
+			for e in [-1, 1]: m.quad(w3(s, p.lat + e * 1.8, .08), w3(s + .7, p.lat + e * 1.8, .08), w3(s + 1.7, p.lat, .08), w3(s + 1.0, p.lat, .08), Color("fff06a"), Vector3.UP)
+	for r in race.ramps:
+		for i in 6:
+			var h0 := 1.3 * i / 6.0 + .04
+			var h1 := 1.3 * (i + 1) / 6.0 + .04
+			var s: float = r.s - 6 + i
+			m.quad(w3(s, -3.4, h0), w3(s, 3.4, h0), w3(s + 1, 3.4, h1), w3(s + 1, -3.4, h1), Color("ff7a1e") if i % 2 else Color("ffd23e"), Vector3.UP)
+			for e in [-1, 1]:
+				var n := (w3(s, e * 3.4) - w3(s, 0)).normalized()
+				m.quad(w3(s, e * 3.4, 0), w3(s + 1, e * 3.4, 0), w3(s + 1, e * 3.4, h1), w3(s, e * 3.4, h0), Color("a84a10"), n)
+	add(m.done(true))
 
 func blank(n: int) -> Array:
 	var a := []
@@ -292,7 +326,7 @@ func sync(dt: float) -> void:
 		var spin := (1.05 - k.spin) * 13.0 if k.spin > 0 else 0.0
 		b.roll = lerpf(b.roll, clampf(angle_difference(k.va, k.th), -.6, .6) * .22 + k.steer * .05, minf(1, dt * 9))
 		var hop := maxf(0, sin(minf(k.drift_t * 14, PI))) * .35 if k.drift != 0 and k.player else 0.0
-		var pos := Vector3(k.pos.x, h + .04 + hop + sin(t * 40 + i) * .015 * minf(1, k.v / 10), k.pos.y)
+		var pos := Vector3(k.pos.x, h + .04 + hop + lift(k) + sin(t * 40 + i) * .015 * minf(1, k.v / 10), k.pos.y)
 		b.n.transform = Transform3D(Basis(Vector3.UP, -k.th - PI / 2 + spin) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, -b.roll), pos)
 		b.sh.position = Vector3(k.pos.x, h + .09, k.pos.y)
 		b.s.visible = k.shield > 0 or (k.guard > 0 and k == race.me)
@@ -307,8 +341,11 @@ func sync(dt: float) -> void:
 			for s in [-1, 1]:
 				var wp: Vector3 = pos + back * 1.0 + right * s
 				if randf() < dt * 24: puff(wp + Vector3(0, .25, 0), Color(1, 1, 1, .55) if k.gauge < .75 or not k.player else Color(.45, .85, 1, .8), back * 3 + Vector3(randf_range(-1, 1), 1.6, randf_range(-1, 1)), .45)
+				if k.player and k.drift_t > .4: # 단계별 불꽃
+					var sc: Color = [Color("fff6c0"), Color("4fd0ff"), Color("ff8a2a")][race.level(k)]
+					for z in 1 + race.level(k): if randf() < dt * 45: puff(wp + Vector3(0, .15, 0), sc, back * randf_range(3, 7) + right * s * randf_range(0, 3) + Vector3(0, randf_range(2, 5), 0), .13 + .05 * race.level(k))
 				if k.player:
-					skid.set_instance_transform(skid_i, Transform3D(Basis(Vector3.UP, -k.va).scaled_local(Vector3(1.5, 1, .55)), wp * Vector3(1, 0, 1) + Vector3(0, h + .055, 0)))
+					skid.set_instance_transform(skid_i, Transform3D(Basis(Vector3.UP, -k.va).scaled_local(Vector3(k.v * dt * 1.1 + .1, 1, 1)), wp * Vector3(1, 0, 1) + Vector3(0, h + .055, 0)))
 					skid_i = (skid_i + 1) % SKID
 		if k.slow > 0 and randf() < dt * 14: puff(pos + Vector3(0, 2.8, 0), Color(.25, .28, .4, .7), Vector3.UP, .8)
 		if k.boost > 0 and randf() < dt * 20: puff(pos + back * 2.6 + Vector3(0, .7, 0), Color(.4, .8, 1, .5), back * 5, .4)
@@ -360,6 +397,8 @@ func camera(dt: float) -> void:
 	cam_a = lerp_angle(cam_a, lerp_angle(k.va, k.th, .35), minf(1, dt * 7))
 	var d := Vector3(cos(cam_a), 0, sin(cam_a))
 	var back := 7.6 if not tall else 9.2
+	h += lift(k) * .55
+	p.y = h
 	var hot := 1.0 if k.boost > 0 else .5 if k.snap > 0 else 0.0
 	var up := race.track.height(k.s - back)
 	cam_p = p - d * (back + hot * .8)

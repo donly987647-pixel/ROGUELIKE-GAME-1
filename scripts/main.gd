@@ -85,14 +85,14 @@ func events() -> void:
 	for e in race.ev:
 		var mine: bool = e[1] == race.me
 		match e[0]:
-			"wall": view.shake = .5
+			"wall": if mine: view.shake = .5
+			"lap": if mine and race.lap_of(race.me) == race.laps: tune(1.07) # 마지막 바퀴는 빠르게
 			"hit":
 				if mine:
 					view.shake = 1.2
 					hud.note("%s에 맞았다!" % e[2], Color("ff8a7c"))
-			"stock": hud.note("부스터 충전!", Color("8fe8ff"))
 			"use": if mine: hud.note(D.ITEMS[e[2]] + "!", Color("d8c0ff"))
-		if e[2] != "" and mine and e[0] in ["lap", "snap", "block", "rocket", "storm"]: hud.note(e[2], Color("ffc928"))
+		if e[2] != "" and mine and e[0] in ["lap", "snap", "block", "rocket", "storm", "turn"]: hud.note(e[2], Color("ffc928"))
 		if mine or (e[0] == "hit" and absf(e[1].prog - race.me.prog) < 40): sfx.play(e[0], 1.0 + mini(race.me.coins % 10, 9) * .04 if e[0] == "coin" else 1.0)
 	race.ev.clear()
 
@@ -143,7 +143,11 @@ func start_race(kind: String) -> void:
 	view.setup(race)
 	hud.setup(race)
 	hud.run = run
+	tune()
 	play()
+
+func tune(pitch := 1.0) -> void:
+	sfx.song(["beach", "maple", "neon"][clampi(int(race.stage / 3.0), 0, 2)], pitch)
 
 func demo() -> void:
 	var r := D.new_run(save.kart, {})
@@ -152,14 +156,15 @@ func demo() -> void:
 	race.setup(r, "speed", true)
 	race.count = .01
 	view.setup(race)
+	tune()
 
 func result() -> void:
 	var k := race.me
 	var ok: bool = k.done <= race.conf.need
 	run.races += 1
 	run.time += race.time
-	var mul: float = race.conf.coin * (1 + .3 * int(run.parts.get("sticker", 0)))
-	var prize := int(([50, 36, 26, 18, 8, 8, 8, 8][k.done - 1] + k.coins * 2) * mul)
+	var mul: float = 1 + .3 * int(run.parts.get("sticker", 0))
+	var prize := int(([50, 36, 26, 18, 8, 8, 8, 8][k.done - 1] * minf(race.conf.coin, 1.5) + k.coins * 1.5) * mul)
 	var stars := maxi(0, 4 - k.done) + (6 if race.conf.kind == "boss" and ok else 0)
 	run.coins += prize
 	run.stars += stars
@@ -177,7 +182,11 @@ func result() -> void:
 	head(b, ("숙적을 꺾었다!" if boss else "%d등으로 통과!" % k.done) if ok else ("%s에게 졌다" % race.karts[0].name if boss else "%d등, 탈락" % k.done))
 	var rows := race.ranked()
 	var tx := ""
-	for i in mini(rows.size(), 8): tx += "%d  %s\n" % [i + 1, rows[i].name]
+	for i in mini(rows.size(), 8):
+		var o: Race.Kart = rows[i]
+		var left: float = race.laps * race.track.length - o.prog
+		var sec: float = o.finish if o.done > 0 and o.finish > 0 else race.time + maxf(0, left) / maxf(20, o.v) # 아직 달리는 카트는 예상 기록
+		tx += "%d  %s  %d:%04.1f\n" % [i + 1, o.name, int(sec / 60), fmod(sec, 60)]
 	label(b, tx.strip_edges(), 28)
 	label(b, "코인 +%d  /  별 +%d" % [prize, stars], 34, BLUE)
 	if not ok: label(b, "남은 도전 기회 %d번. 같은 단계를 새 트랙에서 다시 달린다." % run.lives, 26, RED)
@@ -344,11 +353,13 @@ func show_title() -> void:
 func toggle_mute() -> void:
 	save.mute = not save.mute
 	sfx.mute = save.mute
+	tune()
 	store()
 
 func show_garage() -> void:
 	var b := panel("garage")
 	head(b, "누구와 달릴까?")
+	showroom(b)
 	var r := row(b)
 	for id in D.KARTS:
 		var k: Dictionary = D.KARTS[id]
@@ -360,7 +371,7 @@ func show_garage() -> void:
 				save.karts.append(id)
 			save.kart = id
 			store()
-			show_garage(), RED if save.kart == id else BLUE, not own and save.stars < k.cost, 29, 130)
+			show_garage(), RED if save.kart == id else BLUE, not own and save.stars < k.cost, 25 if wide() else 29, 130)
 	button(b, "시즌 시작", func():
 		run = D.new_run(save.kart, save.meta)
 		save.run = {}
@@ -374,10 +385,47 @@ func show_garage() -> void:
 		else: go.call())
 	button(b, "돌아가기", show_title, BLUE)
 
+# 카트 3대를 돌려 보여 주는 작은 3D 전시대
+func showroom(b: Control) -> void:
+	var c := SubViewportContainer.new()
+	c.stretch = true
+	c.custom_minimum_size.y = 170 if wide() else 250
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(c)
+	var v := SubViewport.new()
+	v.own_world_3d = true
+	v.transparent_bg = true
+	c.add_child(v)
+	var cam := Camera3D.new()
+	cam.fov = 32
+	cam.keep_aspect = Camera3D.KEEP_WIDTH if not wide() else Camera3D.KEEP_HEIGHT
+	v.add_child(cam)
+	cam.position = Vector3(0, 3.6, 15.5 if not wide() else 7.6)
+	cam.rotation.x = -.17 if not wide() else -.28
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-.8, .5, 0)
+	sun.light_energy = 1.3
+	v.add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.rotation = Vector3(-.3, -1.2, 0)
+	fill.light_energy = .5
+	v.add_child(fill)
+	var i := 0
+	for id in D.KARTS:
+		var k: Dictionary = D.KARTS[id]
+		var n := MeshInstance3D.new()
+		n.mesh = Models.kart(id, Color(k.col), Color(k.body))
+		n.position.x = (i - 1) * 3.0 * (1.0 if not wide() else 1.75)
+		n.rotation.y = PI - .5
+		n.scale = Vector3.ONE * (1.12 if save.kart == id else .85)
+		v.add_child(n)
+		if save.kart == id: n.create_tween().set_loops().tween_property(n, "rotation:y", TAU, 5.0).as_relative()
+		i += 1
+
 func show_help(back: String) -> void:
 	var b := panel("help")
 	head(b, "달리는 법")
-	for t in ["가속은 저절로 된다. 왼손으로 방향만 잡자.", "코너에서 방향을 누른 채 [드리프트]를 누르고 있으면 미끄러지며 게이지가 찬다.", "코너가 끝날 때 드리프트를 놓으면 순간 부스터가 나간다.", "게이지가 가득 차면 부스터 하나. 직선에서 터뜨리자.", "출발 신호 직전에 부스터를 누르면 출발 부스터!", "경기마다 부품을 골라 카트를 키운다. 도전 기회가 다 떨어지면 시즌이 끝난다."]:
+	for t in ["가속은 저절로 된다. 왼손으로 방향만 잡자.", "코너에서 방향을 누른 채 [드리프트]를 누르고 있으면 미끄러지며 게이지가 찬다.", "코너가 끝날 때 드리프트를 놓으면 순간 부스터! 길게 끌면 불꽃이 파랑, 주황으로 바뀌며 더 세진다.", "파란 발판은 가속, 줄무늬 점프대는 도약.", "게이지가 가득 차면 부스터 하나. 직선에서 터뜨리자.", "출발 신호 직전에 부스터를 누르면 출발 부스터!", "경기마다 부품을 골라 카트를 키운다. 도전 기회가 다 떨어지면 시즌이 끝난다."]:
 		label(b, t, 28, INK, HORIZONTAL_ALIGNMENT_LEFT)
 	label(b, "키보드: 방향키  /  Shift 드리프트  /  Ctrl/X 부스터  /  Z 아이템", 24, BLUE)
 	button(b, "출발선으로" if back == "first" else "알겠다", start_race.bind("speed") if back == "first" else show_title if back == "title" else show_pause)
