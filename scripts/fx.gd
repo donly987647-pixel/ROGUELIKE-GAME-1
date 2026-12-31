@@ -111,8 +111,8 @@ func draw(c: CanvasItem) -> void:
 				var z: float = g.r * Art.U / 47.0
 				var i := mini(3, int(u * 4))
 				var w: float = g.a + (u - .5) * .5 * (-1 if g.f else 1)
-				Art.put(c, "slash%d" % i, p - Vector2(0, 8), Vector2(z, z * (-1 if g.f else 1)), w, Color(g.c, g.c.a * .8))
-				Art.put(c, "slashin%d" % i, p - Vector2(0, 8), Vector2(z, z * (-1 if g.f else 1)), w, Color(1, 1, 1, g.c.a))
+				Art.put(c, "slash%d" % i, p - Vector2(0, 8), Vector2(z, z * (-1 if g.f else 1)), w, Color(g.c, g.c.a * .5))
+				Art.put(c, "slashin%d" % i, p - Vector2(0, 8), Vector2(z, z * (-1 if g.f else 1)), w, Color(1, 1, 1, g.c.a * .75))
 			"lane":
 				var n: Vector2 = g.d.orthogonal() * g.w * Art.U * .5 * (1 - u)
 				c.draw_colored_polygon(PackedVector2Array([p - n, p + n, p + g.d * g.l * Art.U + n * .6 + Vector2(.1, .1), p + g.d * g.l * Art.U - n * .6]), k)
@@ -127,12 +127,17 @@ func draw(c: CanvasItem) -> void:
 	for b in bits:
 		var q: Vector2 = (b[0] * Art.U - Vector2(0, b[2] * Art.U)).round()
 		c.draw_rect(Rect2(q, Vector2.ONE * (b[7] if b[5] > b[6] * .35 else 1)), b[4])
-func draw_text(c: CanvasItem) -> void:
+func draw_text(c: CanvasItem, me := Vector2.INF, roof := -INF) -> void: # roof: 이보다 위는 체력 막대에 가린다. me: 글자가 가리지 않을 주인공의 자리
 	for t in texts:
 		var u: float = t[5] / .75
 		var z: int = t[4]
 		var p: Vector2 = (t[0] * Art.U - Vector2(100, t[1] * Art.U + 14 * (1 - pow(1 - minf(1, u * 1.6), 2)) - (4 if u < .08 else 0))).round()
 		var a := clampf((1 - u) * 3, 0, 1)
+		var o := p + Vector2(100, 0) - me * Art.U
+		if absf(o.x) < 26 and o.y > -40 and o.y < 16:
+			if t[6]: p.x += (26 - absf(o.x)) * (1 if o.x >= 0 else -1) # 숫자는 옆으로
+			else: p.y -= o.y + 40 # 말은 머리 위로
+		if not t[6]: p.y = maxf(p.y, roof)
 		var f: Font = Ui.F11 if z == 12 and not t[2].ends_with("!") else Ui.B11
 		var k := 1.0 + .7 * maxf(0, 1 - t[5] / .1) # 톡 튀어나온다
 		c.draw_set_transform(p + Vector2(100, 0), 0, Vector2(k, k))

@@ -137,6 +137,16 @@ func _process(_d: float) -> bool:
 		87: snap("buddy"); m.ui.pick = -1; m.ui.gear(m.resume); wait = 4
 		88: snap("gear3"); m.resume(); m.ui.clear(); m.ui.voyage(1, 0); wait = 60
 		89: snap("voyage2"); quit(); return true
+		300: v.begin(1); v.save.seen = true; go(0, 2, "horde"); wait = 130
+		301: snap("nest0"); go(2, 2, "horde"); wait = 170
+		302: snap("nest2"); v.run.boss = [0, 0, 0]; go(0, 4, "boss"); wait = 110
+		303, 306, 309, 312, 315, 318: # 장치가 듣는 때, 그리고 터진 때
+			var b: Foe = a.foes.filter(func(f): return f.boss)[0]; b.p = Vector2(7, 3.5); b.was = b.p; b.plan.clear(); b.busy = 9; b.under = 0; a.hero.p = Vector2(8.5, 6); a.zones.clear(); wait = 2
+		304, 307, 310, 313, 316, 319: snap("rig"); a.rigs.poke(a.rigs.list[3][0], 1); wait = 4
+		305, 308, 311, 314, 317, 320:
+			snap("burst")
+			if step == 320: quit(); return true
+			var n_ := (step - 302) / 3; v.run.boss = [n_ % 2, n_ % 2, n_ % 2]; go(n_ / 2, 4, "boss"); wait = 110
 		200: v.had = false; m.opening(); wait = 90
 		201: snap("title"); v.had = true; v.save.gold = 1240; m.opening(); wait = 50
 		202: snap("title2"); m.town(); a.hero.p = Vector2(0, 6); wait = 25

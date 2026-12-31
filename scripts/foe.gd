@@ -45,7 +45,7 @@ var clock := randf() * 9
 var hop := 0.0       # 공격 직후 몸을 내미는 시간
 var last_d := Vector2.ZERO # 마지막에 맞은 방향과 세기
 var last_m := 0.0
-const JAM := {"thief": "ffd23f", "jelly": "ff4a70", "cookie": "c88848", "mallow": "ffd0dc", "donut": "ff86b0", "pop": "58b8ec", "cone": "9cf0d8", "macaron": "b888f4", "waffle": "e8ac4a", "choco": "7c4430", "popping": "ff5a4a", "espresso": "8a4a30", "brownie": "ff7a3c", "cup": "ffd8ec", "roll": "f4c878", "boba": "c88c58", "mochi": "fff0f4", "wisp": "c87848", "fount": "7c4430", "fake": "c8f4ff", "mole": "a86a48", "gelato": "b8a0f8", "fondue": "ffb028", "cake": "ffb0c8", "sundae": "9cf0e0", "dragon": "ff8a3c"} # 터질 때 튀는 색
+const JAM := {"nest": "e8b060", "thief": "ffd23f", "jelly": "ff4a70", "cookie": "c88848", "mallow": "ffd0dc", "donut": "ff86b0", "pop": "58b8ec", "cone": "9cf0d8", "macaron": "b888f4", "waffle": "e8ac4a", "choco": "7c4430", "popping": "ff5a4a", "espresso": "8a4a30", "brownie": "ff7a3c", "cup": "ffd8ec", "roll": "f4c878", "boba": "c88c58", "mochi": "fff0f4", "wisp": "c87848", "fount": "7c4430", "fake": "c8f4ff", "mole": "a86a48", "gelato": "b8a0f8", "fondue": "ffb028", "cake": "ffb0c8", "sundae": "9cf0e0", "dragon": "ff8a3c"} # 터질 때 튀는 색
 
 const NEAR := ["melee", "swarm", "split", "blink"] # 붙어서 때리는 것들
 var under := 0.0      # 땅속에 있는 시간
@@ -95,9 +95,27 @@ func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 			elite = l.slice(0, (2 if act > 0 else 1) + int(tier >= 6))
 			if "swift" in elite: speed *= 1.4
 	hp = top
+	home_ = at
 	side = 1.0 if randf() < .5 else -1.0
 	was = p
 
+func nest(k: float) -> void: # 둥지: 제자리에서 새끼를 쏟아 낸다
+	p = home_
+	push = Vector2.ZERO
+	cool -= k
+	swing = 1.0 if cool < .4 else 0.0
+	if cool > 0: return
+	cool = 2.8 / fast()
+	if a.foes.size() > 30: return
+	hop = .2
+	a.fx.puff(p, Color.WHITE, 6, 1.2)
+	var at := (a.hero.p - p).angle()
+	for i in 3:
+		var g := a.spawn(D.ACT[a.v.run.act].small[randi() % 2], a.fit(p + Vector2.from_angle(at + (i - 1) * .8) * 2.0, .5))
+		g.kid = true # 하늘에서 떨어지지 않고 둥지에서 튀어나온다
+		g.born = .3
+		g.cool = randf_range(.2, .7)
+var home_ := Vector2.ZERO
 func gone() -> bool: return dead or born > 0 or under > 0
 func fast() -> float: return a.rate * (1.4 if "swift" in elite else 1.0) * (1.25 if raged else 1.0)
 func ang() -> float: return atan2(face.x, face.y)
@@ -188,6 +206,7 @@ func flee(k: float) -> void: # 황금 도둑: 구석에 몰리지 않게 트인 
 
 func think(k: float) -> void:
 	if kind == "thief": return flee(k)
+	if kind == "nest": return nest(k)
 	var d := a.hero.p - p
 	var l := d.length()
 	var n := d / maxf(l, .01)
@@ -273,7 +292,7 @@ func start(l: float, n: Vector2) -> void:
 		"cast":
 			if l > 12: return
 			face = n
-			for i in (2 if a.v.run.act < 2 else 4): warn({"p": a.hero.p + (Vector2.from_angle(randf() * TAU) * randf_range(1.5, 3.2) if i else Vector2.ZERO), "r": 2.1, "t": 1.05 / f, "boom": true})
+			for i in (2 if a.v.run.act < 2 else 3): warn({"p": a.hero.p + (Vector2.from_angle(randf() * TAU) * randf_range(2.6, 4.2) if i else Vector2.ZERO), "r": 2.0, "t": 1.05 / f, "boom": true, "spare": i > 0})
 			wind(.8)
 		"charge":
 			if l > 10: return
@@ -397,7 +416,7 @@ func think_boss(k: float) -> void:
 		a.fx.candy(p, 60, 14)
 		a.fx.jolt(1.0)
 		a.sfx.play("roar")
-		a.fx.text(p, "화났다!", Color("ff5a3a"), 70, 4)
+		a.fx.text(p, "화났다!", Color("ff5a3a"), 70, r * 3.4)
 		if id == "dragon": r *= 1.1
 		if a.v.run.tier >= 7: # 부하를 부른다
 			for i in 6: a.spawn(D.ACT[a.act].small[i % 2], a.fit(p + Vector2.from_angle(TAU * i / 6) * 4.5, .5))
@@ -706,6 +725,9 @@ func draw(c: CanvasItem) -> void:
 		z *= Vector2(1 + s, 1 - s * .8) # 맞으면 눌렸다 펴진다
 		if flash > 0: q += last_d * 3 + Vector2(sin(clock * 90 + Time.get_ticks_msec() * .09) * 2, 0) # 맞은 쪽으로 밀리며 떤다
 		if mode == "wind" or swing > 0: q.x += sin(clock * 60) * .9 # 때리기 전에 부르르 떤다
+	if kind == "nest":
+		z *= Vector2(1.0 + .04 * sin(clock * 5) + (.1 if hop > 0 else 0.0), 1.0 - .04 * sin(clock * 5))
+		return Art.put(c, "nest%d%s" % [a.v.run.act, "_x" if hp < top * .5 else ""], q - Vector2(0, up), z, 0, col if flash <= 0 else Color(2, 2, 2))
 	if elite: c.draw_arc(q, r * 21, 0, TAU, 32, Color(1, .8, .2, .8), 2)
 	if frozen > 0: col = Color(.55, .85, 1.5)
 	elif flash > 0: col = Color(3.5, 3.5, 3.5) if not boss else Color(1.45, 1.35, 1.35)

@@ -365,6 +365,7 @@ func boss_card() -> void: # 위아래가 좁아지고 보스 이름이 미끄러
 	for i in 2: draw_line(Vector2(0, y - 56 + i * 116), Vector2(size.x * e, y - 72 + i * 120), Color(D.RCOL[4], k), 6)
 	txt(Vector2((1 - e) * -500, y + 6), D.BOSS_KO[D.boss(v.run)], 72 if not tall else 60, Color(1, .9, .6, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	txt(Vector2((1 - e) * 500, y + 40), D.BOSS_SAY[D.boss(v.run)], 24, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	txt(Vector2((1 - e) * -500, y + 94), D.RIG[D.boss(v.run)][1], 24, Color(1, .9, .45, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 func room_card() -> void: # 방에 들어서면 어떤 방인지 잠깐 보여 준다
 	var k := clampf(minf(card * 5, (1.7 - card) * 4), 0, 1)
 	var e := 1 - pow(1 - k, 3)

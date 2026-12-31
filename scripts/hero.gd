@@ -307,6 +307,7 @@ func perform() -> void:
 				return
 			var s := 1.0 if act.step % 2 == 0 else -1.0
 			var c := Color(1, 1, 1, .95) if not last else Color("ffe070")
+			if kind == "sword": parry_shots(h[3], h[4])
 			a.fx.slash(p, face.angle(), h[3] * 1.05, c, .24 if kind == "great" else .17 if kind == "sword" else .13, s < 0)
 			var n := a.strike(p, h[3], h[2], {"arc": h[4], "dir": face, "push": w.push * (1.8 if last else 1.0), "main": true})
 			if kind == "dual": # 다른 손이 곧바로 따라 벤다
@@ -325,6 +326,13 @@ func perform() -> void:
 		"s1", "s2": Moves.cast(self, own[int(act.id == "s2")])
 		"ult": Moves.ult(self)
 
+func parry_shots(l: float, w: float) -> void: # 검은 날아오는 탄을 베어 없앤다
+	for s in a.shots.duplicate():
+		var d: Vector2 = s.p - p
+		if not s.has("dmg") or s.has("roll") or d.length() > l + .5 or absf(face.angle_to(d)) > w / 2 + .2: continue
+		a.shots.erase(s)
+		a.fx.star(s.p, Color("fff0a0"), .9, .6)
+		a.sfx.play("graze", 1.3)
 func arrow(d: Vector2, m: float, o: Dictionary) -> void:
 	var s := {"p": p + d * .8, "v": d * 27, "r": .35, "m": m, "life": .75, "mesh": {"wand": "magic", "dual": "dagger"}.get(kind, "arrow"), "homing": 7.0 if fx("homing") else 0.0}
 	s.merge(o, true)
@@ -352,7 +360,7 @@ func harm(dmg: float, from: Vector2) -> void: # 적에게 맞음
 	var ar: float = st.armor
 	dmg *= 1.0 - ar / (ar + 130.0 * D.grow(D.lv(a.v.run)))
 	dmg *= 1.0 - st.guard / 100.0
-	if kind == "great" and act: dmg *= .7 # 대검은 휘두르는 동안 버틴다
+	if kind in ["great", "sword"] and act: dmg *= .7 # 검과 대검은 휘두르는 동안 버틴다
 	dmg = maxf(1, dmg * randf_range(.92, 1.08))
 	hp -= dmg
 	safe = .6
@@ -545,6 +553,7 @@ func draw(c: CanvasItem) -> void:
 	elif land > 0: z = Vector2(1 + land, 1 - land)
 	elif act: z = Vector2(.94, 1.06) if not act.done else Vector2(1.08, .94)
 	elif not moving: z.y = 1 + .02 * sin(clock * 5)
+	drawn = z
 	if hurt_t > .2: q.x += sin(clock * 80) * 2
 	doll(c, q, i, left, hat, coat, 1.0, g if hurt_t < .25 else Color(2.2, 1.2, 1.2), z)
 	if not behind: weapon(c, q, w)
@@ -552,6 +561,14 @@ func draw(c: CanvasItem) -> void:
 	if fx("barrier") and barrier <= 0: Art.put(c, "shield", q + Vector2(0, -14), Vector2.ONE * (1.05 + .04 * sin(clock * 5)))
 	if fx("pet"): Art.put(c, "r_bee", q + Vector2((-17 if not left else 17), -26 + sin(clock * 5) * 3), Vector2(.7 if not left else -.7, .7))
 	if fx("orbit"): for k in 3: Art.put(c, "donutlet", q + donut(k) * Art.U + Vector2(0, -7), Vector2.ONE, spin * 2)
+func top(c: CanvasItem) -> void: # 효과 위에 한 번 더 그려 어디서나 보이게 한다
+	if dead or hurt_t > 0 and int(hurt_t * 30) % 2 == 0: return
+	var q := p * Art.U
+	var i := frame()
+	for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]: doll(c, q + d, i, left, hat, Color.WHITE, 1.0, Color(12, 12, 12, .75), drawn)
+	doll(c, q, i, left, hat, coat, 1.0, Color.WHITE, drawn)
+	weapon(c, q, hold())
+var drawn := Vector2.ONE
 func weapon(c: CanvasItem, q: Vector2, w: Array) -> void:
 	if kind == "dual": # 왼손의 단검은 거울처럼 움직인다
 		var b: float = 2 * face.angle() - w[0] if act else PI - w[0]

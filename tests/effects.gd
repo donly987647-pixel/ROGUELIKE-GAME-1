@@ -244,6 +244,14 @@ func bosses() -> void:
 			struck_ = struck_ or h.hp < h.st.hp
 			if x % 600 == 0: for f in a.foes.duplicate(): if f != b: a.kill(f, true)
 		ok(b.id == id and struck_ and not b.dead and b.p.abs() <= a.half and hid < 60 * 25, "%s: 45초 동안 공격을 되풀이한다" % D.BOSS_KO[id])
+		b.under = 0; b.plan.clear(); b.busy = 99; b.mode = "move"; a.rigs.cool = 0
+		var g_: Array = a.rigs.list[0]; g_[1] = 0.0; b.p = Vector2(9, 5); a.rigs.poke(g_[0], .5); ok(g_[1] == 0.0, "   보스가 멀면 장치는 쓰이지 않는다")
+		b.p = g_[0] + Vector2(3, 0); h.p = g_[0] + Vector2(0, 2.2); h.face = Vector2.UP; b.hp = b.top; if j: b.under = 99
+		a.pools.append([Vector2(5, 5), 1.0, 9.0, 1.0]); a.shot({"p": Vector2(5, -5), "v": Vector2.RIGHT, "r": .3, "dmg": 1.0, "life": 9.0, "mesh": "orb0", "src": null}); a.strike(h.p, 3.0, 1.0, {"arc": 2.2, "dir": h.face, "main": true})
+		ok(g_[1] > 0 and b.stun > 1.5 and b.under <= 0 and b.hp < b.top * .97 and (id != "fondue" or a.pools.is_empty()) and (id != "gelato" or not a.shots.any(func(s): return s.has("dmg"))), "   장치: %s" % D.RIG[id][1])
+		a.pools.clear(); a.shots.clear(); a.rigs.cool = 0; b.stun = 0; var g2: Array = a.rigs.list[3]; g2[1] = 0.0; b.p = g2[0] - Vector2(2.6, 0); b.face = Vector2.RIGHT; b.lunge(20, .3); a.step(1 / 60.0); ok(g2[1] > 0 and b.stun > 0, "   돌진하다 장치를 들이받아도 비틀거린다")
+		b.stun = 0; b.busy = 0; for x in 60 * 27: h.hp = h.st.hp; h.safe = 1; a.paused = false; a.step(1 / 60.0)
+		ok(not b.dead and a.rigs.list.any(func(o): return o[1] <= 0), "   쓴 장치는 다시 선다")
 		for k_ in 5:
 			b.under = 0; b.plan.clear(); b.busy = 0; b.call("%s%d" % [id, k_]); for x in 200: h.hp = h.st.hp; h.safe = 1; a.step(1 / 60.0)
 		b.under = 0; a.hurt(b, 1e9, {"sec": true}); for x in 240: a.paused = false; if m.ui.now == "": a.step(1 / 60.0)
@@ -262,6 +270,21 @@ func rooms() -> void:
 		if i == 60 * (D.HOLD - 4): for f in a.foes.duplicate(): a.kill(f, true)
 		if i == 60 * (D.HOLD - 3): kinds = int(a.live)
 	ok(most > 9 and most < 40 and kinds == 1 and m.ui.now == "relics" and a.foes.is_empty() and m.v.run.note > 0, "버티기: 시간이 다 돼야 끝나고 유물이 나온다 (한때 %d마리)" % most)
+	room.call("horde"); var most_ := 0; var nest_ := []
+	for i in 60 * 20: h.hp = h.st.hp; h.safe = 1; h.p = Vector2.ZERO; a.paused = false; a.step(1 / 60.0); most_ = maxi(most_, a.foes.size()); if i == 90: nest_ = a.foes.filter(func(f): return f.kind == "nest")
+	ok(nest_.size() == 3 and most_ > 25 and most_ < 60 and nest_.all(func(f): return f.p == f.home_), "소굴: 둥지 셋이 제자리에서 적을 쏟아 낸다 (한때 %d마리)" % most_)
+	for i in 60 * 6:
+		a.paused = false; for f in a.foes.duplicate(): if f.kind != "nest": a.kill(f, true)
+		h.safe = 1; if m.ui.now == "": a.step(1 / 60.0)
+	ok(a.live and a.foes.size() >= 3, "둥지가 남아 있으면 끝나지 않는다")
+	for i in 60 * 12:
+		a.paused = false; for f in a.foes.duplicate(): a.kill(f)
+		h.safe = 1; if m.ui.now == "": a.step(1 / 60.0)
+	ok(not a.live and m.ui.now == "relics", "둥지를 모두 부수면 끝난다")
+	stage("", []); a.foes.clear(); h.kind = "sword"; h.face = Vector2.RIGHT; for q_ in [Vector2(2, 0), Vector2(-2, 0)]: a.shot({"p": h.p + q_, "v": Vector2.ZERO, "r": .3, "dmg": 1.0, "life": 9.0, "mesh": "orb0", "src": null})
+	h.parry_shots(3.4, 2.4); ok(a.shots.size() == 1 and a.shots[0].p.x < h.p.x, "검: 앞에서 오는 탄을 벤다")
+	a.zones.clear(); a.shots.clear(); for i in 40: a.tight_ = a.zones.size() > 2 and a.gaps() < 8; a.zone({"p": h.p + Vector2.from_angle(i * 2.4) * (i % 5), "r": 2.1, "t": 1.0, "dmg": 1.0, "spare": true})
+	ok(a.gaps() >= 5 and a.zones.size() > 2 and a.zones.size() < 30, "예고가 겹쳐도 피할 틈이 남는다 (%d곳, 예고 %d개)" % [a.gaps(), a.zones.size()]); a.zones.clear()
 	room.call("thief"); var th: Foe = a.thief; run(2.5); var far := th.p.distance_to(h.p)
 	ok(far > 2 and a.timer < D.THIEF and th.p.abs() <= a.half, "황금 도둑: 멀리 달아난다")
 	a.hurt(th, .1, {"sec": true}); for f in a.foes.duplicate(): if f != th: a.kill(f, true)

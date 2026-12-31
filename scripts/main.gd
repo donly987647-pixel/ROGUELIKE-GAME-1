@@ -169,7 +169,7 @@ func play() -> void:
 		arena.paused = true
 		ui.secured({"gold": v.run.wong, "mats": 0, "note": v.run.note, "items": v.run.won.map(func(i): return v.seek(i)).filter(func(i): return not i.is_empty()), "melted": 0, "boss": D.boss(v.run)}, v.run.act, false)
 	elif v.run.kind == "boss": hud.intro = 2.3
-	elif v.run.kind == "horde": hud.say("간식 소굴", "끝없이 몰려온다! 모두 쓸어버려라")
+	elif v.run.kind == "horde": hud.say("간식 소굴", "둥지 셋이 적을 쏟아 낸다. 둥지부터 부숴라")
 	elif v.run.kind == "hold": hud.say("버텨라!", "%d초만 살아남으면 된다" % D.HOLD)
 	elif v.run.kind == "thief": hud.say("황금 도둑이다!", "도망치기 전에 잡아라")
 	elif v.run.kind == "trap": hud.say("사탕 볼링장", "굴러오는 사탕을 피하고, 적을 치이게 하라")

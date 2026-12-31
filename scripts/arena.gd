@@ -37,6 +37,9 @@ var falls := []       # 떨어지는 별똥별 [자리, 남은 시간]
 var pools := []       # 뜨거운 웅덩이 [자리, 반지름, 남은 시간, 피해]
 var sky := 0.0         # 하늘에서 사탕이 떨어지기까지 (난이도 9부터)
 var holes := []       # 블랙홀 [자리, 남은 시간, 다음 피해]
+var rigs := Rigs.new(self) # 보스 무대의 장치
+var tight_ := false    # 피할 틈이 모자라다
+var tight_t := 0.0
 var paint := []       # 바닥 무늬 [그림, 자리]
 var decor := []       # 바닥 장식과 울타리 밖 나무 [그림, 자리]
 var fx := Fx.new()
@@ -126,7 +129,7 @@ func _ready() -> void:
 	vp.add_child(ovp)
 	ovp.add_child(danger)
 	danger.draw.connect(draw_danger)
-	for o in [[ground, draw_ground], [stains, func(): fx.draw_marks(stains)], [under, draw_under], [alarm, func(): alarm.draw_texture_rect(ovp.get_texture(), Rect2(origin.floor(), Vector2(ovp.size)), false)], [edges, draw_edges], [actors, draw_actors], [shine, draw_shine], [over, draw_over], [words, func(): fx.draw_text(words)]]:
+	for o in [[ground, draw_ground], [stains, func(): fx.draw_marks(stains)], [under, draw_under], [alarm, func(): alarm.draw_texture_rect(ovp.get_texture(), Rect2(origin.floor(), Vector2(ovp.size)), false)], [edges, draw_edges], [actors, draw_actors], [shine, draw_shine], [over, draw_over], [words, func(): fx.draw_text(words, hero.p if hero and not home else Vector2.INF, origin.y + 130 / kl)]]:
 		vp.add_child(o[0])
 		o[0].draw.connect(o[1])
 
@@ -165,6 +168,8 @@ func wipe() -> void:
 	for f in foes: f.queue_free()
 	for l in [foes, shots, walls, zones, drops, events, gates, waves, rocks, bodies, pots, falls, holes, decor]: l.clear()
 	fx.wipe()
+	rigs.clear()
+	tight_ = false
 	thing = ""
 	timer = 0
 	thief = null
@@ -232,16 +237,17 @@ func clutter(rng: RandomNumberGenerator) -> void: # 벽 가까이에 모아 둔 
 
 func build(rng: RandomNumberGenerator, kind: String) -> void:
 	if kind in ["fight", "elite", "boss", "horde", "hold", "thief"]:
-		for i in (4 if kind == "boss" else rng.randi_range(5, 8)):
+		for i in rng.randi_range(5, 8):
+			if kind == "boss": break
 			for tries in 20:
 				var q := Vector2(rng.randf_range(-half.x + 3, half.x - 3), rng.randf_range(-half.y + 3.4, half.y - 4.5))
-				if kind == "boss": q = Vector2((half.x - 4) * (1 if i % 2 else -1), (half.y - 4.4) * (1 if i < 2 else -1))
 				if q.length() < 2.5 or rocks.any(func(o): return o[0].distance_to(q) < 4): continue
 				var tall := rng.randf() < .55
 				rocks.append([q, .7 if tall else .9, ("big%d_%d" % [act, rng.randi() % 3]) if tall else "rock%d_%d" % [act, rng.randi() % 2]])
 				break
 	paint = []
-	if kind != "home":
+	if kind == "boss": rigs.set_up(D.boss(v.run))
+	elif kind != "home":
 		for i in 16: paint.append(["patch%d_%d" % [act, i % 3], Vector2(rng.randf_range(-half.x, half.x), rng.randf_range(-half.y, half.y))])
 		var bend := rng.randf_range(-2, 2) # 문에서 문으로 이어지는 징검다리
 		for i in int(half.y * 2 / 1.15): for w in 2:
@@ -431,7 +437,7 @@ func ticking(dt: float) -> void: # 시간이 흐르는 방들
 		sky -= dt
 		if sky <= 0:
 			sky = 3.4
-			for i in 3: zone({"p": fit(hero.p + (Vector2.from_angle(randf() * TAU) * randf_range(3, 8) if i else Vector2.ZERO), .5), "r": 2.0, "t": 1.25 + i * .15, "dmg": 9.0 * D.dmg(v.run), "boom": true})
+			for i in 3: zone({"p": fit(hero.p + (Vector2.from_angle(randf() * TAU) * randf_range(3, 8) if i else Vector2.ZERO), .5), "r": 2.0, "t": 1.25 + i * .15, "dmg": 9.0 * D.dmg(v.run), "boom": true, "spare": true})
 	if v.run.kind == "trap":
 		roll_t -= dt
 		if roll_t <= 0:
@@ -465,10 +471,14 @@ func bowl() -> void: # 커다란 사탕이 방을 가로질러 굴러온다
 		var d := Vector2(0, k) if up else Vector2(k, 0)
 		zone({"p": q, "line": half.y * 2 if up else half.x * 2, "w": 2.1, "dir": d, "t": 1.15 + i * .25, "dmg": 0.0, "roll": 12.0 * D.dmg(v.run)})
 
+var nests := 0
 func next_wave() -> void:
 	for e in waves.pop_front():
 		var q := Vector2(0, -half.y * .45)
-		if not D.BOSS.has(e[0]):
+		if e[0] == "nest": # 둥지는 세 귀퉁이에
+			nests += 1
+			q = fit([Vector2(-.64, -.35), Vector2(.64, -.35), Vector2(.5 if randf() < .5 else -.5, .5)][nests % 3] * half + Vector2(randf_range(-1.5, 1.5), randf_range(-1, 1)), 1.4)
+		elif not D.BOSS.has(e[0]):
 			for i in 12:
 				q = fit(Vector2(randf_range(-half.x + 1.5, half.x - 1.5), randf_range(-half.y + 1.5, half.y - 1.5)), .8)
 				if q.distance_to(hero.p) > 7: break
@@ -498,11 +508,21 @@ func buzz(ms: int) -> void: # 휴대폰 진동
 	if touch and fx.can_shake: Input.vibrate_handheld(ms)
 func token(f: Foe) -> bool: # 한꺼번에 공격할 수 있는 수를 묶어 피할 틈을 준다
 	var n := 0
+	if tight_ and f.kind not in ["melee", "swarm", "split", "bomb"]: return false
 	if f.kind not in Foe.NEAR: # 넓은 예고는 화면을 뒤덮지 않게 더 적게
 		for g in foes: if g != f and g.mode == "wind" and g.kind not in Foe.NEAR: n += 1
-		return n < 3 + v.run.act + int(v.run.tier >= 4)
+		return n < 3 + int(v.run.act > 0) + int(v.run.tier >= 4)
 	for g in foes: if g != f and g.mode == "wind" and g.kind in Foe.NEAR: n += 1
-	return n < 5 + v.run.act + int(v.run.tier >= 4) + 2 * int(v.run.kind == "horde")
+	return n < 5 + v.run.act + int(v.run.tier >= 4) + 4 * int(v.run.kind == "horde")
+
+func gaps() -> int: # 주인공 둘레의 24자리 가운데 곧 맞지 않을 자리의 수
+	var l := zones.filter(func(o): return o.dmg > 0 or o.get("w", 0.0) > 1)
+	var n := 0
+	for i in 24:
+		var q := hero.p + Vector2.from_angle(i * TAU / 12) * (2.2 if i < 12 else 4.0)
+		if absf(q.x) > half.x or absf(q.y) > half.y: continue
+		if not l.any(func(o): return inside(o, q, hero.r)): n += 1
+	return n
 
 func smash(q: Vector2, r: float) -> void: # 병과 상자를 부순다
 	for o in pots.duplicate():
@@ -520,6 +540,7 @@ func freeze(t: float) -> void: stop = maxf(stop, t)
 # o: arc dir push skill main(기본 공격) sec(딸린 효과) stun slow ice mute dot ult
 func strike(q: Vector2, r: float, m: float, o := {}) -> int:
 	var n := 0
+	rigs.poke(q + o.dir * r * .5 if o.has("arc") else q, r * (.5 if o.has("arc") else 1.0))
 	smash(q + o.dir * r * .5 if o.has("arc") else q, r * (.6 if o.has("arc") else 1.0))
 	for f in foes.duplicate():
 		if f.gone(): continue
@@ -532,6 +553,7 @@ func strike(q: Vector2, r: float, m: float, o := {}) -> int:
 
 func strike_line(q: Vector2, d: Vector2, l: float, w: float, m: float, o := {}) -> int:
 	var n := 0
+	for g in rigs.list: if (g[0] - q).dot(d) > 0 and (g[0] - q).dot(d) < l and absf((g[0] - q).cross(d)) < w / 2 + .8: rigs.poke(g[0], 0)
 	for f in foes.duplicate():
 		if f.gone(): continue
 		var e: Vector2 = f.p - q
@@ -661,7 +683,7 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 		sfx.play("thud", .7)
 	sfx.play("die", randf_range(.9, 1.15))
 	if "volatile" in f.elite: zone({"p": f.p, "r": 3.4, "t": .9, "dmg": f.dmg, "boom": true})
-	elif v.run.tier >= 8 and not own and not f.boss and randf() < .16: zone({"p": f.p, "r": 2.1, "t": 1.0, "dmg": f.dmg * .8, "boom": true})
+	elif v.run.tier >= 8 and not own and not f.boss and randf() < .16: zone({"p": f.p, "r": 2.1, "t": 1.0, "dmg": f.dmg * .8, "boom": true, "spare": true})
 	if f.elite and not own: v.count("elites")
 	if f == thief and not own: v.count("thieves")
 	if not own:
@@ -680,6 +702,12 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 		if hero.fx("feast"): hero.heal(hero.st.hp * .02)
 		if hero.fx("reset"): for i in 2: hero.cd[i] = maxf(0, hero.cd[i] - 1)
 		if hero.fx("souls"): shot({"p": f.p, "v": Vector2.from_angle(randf() * TAU) * 12, "r": .5, "m": 1.6, "life": 2.5, "mesh": "soul", "homing": 9.0, "pierce": 1, "sec": true})
+	if f.kind == "nest":
+		fx.disc(f.p, 3.0, Color("fff0b0"), .4)
+		fx.candy(f.p, 40, 12)
+		fx.jolt(.6)
+		sfx.play("boom", 1.3)
+		fx.text(f.p, "둥지가 무너졌다!", Color("ffe070"), 40, 3.4)
 	spill(f)
 	f.queue_free()
 	if f.boss:
@@ -710,7 +738,7 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 		later(2.7, func(): boss_down.emit())
 
 func drop_body(f: Foe) -> void: # 맞은 쪽으로 빙글빙글 날아가다 펑
-	if f.boss: return
+	if f.boss or f.kind == "nest": return
 	var d := f.last_d if f.last_d.length() > .1 else -f.face
 	bodies.append({"id": f.id, "p": f.p, "v": d * 9.0 / (.6 + f.r), "h": .2, "vh": 6.0, "t": 0.0, "rot": 0.0, "flip": f.left, "z": f.big})
 	if bodies.size() > 24: bodies.pop_front()
@@ -741,7 +769,7 @@ func magic(dt: float) -> void: # 별똥별과 블랙홀
 		o[2] -= dt
 		for f in foes:
 			var d: Vector2 = o[0] - f.p
-			if not f.gone() and not f.boss and d.length() < 6 and d.length() > .4: f.p += d.normalized() * minf(d.length(), dt * (11.0 - d.length()))
+			if not f.gone() and not f.boss and f.kind != "nest" and d.length() < 6 and d.length() > .4: f.p += d.normalized() * minf(d.length(), dt * (11.0 - d.length()))
 		if o[2] <= 0:
 			o[2] = .2
 			strike(o[0], 3.0, .7, {"sec": true, "mute": true, "push": 0})
@@ -831,6 +859,7 @@ func sweep() -> void: # 바닥에 남은 것까지 모두 줍는다
 # ---------- 예고와 투사체 ----------
 # p, r + (arc, dir | in) 또는 line + w + dir. t초 뒤 dmg. src가 죽으면 사라진다
 func zone(o: Dictionary) -> void:
+	if o.get("spare") and tight_: return # 덤으로 붙는 예고는 틈이 없으면 뺀다
 	o.all = o.t
 	o.u = 0.0
 	zones.append(o)
@@ -877,6 +906,7 @@ func tick_shots(dt: float, slow: float) -> void:
 					hurt(f, 2.2, {"sec": true, "push": 9}, s.v.normalized())
 		else:
 			if pots: smash(s.p, s.r * .5)
+			rigs.poke(s.p, s.r)
 			for f in foes.duplicate():
 				if f.gone() or f in s.seen or s.p.distance_to(f.p) > s.r + f.r + .15: continue
 				s.seen.append(f)
@@ -939,8 +969,8 @@ func step(dt: float) -> void:
 			if o > 0 and d.length() > .01:
 				d = d.normalized() * o * .5
 				if a.under > 0 or b.under > 0: continue
-				if not a.boss: a.p -= d
-				if not b.boss: b.p += d
+				if not a.boss and a.kind != "nest": a.p -= d
+				if not b.boss and b.kind != "nest": b.p += d
 	for o in zones.duplicate():
 		if o not in zones: continue
 		o.t -= dt * k * (.5 if is_instance_valid(o.get("src")) and o.src.slow > 0 else 1.0)
@@ -949,6 +979,11 @@ func step(dt: float) -> void:
 		if o.t <= 0:
 			zones.erase(o)
 			land(o)
+	tight_t -= dt
+	if tight_t <= 0:
+		tight_t = .1
+		tight_ = zones.size() > 2 and gaps() < 8
+	rigs.tick(dt)
 	tick_shots(dt, k)
 	stew(dt)
 	magic(dt)
@@ -973,12 +1008,12 @@ func step(dt: float) -> void:
 		o.at = o.p
 		o.h = .12 + sin(o.t * 4) * .1
 	ticking(dt)
-	if live and foes.size() <= (0 if not waves else 5 if v.run.kind == "horde" else 9 if v.run.kind == "hold" else 3): # 소굴은 다 잡기 전에 다음 떼가 온다
+	if live and foes.size() <= (0 if not waves else 14 if v.run.kind == "horde" else 9 if v.run.kind == "hold" else 3): # 소굴은 다 잡기 전에 다음 떼가 온다
 		rest -= dt
 		if rest <= 0:
 			if waves:
 				next_wave()
-				rest = .45 if v.run.kind != "hold" else 1.3
+				rest = 2.6 if v.run.kind == "horde" else .45 if v.run.kind != "hold" else 1.3
 			elif v.run.kind != "boss" and (v.run.kind != "hold" or timer <= 0):
 				live = false
 				sfx.play("clear")
@@ -1111,6 +1146,7 @@ func draw_ground() -> void:
 		Art.put(ground, d[0], d[1] * Art.U)
 	ground.draw_rect(Rect2(-h - Vector2(6, 6), h * 2 + Vector2(12, 14)), Color("4a2036"))
 	ground.draw_texture_rect(fl, Rect2(-h, h * 2), true)
+	if rigs.id: ground.draw_texture(Ui.art("stage_" + rigs.id), -h)
 	for o in paint:
 		var q: Vector2 = o[1] * Art.U
 		var r: Array = Atlas.AT[o[0]]
@@ -1218,6 +1254,7 @@ func draw_edges() -> void:
 func draw_over() -> void:
 	if not fx.few: weather()
 	fx.draw(over)
+	if hero and not home: hero.top(over)
 	for s in shots: # 적의 탄은 무엇에도 가리지 않는다
 		if not s.has("dmg") or s.has("roll"): continue
 		var q: Vector2 = s.p * Art.U - Vector2(0, 9)
@@ -1248,6 +1285,7 @@ func draw_actors() -> void:
 	for o in rocks: if o[2]: l.append([o[0].y, func():
 		Art.put(c, "shade", o[0] * Art.U + Vector2(3, 0), Vector2.ONE * (o[1] * 1.9), 0, Color(.2, .05, .25, .26))
 		Art.put(c, o[2], o[0] * Art.U)])
+	for o in rigs.list: l.append([o[0].y, func(): rigs.draw(c, o)])
 	for o in pots: l.append([o[0].y, func(): Art.put(c, o[1], o[0] * Art.U)])
 	for g in gates: l.append([-half.y - .5, func():
 		var q: Vector2 = g[1] * Art.U
@@ -1278,7 +1316,7 @@ func draw_actors() -> void:
 	for o in falls: Art.put(c, "meteor", o[0] * Art.U + Vector2(150, -300) * o[1], Vector2.ONE * 1.4)
 	for f in foes: # 생명력 막대
 		if f.boss or f.hp >= f.top or f.born > 0 or f.under > 0: continue
-		var w := 26 if f.elite else 14
+		var w := 26 if f.elite or f.kind == "nest" else 14
 		var q := (f.p * Art.U - Vector2(w / 2.0, f.r * 46 + 6)).round()
 		c.draw_rect(Rect2(q - Vector2(1, 1), Vector2(w + 2, 4)), Color("4a2036"))
 		c.draw_rect(Rect2(q, Vector2(w * clampf(f.hp / f.top, 0, 1), 2)), Color("ffb030") if f.elite else Color("ff5070"))

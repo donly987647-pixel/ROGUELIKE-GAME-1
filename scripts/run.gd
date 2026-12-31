@@ -69,10 +69,12 @@ static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 			if r < 0: return f[i]
 		return f[0]
 	var o := []
-	if run.kind == "horde": # 작고 빠른 것들이 끝없이 몰려온다
-		for i in 5:
+	if run.kind == "horde": # 둥지 셋이 작고 빠른 것들을 쏟아 낸다. 사이사이로 떼가 덮친다
+		for i in 4:
 			var w := []
-			for j in 17 + mini(6, run.tier / 2): w.append([D.ACT[run.act].small[rng.randi() % 2], false])
+			if i == 0: for j in 3: w.append(["nest", false])
+			for j in 15 + mini(6, run.tier / 2): w.append([D.ACT[run.act].small[rng.randi() % 2], false])
+			if i: for j in 2 + int(run.tier >= 4): w.append([f[2 + rng.randi() % 3], false])
 			o.append(w)
 		return o
 	if run.kind == "hold": # 버티는 동안 조금씩 끝없이
