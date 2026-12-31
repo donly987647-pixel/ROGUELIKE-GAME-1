@@ -21,7 +21,8 @@
 - `scripts/data.gd` **모든 수치** (드랍률, 고유 아이템, 축복, 적, 난이도)
 - `scripts/loot.gd` 등급 추첨과 아이템 생성, `vault.gd` 저장·확정·강화·상점, `run.gd` 방 순서와 적 무리
 - `scripts/arena.gd` 전투 진행, `hero.gd` 주인공, `foe.gd` 적과 보스, `fx.gd` 타격 효과
-- `scripts/models.gd`, `mesher.gd` 모형 (모두 코드), `icon.gd` 아이콘
+- `scripts/models.gd`, `mesher.gd` 모형 (모두 코드), `shaders/` 재질, `orb.gd` 생명력·분노 구슬, `icon.gd` 아이콘
+- `art/` 바닥·벽·액자·아이콘 그림. 직접 고치지 말고 `python3 tools/make_art.py`(numpy, Pillow)로 다시 만든 뒤 `godot --headless --path . --import`
 - `scripts/ui.gd` 메뉴, `hud.gd` 계기판과 터치, `main.gd` 전체 흐름, `sfx.gd` 소리 합성
 - `music/`는 `python3 tools/make_music.py`로 다시 만든다
 
@@ -34,4 +35,4 @@ godot --headless --fixed-fps 30 --path . -s tests/bot.gd -- 6 1 1 up clumsy     
 xvfb-run godot --fixed-fps 30 --path . -s tests/shots.gd -- <폴더>              # 화면 캡처
 tools/build_web.sh                                                              # 웹 빌드 → build/dist
 ```
-설계와 계획은 `docs/superpowers/`에 있다. 글꼴: Black Han Sans, IBM Plex Sans KR (SIL OFL, `fonts/`)
+설계와 계획은 `docs/superpowers/`에 있다. 글꼴: Song Myung, Hahmlet (SIL OFL, `fonts/`)

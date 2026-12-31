@@ -2,6 +2,7 @@ class_name Fx
 extends Node3D
 # 파편, 번쩍임, 피해 숫자, 화면 흔들림
 const N := 420
+const STAINS := 96
 var bits := []      # [위치, 속도, 색, 남은 시간, 전체 시간, 크기]
 var mm := MultiMesh.new()
 var flashes := []
@@ -10,7 +11,9 @@ var turn := 0
 var shake := 0.0
 var can_shake := true
 var few := false    # 낮은 화질
-var font: Font = load("res://fonts/BlackHanSans-Regular.ttf")
+var blood := MultiMesh.new() # 바닥에 남는 핏자국
+var drops := 0
+var font: Font = load("res://fonts/SongMyung-Regular.ttf")
 
 func _ready() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -25,13 +28,27 @@ func _ready() -> void:
 	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	i.custom_aabb = AABB(Vector3(-40, -5, -40), Vector3(80, 30, 80))
 	add_child(i)
+	blood.transform_format = MultiMesh.TRANSFORM_3D
+	blood.use_colors = true
+	blood.use_custom_data = true
+	var q := PlaneMesh.new()
+	q.size = Vector2.ONE
+	blood.mesh = q
+	blood.instance_count = STAINS
+	blood.visible_instance_count = 0
+	var j := MultiMeshInstance3D.new()
+	j.multimesh = blood
+	j.material_override = Mesher.shade("blood", {"tex": "blood"})
+	j.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	j.custom_aabb = i.custom_aabb
+	add_child(j)
 	for k in 36:
 		var l := Label3D.new()
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.no_depth_test = true
 		l.font = font
-		l.outline_modulate = Color("140d14")
-		l.outline_size = 14
+		l.outline_modulate = Color("0a0505")
+		l.outline_size = 16
 		l.render_priority = 20
 		l.outline_render_priority = 19
 		l.visible = false
@@ -41,19 +58,27 @@ func _ready() -> void:
 # 피해 숫자가 화면을 덮지 않게 줄여 쓴다
 static func big(n: float) -> String: return "%.1f억" % (n / 1e8) if n >= 1e8 else "%d만" % int(n / 1e4) if n >= 1e5 else str(maxi(1, roundi(n)))
 
-func burst(p: Vector2, c: Color, n: int, v := 6.0, y := .8, size := .16, life := .5) -> void:
+func splat(p: Vector2, c: Color, z: float) -> void: # 오래된 것부터 덮어쓴다
+	var k := drops % STAINS
+	drops += 1
+	blood.set_instance_transform(k, Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(z, 1, z)), Vector3(p.x, .025 + k * .0002, p.y)))
+	blood.set_instance_color(k, c)
+	blood.set_instance_custom_data(k, Color(randi() % 4, 0, 0))
+	blood.visible_instance_count = mini(drops, STAINS)
+
+func burst(p: Vector2, c: Color, n: int, v := 6.0, y := .8, size := .16, life := .5, fall := 18.0) -> void:
 	if few: n = ceili(n * .5)
 	for i in n:
 		if bits.size() >= N: return
 		var a := randf() * TAU
 		var s := randf_range(.3, 1.0) * v
 		var t := life * randf_range(.6, 1.2)
-		bits.append([Vector3(p.x, y, p.y), Vector3(cos(a) * s, randf_range(.2, 1.0) * v * .8, sin(a) * s), c.lightened(randf() * .3), t, t, size * randf_range(.6, 1.3)])
+		bits.append([Vector3(p.x, y, p.y), Vector3(cos(a) * s, randf_range(.2, 1.0) * v * .8, sin(a) * s), c.lightened(randf() * .3), t, t, size * randf_range(.5, 1.2), fall])
 
 func flash(mesh: Mesh, p: Vector2, ang: float, c: Color, life: float, s0: Vector3, s1: Vector3, y := .5, tilt := 0.0) -> void:
 	var i := MeshInstance3D.new()
 	i.mesh = mesh
-	i.material_override = Mesher.veil(c, true)
+	i.material_override = Mesher.veil(c, true, false, mesh.get_meta("tex", "soft" if mesh == Mesher.flat("line") else ""))
 	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	i.position = Vector3(p.x, y, p.y)
 	i.rotation = Vector3(0, ang, tilt)
@@ -105,13 +130,13 @@ func tick(dt: float) -> void:
 			bits[i] = bits[-1]
 			bits.pop_back()
 			continue
-		b[1].y -= 18 * dt
+		b[1].y -= b[6] * dt
 		b[0] += b[1] * dt
 		if b[0].y < .06:
 			b[0].y = .06
 			b[1] *= .4
 	for b in bits:
-		mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * b[5] * b[3] / b[4]), b[0]))
+		mm.set_instance_transform(k, streak(b))
 		mm.set_instance_color(k, b[2])
 		k += 1
 	mm.visible_instance_count = k
@@ -135,7 +160,16 @@ func tick(dt: float) -> void:
 		l.outline_modulate.a = l.modulate.a
 		l.visible = t > 0
 
+func streak(b: Array) -> Transform3D: # 날아가는 쪽으로 길쭉한 불티
+	var z: float = b[5] * b[3] / b[4]
+	var v: Vector3 = b[1]
+	var l := v.length()
+	if l < .5 or absf(v.y) > l * .98: return Transform3D(Basis.from_scale(Vector3.ONE * z * .6), b[0])
+	return Transform3D(Basis.looking_at(v).scaled_local(Vector3(z * .42, z * .42, z * (.6 + minf(l * .16, 2.0)))), b[0])
+
 func wipe() -> void:
+	drops = 0
+	blood.visible_instance_count = 0
 	bits.clear()
 	for f in flashes: f[0].queue_free()
 	flashes.clear()

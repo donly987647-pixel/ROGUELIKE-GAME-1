@@ -4,7 +4,7 @@ var m: Node
 var n := 0
 var dir := ""
 var step := 0
-var wait := 5
+var wait := 40
 func _initialize() -> void:
 	dir = OS.get_cmdline_user_args()[0]
 	seed(4)
@@ -13,7 +13,9 @@ func _initialize() -> void:
 	m.file = "user://test_shots.json"
 	for e in ["", ".bak"]: if FileAccess.file_exists(m.file + e): DirAccess.remove_absolute(m.file + e)
 	root.add_child(m)
-func snap(t: String) -> void: root.get_texture().get_image().save_png("%s/%02d_%s.png" % [dir, step, t])
+func snap(t: String) -> void:
+	print("%s 그리기 %d 삼각형 %d" % [t, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	root.get_texture().get_image().save_png("%s/%02d_%s.png" % [dir, step, t])
 func fake(n: int) -> void:
 	for i in n: m.v.own(Loot.roll("boss" if i % 4 == 0 else "elite", 2, i % 3, 60, 0, m.v.rng))
 func bag(n: int) -> void:
@@ -64,7 +66,9 @@ func _process(_d: float) -> bool:
 		16: snap("touch"); m.on_died(); wait = 5
 		17: snap("fallen"); m.on_act("home", null); v.begin(1); v.save.seen = false; m.hud.touch = false; go(1, 2, "horde"); wait = 150
 		18: snap("horde"); go(0, 2, "altar"); wait = 70
-		19: snap("altarroom"); m.hold(m.ui.altar); wait = 45
-		20: snap("altar"); quit(); return true
+		19: snap("altarroom"); a.hero.p = Vector2(0, -a.half.y + 4.2); wait = 30
+		20: snap("gates"); m.hold(m.ui.altar); wait = 45
+		21: snap("altar"); a.quality(true); m.resume(); go(0, 1, "fight"); wait = 90
+		22: snap("low"); quit(); return true
 	step += 1
 	return false

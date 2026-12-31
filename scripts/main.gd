@@ -26,7 +26,7 @@ func _ready() -> void:
 	ui.v = v
 	ui.sfx = sfx
 	l.add_child(ui)
-	veil.color = Color("0e0c10")
+	veil.color = Color("050304")
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_child(veil)

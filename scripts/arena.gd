@@ -38,6 +38,9 @@ var slow_foes := 0.0
 var slowmo := 0.0
 var rate := 1.0
 var heal_mul := 1.0
+var glim := OmniLight3D.new() # 주인공이 든 불빛
+var soot: TextureRect    # 화면 가장자리 어둠
+var flames := []         # [빛, 세기]
 var look := Vector2.ZERO
 var hits := 0
 var rest := 0.0
@@ -46,31 +49,55 @@ func _ready() -> void:
 	add_child(fx)
 	cam.fov = 40
 	cam.far = 90
+	cam.near = 1.0
 	add_child(cam)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 46
 	sun.shadow_blur = 1.4
-	sun.rotation = Vector3(-1.05, .6, 0)
+	sun.rotation = Vector3(-1.0, .7, 0)
 	add_child(sun)
+	glim.light_color = Color("ffbf85")
+	glim.omni_range = 13.0
+	glim.omni_attenuation = 1.1
+	glim.light_specular = .6
+	add_child(glim)
+	var gr := Gradient.new()
+	gr.offsets = [.42, .75, 1.0]
+	gr.colors = [Color(0, 0, 0, 0), Color(.01, 0, 0, .42), Color(.01, 0, 0, .88)]
+	var gt := GradientTexture2D.new()
+	gt.gradient = gr
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(.5, .5)
+	gt.fill_to = Vector2(1.12, .5)
+	soot = TextureRect.new()
+	soot.texture = gt
+	soot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	soot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cl := CanvasLayer.new()
+	cl.layer = -1
+	add_child(cl)
+	cl.add_child(soot)
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.fog_enabled = true
 	e.fog_mode = Environment.FOG_MODE_DEPTH
-	e.fog_depth_begin = 24
-	e.fog_depth_end = 44
+	e.fog_depth_begin = 20
+	e.fog_depth_end = 40
 	e.glow_enabled = true
-	e.glow_intensity = .7
-	e.glow_bloom = .04
-	e.glow_hdr_threshold = .95
+	e.glow_intensity = .9
+	e.glow_bloom = .06
+	e.glow_hdr_threshold = .85
 	world.environment = e
 	add_child(world)
 
 func quality(low: bool) -> void:
 	fx.few = low
+	if room and room.has_node("mist"): room.get_node("mist").visible = not low
 	sun.shadow_enabled = not low
+	for f in flames: if f[0] is OmniLight3D: f[0].visible = not low # 횃불은 그림만 남기고 주인공 불빛 하나로
 	world.environment.glow_enabled = not low
 	if is_inside_tree(): 
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
@@ -88,6 +115,7 @@ func wipe() -> void:
 	waves.clear()
 	rocks.clear()
 	fx.wipe()
+	flames.clear()
 	if room: room.queue_free()
 	room = null
 	thing = null
@@ -130,28 +158,33 @@ func start() -> void:
 		rocks.append([Vector2(0, -1.5), 1.3])
 		open_gates()
 
-func town() -> void: # 모닥불 앞의 사냥꾼
+func town() -> void: # 폐허가 된 성당의 모닥불 앞
 	wipe()
 	if hero: hero.queue_free()
 	hero = null
-	half = Vector2(9, 7)
+	half = Vector2(9, 6)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	build(rng, "town", 0)
 	world.environment.ambient_light_energy = .5
-	sun.light_energy = .5
-	for q in [[-3.6, -3.4, 0], [6.2, -4.2, 1], [3.6, -4.8, 0], [-6.5, -1.5, 1]]: Models.part(room, Models.prop(0, q[2]), Vector3(q[0], 0, q[1])).rotation.y = q[0]
+	world.environment.fog_depth_begin = 11
+	world.environment.fog_depth_end = 26
+	sun.light_energy = .9
+	for q in [[-4.6, -4.0, 0], [7.4, -3.4, 1]]: Models.part(room, Models.prop(0, q[2]), Vector3(q[0], 0, q[1])).rotation.y = q[0] * .1
+	Models.part(room, Models.thing("chest"), Vector3(5.6, 0, -1.6)).rotation.y = -.5
+	Models.part(room, Models.litter(0, 0), Vector3(-1.3, 0, 1.6))
+	Models.part(room, Models.litter(0, 1), Vector3(4.9, 0, 1.7))
 	var f := Models.part(room, Models.keep("fire", func(m: Mesher):
-		for i in 5: m.cone(Vector3(.8 * cos(i * 1.26), .05, .8 * sin(i * 1.26)), Vector3(-.15 * cos(i * 1.26), .5, -.15 * sin(i * 1.26)), .12, .09, Color("4a2f20"), 5)
-		for i in 9: m.ball(Vector3(1.15 * cos(i * .7), .1, 1.15 * sin(i * .7)), Vector3(.24, .18, .22), Color("5a5a66"), 5)
+		for i in 7: m.cone(Vector3(.8 * cos(i * .9), .05, .8 * sin(i * .9)), Vector3(-.12 * cos(i * .9), .5, -.12 * sin(i * .9)), .09, .06, Color("2a1a12"), 6)
+		for i in 11: m.ball(Vector3(1.05 * cos(i * .571), .08, 1.05 * sin(i * .571)), Vector3(.22, .17, .2), Color("4a4642"), 6, 4)
 		m.glow = true
-		m.cone(Vector3(0, .15, 0), Vector3(0, 1.5, 0), .42, 0, Color("ff8a2a"), 6)
-		m.cone(Vector3(.15, .15, .1), Vector3(.25, 1.0, .1), .25, 0, Color("ffd25a"), 5)), Vector3(3.2, 0, .6))
+		for i in 9: m.cone(Vector3(.4 * cos(i * .9), .12, .4 * sin(i * .9)), Vector3(.1 * cos(i * .9), .16, .1 * sin(i * .9)), .07, .05, Color("ff4a10"), 5)), Vector3(3.0, 0, .7))
 	f.name = "fire"
+	blaze(Vector3(3.0, .1, .7), 1.5, "ff8a3a")
 	lamp = OmniLight3D.new()
-	lamp.light_color = Color("ff9a4a")
-	lamp.omni_range = 11
-	lamp.position = Vector3(3.2, 1.6, .9)
+	lamp.light_color = Color("ff8a42")
+	lamp.omni_range = 12
+	lamp.position = Vector3(3.0, 1.5, 1.2)
 	room.add_child(lamp)
 	dress()
 
@@ -163,7 +196,7 @@ func dress() -> void: # 마을에 서 있는 모습
 	var d := Models.hero(w.kind if w else "sword", D.RCOL[w.r] if w and w.r >= 2 else Color.TRANSPARENT)
 	d.name = "doll"
 	d.position = Vector3(1.0, 0, .2)
-	d.scale = Vector3.ONE * 1.3
+	d.scale = Vector3.ONE * 1.35
 	d.rotation.y = .55
 	d.get_node("body/armR").rotation.x = -.5
 	d.get_node("body/armL").rotation.x = -.35
@@ -172,67 +205,79 @@ func dress() -> void: # 마을에 서 있는 모습
 var lamp: OmniLight3D
 
 const LOOK := [
-	{"sky": "0c0a12", "amb": "6a6888", "sun": "a9b4e8", "sp": .95, "tile": "3a3a44", "alt": "484650", "edge": "2b2a34", "torch": "ff9438"},
-	{"sky": "0a111b", "amb": "4d6078", "sun": "a8bfdc", "sp": .75, "tile": "26323f", "alt": "303e4d", "edge": "1e2935", "torch": "ffb070"},
-	{"sky": "120608", "amb": "7a5254", "sun": "e8a684", "sp": .95, "tile": "3a2a2e", "alt": "463236", "edge": "261a1e", "torch": "ff5a1a"},
+	{"sky": "050506", "amb": "4a5266", "sun": "8ea4d4", "sp": .5, "wall": "6b6458", "torch": "ff8a3a", "mist": "5a6272", "bright": .8, "wet": .12},
+	{"sky": "04070b", "amb": "4a6480", "sun": "9cc4ec", "sp": .65, "wall": "586878", "torch": "6cc8ff", "mist": "7a94ac", "bright": .5, "wet": .1},
+	{"sky": "080303", "amb": "5a3c38", "sun": "d47a5a", "sp": .5, "wall": "4a3a38", "torch": "ff5a1a", "mist": "6a2a1a", "bright": 1.0, "wet": 0.0},
 ]
+static var fire_mat := {}
+func blaze(p: Vector3, z: float, c: String) -> void: # 흔들리는 불꽃: 겹친 빛 조각
+	if not fire_mat.has(c):
+		var q := StandardMaterial3D.new()
+		q.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		q.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		q.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		q.billboard_keep_scale = true
+		q.albedo_texture = load("res://art/soft.png")
+		q.albedo_color = Color(c, .62)
+		q.disable_fog = true
+		fire_mat[c] = q
+	for i in 5:
+		var m := Models.part(room, QUAD, p + Vector3(0, (.1 + i * .22) * z, 0), "")
+		m.scale = Vector3((.95 - i * .16) * z, (1.0 - i * .09) * z, 1)
+		if i == 4: 
+			m.position = p + Vector3(0, .4 * z, 0)
+			m.scale = Vector3.ONE * 3.4 * z
+			m.transparency = .72
+		m.material_override = fire_mat[c]
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if i < 4: flames.append([m, m.scale, m.position, randf() * 9, z])
+static var QUAD := QuadMesh.new()
+
 func build(rng: RandomNumberGenerator, kind: String, act := -1) -> void:
 	if act < 0: act = v.run.act
 	var l: Dictionary = LOOK[act]
 	var e := world.environment
 	e.background_color = Color(l.sky)
 	e.fog_light_color = Color(l.sky)
+	e.fog_depth_begin = 21
+	e.fog_depth_end = 40
 	e.ambient_light_color = Color(l.amb)
-	e.ambient_light_energy = .7
+	e.ambient_light_energy = .75
 	sun.light_color = Color(l.sun)
 	sun.light_energy = l.sp
 	room = Node3D.new()
 	add_child(room)
-	var m := Mesher.new()
-	var nx := int(ceil(half.x)) + 1
-	var ny := int(ceil(half.y)) + 1
-	for x in range(-nx / 2 - 1, nx / 2 + 1): # 2칸짜리 돌판
-		for y in range(-ny / 2 - 1, ny / 2 + 1):
-			var c := Color(l.tile).lerp(Color(l.alt), rng.randf()).darkened(rng.randf() * .12)
-			var h := rng.randf() * .05
-			var q := Vector3(x * 2 + 1, -.3 - h, y * 2 + 1)
-			if absf(q.x) > half.x + 1.4 or absf(q.z) > half.y + 1.4: continue
-			m.box(q, Vector3(1.98, .5, 1.98), c, .955)
-			if rng.randf() < .1: # 막마다 다른 바닥 흔적
-				var o := Vector3(q.x + rng.randf() - .5, -.03 - h, q.z + rng.randf() - .5)
-				if act == 0: for i in 4: m.cone(o + Vector3(i * .13 - .2, 0, rng.randf() * .3), o + Vector3(i * .2 - .3, .28, rng.randf() * .3), .05, 0, Color("5d7a4a"), 3)
-				elif act == 1: m.cone(o, o + Vector3(0, .05, 0), .6 + rng.randf() * .4, .4, Color("6d8296"), 7)
-	m.glow = act == 2
-	m.box(Vector3(0, -.2, 0), Vector3(half.x * 2 + 3, .1, half.y * 2 + 3), Color("d8481a") if act == 2 else Color(l.edge).darkened(.5))
-	m.glow = false
-	# 벽: 뒤쪽은 높고 앞쪽은 낮다
-	var ec := Color(l.edge)
-	for s in [-1, 1]:
-		var x: float = s * (half.x + 1.4)
-		var z := -half.y - 1.0
-		while z < half.y + 1.4:
-			m.box(Vector3(x, .5, z), Vector3(1.3, rng.randf_range(1.6, 2.6), 1.9), ec.lightened(rng.randf() * .1), .9)
-			z += 1.95
-	var x := -half.x - 1.0
-	while x < half.x + 1.4:
-		m.box(Vector3(x, 1.0, -half.y - 1.5), Vector3(1.9, rng.randf_range(3.2, 4.4), 1.4), ec.lightened(rng.randf() * .1), .92)
-		m.box(Vector3(x, -.1, half.y + 1.4), Vector3(1.9, rng.randf_range(.5, .8), 1.2), ec.lightened(rng.randf() * .1), .9)
-		x += 1.95
-	Models.part(room, m.done())
+	var fl := PlaneMesh.new()
+	fl.size = half * 2 + Vector2(4, 4)
+	var g := Models.part(room, fl)
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.material_override = Mesher.shade("floor", {"tex": "floor%d" % act, "nrm": "floor%d_n" % act, "stain": "blood", "room": half, "bright": l.bright, "wet": l.wet, "lava": 1.0 if act == 2 else 0.0, "shift": Vector2(rng.randf(), rng.randf())})
+	var mist := Models.part(room, fl, Vector3(0, .5, 0), "mist")
+	mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mist.visible = not fx.few
+	mist.material_override = Mesher.shade("mist", {"tex": "detail", "tint": Color(l.mist, .22)})
+	walls(rng, act, Color(l.wall))
 	for s in [-1, 1]: # 횃불
-		for k in [-.55, .55]:
-			var tp := Vector3(s * (half.x + .8), 1.9, k * half.y) if k > 0 else Vector3(s * half.x * .62, 2.6, -half.y - .7)
-			var f := Models.part(room, Models.keep("torch%d" % act, func(q: Mesher):
-				q.cone(Vector3(0, -.6, 0), Vector3(0, 0, 0), .06, .16, Color("3a2a22"), 5)
+		for k in [-.45, .5]:
+			var tp := Vector3(s * (half.x + .7), 2.2, k * half.y) if k > 0 else Vector3(s * half.x * .55, 2.7, -half.y - .55)
+			var f := Models.part(room, Models.keep("torch", func(q: Mesher):
+				q.metal = .8
+				q.cone(Vector3(0, -.75, 0), Vector3(0, -.1, 0), .035, .06, Models.DARK, 6)
+				for i in 6: q.tube([Vector3(0, -.2, 0), Vector3(cos(i * 1.05) * .17, -.05, sin(i * 1.05) * .17), Vector3(cos(i * 1.05) * .14, .2, sin(i * 1.05) * .14)], [.03, .025, .008], Models.DARK, 4)
+				q.metal = 0.0
 				q.glow = true
-				q.cone(Vector3.ZERO, Vector3(0, .5, 0), .17, 0, Color(l.torch).lightened(.3), 5)), tp)
+				q.ball(Vector3(0, -.02, 0), Vector3(.1, .07, .1), Color("ffb060"), 6, 4)), tp)
 			f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			blaze(tp + Vector3(0, .05, 0), .62, l.torch)
 			var o := OmniLight3D.new()
 			o.light_color = Color(l.torch)
-			o.light_energy = 5.0
-			o.omni_range = 11
-			o.position = tp + Vector3(0, .4, .6)
+			o.light_energy = 4.2
+			o.omni_range = 10
+			o.position = tp + (Vector3(-s * .9, .3, 0) if k > 0 else Vector3(0, .3, .9))
+			o.visible = not fx.few
 			room.add_child(o)
+			flames.append([o, 4.2, Vector3.ZERO, randf() * 9, 0.0])
 	if kind in ["fight", "elite", "boss", "horde"]:
 		for i in (4 if kind == "boss" else rng.randi_range(3, 5)):
 			for tries in 20:
@@ -240,9 +285,75 @@ func build(rng: RandomNumberGenerator, kind: String, act := -1) -> void:
 				if kind == "boss": q = Vector2((half.x - 4) * (1 if i % 2 else -1), (half.y - 4.4) * (1 if i < 2 else -1))
 				if q.length() < 2.5 or rocks.any(func(o): return o[0].distance_to(q) < 4): continue
 				rocks.append([q, 1.0])
-				var g := Models.part(room, Models.prop(act, rng.randi() % 2), Vector3(q.x, 0, q.y))
-				g.rotation.y = rng.randf_range(-.4, .4)
+				Models.part(room, Models.prop(act, rng.randi() % 2), Vector3(q.x, 0, q.y)).rotation.y = rng.randf_range(-.4, .4)
 				break
+	for i in 9: # 벽 밑 잡동사니
+		var s := rng.randi() % 3
+		var q := Vector3(rng.randf_range(-half.x, half.x), 0, -half.y + .1) if s == 0 else Vector3((half.x - .1) * (1 if s == 1 else -1), 0, rng.randf_range(-half.y, half.y - 1))
+		if s == 0 and (absf(absf(q.x) - minf(5.5, half.x * .5)) < 2.6 or absf(q.x) < 2.6): continue # 문 자리는 비운다
+		Models.part(room, Models.litter(act, rng.randi() % 4), q).rotation.y = rng.randf() * TAU
+
+func walls(rng: RandomNumberGenerator, act: int, c: Color) -> void: # 고딕 벽: 벽기둥, 뾰족 벽감, 깃발, 사슬
+	var m := Mesher.new()
+	var z := -half.y - 1.3
+	var hi := 6.0
+	m.box(Vector3(0, hi / 2, z - .6), Vector3(half.x * 2 + 6, hi, 1.2), c)
+	for s in [-1, 1]: m.box(Vector3(s * (half.x + 1.9), hi / 2 - .6, 0), Vector3(1.2, hi - 1.2, half.y * 2 + 4), c)
+	m.box(Vector3(0, .22, z + .1), Vector3(half.x * 2 + 4, .44, .5), c.lightened(.08))
+	var arch := func(x: float, w: float, y: float, hh: float) -> void:
+		for s in [-1, 1]:
+			m.cone(Vector3(x + w * s, .4, z + .12), Vector3(x + w * s, y, z + .12), .11, .1, c.lightened(.12), 7)
+			for i in 6:
+				var f := func(k: float): return Vector3(x + (w - w * pow(k, 1.6)) * s, y + hh * sin(k * PI / 2), z + .1)
+				m.cone(f.call(i / 6.0), f.call((i + 1) / 6.0), .15, .15, c.lightened(.1), 5)
+	var n := int(half.x * 2 / 3.6) + 1
+	var step := (half.x * 2 + 2) / n
+	var cloth := [Color("4a1210"), Color("1c2f4a"), Color("3a0d0a")][act] as Color
+	var d := Mesher.new() # 천·쇠·뼈는 다른 재질
+	for i in n + 1:
+		var x := -half.x - 1 + i * step
+		m.box(Vector3(x, 2.4, z + .25), Vector3(.7, 4.8, .8), c.lightened(.05), .88)
+		m.box(Vector3(x, .4, z + .35), Vector3(1.0, .8, 1.1), c, .85)
+		m.box(Vector3(x, 4.6, z + .35), Vector3(1.0, .3, 1.1), c.lightened(.1))
+		if i == n: continue
+		var u := x + step / 2
+		arch.call(u, step * .3, 2.5, 1.4)
+		var k := rng.randi() % 5
+		if k == 0: # 찢어진 깃발
+			for j in 4: d.sheet(Vector3(u - .6 + j * .3, 3.6, z + .16), Vector3(u - .3 + j * .3, 3.6, z + .16), Vector3(u - .3 + j * .3, 1.3 + rng.randf() * .6, z + .3), Vector3(u - .6 + j * .3, 1.2 + rng.randf() * .6, z + .26), cloth.darkened(.12 * (j % 2)))
+			d.cone(Vector3(u - .75, 3.62, z + .16), Vector3(u + .75, 3.62, z + .16), .04, .04, Models.LEATHER, 5)
+		elif k == 1: # 쇠창살 너머의 빛
+			d.box(Vector3(u, 1.9, z + .02), Vector3(step * .5, 2.7, .06), Color("0a0808"))
+			d.metal = .8
+			for j in 5: d.cone(Vector3(u + (j - 2) * step * .11, .5, z + .12), Vector3(u + (j - 2) * step * .11, 3.3, z + .12), .035, .035, Models.DARK, 5)
+			for y in [1.2, 2.4]: d.box(Vector3(u, y, z + .12), Vector3(step * .52, .07, .06), Models.DARK)
+			d.metal = 0.0
+		elif k == 2: # 사슬에 매달린 해골
+			d.metal = .7
+			for s in [-1, 1]: for j in 9: d.ball(Vector3(u + .35 * s, 3.6 - j * .16, z + .22), Vector3(.03, .075, .05) if j % 2 else Vector3(.055, .075, .025), Models.IRON, 5, 4)
+			d.metal = 0.0
+			d.at = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.15), Vector3(u, 1.45, z + .28))
+			Models.ribs(d, Models.BONE.darkened(.2))
+			Models.skull(d, Vector3(0, .72, .08), 1.1, Models.BONE.darkened(.15), Color("0c0808"))
+			for s in [-1, 1]: d.cone(Vector3(.22 * s, .55, 0), Vector3(.3 * s, .82, -.02), .03, .025, Models.BONE.darkened(.2), 5)
+			d.at = Transform3D.IDENTITY
+		elif k == 3: # 해골 벽감
+			d.box(Vector3(u, 2.1, z + .02), Vector3(step * .5, 2.4, .06), Color("0a0808"))
+			for y in 3:
+				d.box(Vector3(u, 1.25 + y * .7, z + .2), Vector3(step * .52, .08, .35), Color("3a332c"))
+				for j in 4: Models.skull(d, Vector3(u + (j - 1.5) * step * .12, 1.44 + y * .7, z + .24), 1.1, Models.BONE.darkened(.1 + .1 * rng.randf()), Color("0c0808"))
+	for s in [-1, 1]:
+		var y := -half.y + 2.0
+		while y < half.y + 1:
+			m.box(Vector3(s * (half.x + 1.3), 2.0, y), Vector3(.8, 4.0, .8), c.lightened(.05), .88)
+			m.box(Vector3(s * (half.x + 1.25), .35, y), Vector3(1.1, .7, 1.1), c, .85)
+			y += 3.6
+	var x := -half.x - 1.5
+	while x < half.x + 2: # 앞쪽은 무너진 낮은 턱
+		m.box(Vector3(x, .02, half.y + 1.7), Vector3(1.55, rng.randf_range(.3, .7), .9), c.darkened(.45), .9)
+		x += 1.6
+	Models.part(room, m.done("wall"))
+	Models.part(room, d.done("body"))
 
 func open_gates() -> void:
 	if gates: return
@@ -256,19 +367,21 @@ func open_gates() -> void:
 		room.add_child(n)
 		Models.part(n, Models.thing("gate"))
 		var w := Models.part(n, Mesher.flat("line"), Vector3(0, .1, .1))
-		w.scale = Vector3(2.4, 1, 2.8)
+		w.scale = Vector3(4.2, 1, 5.0)
+		w.position.y = -.9
 		w.rotation.x = -PI / 2
-		w.material_override = Mesher.veil(Color(cols[ks[i]], .65), true)
+		w.material_override = Mesher.veil(Color(cols[ks[i]], .8), true, false, "soft")
 		var t := Label3D.new()
 		t.text = D.ROOM_KO[ks[i]] + "\n" + D.ROOM_GIFT[ks[i]]
 		t.font = fx.font
-		t.font_size = 52
+		t.font_size = 56
 		t.pixel_size = .013
-		t.outline_size = 16
-		t.modulate = cols[ks[i]].lightened(.35)
+		t.outline_size = 20
+		t.outline_modulate = Color("0a0505")
+		t.modulate = cols[ks[i]].lightened(.45)
 		t.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		t.no_depth_test = true
-		t.position = Vector3(0, 4.3, 0)
+		t.position = Vector3(0, 2.0, 1.2)
 		n.add_child(t)
 		n.scale = Vector3.ONE * .01
 		create_tween().tween_property(n, "scale", Vector3.ONE, .35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -278,8 +391,8 @@ func spawn(id: String, q: Vector2, elite := false) -> Foe:
 	add_child(f)
 	f.setup(self, id, q, elite)
 	foes.append(f)
-	fx.ring(q, f.r * 2, Color(.8, .3, .9, .8), .7)
-	fx.burst(q, Color("4a3a50"), 8, 4, .1, .2, .7)
+	fx.ring(q, f.r * 2, Color(.8, .1, .05, .8), .7)
+	fx.burst(q, Color("2a2420"), 12, 5, .1, .24, .8)
 	return f
 
 func next_wave() -> void:
@@ -326,6 +439,9 @@ func strike_line(q: Vector2, d: Vector2, l: float, w: float, m: float, o := {}) 
 		n += 1
 	return n
 
+const GORE := {"skel": "9a8c6c", "archer": "8a7e64", "golem": "5a5650", "keeper": "9a8c6c", "larva": "c0480c"} # 나머지는 피
+static func gore(f: Foe) -> Color: return Color(GORE.get(f.id, "7a0a08"))
+
 func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 	if f.gone(): return
 	var st := hero.st
@@ -343,7 +459,9 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 	f.struck()
 	fx.text(f.p, Fx.big(x) + ("!" if crit else ""), Color("ffd23f") if crit else Color("ff9a5a") if o.get("dot") else Color("fff4e0") if not o.get("skill") else Color("9fd8ff"), 62 if crit else 42 if not o.get("dot") else 32, 1.6 + f.r)
 	if not o.get("mute"):
-		fx.burst(f.p, [Color("d8cfb4"), Color("bfe6ff"), Color("ff8a4a")][v.run.act], 7 if crit else 4, 7)
+		fx.burst(f.p, gore(f), 11 if crit else 6, 7, 1.0, .15)
+		fx.burst(f.p, Color("ffd9a0"), 5 if crit else 2, 10, 1.1, .07, .25)
+		if crit or randf() < .35: fx.splat(f.p + d * randf_range(.5, 1.6), Color(gore(f).darkened(.55), .85), randf_range(1.0, 1.9))
 		sfx.play("crit" if crit else "hit", randf_range(.9, 1.1))
 	if not f.boss:
 		f.push += d * float(o.get("push", 2.0)) / (1.0 + f.r * (1.5 if f.elite else .6))
@@ -396,9 +514,10 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 	foes.erase(f)
 	calm(f, own)
 	v.run.kills += 1
-	var c: Color = [Color("d8cfb4"), Color("9fd8ff"), Color("ff6a3a")][v.run.act]
-	fx.burst(f.p, c, 60 if f.boss else 26 if f.elite else 13, 13 if f.boss else 8, .9, .24, .75)
-	fx.disc(f.p, f.r * 2.4, Color(c, .6))
+	var c := gore(f)
+	for i in (6 if f.boss else 2): fx.splat(f.p + Vector2.from_angle(randf() * TAU) * randf() * f.r * (2.5 if f.boss else 1.0), Color(c.darkened(.55), .92), f.r * randf_range(3.2, 5.0))
+	fx.burst(f.p, c, 70 if f.boss else 34 if f.elite else 20, 13 if f.boss else 8, .9, .24, .75)
+	fx.disc(f.p, f.r * 2.4, Color(1, .35, .15, .35))
 	sfx.play("die", randf_range(.9, 1.15))
 	if "volatile" in f.elite: zone({"p": f.p, "r": 3.4, "t": .9, "dmg": f.dmg, "boom": true})
 	if not own:
@@ -454,26 +573,16 @@ func put(o: Dictionary, q: Vector2, wide: float) -> void:
 		if o.it.slot == "weapon": b.rotation.x = -.5
 		var h: float = [0.0, 1.6, 3.2, 7.0, 10.0][r]
 		if h > 0: # 등급이 높을수록 높은 빛기둥
-			var m := Models.keep("beam", func(k: Mesher):
-				k.glow = true
-				k.cone(Vector3.ZERO, Vector3(0, 1, 0), 1, .5, Color.WHITE, 8))
-			var e := Models.part(o.node, m)
-			e.scale = Vector3(.1 + r * .05, h, .1 + r * .05)
-			e.material_override = Mesher.veil(Color(c, .4), true)
-			e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var d := Models.part(o.node, Mesher.flat("ring", TAU, .75), Vector3(0, .05, 0))
-		d.material_override = Mesher.veil(Color(c, .25 + .15 * r), true)
-		d.scale = Vector3.ONE * (.45 + .1 * r)
-		var l := Label3D.new()
-		l.text = o.it.n
-		l.modulate = c
-		l.font_size = 30
-		l.pixel_size = .012
-		l.outline_size = 12
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.no_depth_test = true
-		l.position.y = 1.7
-		o.node.add_child(l)
+			for k in 2:
+				var e := Models.part(o.node, QUAD, Vector3(0, .1, 0))
+				e.material_override = beam(c)
+				e.scale = Vector3((.7 + r * .22) * (1.0 if k else .28), h * 2, 1)
+				e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if r >= 1:
+			var d := Models.part(o.node, Mesher.flat("line"), Vector3(0, .05, 0))
+			d.material_override = Mesher.veil(Color(c, .35 + .12 * r), true, false, "soft")
+			d.scale = Vector3(1.6 + .5 * r, 1, 1.6 + .5 * r)
+			d.position.z = -d.scale.z / 2
 		if r >= 3:
 			slowmo = maxf(slowmo, .7)
 			fx.ring(q, 6 + r, c, .9)
@@ -484,6 +593,12 @@ func put(o: Dictionary, q: Vector2, wide: float) -> void:
 		elif r == 2: sfx.play("rare")
 	else: Models.part(o.node, Models.thing("coin" if o.has("gold") else "shard"), Vector3(0, .25, 0), "b")
 	drops.append(o)
+
+func beam(c: Color) -> StandardMaterial3D:
+	var q := Mesher.veil(Color(c, .75), true, false, "soft")
+	q.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	q.billboard_keep_scale = true
+	return q
 
 func gather(o: Dictionary) -> void:
 	if o.has("gold"):
@@ -509,14 +624,15 @@ func zone(o: Dictionary) -> void:
 	n.position = Vector3(o.p.x, .05 + randf() * .02, o.p.y)
 	if o.has("dir"): n.rotation.y = atan2(o.dir.x, o.dir.y)
 	add_child(n)
-	var c := Color(1, .22, .12)
+	var c := Color(.95, .07, .03)
 	var mesh := Mesher.flat("line") if o.has("line") else Mesher.flat("disc", o.arc) if o.has("arc") else Mesher.flat("disc", TAU, o.get("in", 0.0) / o.r)
 	var s := Vector3(o.w, 1, o.line) if o.has("line") else Vector3(o.r, 1, o.r)
 	var b := Models.part(n, mesh)
-	b.material_override = Mesher.veil(Color(c, .26))
+	b.material_override = Mesher.veil(Color(c, .4), false, false, mesh.get_meta("tex", ""))
+	if o.has("line"): b.material_override = Mesher.veil(Color(c, .42), false, false, "lane")
 	b.scale = s
 	var g := Models.part(n, mesh, Vector3(0, .02, 0))
-	g.material_override = Mesher.veil(Color(c, .42), true)
+	g.material_override = Mesher.veil(Color(1, .16, .04, .26), true, false, mesh.get_meta("tex", ""))
 	g.scale = s
 	o.g = g
 	o.s = s
@@ -539,6 +655,11 @@ func inside(o: Dictionary, q: Vector2, r: float) -> bool:
 func shot(o: Dictionary) -> void:
 	o.node = Models.part(self, Models.thing(o.mesh))
 	o.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if o.mesh != "arrow" and o.mesh != "wave": # 둘레의 빛무리
+		var g := Models.part(o.node, QUAD)
+		var c: Color = {"orb0": Color("6ac040"), "orb1": Color("4aa0e0"), "orb2": Color("ff6a1a"), "soul": Color("7fd060")}.get(o.mesh, Color.WHITE)
+		g.material_override = beam(c)
+		g.scale = Vector3.ONE * 1.7
 	o.seen = []
 	shots.append(o)
 
@@ -579,20 +700,33 @@ func tick_shots(dt: float, slow: float) -> void:
 			shots.erase(s)
 
 # ---------- 매 프레임 ----------
+func flicker() -> void: # 횃불이 일렁인다
+	var t := Time.get_ticks_msec() * .001
+	for f in flames:
+		var q: float = t * 7.0 + f[3]
+		if f[0] is OmniLight3D: f[0].light_energy = f[1] * (1.0 + .1 * sin(q) + .08 * sin(q * 2.7))
+		else:
+			f[0].scale = f[1] * Vector3(1.0 + .12 * sin(q * 1.3), 1.0 + .2 * sin(q * 1.9), 1)
+			f[0].position = f[2] + Vector3(sin(q) * .05, absf(sin(q * 1.4)) * .1, 0) * f[4]
+
 func _process(dt: float) -> void:
 	dt = minf(dt, .05)
+	flicker()
+	glim.visible = hero != null
 	if not hero:
 		if lamp and is_instance_valid(lamp):
 			var t := Time.get_ticks_msec() * .001
-			lamp.light_energy = 4.5 + sin(t * 9) * .5 + sin(t * 23) * .4
-			room.get_node("fire").scale.y = 1.0 + sin(t * 11) * .08
-			room.get_node("doll/body").position.y = .55 + sin(t * 1.8) * .015
-			if randf() < dt * 14: fx.burst(Vector2(3.2, .6), Color("ff9a3a"), 1, 2.6, 1.2, .1, 1.0)
+			lamp.light_energy = 5.5 + sin(t * 9) * .5 + sin(t * 23) * .4
+			room.get_node("doll/body").position.y = .9 + sin(t * 1.8) * .015
+			if randf() < dt * 22: fx.burst(Vector2(3.0, .7) + Vector2(randf() - .5, randf() - .5), Color("ff7a2a"), 1, 1.4, .8, .05, 2.4, -1.4)
 			fx.tick(dt)
-			cam.position = Vector3(1.0 + sin(t * .2) * .3, 3.6, 8.6)
-			cam.look_at(Vector3(.2, 1.35, 0))
+			cam.position = Vector3(1.0 + sin(t * .2) * .25, 2.7, 7.6)
+			cam.look_at(Vector3(.1, 1.55, 0))
 		return
+	glim.position = Vector3(hero.p.x, 3.4, hero.p.y + .9)
+	glim.light_energy = 4.6 + .12 * sin(Time.get_ticks_msec() * .011)
 	if not paused:
+		if randf() < dt * 7: fx.burst(hero.p + Vector2(randf_range(-11, 11), randf_range(-8, 8)), [Color("c8803a"), Color("a8c8dc"), Color("ff6a1a")][v.run.act], 1, .8, randf_range(.2, 2.0), .05, 3.0, -.7)
 		fx.tick(dt)
 		if stop > 0: stop -= dt
 		else:
@@ -688,7 +822,7 @@ func land(o: Dictionary) -> void:
 		elif o.has("arc"): fx.flash(Mesher.flat("slash", o.arc, .5), q, atan2(o.dir.x, o.dir.y), c, .22, Vector3.ONE * o.r * .8, Vector3.ONE * o.r, .8)
 		elif not o.has("in"):
 			fx.disc(q, o.r, c)
-			fx.burst(q, [Color("6a6a7a"), Color("bfe6ff"), Color("ff7a2a")][v.run.act], 8, 7, .1, .24)
+			fx.burst(q, [Color("4a443c"), Color("9fc4d8"), Color("ff6a1a")][v.run.act], 12, 8, .1, .2)
 		else: fx.flash(Mesher.flat("disc", TAU, o.in / o.r), q, 0, c, .3, Vector3.ONE * o.r, Vector3.ONE * o.r, .12)
 		if inside(o, hero.p, hero.r):
 			hero.harm(o.dmg, q)
@@ -733,11 +867,11 @@ func follow(dt: float) -> void:
 	var to := hero.p
 	var boss: Foe = null
 	for f in foes: if f.boss: boss = f
-	if boss: to = hero.p.lerp(boss.p, .25)
+	if boss: to = hero.p.lerp(boss.p, .3) + Vector2(0, -1.2)
 	to = to.clamp(-half * .55, half * .55)
 	look = look.lerp(to, minf(1, dt * 6))
 	var s := fx.shake * fx.shake * .45
 	var asp := get_viewport().get_visible_rect().size.aspect()
 	var back := clampf(1.7 / asp, 1.0, 2.2) # 좁은 화면이면 물러난다
-	cam.position = Vector3(look.x + randf_range(-s, s), 17.2 * back + randf_range(-s, s), look.y + 11.6 * back)
+	cam.position = Vector3(look.x + randf_range(-s, s), 15.4 * back + randf_range(-s, s), look.y + 10.8 * back)
 	cam.look_at(Vector3(look.x + randf_range(-s, s) * .4, 0, look.y - .6))

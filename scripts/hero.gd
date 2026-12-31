@@ -45,7 +45,7 @@ func refresh() -> void: # 장비·축복이 바뀔 때마다
 	if rig: rig.queue_free()
 	var w := a.v.at("weapon")
 	rig = Models.hero(kind, D.RCOL[w.r] if w and w.r >= 2 else Color.TRANSPARENT)
-	rig.scale = Vector3.ONE * 1.15
+	rig.scale = Vector3.ONE * 1.38
 	add_child(rig)
 	act = {}
 	charges = mini(charges, max_charges())
@@ -204,7 +204,7 @@ func perform() -> void:
 						var g := p + face * (3.0 + i * 2.3)
 						a.later(.09 * i + .05, func():
 							a.fx.disc(g, 2.2, Color(1, .5, .2, .8), .35)
-							a.fx.burst(g, Color("8a6a50"), 12, 8, .2, .28)
+							a.fx.burst(g, Color("5a4a3c"), 12, 8, .2, .28)
 							a.fx.jolt(.3)
 							a.strike(g, 2.2, 2.2, {"sec": true, "push": 6}))
 		"s1":
@@ -220,7 +220,7 @@ func perform() -> void:
 				var g := p + face * 2.6
 				a.fx.disc(g, 5, Color(1, .55, .2, .9), .4)
 				a.fx.ring(g, 6, Color(1, .8, .5, .9), .45)
-				a.fx.burst(g, Color("8a6a50"), 34, 11, .2, .32, .7)
+				a.fx.burst(g, Color("5a4a3c"), 34, 11, .2, .32, .7)
 				a.fx.jolt(.8)
 				a.sfx.play("boom")
 				if a.strike(g, 5, 4.6, {"skill": true, "push": 16, "stun": .8}) > 0: a.freeze(.09)
@@ -245,7 +245,7 @@ func perform() -> void:
 				safe = .5
 				a.later(.26, func():
 					a.fx.disc(p, 4, Color(1, .4, .2, .9), .4)
-					a.fx.burst(p, Color("8a6a50"), 28, 10, .2, .3)
+					a.fx.burst(p, Color("5a4a3c"), 28, 10, .2, .3)
 					a.fx.jolt(.7)
 					a.sfx.play("boom")
 					if a.strike(p, 4, 4.2, {"skill": true, "push": 12, "stun": .6}) > 0: a.freeze(.08))
@@ -332,9 +332,9 @@ func pose(mv: Vector2, dt: float) -> void:
 	var ar: Node3D = rig.get_node("body/armR")
 	var al: Node3D = rig.get_node("body/armL")
 	var m := 0.0 if dash > 0 or act else mv.length()
-	rig.get_node("legL").rotation.x = sin(walk) * .9 * m
-	rig.get_node("legR").rotation.x = -sin(walk) * .9 * m
-	b.position.y = .55 + absf(sin(walk)) * .08 * m + sin(Time.get_ticks_msec() * .003) * .012
+	rig.get_node("legL").rotation.x = sin(walk) * .75 * m
+	rig.get_node("legR").rotation.x = -sin(walk) * .75 * m
+	b.position.y = .9 + absf(sin(walk)) * .07 * m + sin(Time.get_ticks_msec() * .003) * .012
 	b.rotation = Vector3(.16 * m + (.6 if dash > 0 else 0.0), 0, 0)
 	b.get_node("cape").rotation.x = lerpf(b.get_node("cape").rotation.x, .15 + m * .6 + (1.1 if dash > 0 else 0.0) + sin(walk) * .1 * m, minf(1, dt * 10))
 	ar.rotation = Vector3(-.25 - sin(walk) * .6 * m, 0, 0)

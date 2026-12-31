@@ -1,6 +1,6 @@
 class_name Icon
 extends Control
-# 코드로 그리는 아이콘. 어디서든 Icon.put(그릴 곳, 이름, 가운데, 크기, 색)
+# 아이콘. 그림은 tools/make_art.py가 만든다. 어디서든 Icon.put(그릴 곳, 이름, 가운데, 크기, 색)
 var id := ""
 var col := Color.WHITE
 
@@ -37,49 +37,19 @@ const POLY := { # -50~50 좌표
 	"lock": [[[-28, -4], [28, -4], [28, 40], [-28, 40]]],
 	"wave": [[[-10, -46], [30, -26], [42, 0], [30, 26], [-10, 46], [14, 22], [20, 0], [14, -22]]],
 }
+const PIC := ["sword", "great", "bow", "helm", "armor", "glove", "boot", "ring", "neck", "coin", "shard", "skull"] # 그려 둔 그림이 있는 것
 static func put(c: CanvasItem, i: String, p: Vector2, z: float, k: Color) -> void:
+	if i in PIC or i.begins_with("g_") or i.begins_with("s_"):
+		c.draw_texture_rect(Ui.art("i_" + i if i in PIC else i), Rect2(p - Vector2(z, z) / 2, Vector2(z, z)), false, k)
+		return
 	var u := z / 100.0
 	for poly in POLY.get(i, []):
 		var v := PackedVector2Array()
 		for q in poly: v.append(p + Vector2(q[0], q[1]) * u)
 		c.draw_colored_polygon(v, k)
-	match i:
-		"bow":
-			c.draw_arc(p + Vector2(-16, 0) * u, 44 * u, -1.3, 1.3, 16, k, 9 * u, true)
-			c.draw_line(p + Vector2(-4, -42) * u, p + Vector2(-4, 42) * u, k, 3 * u, true)
-			c.draw_line(p + Vector2(-40, 0) * u, p + Vector2(34, 0) * u, k, 5 * u, true)
-		"ring":
-			c.draw_arc(p + Vector2(0, 10) * u, 27 * u, 0, TAU, 28, k, 10 * u, true)
-			c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -46) * u, p + Vector2(16, -32) * u, p + Vector2(0, -14) * u, p + Vector2(-16, -32) * u]), k)
-		"neck":
-			c.draw_arc(p + Vector2(0, -20) * u, 32 * u, .25, PI - .25, 20, k, 6 * u, true)
-			c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, 8) * u, p + Vector2(16, 24) * u, p + Vector2(0, 46) * u, p + Vector2(-16, 24) * u]), k)
-		"ult", "burst":
-			for j in 8:
-				var a := TAU * j / 8
-				c.draw_line(p + Vector2.from_angle(a) * 20 * u, p + Vector2.from_angle(a) * (46 if j % 2 == 0 else 36) * u, k, 7 * u, true)
-			c.draw_circle(p, 13 * u, k)
-		"spin":
-			for j in 2: c.draw_arc(p, 34 * u, PI * j, PI * j + 2.3, 18, k, 12 * u, true)
-		"fan":
-			for j in 3: c.draw_line(p + Vector2(0, 40) * u, p + Vector2(0, 40) * u + Vector2.from_angle(-PI / 2 + (j - 1) * .5) * 82 * u, k, 8 * u, true)
-		"rain":
-			for j in 3: c.draw_line(p + Vector2(-26 + j * 28, -40 + (j % 2) * 18) * u, p + Vector2(-34 + j * 28, 22 + (j % 2) * 18) * u, k, 9 * u, true)
-		"eye":
-			c.draw_arc(p, 34 * u, 0, TAU, 28, k, 7 * u, true)
-			for j in 4: c.draw_line(p + Vector2.from_angle(PI / 2 * j) * 20 * u, p + Vector2.from_angle(PI / 2 * j) * 48 * u, k, 7 * u, true)
-		"clock":
-			c.draw_arc(p, 38 * u, 0, TAU, 28, k, 8 * u, true)
-			c.draw_line(p, p + Vector2(0, -26) * u, k, 8 * u, true)
-			c.draw_line(p, p + Vector2(18, 8) * u, k, 8 * u, true)
-		"snow":
-			for j in 3: c.draw_line(p + Vector2.from_angle(PI / 3 * j) * 44 * u, p - Vector2.from_angle(PI / 3 * j) * 44 * u, k, 8 * u, true)
-		"coin":
-			c.draw_circle(p, 40 * u, k)
-			c.draw_arc(p, 27 * u, 0, TAU, 24, k.darkened(.35), 6 * u, true)
-		"lock": c.draw_arc(p + Vector2(0, -6) * u, 20 * u, PI, TAU, 14, k, 9 * u, true)
+	if i == "lock": c.draw_arc(p + Vector2(0, -6) * u, 20 * u, PI, TAU, 14, k, 9 * u, true)
 
 const BOON := {"fury": "great", "haste": "wing", "vital": "heart", "swift": "boot", "keen": "eye", "cruel": "fang", "arcane": "star", "focus": "clock", "stone": "shield", "blink": "dash",
 	"bolt": "bolt", "ember": "flame", "rime": "snow", "arc": "bolt", "feast": "fang", "zeal": "burst", "echo": "wave", "spike": "burst"}
-const SKILL := {"sword": ["spin", "dash"], "great": ["burst", "wing"], "bow": ["fan", "rain"]}
+const SKILL := {"sword": ["s_spin", "s_rush"], "great": ["s_smash", "s_leap"], "bow": ["s_fan", "s_rain"]}
 static func of(it: Dictionary) -> String: return it.kind if it.slot == "weapon" else it.slot

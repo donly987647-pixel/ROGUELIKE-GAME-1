@@ -68,12 +68,13 @@ func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 		r = f[4]
 		kind = f[5]
 		rig = Models.foe(id)
+		rig.scale *= 1.18
 		cool = randf_range(.3, 1.4)
 		if is_elite:
 			top *= 6.5
 			dmg *= 1.35
 			r *= 1.35
-			rig.scale *= 1.4
+			rig.scale *= 1.3
 			var l := D.ELITE.keys()
 			l.shuffle()
 			elite = l.slice(0, (2 if act > 0 else 1) + int(tier >= 6))
@@ -82,7 +83,8 @@ func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 			tag.text = " · ".join(elite.map(func(e): return D.ELITE[e]))
 			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			tag.no_depth_test = true
-			tag.font_size = 36
+			tag.font = a.fx.font
+			tag.font_size = 40
 			tag.pixel_size = .012
 			tag.modulate = Color("ffcf5a")
 			tag.outline_size = 12
@@ -440,8 +442,8 @@ func pose(dt: float) -> void:
 	if born > 0: position.y = -born * (2.2 if boss else 2.6)
 	rig.rotation.y = ang()
 	if rig.has_node("legL"):
-		rig.get_node("legL").rotation.x = sin(walk) * .7
-		rig.get_node("legR").rotation.x = -sin(walk) * .7
+		rig.get_node("legL").rotation.x = sin(walk) * .62
+		rig.get_node("legR").rotation.x = -sin(walk) * .62
 		var ar: Node3D = rig.get_node("body/armR")
 		ar.rotation.x = lerpf(ar.rotation.x, -2.6 if swing > 0 else -.5 - sin(walk) * .3, minf(1, dt * (9 if swing > 0 else 22)))
 		rig.get_node("body/armL").rotation.x = lerpf(rig.get_node("body/armL").rotation.x, -1.4 if swing > 0 else -.5 + sin(walk) * .3, minf(1, dt * 9))
