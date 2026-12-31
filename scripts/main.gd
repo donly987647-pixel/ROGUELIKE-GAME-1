@@ -26,6 +26,7 @@ func _ready() -> void:
 	l.add_child(hud)
 	ui.v = v
 	ui.sfx = sfx
+	ui.bot = bot
 	l.add_child(ui)
 	veil.material = ShaderMaterial.new()
 	veil.material.shader = load("res://shaders/veil.gdshader")
@@ -36,6 +37,7 @@ func _ready() -> void:
 	hud.pause.connect(func(): hold(ui.paused))
 	hud.bag.connect(open_bag)
 	arena.got.connect(func(it): hud.toast(it, v.better(it, v.kit(), Vault.power(v.stats()))))
+	arena.jackpot.connect(hud.wow)
 	arena.cleared.connect(on_clear)
 	arena.died.connect(on_died)
 	arena.boss_down.connect(on_boss)
@@ -44,7 +46,7 @@ func _ready() -> void:
 	arena.leave.connect(func():
 		sfx.play("gate")
 		drop(arena.EXIT))
-	arena.boss_dead.connect(func(): hud.say(D.ACT[v.run.act].bn, "쓰러졌다"))
+	arena.boss_dead.connect(func(): hud.say(D.ACT[v.run.act].bn, "냠냠! 전리품이 쏟아진다"))
 	arena.enter.connect(func(k):
 		Run.enter(v, k)
 		play())
@@ -104,7 +106,7 @@ func play() -> void:
 		arena.paused = true
 		ui.secured({"gold": v.run.wong, "mats": 0, "items": v.run.won.map(func(i): return v.find(i)).filter(func(i): return not i.is_empty()), "melted": 0}, v.run.act, false)
 	elif v.run.kind == "boss": hud.say(D.ACT[v.run.act].bn, "쓰러뜨리면 이 막의 전리품이 확정된다")
-	elif v.run.kind == "horde": hud.say("소굴", "몰려오는 적을 모두 쓸어버려라")
+	elif v.run.kind == "horde": hud.say("간식 소굴", "끝없이 몰려온다! 모두 쓸어버려라")
 	elif v.run.room == 0 and not fresh: hud.say("%d막  %s" % [v.run.act + 1, D.ACT[v.run.act].n], "난이도 %d" % v.run.tier)
 	fresh = false
 
@@ -119,9 +121,18 @@ func resume() -> void:
 	arena.paused = false
 
 func on_clear() -> void:
-	var l := v.boon_choices()
-	if l.is_empty(): return arena.open_gates()
-	hold(func(): ui.boons(l))
+	reward("elite" if v.run.kind in ["elite", "horde"] else "room", func():
+		resume()
+		arena.open_gates())
+var after := Callable()
+func reward(src: String, then: Callable) -> void: # 유물 상자를 연다
+	var l := v.relic_choices(src)
+	if l.is_empty(): return then.call()
+	after = then
+	arena.paused = true
+	hud.release()
+	sfx.play("chest")
+	ui.relics(l, src)
 
 func on_boss() -> void:
 	arena.sweep()
@@ -163,15 +174,16 @@ func on_act(id: String, arg) -> void:
 			if v.run: v.leave()
 			pass_by(town)
 		"next":
-			Run.next_act(v)
-			fresh = true
-			travel(v.run.act - 1)
-		"boon":
-			sfx.play("boon")
-			v.boon(arg)
+			reward("boss", func():
+				Run.next_act(v)
+				fresh = true
+				travel(v.run.act - 1))
+		"relic":
+			sfx.play("relic")
+			v.relic(arg)
+			hud.bump[arg] = 1.0
 			arena.hero.refresh()
-			resume()
-			arena.open_gates()
+			after.call()
 		"wear":
 			if arena.hero: arena.hero.refresh()
 			else: arena.dress()
@@ -191,7 +203,6 @@ func watch(dt: float) -> void: # 계속 느리면 한 번만 화질을 낮춰 �
 	v.save.opt.tried = true
 	v.write()
 	options()
-	hud.say("화질을 낮췄습니다", "설정에서 되돌릴 수 있습니다")
 
 func _process(dt: float) -> void:
 	if bot or arena.paused or not arena.hero: return
@@ -201,15 +212,10 @@ func _process(dt: float) -> void:
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
 	if j.length() > .3 and not m: m = j # 게임패드 왼쪽 스틱
 	arena.touch = hud.touch
-	arena.near = .84 if hud.touch else 1.0 # 작은 화면에서는 가까이서 본다
 	arena.pad.move = m.normalized() if m else hud.move()
 	arena.pad.hold = Input.is_physical_key_pressed(KEY_J) or Input.is_joy_button_pressed(0, JOY_BUTTON_X) or "atk" in hud.held.values() or (not hud.touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) or (hud.touch and v.save.opt.auto and arena.hero.eager())
 	if arena.pad.mouse:
-		var q := get_viewport().get_mouse_position()
-		var o := arena.cam.project_ray_origin(q)
-		var d := arena.cam.project_ray_normal(q)
-		var g := o + d * ((.6 - o.y) / d.y)
-		arena.pad.aim = Vector2(g.x, g.z) - arena.hero.p
+		arena.pad.aim = arena.to_ground(get_viewport().get_mouse_position()) + Vector2(0, .5) - arena.hero.p
 
 const KEYS := {KEY_SPACE: "dash", KEY_SHIFT: "dash", KEY_J: "atk", KEY_K: "s1", KEY_Q: "s1", KEY_L: "s2", KEY_E: "s2", KEY_I: "ult", KEY_R: "ult"}
 const JOY := {JOY_BUTTON_A: "dash", JOY_BUTTON_X: "atk", JOY_BUTTON_Y: "s1", JOY_BUTTON_B: "s2", JOY_BUTTON_RIGHT_SHOULDER: "ult", JOY_BUTTON_LEFT_SHOULDER: "dash"}
@@ -242,9 +248,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey) or not e.pressed or e.echo: return
 	var k: int = e.physical_keycode
 	if arena.paused:
-		if ui.now == "boons" and not ui.shut and k >= KEY_1 and k <= KEY_3:
+		if ui.now == "relics" and not ui.shut and k >= KEY_1 and k <= KEY_4:
 			var l := ui.find_children("*", "Button", true, false)
-			if k - KEY_1 < l.size(): l[k - KEY_1].pressed.emit()
+			if k - KEY_1 < l.size() and not l[k - KEY_1].disabled: l[k - KEY_1].pressed.emit()
 		elif k in [KEY_ESCAPE, KEY_TAB] and hud.visible and ui.now in ["paused", "gear", "shop", "altar"]: resume()
 		return
 	if k in [KEY_J, KEY_K, KEY_L, KEY_I]: arena.pad.mouse = false # 자판만 쓰면 자동 조준

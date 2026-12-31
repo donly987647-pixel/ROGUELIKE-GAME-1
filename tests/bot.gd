@@ -81,7 +81,7 @@ func _process(_dt: float) -> bool:
 		v.save.tier = maxi(v.save.tier, tier)
 		if up: tier = v.save.tier
 		m.on_act("begin", tier)
-	elif ui.now == "boons":
+	elif ui.now == "relics":
 		var l := ui.find_children("*", "Button", true, false)
 		l[randi() % l.size()].pressed.emit()
 	elif ui.now == "shop":

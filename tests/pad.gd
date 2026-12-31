@@ -56,12 +56,12 @@ func _process(_d: float) -> bool:
 		170: hit(JOY_BUTTON_Y)
 		173: ok(m.arena.hero.cd[0] > 0, "Y로 기술"); hit(JOY_BUTTON_Y, false); hit(JOY_BUTTON_START)
 		180: ok(m.arena.paused and m.ui.now == "paused" and who, "START로 멈춤"); hit(JOY_BUTTON_START, false); hit(JOY_BUTTON_B)
-		186: ok(not m.arena.paused, "B로 계속"); hit(JOY_BUTTON_B, false); m.hold(func(): m.ui.boons(m.v.boon_choices()))
+		186: ok(not m.arena.paused, "B로 계속"); hit(JOY_BUTTON_B, false); m.reward("room", m.resume)
 		192: hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
-		196: ok(m.ui.now == "boons" and m.v.run.boons.is_empty(), "축복은 잠깐 눌리지 않는다")
+		196: ok(m.ui.now == "relics" and m.v.run.relics.is_empty(), "유물은 잠깐 눌리지 않는다")
 		260: hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
 		270:
-			ok(m.v.run.boons.size() == 1, "그 뒤에는 골라진다")
+			ok(m.v.run.relics.size() == 1, "그 뒤에는 골라진다")
 			print("결과: ", "모두 통과" if bad == 0 else "실패 %d" % bad)
 			quit(bad)
 	return false

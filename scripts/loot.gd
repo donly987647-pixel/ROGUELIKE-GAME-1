@@ -2,31 +2,39 @@ class_name Loot
 extends RefCounted
 # 등급 추첨과 아이템 생성. 화면도 저장도 모른다.
 
-# 등급별 확률(%). 늘어난 전설·신화 몫은 가장 낮은 등급부터 뺀다
-static func odds(src: String, tier := 1, luck := 0.0, pity := 0) -> Array:
-	var o: Array = D.DROP[src].duplicate()
-	var m := D.leg_mul(tier) * (1.0 + luck / 100.0)
-	var add: float = o[3] * (m - 1) + minf(D.PITY_MAX, pity * D.PITY_STEP)
-	var add4: float = o[4] * (m - 1)
+# 전설 이상을 m배로, 전설에 add를 더하고 늘어난 몫은 가장 낮은 등급부터 뺀다
+static func lift(o: Array, m: float, add := 0.0) -> Array:
+	var over := add
+	for i in [3, 4, 5]:
+		over += o[i] * (m - 1)
+		o[i] *= m
 	o[3] += add
-	o[4] += add4
-	var over := add + add4
 	for i in 3:
 		var cut := minf(o[i], over)
 		o[i] -= cut
 		over -= cut
-	if over > 0: o[3] -= over
+	if over > 0: # 낮은 등급이 바닥나면 전설부터 100%에 맞춘다
+		for i in [3, 4, 5]:
+			var cut := minf(o[i], over)
+			o[i] -= cut
+			over -= cut
 	return o
+# 장비 등급별 확률(%)
+static func odds(src: String, tier := 1, luck := 0.0, pity := 0) -> Array:
+	return lift(D.DROP[src].duplicate(), D.leg_mul(tier) * (1.0 + luck / 100.0), minf(D.PITY_MAX, pity * D.PITY_STEP))
+# 유물 등급별 확률(%)
+static func relic_odds(src: String, luck := 0.0) -> Array: return lift(D.RELIC_DROP[src].duplicate(), 1.0 + luck / 100.0)
 
-static func rarity(src: String, tier: int, luck: float, pity: int, rng: RandomNumberGenerator) -> int:
-	var o := odds(src, tier, luck, pity)
+static func pull(o: Array, rng: RandomNumberGenerator) -> int:
 	var x := rng.randf() * 100.0
-	for i in range(4, 0, -1):
+	for i in range(5, 0, -1):
 		x -= o[i]
 		if x < 0: return i
-	return 0 if o[0] > 0 else 1 if o[1] > 0 else 2
+	for i in 6: if o[i] > 0: return i
+	return 0
+static func rarity(src: String, tier: int, luck: float, pity: int, rng: RandomNumberGenerator) -> int: return pull(odds(src, tier, luck, pity), rng)
 
-# src: mob elite chest boss shop. act는 0부터
+# src: mob elite chest boss shop altar. act는 0부터
 static func roll(src: String, tier: int, act: int, luck: float, pity: int, rng: RandomNumberGenerator) -> Dictionary:
 	var r := rarity(src, tier, luck, pity, rng)
 	if r >= 3: return unique(pick_unique(src, r, tier, act, rng), D.ilv(tier, act), rng)
@@ -68,6 +76,6 @@ static func affix(it: Dictionary, rng: RandomNumberGenerator, skip := "") -> Arr
 	var free := D.AFFIX.keys().filter(func(k): return k not in used and k != skip)
 	var k: String = free[rng.randi() % free.size()]
 	var v := rng.randf_range(D.AFFIX[k][0], D.AFFIX[k][1])
-	if D.STAT[k][1]: v *= 1.0 + .1 * maxi(0, it.r - 2)
+	if D.STAT[k][1]: v *= 1.0 + .1 * maxi(0, it.r - 2) * .7
 	else: v *= D.grow(it.ilv) * D.RAR_MUL[it.r]
 	return [k, maxi(1, roundi(v))]

@@ -1,11 +1,11 @@
 config_version=5
 
 [application]
-config/name="잿불 사냥꾼"
+config/name="디저트 왕국 대소동"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
-config/icon="res://icon.svg"
-boot_splash/bg_color=Color(0.02, 0.012, 0.016, 1)
+config/icon="res://icon.png"
+boot_splash/bg_color=Color(1, 0.62, 0.72, 1)
 boot_splash/show_image=false
 
 [display]
@@ -16,7 +16,7 @@ window/stretch/aspect="expand"
 window/handheld/orientation=4
 
 [gui]
-theme/custom_font="res://fonts/body.tres"
+theme/custom_font="res://fonts/Galmuri11.ttf"
 
 [input_devices]
 pointing/emulate_mouse_from_touch=true
@@ -25,6 +25,5 @@ pointing/emulate_mouse_from_touch=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=false
-lights_and_shadows/directional_shadow/size=2048
-anti_aliasing/quality/msaa_3d=1
-environment/defaults/default_clear_color=Color(0.02, 0.012, 0.016, 1)
+textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(1, 0.62, 0.72, 1)

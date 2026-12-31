@@ -18,30 +18,35 @@ static func make(i: Dictionary, z: float, s := "") -> Cell:
 	c.mouse_filter = Control.MOUSE_FILTER_PASS
 	return c
 
+static func frame(c: CanvasItem, r: Rect2, col: Color, rank: int, lit := true) -> void: # 등급 색 테두리 칸
+	c.draw_rect(r, Color("4a2036"))
+	c.draw_rect(r.grow(-3), col if lit else Color("c8b0a8"))
+	c.draw_rect(r.grow(-6), Color("fff6ea").lerp(col, .16 + .05 * rank) if lit else Color("e4d4cc"))
+	if lit and rank >= 3: # 전설부터는 모서리에 보석이 박힌다
+		for q in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+			var m: Vector2 = q + (r.get_center() - q).sign() * 5
+			c.draw_rect(Rect2(m - Vector2(5, 5), Vector2(10, 10)), Color("4a2036"))
+			c.draw_rect(Rect2(m - Vector2(3, 3), Vector2(6, 6)), col.lightened(.45))
+
+const EMPTY := {"weapon": "i_sword0", "helm": "i_helm0", "armor": "i_armor0", "glove": "i_glove0", "boot": "i_boot0", "ring": "i_ring0", "neck": "i_neck0"}
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var z := minf(size.x, size.y)
-	var c: Color = D.tint(it) if it else Color("4a3f48")
-	draw_texture_rect(Ui.art("slot_g" if it and it.r >= 3 else "slot"), r, false)
-	var q := r.grow(-z * .11)
-	if it: # 등급 색이 밑에서 배어 나온다
-		var lo := Color(c, .12 + .09 * it.r)
-		var hi := Color(c, .02 + .02 * it.r)
-		draw_polygon(PackedVector2Array([q.position, Vector2(q.end.x, q.position.y), q.end, Vector2(q.position.x, q.end.y)]), PackedColorArray([hi, hi, lo, lo]))
-	Icon.put(self, Icon.of(it) if it else slot, size / 2, z * .76, Color.WHITE if it else Color(.32, .27, .25, .55))
-	if it: draw_rect(q, Color(c, .55 if it.r else .2), false, 1.5)
-	if sel: draw_rect(r.grow(-1), Color("ffe2a8"), false, 3)
+	frame(self, r, D.tint(it) if it else Color("c8b0a8"), it.r if it else 0, not it.is_empty())
+	if it and it.r >= 3: Art.fit(self, "glow", size / 2, z * .55, Color(D.tint(it), .55))
+	Art.fit(self, Icon.of(it) if it else EMPTY.get(slot, "i_ring0"), size / 2, floorf(z * .78 / 24) * 24 if z > 62 else z * .78, Color.WHITE if it else Color(.3, .15, .25, .22))
+	if sel: draw_rect(r.grow(-1), Color("ff4a78"), false, 4)
 	if not it: return
-	var f := get_theme_font("font")
+	var f: Font = Ui.F11
 	if it.plus:
-		draw_string_outline(f, Vector2(9, 25), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 7, Color("0a0505"))
-		draw_string(f, Vector2(9, 25), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffe2a8"))
-	if it.lock: Icon.put(self, "lock", Vector2(size.x - 16, 17), 17, Color("d8c8a8"))
+		draw_string_outline(f, Vector2(8, 24), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color("4a2036"))
+		draw_string(f, Vector2(8, 24), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("ffe070"))
+	if it.lock: Art.fit(self, "u_lock", Vector2(size.x - 16, 17), 24)
 	if on:
-		var w := Rect2(8, size.y - 26, 38, 18)
-		draw_rect(w, Color("0a0505", .85))
-		draw_string(f, Vector2(8, size.y - 12), "착용", HORIZONTAL_ALIGNMENT_CENTER, 38, 14, Color("9fd88a"))
-	elif up:
-		draw_colored_polygon(PackedVector2Array([Vector2(7, size.y - 8), Vector2(17, size.y - 26), Vector2(27, size.y - 8)]), Color("0a0505"))
-		draw_colored_polygon(PackedVector2Array([Vector2(11, size.y - 10), Vector2(17, size.y - 22), Vector2(23, size.y - 10)]), Color("7de07a"))
-	if unsafe: draw_colored_polygon(PackedVector2Array([Vector2(size.x - 26, size.y - 6), Vector2(size.x - 6, size.y - 26), Vector2(size.x - 6, size.y - 6)]), Color("d8541a"))
+		var w := Rect2(4, size.y - 24, 42, 20)
+		draw_rect(w, Color("4a2036"))
+		draw_string(Ui.F9, Vector2(4, size.y - 8), "착용", HORIZONTAL_ALIGNMENT_CENTER, 42, 20, Color("a8f0a0"))
+	elif up: Art.fit(self, "u_up", Vector2(16, size.y - 15), 24)
+	if unsafe:
+		draw_colored_polygon(PackedVector2Array([Vector2(size.x - 28, size.y - 3), Vector2(size.x - 3, size.y - 28), Vector2(size.x - 3, size.y - 3)]), Color("4a2036"))
+		draw_colored_polygon(PackedVector2Array([Vector2(size.x - 21, size.y - 5), Vector2(size.x - 5, size.y - 21), Vector2(size.x - 5, size.y - 5)]), Color("ff7a3c"))

@@ -1,5 +1,5 @@
 class_name Foe
-extends Node3D
+extends Node
 # 적 한 마리. 행동은 kind마다 다르고 보스는 정해진 공격 묶음을 돌려 쓴다.
 var a: Arena
 var id := ""
@@ -13,9 +13,6 @@ var speed := 3.0
 var r := .5
 var elite: Array = []
 var boss := false
-var rig: Node3D
-var meshes: Array = []
-var hit_mat: StandardMaterial3D = Mesher.veil(Color(1, .95, .85, .85))
 var flash := 0.0
 var born := .7
 var mode := "move"   # move wind dash rest
@@ -40,21 +37,15 @@ var plan: Array = [] # 보스의 예약 행동 [남은 시간, 할 일]
 var busy := 0.0
 var last := -1
 var raged := false
-var tag: Label3D
 var swing := 0.0
-var doll: Doll       # 뼈대가 있으면
-var big := Vector3.ONE # 본디 크기
+var big := 1.0       # 그림 배율
 var was := Vector2.ZERO
 var pace := 0.0
+var clock := randf() * 9
+var hop := 0.0       # 공격 직후 몸을 내미는 시간
 var last_d := Vector2.ZERO # 마지막에 맞은 방향과 세기
 var last_m := 0.0
-const CLIP := { # 서 있기, 걷기, 공격, 걷기 빠르기
-	"skel": ["ready", "walk", "cut1", .55], "archer": ["ready", "walk", "draw", .5], "ghoul": ["bare", "run2", "claw1", .32], "golem": ["bare", "walk2", "big3", .62],
-	"shaman": ["idle2", "walk", "cast", .5], "icer": ["ready", "walk", "draw", .5], "guard": ["block", "walk", "cut3", .5], "imp": ["bare", "run3", "throw", .3],
-	"hellk": ["idle2", "walk", "big3", .5], "priest": ["idle2", "walk", "raise", .5],
-	"keeper": ["idle2", "walk2", "big1", .5], "knight": ["idle2", "walk", "big1", .4], "lord": ["bare", "walk2", "big1", .45],
-}
-const SIGN := {"keeper": ["", "big3", "summon", "cast", "raise"], "knight": ["thrust", "raise", "cast", "cut2", "big2"], "lord": ["raise", "big3", "cast", "summon", "roar"]} # 보스 공격마다 하는 몸짓
+const JAM := {"jelly": "ff4a70", "cookie": "c88848", "mallow": "ffd0dc", "donut": "ff86b0", "pop": "58b8ec", "cone": "9cf0d8", "macaron": "b888f4", "waffle": "e8ac4a", "choco": "7c4430", "popping": "ff5a4a", "espresso": "8a4a30", "brownie": "ff7a3c", "cake": "ffb0c8", "sundae": "9cf0e0", "dragon": "ff8a3c"} # 터질 때 튀는 색
 
 func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 	a = ar
@@ -69,53 +60,29 @@ func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 		dmg = b[1] * D.foe_dmg(tier, act)
 		speed = b[2]
 		r = b[3]
-		rig = Models.boss(id)
 		born = 1.6
 		cool = .6
 	else:
 		var f: Array = D.FOE[id]
 		top = f[1] * D.foe_hp(tier, act)
-		dmg = f[2] * D.foe_dmg(tier, act)
+		dmg = f[2] * D.foe_dmg(tier, act) * D.MOB_DMG
 		if a.v.run.kind == "horde": top *= D.HORDE_HP
 		speed = f[3] * randf_range(.92, 1.08)
 		r = f[4]
 		kind = f[5]
-		rig = Models.foe(id)
-		rig.scale *= 1.18
 		cool = randf_range(.3, 1.4)
 		if is_elite:
 			top *= 6.5
 			dmg *= 1.35
 			r *= 1.35
-			rig.scale *= 1.3
+			big = 1.5
 			var l := D.ELITE.keys()
 			l.shuffle()
 			elite = l.slice(0, (2 if act > 0 else 1) + int(tier >= 6))
 			if "swift" in elite: speed *= 1.4
-			tag = Label3D.new()
-			tag.text = " · ".join(elite.map(func(e): return D.ELITE[e]))
-			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			tag.no_depth_test = true
-			tag.font = a.fx.font
-			tag.font_size = 40
-			tag.pixel_size = .012
-			tag.modulate = Color("ffcf5a")
-			tag.outline_size = 12
-			tag.position.y = 2.6 + r
-			add_child(tag)
 	hp = top
 	side = 1.0 if randf() < .5 else -1.0
-	add_child(rig)
-	doll = rig as Doll
-	big = rig.scale
 	was = p
-	if doll: doll.shot("spawn", born, 0)
-	for n in rig.find_children("*", "MeshInstance3D", true, false): meshes.append(n)
-	if elite: # 정예는 발밑에 금빛 고리
-		var g := Models.part(self, Mesher.flat("ring", TAU, .8), Vector3(0, .06, 0))
-		g.material_override = Mesher.veil(Color(1, .75, .25, .8), true)
-		g.scale = Vector3.ONE * r * 1.6
-	pose(0)
 
 func gone() -> bool: return dead or born > 0
 func fast() -> float: return a.rate * (1.4 if "swift" in elite else 1.0) * (1.25 if raged else 1.0)
@@ -124,25 +91,22 @@ func ang() -> float: return atan2(face.x, face.y)
 func tick(dt: float) -> void:
 	if flash > 0:
 		flash -= dt
-		if flash <= 0: overlay(null)
 	if born > 0:
 		born -= dt
 		pose(dt)
 		if born <= 0 and boss:
 			a.fx.jolt(.8)
-			if doll: doll.shot("taunt", .9, .15)
 		return
 	if burn > 0:
 		burn -= dt
 		burn_t -= dt
 		if burn_t <= 0:
 			burn_t = .5
-			a.fx.burst(p, Color("ff7a2a"), 3, 3, 1.0, .14)
+			a.fx.burst(p, Color("ff8a2a"), 3, 3, 1.0)
 			a.hurt(self, .28, {"sec": true, "mute": true, "dot": true})
 			if dead: return
 	if frozen > 0:
 		frozen -= dt
-		if frozen <= 0: overlay(null)
 		move(push * dt, dt)
 		push = push.move_toward(Vector2.ZERO, dt * 40)
 		return
@@ -231,7 +195,6 @@ func rest(x: float) -> void:
 func wind(x: float) -> void:
 	mode = "wind"
 	t = x
-	if doll: doll.act("ready" if kind == "charge" else CLIP[id][2] if kind != "swarm" or randf() < .5 else "claw2", x / fast(), .5, .1, 1.7)
 
 func start(l: float, n: Vector2) -> void:
 	var f := fast()
@@ -260,7 +223,7 @@ func start(l: float, n: Vector2) -> void:
 		"cast":
 			if l > 12: return
 			face = n
-			for i in (1 if a.v.run.act < 2 else 3): warn({"p": a.hero.p + (Vector2.from_angle(randf() * TAU) * randf_range(1.5, 3.2) if i else Vector2.ZERO), "r": 2.1, "t": 1.05 / f, "boom": true})
+			for i in (2 if a.v.run.act < 2 else 4): warn({"p": a.hero.p + (Vector2.from_angle(randf() * TAU) * randf_range(1.5, 3.2) if i else Vector2.ZERO), "r": 2.1, "t": 1.05 / f, "boom": true})
 			wind(.8)
 		"charge":
 			if l > 10: return
@@ -275,19 +238,20 @@ func start(l: float, n: Vector2) -> void:
 func fire(n: Vector2) -> void:
 	cool = randf_range(1.0, 2.0) / fast()
 	swing = 0
+	hop = .25
 	match kind:
 		"shoot": a.shot({"p": p + face * .8, "v": face * 13, "r": .3, "dmg": dmg, "life": 1.4, "mesh": "orb%d" % a.v.run.act, "src": self})
+		"slam": # 땅을 치면 부스러기가 사방으로 튄다
+			var off := randf() * TAU
+			for i in 8: a.shot({"p": p + n * 1.6, "v": Vector2.from_angle(TAU * i / 8 + off) * 6.5, "r": .3, "dmg": dmg * .5, "life": 1.3, "mesh": "orb%d" % a.v.run.act, "src": self})
 		"fan":
 			face = n
-			for i in 3: a.shot({"p": p + n * .8, "v": n.rotated((i - 1) * .28) * 10, "r": .3, "dmg": dmg, "life": 1.6, "mesh": "orb1", "src": self})
+			for i in 5: a.shot({"p": p + n * .8, "v": n.rotated((i - 2) * .26) * 9, "r": .3, "dmg": dmg, "life": 1.6, "mesh": "orb1", "src": self})
 		"charge":
 			mode = "dash"
 			t = .42
 			bit = false
 			dash_v = face * 21
-			if doll:
-				doll.free_up()
-				doll.loop("run", 2.2, .05)
 			a.sfx.play("dash", .7)
 			return
 		"bomb":
@@ -312,21 +276,18 @@ func think_boss(k: float) -> void:
 			plan.remove_at(i)
 			f.call()
 			if dead: return
-	if not raged and hp < top * .5:
+	if not raged and hp < top * (.7 if a.v.run.tier >= 4 else .5):
 		raged = true
 		plan.clear()
 		a.calm(self)
 		busy = 1.4
 		mode = "move"
-		if doll: doll.shot("roar", 1.4, .15, .6)
 		a.fx.ring(p, 9, Color(1, .3, .2, 1), .8)
-		a.fx.burst(p, Color("ff4a2a"), 60, 12)
+		a.fx.candy(p, 60, 14)
 		a.fx.jolt(1.0)
 		a.sfx.play("roar")
-		a.fx.text(p, "격노", Color("ff5a3a"), 70, 4)
-		if id == "lord":
-			big *= 1.18
-			r *= 1.1
+		a.fx.text(p, "화났다!", Color("ff5a3a"), 70, 4)
+		if id == "dragon": r *= 1.1
 	if mode == "dash":
 		t -= k
 		move(dash_v * k, k)
@@ -344,11 +305,11 @@ func think_boss(k: float) -> void:
 		walk += speed * k * 1.6
 	cool -= k
 	if cool > 0 or a.hero.dead: return
-	var n := 5 if a.v.run.tier >= 4 else 4
+	var n := 5 if raged or a.v.run.tier >= 4 else 4
 	var i := randi() % n
 	if i == last: i = (i + 1) % n
 	last = i
-	if doll and SIGN[id][i]: doll.act(SIGN[id][i], .75 / fast(), .7, .15, 1.5)
+	swing = 1
 	call("%s%d" % [id, i])
 	cool = .5 if raged else .9
 
@@ -363,42 +324,43 @@ func lunge(v: float, x: float) -> void:
 	t = x
 func cleave(rr: float, arc: float, x: float) -> void:
 	swing = 1
-	if doll: doll.act("big2" if arc > 6 else "big1" if side > 0 else "cut2", x / fast(), .5, .12, 1.7)
 	side = -side
 	warn({"p": p, "r": rr, "arc": arc, "dir": look(), "t": x / fast(), "swing": true})
-	then(x, func(): swing = 0)
+	then(x, func():
+		swing = 0
+		hop = .3)
 func rain(n: int, x: float, rr: float, wide := 13.0) -> void:
 	for i in n: warn({"p": a.fit(a.hero.p + (Vector2.from_angle(randf() * TAU) * randf_range(2, wide) if i else Vector2.ZERO), .5), "r": rr, "t": (x + randf() * .5 * int(i > 0)) / fast(), "boom": true})
 func radial(n: int, v: float, off := 0.0) -> void:
 	for i in n: a.shot({"p": p, "v": Vector2.from_angle(TAU * i / n + off) * v, "r": .32, "dmg": dmg * .75, "life": 3.0, "mesh": "orb%d" % a.v.run.act, "src": self})
 	a.sfx.play("cast")
 func call_up(i: String, n: int) -> void:
-	if a.foes.size() > 6: return
+	if a.foes.size() > 9: return
 	for k in n: a.spawn(i, a.fit(p + Vector2.from_angle(TAU * k / n + randf()) * 4.5, .6))
 
-func keeper0() -> void: # 좌우로 휘두르기
+func cake0() -> void: # 좌우로 휘두르기
 	cleave(6.2, 2.6, .75)
 	then(.95, func():
 		lunge(10, .15)
 		then(.18, func(): cleave(6.2, 2.6, .55)))
 	then(1.9, func(): cleave(7.2, TAU, .8))
 	busy = 2.9 / fast()
-func keeper1() -> void: # 땅울림
+func cake1() -> void: # 땅울림
 	for i in 3: warn({"p": p, "r": 3.5 * (i + 1), "in": 3.5 * i, "t": (.8 + i * .45) / fast(), "boom": true})
 	busy = 2.0 / fast()
-func keeper2() -> void: # 해골 소환
+func cake2() -> void: # 젤리 소환
 	a.sfx.play("roar", 1.3)
-	call_up("skel", 3)
+	call_up("jelly", 6)
 	then(.5, func(): rain(4, .9, 2.0, 7))
 	busy = 1.6 / fast()
-func keeper3() -> void: # 무덤의 손
+func cake3() -> void: # 쫓아오는 포크
 	for i in 6: then(i * .28, func(): warn({"p": a.hero.p, "r": 1.7, "t": .7 / fast(), "boom": true}))
 	busy = 2.5 / fast()
-func keeper4() -> void: # (난이도 4) 원혼 방출
+func cake4() -> void: # (화나면) 크림 발사
 	for i in 3: then(.4 + i * .5, func(): radial(14, 7.5, i * .22))
 	busy = 2.2 / fast()
 
-func knight0() -> void: # 세 번 돌진
+func sundae0() -> void: # 세 번 돌진
 	for i in 3: then(i * .95, func():
 		var d := look()
 		swing = 1
@@ -411,91 +373,95 @@ func knight0() -> void: # 세 번 돌진
 			swing = 0
 			a.sfx.play("dash", .6)))
 	busy = 3.1 / fast()
-func knight1() -> void: # 고드름 비
+func sundae1() -> void: # 얼음 비
 	for i in 2: then(i * .8, func(): rain(9, .95, 2.0))
 	busy = 2.3 / fast()
-func knight2() -> void: # 얼음 파편
+func sundae2() -> void: # 얼음 파편
 	for i in 3: then(.35 + i * .45, func(): radial(16, 8.5, i * .2))
 	busy = 1.9 / fast()
-func knight3() -> void: # 십자 참격
+func sundae3() -> void: # 십자 숟가락
 	for j in 2: then(j * .85, func():
 		for i in 4: warn({"p": p, "line": 16.0, "w": 2.4, "dir": Vector2.from_angle(PI / 2 * i + PI / 4 * j), "t": .8 / fast(), "boom": i == 0}))
 	busy = 2.2 / fast()
-func knight4() -> void: # (난이도 4) 얼음 고리
+func sundae4() -> void: # (화나면) 얼음 고리
 	warn({"p": p, "r": 14.0, "in": 4.0, "t": 1.3 / fast(), "boom": true})
 	then(1.5, func(): cleave(5.0, TAU, .6))
 	busy = 2.5 / fast()
 
-func lord0() -> void: # 나선 탄막
+func dragon0() -> void: # 나선 탄막
 	var n := 26 if raged else 18
 	for i in n: then(.3 + i * .11, func():
 		for j in 3: a.shot({"p": p, "v": Vector2.from_angle(TAU * j / 3 + i * .27) * 8, "r": .32, "dmg": dmg * .7, "life": 3.0, "mesh": "orb2", "src": self})
 		if i % 3 == 0: a.sfx.play("cast"))
 	busy = (.8 + n * .11) / fast()
-func lord1() -> void: # 바닥 붕괴: 절반씩
+func dragon1() -> void: # 바닥 붕괴: 절반씩
 	var d := Vector2.RIGHT if randf() < .5 else Vector2.LEFT
 	for i in 2: then(i * 1.35, func():
 		var s := d * (1 if i == 0 else -1)
 		warn({"p": Vector2.ZERO, "line": 16.0, "w": 24.0, "dir": s, "t": 1.25 / fast(), "boom": true}))
 	busy = 3.0 / fast()
-func lord2() -> void: # 불기둥 부채
+func dragon2() -> void: # 용암 부채
 	for j in 2: then(j * .75, func():
 		var b := look().angle()
 		for i in 7: warn({"p": p, "line": 18.0, "w": 1.5, "dir": Vector2.from_angle(b + TAU * i / 7 + j * TAU / 14), "t": .85 / fast(), "boom": i == 0}))
 	busy = 2.1 / fast()
-func lord3() -> void: # 유성과 임프
-	call_up("imp", 3)
+func dragon3() -> void: # 사탕비와 꼬마악마
+	call_up("choco", 6)
 	for i in 3: then(i * .6, func(): rain(7, 1.0, 2.2))
 	busy = 2.6 / fast()
-func lord4() -> void: # (난이도 4) 붕괴하는 고리
+func dragon4() -> void: # (화나면) 붕괴하는 고리
 	for i in 4: warn({"p": p, "r": 4.0 * (4 - i), "in": 4.0 * (3 - i), "t": (.9 + i * .4) / fast(), "boom": true})
 	then(1.6, func(): radial(20, 7))
 	busy = 2.9 / fast()
 
 # ---------- 모습 ----------
-func overlay(m: Material) -> void:
-	for i in meshes: if is_instance_valid(i): i.material_overlay = m
-func struck() -> void:
-	if frozen > 0: return
-	flash = .09
-	hit_mat.albedo_color = Color(1, .95, .85, .85)
-	overlay(hit_mat)
-	if doll and not doll.acting and not boss: doll.shot(["hit", "hit2"][randi() % 2], .4, .04)
+func struck() -> void: flash = .1
 func chill() -> void:
 	frozen = 1.4
-	hit_mat.albedo_color = Color(.45, .8, 1, .6)
-	overlay(hit_mat)
 	a.calm(self)
 	if mode == "wind": rest(.3)
 
 func pose(dt: float) -> void:
-	position = Vector3(p.x, 0, p.y)
 	var v := p.distance_to(was) / maxf(dt, .001)
 	was = p
+	clock += dt
+	hop = maxf(0, hop - dt)
 	pace = lerpf(pace, minf(v, 12), minf(1, dt * 8))
-	var pop := maxf(0, flash) * 1.6
-	rig.scale = big * Vector3(1 + pop, 1 - pop * .5, 1 + pop) # 맞으면 눌렸다 펴진다
-	if doll:
-		rig.rotation.y = lerp_angle(rig.rotation.y, ang(), minf(1, dt * 14))
-		if mode == "dash": doll.loop("run", 2.0, .05)
-		elif stun <= 0:
-			var c: Array = CLIP[id]
-			if pace > .5: doll.loop(c[1], clampf(pace * c[3] / big.y, .5, 2.4))
-			else: doll.loop(c[0])
-		doll.wind = minf(1, pace * .15) + (.5 if mode == "dash" else 0.0)
-		doll.drive(dt)
-		return
-	if born > 0: position.y = -born * 2.6
-	rig.rotation.y = ang()
-	var b: Node3D = rig.get_node("body")
-	var h: float = rig.get_meta("hip")
-	if rig.get_node_or_null("body/leg0"): # 네발: 앞뒤가 엇갈려 뛴다
-		var g := sin(walk * .8)
-		var run := clampf(pace * .3, 0, 1) if mode != "dash" else 1.4
-		for i in 4: b.get_node("leg%d" % i).rotation.x = (sin(walk * .8 + (0.0 if i < 2 else 2.4) + .5 * (i % 2)) * .8 * run) if mode != "wind" else (.5 if i < 2 else -.5)
-		b.position.y = lerpf(b.position.y, h + absf(g) * .16 * run - (.14 if mode == "wind" else 0.0), minf(1, dt * 16))
-		b.rotation.x = lerpf(b.rotation.x, .24 if mode == "wind" else -.2 if mode == "dash" else g * .14 * run, minf(1, dt * 12))
-	else: # 벌레: 몸을 늘였다 줄이며 긴다
-		var g := sin(walk * 1.6)
-		b.scale = Vector3(1 - g * .08, 1 + g * .12, 1 - g * .14)
-		if kind == "bomb" and mode == "wind": b.scale = Vector3.ONE * (1.25 + sin(t * 50) * .12)
+	if absf(face.x) > .12: left = face.x < 0
+var left := false
+
+func frame() -> int:
+	if stun > 0 or flash > .04 and not boss: return 8
+	if mode == "dash" or hop > 0: return 7
+	if mode == "wind" or swing > 0: return 6
+	if pace > .6: return 2 + int(walk * .9 if not boss else clock * 6) % 4
+	return int(clock * 2.6) % 2
+
+func draw(c: CanvasItem) -> void:
+	var q := p * Art.U
+	var z := Vector2(big, big)
+	var up := 0.0
+	var col := Color.WHITE
+	if born > 0: # 하늘에서 뚝 떨어져 납작해진다
+		var u := clampf(born / (1.6 if boss else .7), 0, 1)
+		up = u * u * 150
+		col.a = clampf((1 - u) * 3, 0, 1)
+		Art.put(c, "shade", q, Vector2.ONE * r * 1.7 * (1 - u * .6), 0, Color(.2, .05, .2, .3))
+	else:
+		Art.put(c, "shade", q, Vector2.ONE * r * 1.7, 0, Color(.2, .05, .2, .28))
+		var s := maxf(0, flash) * 2.2
+		z *= Vector2(1 + s, 1 - s * .8) # 맞으면 눌렸다 펴진다
+		if mode == "wind" or swing > 0: q.x += sin(clock * 60) * .9 # 때리기 전에 부르르 떤다
+	if elite: c.draw_arc(q, r * 21, 0, TAU, 32, Color(1, .8, .2, .8), 2)
+	if frozen > 0: col = Color(.55, .85, 1.5)
+	elif flash > 0: col = Color(3.5, 3.5, 3.5)
+	elif burn > 0 and int(clock * 12) % 3 == 0: col = Color(1.5, .9, .7)
+	elif raged: col = Color(1.12, .92, .9)
+	if left: z.x = -z.x
+	Art.put(c, "%s_%d" % [id, frame() if frozen <= 0 else 8], q - Vector2(0, up), z, 0, col)
+	if frozen > 0:
+		var w := r * 26
+		c.draw_rect(Rect2(q - Vector2(w / 2, w * 1.1), Vector2(w, w * 1.15)), Color(.7, .93, 1, .45))
+		c.draw_rect(Rect2(q - Vector2(w / 2, w * 1.1), Vector2(w, w * 1.15)), Color(1, 1, 1, .8), false, 1)
+	if shield > 0: c.draw_arc(q - Vector2(0, r * 14), r * 24, 0, TAU, 28, Color(.6, .9, 1, .9), 2)
+	if stun > .3: for k in 2: Art.put(c, "star", q + Vector2(cos(clock * 6 + k * PI) * 9, -r * 36 + sin(clock * 6 + k * PI) * 3), Vector2.ONE * .5)

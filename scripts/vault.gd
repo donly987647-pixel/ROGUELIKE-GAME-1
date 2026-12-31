@@ -3,7 +3,7 @@ extends RefCounted
 # 재산과 저장. 확정된 것은 save, 한 판 동안의 것은 run에 있다.
 # 막 보스를 잡으면 secure(), 죽거나 포기하면 lose().
 const VER := 1
-var path := "user://hunter.json"
+var path := "user://dessert.json"
 var save := {}
 var run := {} # 비어 있으면 마을
 var rng := RandomNumberGenerator.new()
@@ -14,7 +14,7 @@ func _init(file := "") -> void:
 	load_file()
 
 static func blank() -> Dictionary:
-	return {"v": VER, "gold": 0, "mats": 0, "items": [], "equip": {}, "tier": 1, "last": 1, "pity": 0, "codex": {}, "next": 1, "run": {},
+	return {"v": VER, "gold": 0, "mats": 0, "items": [], "equip": {}, "tier": 1, "last": 1, "pity": 0, "codex": {}, "relics": {}, "next": 1, "run": {},
 		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": true}, "seen": false}
 
 # ---------- 파일 ----------
@@ -67,6 +67,7 @@ func checkpoint() -> void: # 방의 시작 상태를 남긴다. 앱을 끄면 �
 func own(it: Dictionary) -> void:
 	stamp(it)
 	save.items.append(it)
+	save.codex[D.page(it)] = int(save.codex.get(D.page(it), 0)) + 1
 
 func stamp(it: Dictionary) -> void:
 	if not it.has("id"):
@@ -77,7 +78,7 @@ func stamp(it: Dictionary) -> void:
 func begin(tier: int) -> void:
 	save.last = tier
 	save.runs += 1
-	run = {"tier": tier, "act": 0, "room": 0, "kind": "fight", "phase": "room", "gold": 0, "mats": 0, "bag": [], "worn": save.equip.duplicate(), "boons": {}, "hp": 0.0, "ult": 0.0,
+	run = {"tier": tier, "act": 0, "room": 0, "kind": "fight", "phase": "room", "gold": 0, "mats": 0, "bag": [], "worn": save.equip.duplicate(), "relics": {}, "hp": 0.0, "ult": 0.0,
 		"pity": save.pity, "shop": [], "shops": 0, "once": {}, "revived": false, "kills": 0, "time": 0.0, "won": [], "wong": 0}
 	run.hp = stats().hp
 	checkpoint()
@@ -90,7 +91,7 @@ func drop(src: String) -> Dictionary: # 추첨과 불운 보정
 
 func take(it: Dictionary) -> void:
 	run.bag.append(it)
-	if it.u: save.codex[it.u] = int(save.codex.get(it.u, 0)) + 1
+	save.codex[D.page(it)] = int(save.codex.get(D.page(it), 0)) + 1
 
 # 막 보스 처치: 미확정분이 모두 내 것이 된다. 얻은 내역을 돌려준다
 func secure() -> Dictionary:
@@ -198,7 +199,7 @@ func climb(k: Dictionary) -> Dictionary: # 한 점씩 더 나은 것으로 바�
 	return k
 
 func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 낄 장비, eq: 미리 찾아 둔 kit()
-	var s := {"atk": 8, "hp": 100, "armor": 0, "heal": 0, "crit": 5, "critd": 50, "aspd": 0, "mspd": 0, "skill": 0, "cdr": 0, "gold": 0, "luck": 0, "guard": 0, "atkp": 0, "hpp": 0, "fx": {}, "sets": {}, "kind": "sword"}
+	var s := {"atk": 8, "hp": 100, "armor": 0, "heal": 0, "crit": 5, "critd": 50, "aspd": 0, "mspd": 0, "skill": 0, "cdr": 0, "gold": 0, "luck": 0, "guard": 0, "atkp": 0, "hpp": 0, "all": 0, "kill": 0, "dashr": 0, "rest": 0, "fx": {}, "sets": {}, "kind": "sword"}
 	for slot in D.SLOTS:
 		var it: Dictionary = swap if swap and swap.slot == slot else eq[slot] if eq else at(slot)
 		if not it: continue
@@ -216,10 +217,10 @@ func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 �
 			for x in o.s: s[x] += o.s[x]
 			for x in o.fx: s.fx[x] = s.fx.get(x, 0) + 1
 	if run:
-		for b in run.boons:
-			var o: Dictionary = D.BOON[b]
-			for k in o.get("s", {}): s[k] += o.s[k] * run.boons[b]
-			if o.has("fx"): s.fx[o.fx] = s.fx.get(o.fx, 0) + 1
+		for b in run.relics:
+			var o: Dictionary = D.RELIC[b]
+			for k in o.get("s", {}): s[k] += o.s[k] * run.relics[b]
+			for k in ["fx", "fx2"]: if o.has(k): s.fx[o[k]] = s.fx.get(o[k], 0) + 1
 	s.atk *= 1.0 + s.atkp / 100.0
 	s.hp *= 1.0 + s.hpp / 100.0
 	for k in D.CAP: s[k] = minf(s[k], D.CAP[k])
@@ -227,18 +228,26 @@ func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 �
 
 static func power(s: Dictionary) -> int: # 한눈에 견주는 전투력
 	var dps: float = s.atk * (1 + s.crit / 100.0 * s.critd / 100.0) * (1 + s.aspd / 100.0) * (1 + s.skill / 300.0 + s.cdr / 200.0)
+	dps *= 1 + s.all / 100.0
 	return roundi(dps * 6 + s.hp * .6 + s.armor * 2.0 + s.fx.size() * dps * .8)
 
-func boon(id: String) -> void:
+func relic(id: String) -> void:
 	var a: float = stats().hp
-	run.boons[id] = int(run.boons.get(id, 0)) + 1
+	run.relics[id] = int(run.relics.get(id, 0)) + 1
+	save.relics[id] = int(save.relics.get(id, 0)) + 1
 	var b: float = stats().hp
 	run.hp = minf(b, run.hp + maxf(0, b - a))
 
-func boon_choices() -> Array:
-	var l := D.BOON.keys().filter(func(k): return run.boons.get(k, 0) < D.BOON[k].m)
+func relic_choices(src: String) -> Array: # 등급을 먼저 뽑고 그 등급에서 하나. 그 등급을 다 모았으면 가까운 등급으로
+	var st := stats()
 	var o := []
-	while o.size() < 3 and l: o.append(l.pop_at(rng.randi() % l.size()))
+	for i in (4 if st.fx.has("four") else 3):
+		var r := Loot.pull(Loot.relic_odds(src, st.luck), rng)
+		for gap in [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5]:
+			var l := D.RELIC.keys().filter(func(k): return D.RELIC[k].r == r + gap and k not in o and int(run.relics.get(k, 0)) < D.RELIC[k].m)
+			if l:
+				o.append(l[rng.randi() % l.size()])
+				break
 	return o
 
 # ---------- 마을 ----------
@@ -301,7 +310,7 @@ func salvage_all(r: int) -> int: # r 등급 이하 모두
 
 # ---------- 상점 (판 안) ----------
 func price(it: Dictionary) -> int:
-	return roundi([30, 70, 160, 520, 1400][it.r] * D.grow(it.ilv) * (.7 if stats().fx.has("haggle") else 1.0))
+	return roundi(D.PRICE[it.r] * D.grow(it.ilv) * (.7 if stats().fx.has("haggle") else 1.0))
 func purse() -> int: return run.gold + save.gold
 func spend(n: int) -> bool: # 미확정 골드부터 쓴다
 	if purse() < n: return false

@@ -1,44 +1,46 @@
-# 잿불 사냥꾼
+# 디저트 왕국 대소동
 
-디아블로식 아이템 파밍과 하데스식 조작을 합친 3D 핵앤슬래시 로그라이트. Godot 4.5, 키보드·마우스·폰 터치(가로) 지원.
+폭신한 도트 그림의 핵앤슬래시 로그라이트. 아이템 파밍과 빠른 조작을 합쳤다. Godot 4.5, 키보드·마우스·게임패드·폰 터치(가로) 지원.
+(예전 3D 판 "잿불 사냥꾼"은 `claude/beautiful-einstein-kb4s0h` 가지에 있다.)
 
-- 한 판은 3막. 막마다 방 6개(전투·정예·소굴·상점·보물·샘·제단)와 보스가 있다.
-- **막 보스를 잡아야 그 막에서 얻은 장비와 골드가 확정된다.** 그 전에 죽으면 그 막에서 얻은 것만 잃는다.
+- 한 판은 3막. 막마다 방 4개(전투·정예·소굴·상점·보물·샘·마법 솥)와 보스가 있다.
+- **막 보스를 잡아야 그 막에서 얻은 장비와 골드가 확정된다.** 그 전에 쓰러지면 그 막에서 얻은 것만 잃는다.
 - 확정한 장비·골드·강화는 다음 판에도 이어지고, 3막을 깨면 더 센 난이도가 열린다.
-- 장비 5등급, 고유 효과를 가진 전설·신화 24개. 보스 전용·상점 전용·고난도 전용이 따로 있다.
-- 강화는 새 장비로 옮길 수 있고, 지금 것보다 강한 장비에는 초록 화살표가 붙는다.
+- 등급은 여섯: 일반, 희귀, 레어, 전설, 유니크, 신화. 장비와 유물이 함께 쓴다.
+- 방을 정리하면 상자에서 **유물** 카드 3장이 나온다(42종). 보통 방 확률은 45/28/16/7/3/1%. 유물은 그 판에서만 산다.
+- 고유 효과 장비 24개와 세트 3벌(12개). 보스 전용·상점 전용·고난도 전용이 따로 있다.
+- 공격을 대시로 아슬아슬하게 피하면 기술이 1.3초 빨리 돌아온다.
+- 도감에 못 얻은 장비와 유물은 `???`로 남고, 확률표에서 지금의 실제 확률을 본다.
 
 | 조작 | 키보드·마우스 | 터치 |
 |---|---|---|
 | 이동 | WASD / 화살표 | 왼쪽 화면 어디든 끌기 |
-| 공격 | J / 왼클릭 (누르고 있으면 연타) | 다가가면 자동, 또는 큰 단추 |
-| 대시 (무적) | Space / Shift | 화살 단추 |
-| 기술 1, 2 | K, L / Q, E / 오른클릭 | 작은 단추 둘 |
-| 궁극기 | I / R | 폭발 단추 |
+| 공격 | J / 왼클릭 (누르고 있으면 연타) | 다가가면 자동, 또는 분홍 단추 |
+| 대시 (무적) | Space / Shift | 파란 단추 |
+| 기술 1, 2 | K, L / Q, E / 오른클릭 | 보라 단추 둘 |
+| 궁극기 | I / R | 노란 단추 |
+| 유물 고르기 | 1 ~ 4 또는 클릭 | 카드 누르기 |
 | 장비 / 일시정지 | Tab / Esc | 오른쪽 위 |
 
 ## 구조
-- `scripts/data.gd` **모든 수치** (드랍률, 고유 아이템, 축복, 적, 난이도)
-- `scripts/loot.gd` 등급 추첨과 아이템 생성, `vault.gd` 저장·확정·강화·상점, `run.gd` 방 순서와 적 무리
-- `scripts/arena.gd` 전투 진행, `hero.gd` 주인공, `foe.gd` 적과 보스, `fx.gd` 타격 효과
-- `scripts/models.gd`, `mesher.gd` 모형 (모두 코드), `shaders/` 재질, `orb.gd` 생명력·분노 구슬, `icon.gd` 아이콘
-- 고유·세트 장비의 색과 덧붙임은 `models.gd`의 `SKIN` 표 하나로 정하고, 그림과 캐릭터 모습이 함께 바뀐다. 세트 효과는 `data.gd`의 `SETS`
-- `tests/pad.gd` 게임패드 시험, `tools/shrink_fonts.py` 글꼴 줄이기. 새 글자를 쓰면 원본 글꼴로 다시 돌린다
-- `art/` 바닥·벽·액자·아이콘 그림. 직접 고치지 말고 `python3 tools/make_art.py`(numpy, Pillow)로 다시 만든 뒤 `godot --headless --path . --import`
-- `scripts/doll.gd` 뼈대와 동작 재생, `trail.gd` 칼 자취. 동작 묶음 `art/moves.res`는 `tools/make_moves.gd`가 원본 GLB에서 옮겨 만든다
-- 막 소개 풍경 `art/vista*.webp`는 `tools/make_vista.gd`로 게임 모형을 찍은 것
-- `scripts/ui.gd` 메뉴, `hud.gd` 계기판과 터치, `main.gd` 전체 흐름, `sfx.gd` 소리 합성
+- `scripts/data.gd` **모든 수치** (드랍률, 장비, 유물, 적, 난이도)
+- `scripts/loot.gd` 등급 추첨과 아이템 생성, `vault.gd` 저장·확정·강화·상점·유물, `run.gd` 방 순서와 적 무리
+- `scripts/arena.gd` 전투 진행과 방 그리기, `hero.gd` 주인공, `foe.gd` 적과 보스, `fx.gd` 타격 효과
+- 화면은 1/3 크기로 그려 정수배로 키운다. 세계 1칸 = 도트 16개(`Art.U`)
+- `art/`와 `scripts/atlas.gd`는 `python3 tools/make_pixels.py`(numpy, scipy, Pillow)가 만든다. 직접 고치지 말고 `tools/pixel/`을 고친 뒤 `godot --headless --path . --import`
+- 그림 이름: 유물 `r_<이름>`, 장비 `i_<이름>`(기본 장비는 `i_<부위><등급>`), 적 `<이름>_<0~8>`
+- `scripts/ui.gd` 메뉴와 도감, `hud.gd` 계기판과 터치, `main.gd` 전체 흐름, `sfx.gd` 소리 합성
 - `music/`는 `python3 tools/make_music.py`로 다시 만든다
+- 글꼴은 도트가 맞도록 10과 12의 배수 크기로만 쓴다. 새 글자를 쓰면 `tools/shrink_fonts.py <원본 폴더>`를 다시 돌린다
 
 ## 실행과 검사
 ```
 godot --path .                                                                  # 실행
-godot --headless --path . -s tests/rules.gd                                     # 확률·확정·저장·강화 규칙
-godot --headless --fixed-fps 60 --path . -s tests/effects.gd                    # 고유 효과 24개
-godot --headless --fixed-fps 30 --path . -s tests/bot.gd -- 6 1 1 up clumsy     # 봇이 6판 (난이도 확인, 끝에 bow·great를 붙이면 그 무기만)
+godot --headless --path . -s tests/rules.gd                                     # 확률·확정·저장·강화·유물·도감 규칙
+godot --headless --fixed-fps 60 --path . -s tests/effects.gd                    # 장비와 유물의 고유 효과
+godot --headless --fixed-fps 60 --path . -s tests/pad.gd                        # 게임패드
+godot --headless --fixed-fps 30 --path . -s tests/bot.gd -- 5 1 1 up clumsy     # 봇이 5판 (난이도 확인, 끝에 bow·great를 붙이면 그 무기만)
 xvfb-run godot --fixed-fps 30 --path . -s tests/shots.gd -- <폴더>              # 화면 캡처
 tools/build_web.sh                                                              # 웹 빌드 → build/dist
 ```
-설계와 계획은 `docs/superpowers/`에 있다. 글꼴: Song Myung, Hahmlet (SIL OFL, `fonts/`)
-
-캐릭터 동작: [KayKit Character Pack: Skeletons](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0) (Kay Lousberg, CC0)의 동작을 우리 뼈대에 옮겨 썼다.
+그림·음악·소리는 모두 이 저장소의 코드로 만들었다. 글꼴: [Galmuri](https://github.com/quiple/galmuri) (SIL OFL, `fonts/OFL-Galmuri.txt`)

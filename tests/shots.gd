@@ -46,24 +46,29 @@ func _process(_d: float) -> bool:
 			snap("codex")
 			fake(46)
 			v.save.gold = 45210; v.save.mats = 238
-			for i in ["abyss_helm", "abyss_armor", "abyss_glove"]: v.own(Loot.unique(i, 9, v.rng)); v.equip(v.save.items[-1].id)
+			for i in ["choco_helm", "choco_armor", "choco_glove"]: v.own(Loot.unique(i, 9, v.rng)); v.equip(v.save.items[-1].id)
 			for s in D.SLOTS.slice(0, 5): # 반지·목걸이는 비워 더 강한 것 표시를 본다
 				for it in v.save.items: if it.slot == s and it.r >= 2 and Vault.power(v.stats(it)) > Vault.power(v.stats()): v.equip(it.id)
 			m.ui.pick = v.save.equip.glove
 			m.ui.gear(m.ui.town); wait = 3
-		3: snap("gear"); v.begin(2); m.play(); a.hero.p = Vector2(0, 2); wait = 95
+		3:
+			snap("gear"); v.begin(2)
+			for i in ["honey", "chili", "donut", "twins", "sugar", "sugar", "fondue"]: v.relic(i)
+			m.ui.pick = -1; m.ui.look = "twins"; m.ui.gear(m.ui.town); wait = 3
+			step = 29
+		30: snap("gear2"); step = 3; m.play(); a.hero.p = Vector2(0, 2); wait = 95
 		4: snap("act1"); a.hero.want.s1 = .2; a.hero.cd = [0, 0]; wait = 8
 		5: snap("skill"); a.put({"it": Loot.unique("stormring", 3, v.rng)}, a.hero.p, 3); a.put({"it": Loot.unique("windblade", 3, v.rng)}, a.hero.p, 3); a.put({"it": Loot.roll("chest", 1, 0, 0, 0, v.rng)}, a.hero.p, 3); wait = 16
-		6: snap("legend"); go(0, 6, "boss"); wait = 190
+		6: snap("legend"); go(0, 4, "boss"); wait = 190
 		7: snap("boss1"); go(1, 3, "elite"); wait = 120
-		8: snap("act2"); go(1, 6, "boss"); wait = 200
+		8: snap("act2"); go(1, 4, "boss"); wait = 200
 		9: snap("boss2"); go(2, 2, "fight"); wait = 130
-		10: snap("act3"); go(2, 6, "boss"); wait = 210
+		10: snap("act3"); go(2, 4, "boss"); wait = 210
 		11: snap("boss3"); go(0, 3, "shop"); wait = 60
 		12: snap("shoproom"); m.hold(m.ui.shop); wait = 4
-		13: snap("shop"); m.resume(); m.hold(func(): m.ui.boons(v.boon_choices())); wait = 25
-		14: snap("boons"); v.run.gold = 1240; v.run.mats = 9; bag(9); m.arena.paused = false; m.on_boss(); wait = 95
-		15: snap("secured"); m.on_act("next", null); v.run.gold = 300; bag(4); m.arena.paused = true; m.hud.visible = false; m.ui.voyage(1, 0); wait = 105
+		13: snap("shop"); m.resume(); m.ui.bot = false; m.ui.relics(["sugar", "pudding", "hole"], "elite"); wait = 75
+		14: snap("relics"); m.ui.bot = true; v.run.gold = 1240; v.run.mats = 9; bag(9); m.arena.paused = false; m.on_boss(); wait = 95
+		15: snap("secured"); Run.next_act(v); v.run.gold = 300; bag(4); m.arena.paused = true; m.hud.visible = false; m.ui.voyage(1, 0); wait = 105
 		16: snap("voyage"); m.on_act("arrive", null); m.hud.touch = true; wait = 130
 		17: snap("touch"); m.on_died(); wait = 5
 		18: snap("fallen"); m.on_act("home", null); v.begin(1); v.save.seen = false; m.hud.touch = false; go(1, 2, "horde"); wait = 150
@@ -71,7 +76,8 @@ func _process(_d: float) -> bool:
 		20: snap("altarroom"); a.hero.p = Vector2(0, -a.half.y + 4.2); wait = 30
 		21: snap("gates"); m.hold(m.ui.altar); wait = 45
 		22: snap("altar"); a.quality(true); m.resume(); go(0, 1, "fight"); wait = 90
-		23: snap("low"); m.resume(); m.hold(func(): m.ui.codex(m.ui.paused)); wait = 5
-		24: snap("codex2"); quit(); return true
+		23: snap("low"); m.resume(); m.ui.tab = "relic"; m.hold(func(): m.ui.codex(m.ui.paused)); wait = 5
+		24: snap("codex2"); m.ui.tab = "odds"; m.ui.codex(m.ui.paused); wait = 4
+		25: snap("odds"); quit(); return true
 	step += 1
 	return false

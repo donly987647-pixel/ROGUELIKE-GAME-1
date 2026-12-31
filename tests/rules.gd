@@ -17,21 +17,26 @@ func fresh() -> Vault:
 func _init() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1
+	for src in D.RELIC_DROP:
+		var c := [0, 0, 0, 0, 0, 0]
+		for i in 100000: c[Loot.pull(Loot.relic_odds(src), rng)] += 1
+		ok(range(6).all(func(i): return absf(c[i] / 1000.0 - D.RELIC_DROP[src][i]) < .5), "유물 %s %s" % [src, c.map(func(x): return x / 1000.0)])
 	print("드랍 확률 (각 10만 회)")
 	for src in D.DROP:
-		var c := [0, 0, 0, 0, 0]
+		var c := [0, 0, 0, 0, 0, 0]
 		for i in 100000: c[Loot.rarity(src, 1, 0, 0, rng)] += 1
 		var good := true
-		for i in 5: good = good and absf(c[i] / 1000.0 - D.DROP[src][i]) < .5
+		for i in 6: good = good and absf(c[i] / 1000.0 - D.DROP[src][i]) < .5
 		ok(good, "%s %s" % [src, c.map(func(x): return x / 1000.0)])
 	for a in [["mob", 9, 300.0, 999], ["boss", 99, 300.0, 999], ["elite", 1, 0.0, 30]]:
 		var o := Loot.odds(a[0], a[1], a[2], a[3])
 		ok(absf(o.reduce(func(x, y): return x + y) - 100) < .001 and o.min() >= 0, "합계 100: %s" % [o])
-	ok(is_equal_approx(Loot.odds("mob", 1, 0, 10)[3], 2.0) and is_equal_approx(Loot.odds("mob", 1, 0, 500)[3], 6.0), "불운 보정 +0.1%p, 최대 +5%p")
+	var high := func(p: int) -> float: return Loot.odds("mob", 1, 0, p).slice(3).reduce(func(x, y): return x + y)
+	ok(is_equal_approx(high.call(10), 2.0) and is_equal_approx(high.call(500), 6.0), "불운 보정 +0.1%p, 최대 +5%p")
 	var where := {}
 	for src in ["mob", "elite", "chest", "boss", "shop"]:
 		for act in 3:
-			for r in [3, 4]:
+			for r in [3, 4, 5]:
 				for i in 400:
 					for t in [1, 3]:
 						var u: String = D.UNIQ[Loot.pick_unique(src, r, t, act, rng)].src
@@ -40,11 +45,11 @@ func _init() -> void:
 						if u.begins_with("set") and (src == "shop" or r != 3 or u != "set%d" % (act + 1)): where.set = 1
 						if u == "deep" and t < 3: where.deep = 1
 	ok(where.is_empty(), "전용템은 정해진 곳에서만 %s" % where)
-	for r in 5:
-		var it := Loot.plain("ring", r, 1, rng) if r < 3 else Loot.unique("stormring" if r == 4 else "midas", 1, rng)
+	for r in 6:
+		var it := Loot.plain("ring", r, 1, rng) if r < 3 else Loot.unique(["deadring", "midas", "stormring"][r - 3], 1, rng)
 		var ks := {}
 		for a in it.aff: ks[a[0]] = 1
-		ok(it.aff.size() == [0, 2, 4, 4, 5][r] and ks.size() == it.aff.size(), "%s 옵션 %d개, 겹침 없음" % [D.RAR[r], it.aff.size()])
+		ok(it.aff.size() == D.AFF_N[r] and ks.size() == it.aff.size(), "%s 옵션 %d개, 겹침 없음" % [D.RAR[r], it.aff.size()])
 	ok(D.UNIQ.size() == 36, "고유 아이템 24개 + 세트 12개")
 
 	print("전리품 확정")
@@ -128,22 +133,38 @@ func _init() -> void:
 			on.append(D.SETS[k][2].s.keys().all(func(x): return st[x] >= D.SETS[k][2].s[x]) and D.SETS[k][4].fx.all(func(x): return st.fx.has(x)))
 		ok(ids.size() == 4 and on == [false, false, false, true] and v.stats().sets[k] == 4 and Vault.power(v.stats()) > pow0, "%s: 네 개를 모으면 깨어난다" % D.SETS[k].n)
 	v = fresh()
-	for i in D.UNIQ: if D.UNIQ[i].get("set", "") == "grave": v.own(Loot.unique(i, 9, rng))
+	for i in D.UNIQ: if D.UNIQ[i].get("set", "") == "berry": v.own(Loot.unique(i, 9, rng))
 	v.best_set()
-	ok(v.stats().sets.get("grave", 0) == 4, "가장 강하게 입기가 세트를 맞춘다")
+	ok(v.stats().sets.get("berry", 0) == 4, "가장 강하게 입기가 세트를 맞춘다")
+	print("유물과 도감")
+	v = fresh(); v.begin(1)
+	var clean := true
+	for i in 40:
+		var l := v.relic_choices("boss" if i % 9 == 0 else "room")
+		if l.size() != (4 if v.run.relics.has("dice") else 3): clean = false
+		for a_ in l.size(): if l[a_] in l.slice(a_ + 1) or int(v.run.relics.get(l[a_], 0)) >= D.RELIC[l[a_]].m: clean = false
+		v.relic(l[0])
+	ok(clean, "카드는 겹치지 않고 한도를 넘지 않는다")
+	for k_ in D.RELIC: v.run.relics[k_] = D.RELIC[k_].m
+	ok(v.relic_choices("room").is_empty() and v.stats().fx.size() > 20, "다 모으면 빈손이고 효과가 모두 켜진다")
+	ok(D.RELIC.keys().all(func(id): return Atlas.AT.has("r_" + id)) and Ui.pages().all(func(p): return Atlas.AT.has("i_" + p[0])) and Ui.pages().size() == 63, "유물 42개와 장비 63개에 저마다 그림이 있다")
+	v.save.codex = {}; v.leave(); v.own(Loot.unique("doom", 1, rng)); v.own(Loot.plain("helm", 1, 1, rng))
+	ok(v.save.codex.has("doom") and v.save.codex.has("helm1") and Ui.pages().filter(func(p): return v.save.codex.has(p[0])).size() == 2, "얻은 장비만 도감에 남는다")
 	print("방 구성 (300막)")
 	var shops := 0; var fine := true
 	for i in 300:
 		v.begin(1 + i % 4)
+		var seen := false
 		while true:
 			var ds := Run.doors(v.run, rng)
 			if ds.size() == 2 and ds[0] == ds[1]: fine = false
+			if "shop" in ds: seen = true
 			Run.enter(v, ds[rng.randi() % ds.size()])
 			if v.run.kind == "boss": break
-		if v.run.room != 6: fine = false
-		if v.run.shops >= 1: shops += 1
+		if v.run.room != D.ROOMS: fine = false
+		if seen: shops += 1
 		v.leave()
-	ok(fine and shops == 300, "방 6개 뒤 보스, 상점은 막마다 있음")
+	ok(fine and shops == 300, "방 4개 뒤 보스, 상점 문은 막마다 나옴")
 	v.begin(1); v.secure()
 	ok(v.win() and v.save.tier == 2 and not v.win(), "3막 클리어 → 다음 난이도 한 번만 열림")
 	fresh()
