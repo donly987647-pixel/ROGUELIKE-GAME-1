@@ -1,0 +1,189 @@
+extends Node
+# 화면과 전투와 저장을 잇는다.
+var v: Vault
+var sfx := Sfx.new()
+var arena := Arena.new()
+var hud := Hud.new()
+var ui := Ui.new()
+var veil := ColorRect.new()
+var bot := false        # 시험용: 입력을 밖에서 준다
+var file := ""
+var fade: Tween
+
+func _ready() -> void:
+	v = Vault.new(file)
+	add_child(sfx)
+	arena.v = v
+	arena.sfx = sfx
+	add_child(arena)
+	var l := CanvasLayer.new()
+	add_child(l)
+	hud.a = arena
+	hud.v = v
+	hud.touch = DisplayServer.is_touchscreen_available()
+	hud.visible = false
+	l.add_child(hud)
+	ui.v = v
+	ui.sfx = sfx
+	l.add_child(ui)
+	veil.color = Color("0e0c10")
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_child(veil)
+	ui.act.connect(on_act)
+	hud.pause.connect(func(): hold(ui.paused))
+	hud.bag.connect(open_bag)
+	arena.got.connect(hud.toast)
+	arena.cleared.connect(on_clear)
+	arena.died.connect(on_died)
+	arena.boss_down.connect(on_boss)
+	arena.merchant.connect(func(): hold(ui.shop))
+	arena.enter.connect(func(k):
+		Run.enter(v, k)
+		sfx.play("dash", .7)
+		play())
+	options()
+	ui.tier = v.save.last
+	town()
+
+func options() -> void:
+	var o: Dictionary = v.save.opt
+	sfx.on = o.sound
+	sfx.tune = o.music
+	arena.fx.can_shake = o.shake
+	arena.quality(o.low)
+	if sfx.now: sfx.song(sfx.now)
+
+func lift() -> void: # 장막이 걷힌다
+	if fade: fade.kill()
+	veil.modulate.a = 1
+	fade = create_tween()
+	fade.tween_property(veil, "modulate:a", 0.0, .35)
+
+func town() -> void:
+	arena.paused = true
+	hud.visible = false
+	arena.town()
+	ui.town()
+	sfx.song("town")
+	lift()
+
+func play() -> void:
+	ui.clear()
+	hud.visible = true
+	hud.release()
+	hud.blag = 1
+	arena.start()
+	arena.paused = false
+	sfx.song(D.ACT[v.run.act].song)
+	lift()
+	if v.run.phase == "camp":
+		arena.paused = true
+		ui.secured({"gold": v.run.wong, "mats": 0, "items": v.run.won.map(func(i): return v.find(i)).filter(func(i): return not i.is_empty()), "melted": 0}, v.run.act, false)
+	elif v.run.kind == "boss": hud.say(D.ACT[v.run.act].bn, "쓰러뜨리면 이 막의 전리품이 확정된다")
+	elif v.run.room == 0: hud.say("%d막  %s" % [v.run.act + 1, D.ACT[v.run.act].n], "난이도 %d" % v.run.tier)
+
+func hold(f: Callable) -> void:
+	if arena.paused or arena.hero.dead: return
+	arena.paused = true
+	hud.release()
+	f.call()
+func open_bag() -> void: hold(func(): ui.gear(resume))
+func resume() -> void:
+	ui.clear()
+	arena.paused = false
+
+func on_clear() -> void:
+	var l := v.boon_choices()
+	if l.is_empty(): return arena.open_gates()
+	hold(func(): ui.boons(l))
+
+func on_boss() -> void:
+	arena.sweep()
+	arena.paused = true
+	hud.release()
+	var a: int = v.run.act
+	var got := v.secure()
+	var up := false
+	if a == 2:
+		up = v.win()
+		ui.tier = v.save.tier
+		v.leave()
+	else:
+		v.run.phase = "camp"
+		v.checkpoint()
+	hud.visible = false
+	sfx.play("secure")
+	ui.secured(got, a, up)
+
+func on_died() -> void:
+	arena.paused = true
+	hud.visible = false
+	var sum := {"tier": v.run.tier, "act": v.run.act, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong}
+	ui.fallen(v.lose(), sum)
+
+func on_act(id: String, arg) -> void:
+	match id:
+		"hunt": ui.hunt()
+		"begin":
+			v.begin(arg)
+			play()
+		"resume": play()
+		"quit":
+			v.lose()
+			town()
+		"home":
+			if v.run: v.leave()
+			town()
+		"next":
+			Run.next_act(v)
+			play()
+		"boon":
+			sfx.play("boon")
+			v.boon(arg)
+			arena.hero.refresh()
+			resume()
+			arena.open_gates()
+		"wear":
+			if arena.hero: arena.hero.refresh()
+			else: arena.dress()
+		"bought": hud.toast(arg)
+		"close": resume()
+		"opt": options()
+
+func _process(_dt: float) -> void:
+	if bot or arena.paused or not arena.hero: return
+	var m := Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
+		float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
+	arena.pad.move = m.normalized() if m else hud.move()
+	arena.pad.hold = Input.is_physical_key_pressed(KEY_J) or "atk" in hud.held.values() or (not hud.touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+	if arena.pad.mouse:
+		var q := get_viewport().get_mouse_position()
+		var o := arena.cam.project_ray_origin(q)
+		var d := arena.cam.project_ray_normal(q)
+		var g := o + d * ((.6 - o.y) / d.y)
+		arena.pad.aim = Vector2(g.x, g.z) - arena.hero.p
+
+const KEYS := {KEY_SPACE: "dash", KEY_SHIFT: "dash", KEY_J: "atk", KEY_K: "s1", KEY_Q: "s1", KEY_L: "s2", KEY_E: "s2", KEY_I: "ult", KEY_R: "ult"}
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION and not arena.paused:
+		arena.pad.mouse = true
+		if e.button_index == MOUSE_BUTTON_LEFT: hud.press("atk")
+		elif e.button_index == MOUSE_BUTTON_RIGHT: hud.press("s1")
+	if not (e is InputEventKey) or not e.pressed or e.echo: return
+	var k: int = e.physical_keycode
+	if arena.paused:
+		if ui.now == "boons" and k >= KEY_1 and k <= KEY_3:
+			var l := ui.find_children("*", "Button", true, false)
+			if k - KEY_1 < l.size(): l[k - KEY_1].pressed.emit()
+		elif k in [KEY_ESCAPE, KEY_TAB] and hud.visible and ui.now in ["paused", "gear", "shop"]: resume()
+		return
+	if k in [KEY_J, KEY_K, KEY_L, KEY_I]: arena.pad.mouse = false # 자판만 쓰면 자동 조준
+	if KEYS.has(k):
+		hud.touch = false
+		hud.press(KEYS[k])
+	elif k in [KEY_ESCAPE, KEY_P]: hold(ui.paused)
+	elif k in [KEY_TAB, KEY_B]: open_bag()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not bot and hud.visible: hold(ui.paused)

@@ -85,7 +85,7 @@ func text(p: Vector2, t: String, c: Color, size := 44, y := 2.0) -> void:
 	l.modulate = c
 	l.font_size = size
 	l.pixel_size = .013
-	l.position = Vector3(p.x + randf_range(-.4, .4), y, p.y)
+	l.position = Vector3(p.x + randf_range(-.9, .9), y + randf_range(-.3, .5), p.y)
 	l.visible = true
 	l.set_meta("t", .75)
 

@@ -48,11 +48,11 @@ static func next_act(v: Vault) -> void:
 # 이 방에 나올 적 무리들. 무리마다 [적 종류, 정예 여부]
 static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var f: Array = D.ACT[run.act].foes
-	var n := 2 if run.room < 3 else 3
+	var n := 3 if run.room < 3 else 4
 	var o := []
 	for i in n:
 		var w := []
-		for j in rng.randi_range(4, 5) + run.room / 2 + mini(3, run.tier / 2):
+		for j in rng.randi_range(5, 7) + run.room / 2 + mini(4, run.tier / 2):
 			var r := rng.randf()
 			w.append([f[0] if r < .38 else f[1] if r < .68 else f[2] if r < .88 else f[3] , false])
 		if run.kind == "elite" and i == n - 1:

@@ -112,12 +112,12 @@ const ACT := [
 	{"n": "얼어붙은 성채", "foes": ["guard", "wolf", "icer", "shaman"], "boss": "knight", "bn": "서리 기사 이스발", "song": "frost"},
 	{"n": "불타는 심연", "foes": ["imp", "hellk", "larva", "priest"], "boss": "lord", "bn": "심연의 군주", "song": "abyss"},
 ]
-const BOSS := {"keeper": [1500, 15, 3.4, 1.4], "knight": [2300, 17, 4.2, 1.3], "lord": [3300, 19, 3.2, 1.7]} # 생명력, 피해, 속도, 크기
+const BOSS := {"keeper": [2100, 19, 3.4, 1.4], "knight": [3000, 21, 4.2, 1.3], "lord": [4200, 23, 3.2, 1.7]} # 생명력, 피해, 속도, 크기
 const ELITE := {"swift": "신속", "volatile": "폭발", "shield": "보호막", "vampire": "흡혈", "storm": "낙뢰"}
-const ACT_HP := [1.0, 1.75, 2.8]
-const ACT_DMG := [1.0, 1.3, 1.65]
-const TIER_HP := 1.5
-const TIER_DMG := 1.4
+const ACT_HP := [1.1, 2.1, 3.7]
+const ACT_DMG := [1.6, 2.4, 3.4]
+const TIER_HP := 1.75
+const TIER_DMG := 1.55
 const TIER_RULE := {2: "정예가 더 자주 나온다", 3: "적의 공격이 빨라진다", 4: "보스가 새 공격을 쓴다", 5: "회복량이 절반이 된다", 6: "정예의 특성이 하나 늘어난다"}
 
 const ROOMS := 6

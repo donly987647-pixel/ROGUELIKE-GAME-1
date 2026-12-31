@@ -1,0 +1,158 @@
+extends SceneTree
+# 봇이 실제 게임을 처음부터 끝까지 한다.
+# godot --headless --fixed-fps 30 --path . -s tests/bot.gd -- [판 수] [씨앗] [난이도] [god]
+var m: Node
+var runs := 3
+var left := 0
+var tier := 1
+var god := false
+var clumsy := false  # 공격의 절반쯤을 보지 못한다
+var up := false     # 열린 가장 높은 난이도에 도전
+var frame := 0
+var stuck := 0.0
+var clock := 0.0
+var room_t := 0.0
+var key := ""
+var dodge := 0.0
+var log_room := []
+var tally := {"win": 0, "die": 0}
+var side := 1.0
+var err := 0
+var worst := 0.0
+
+func _initialize() -> void:
+	var a := OS.get_cmdline_user_args()
+	if a.size() > 0: runs = int(a[0])
+	seed(int(a[1]) if a.size() > 1 else 1)
+	tier = int(a[2]) if a.size() > 2 else 1
+	god = "god" in a
+	left = runs
+	up = "up" in a
+	clumsy = "clumsy" in a
+	m = load("res://scripts/main.gd").new()
+	m.bot = true
+	m.file = "user://test_bot%s.json" % (a[1] if a.size() > 1 else "1")
+	for e in ["", ".bak"]: if FileAccess.file_exists(m.file + e): DirAccess.remove_absolute(m.file + e)
+	root.add_child(m)
+
+func best() -> void: # 전투력이 오르는 장비를 낀다
+	var v: Vault = m.v
+	var its: Array = (v.run.bag if v.run else []) + v.save.items
+	for s in D.SLOTS:
+		var top := Vault.power(v.stats())
+		for it in its:
+			if it.slot == s and Vault.power(v.stats(it)) > top:
+				top = Vault.power(v.stats(it))
+				v.equip(it.id)
+	if m.arena.hero and v.run: m.arena.hero.refresh()
+
+func town() -> void:
+	var v: Vault = m.v
+	best()
+	for k in 60: # 가진 돈으로 강화하고 남는 것은 분해한다
+		var any := false
+		for id in v.save.equip.values():
+			var it := v.find(id)
+			if it.plus < 5 and v.enhance(id) >= 0: any = true
+		if not any: break
+	v.salvage_all(1)
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	if frame < 3: return false
+	var dt := 1.0 / 30
+	clock += dt
+	var v: Vault = m.v
+	var ui: Ui = m.ui
+	if ui.now == "town":
+		if left <= 0:
+			print("결과: 승 %d / 패 %d, 최장 방 %.0f초" % [tally.win, tally.die, worst])
+			quit(1 if god and tally.win == 0 else 0)
+			return true
+		left -= 1
+		town()
+		print("판 %d | 난이도 %d 전투력 %d 골드 %d 재료 %d 장비 %d" % [runs - left, v.save.tier if up else tier, Vault.power(v.stats()), v.save.gold, v.save.mats, v.save.items.size()])
+		v.save.tier = maxi(v.save.tier, tier)
+		if up: tier = v.save.tier
+		m.on_act("begin", tier)
+	elif ui.now == "boons":
+		var l := ui.find_children("*", "Button", true, false)
+		l[randi() % l.size()].pressed.emit()
+	elif ui.now == "shop":
+		for i in 5: if v.run.shop[i] and v.run.shop[i].r >= 2 and v.price(v.run.shop[i]) <= v.run.gold: v.buy(i)
+		m.on_act("close", null)
+	elif ui.now == "secured":
+		print("   %d막 확정: 보관 %d개 골드 %d | %.0f초" % [v.run.act + 1 if v.run else 3, v.save.items.size(), v.save.gold, clock])
+		if v.run: m.on_act("next", null)
+		else:
+			tally.win += 1
+			m.on_act("home", null)
+	elif ui.now == "fallen":
+		tally.die += 1
+		print("   사망 (%s) %.0f초" % [key, clock])
+		m.on_act("home", null)
+	elif not m.arena.paused and v.run: play(dt)
+	return false
+
+func play(dt: float) -> void:
+	var a: Arena = m.arena
+	var v: Vault = m.v
+	var h: Hero = a.hero
+	var k := "%d막 %d방 %s" % [v.run.act + 1, v.run.room + 1, v.run.kind]
+	if k != key:
+		if key: worst = maxf(worst, room_t)
+		if god or OS.get_cmdline_user_args().has("say"): print("     %s  생명력 %.0f/%.0f 공격 %.0f  지난 방 %.0f초" % [k, h.hp, h.st.hp, h.st.atk, room_t])
+		key = k
+		room_t = 0
+		best()
+		h = a.hero
+	room_t += dt
+	if god: h.hp = h.st.hp
+	if room_t > 240:
+		print("실패: 방에서 막힘 ", k, " 적 ", a.foes.size(), " 물결 ", a.waves.size(), " 문 ", a.gates.size())
+		quit(1)
+		return
+	dodge -= dt
+	var pad := a.pad
+	pad.hold = false
+	var near: Foe = null
+	for f in a.foes:
+		if f.gone(): continue
+		if not near or f.p.distance_to(h.p) < near.p.distance_to(h.p): near = f
+	var mv := Vector2.ZERO
+	if near:
+		var d := near.p - h.p
+		var reach := 9.0 if h.kind == "bow" else near.r + 2.0
+		if d.length() > reach: mv = d.normalized()
+		elif h.kind == "bow" and d.length() < 5: mv = -d.normalized() + d.normalized().orthogonal() * side * .6
+		else: pad.hold = true
+		if d.length() < 5.5 or h.kind == "bow":
+			pad.hold = pad.hold or h.kind == "bow"
+			h.want.s1 = .1
+			h.want.s2 = .1
+			if a.foes.size() > 2 or near.boss: h.want.ult = .1
+	elif a.thing and not a.thing_used and v.run.kind != "shop" or (a.thing and v.run.kind == "shop" and not a.thing_near and room_t < 3): mv = (Vector2(0, 0) - h.p).normalized()
+	elif a.gates and room_t > 2.5: mv = (a.gates[randi() % a.gates.size() if key == "" else 0][1] - h.p).normalized()
+	# 위험한 자리에서 비켜난다
+	for o in a.zones:
+		if not o.has("seen"): o.seen = not clumsy or randf() < .5
+		if not o.seen: continue
+		if o.t < .55 and (o.dmg > 0 or o.has("line")) and a.inside(o, h.p, h.r + .3):
+			var out: Vector2 = h.p - o.p
+			if o.has("line"): out = o.dir.orthogonal() * signf(o.dir.orthogonal().dot(out) + .01)
+			elif o.has("in") and out.length() < o.r * .6: out = -out
+			mv = out.normalized() if out.length() > .1 else Vector2.RIGHT
+			pad.hold = false
+			if o.t < .22 and dodge <= 0:
+				h.want.dash = .1
+				dodge = .35
+			break
+	for s in a.shots:
+		if s.has("dmg") and s.p.distance_to(h.p) < 2.4 and s.v.dot(h.p - s.p) > 0:
+			mv = s.v.orthogonal().normalized() * side
+			if dodge <= 0 and randf() < (.05 if clumsy else .3):
+				h.want.dash = .1
+				dodge = .6
+	if mv and a.blocked(h.p + mv * 1.4, .5): mv = mv.rotated(1.1 * side)
+	if randf() < .01: side = -side
+	pad.move = mv

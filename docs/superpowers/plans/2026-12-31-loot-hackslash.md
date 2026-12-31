@@ -13,8 +13,8 @@
 5. 전설을 얻고 확정 전에 죽는다 → 불운 보정이 얻기 전으로 돌아간다
 
 ## 작업
-- [ ] **1. 규칙과 저장** — `Loot.roll(src, tier, act, luck, pity, rng)`, `Vault.begin/take/secure/lose/checkpoint/enhance/salvage/reroll/stats`, `Run.doors`. 시험: `tests/rules.gd` (확률 10만 회, 위 5가지, 방 구성)
-- [ ] **2. 전투** — 이동·대시·3연타·스킬·궁극기, 적 12종, 정예 특성 5종, 보스 3종, 예고 표시, 고유 효과 24개
-- [ ] **3. 한 판** — 방 선택, 축복, 상점, 보물, 샘, 확정 장면, 귀환/다음 막, 사망 정산
-- [ ] **4. 마을** — 장비, 강화, 분해, 다시 뽑기, 도감, 난이도
-- [ ] **5. 소리·터치·웹 빌드** — 시험: `tests/bot.gd`(봇이 3막 완주), 화면 캡처, 브라우저 실행
+- [x] **1. 규칙과 저장** — `Loot.roll(src, tier, act, luck, pity, rng)`, `Vault.begin/take/secure/lose/checkpoint/enhance/salvage/reroll/stats`, `Run.doors`. 시험: `tests/rules.gd` (확률 10만 회, 위 5가지, 방 구성)
+- [x] **2. 전투** — 이동·대시·3연타·스킬·궁극기, 적 12종, 정예 특성 5종, 보스 3종, 예고 표시, 고유 효과 24개
+- [x] **3. 한 판** — 방 선택, 축복, 상점, 보물, 샘, 확정 장면, 귀환/다음 막, 사망 정산
+- [x] **4. 마을** — 장비, 강화, 분해, 다시 뽑기, 도감, 난이도
+- [x] **5. 소리·터치·웹 빌드** — 시험: `tests/bot.gd`(봇이 3막 완주), 화면 캡처, 브라우저 실행

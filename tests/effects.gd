@@ -1,0 +1,104 @@
+extends SceneTree
+# 고유 효과 24개가 전투에서 실제로 일어나는지 본다: godot --headless --fixed-fps 60 --path . -s tests/effects.gd
+var m: Node
+var bad := 0
+var n := 0
+func ok(c: bool, t: String) -> void:
+	print(("  통과 " if c else "  실패 ") + t)
+	if not c: bad += 1
+func _initialize() -> void:
+	seed(3)
+	m = load("res://scripts/main.gd").new()
+	m.bot = true
+	m.file = "user://test_fx.json"
+	for e in ["", ".bak"]: if FileAccess.file_exists(m.file + e): DirAccess.remove_absolute(m.file + e)
+	root.add_child(m)
+
+var a: Arena
+var h: Hero
+func stage(id: String, foes: Array, crit := 0) -> void: # 이 장비만 끼고 허수아비를 세운다
+	var v: Vault = m.v
+	if v.run: v.leave()
+	v.save.equip = {}
+	v.save.gold = 0
+	var u: Dictionary = D.UNIQ.get(id, {})
+	if u:
+		var it := Loot.unique(id, 1, v.rng)
+		it.aff = []
+		v.own(it)
+		v.save.equip[it.slot] = it.id
+	v.begin(1)
+	m.play()
+	a = m.arena
+	a.set_process(false)
+	a.live = false
+	a.waves.clear()
+	h = a.hero
+	h.p = Vector2.ZERO
+	a.rocks.clear()
+	h.face = Vector2(0, 1)
+	h.st.crit = crit
+	for q in foes:
+		var f := a.spawn("golem", q)
+		f.born = 0
+		f.top = 1e6
+		f.hp = 1e6
+		f.stun = 99
+func run(t: float) -> void:
+	for i in int(t * 60):
+		for f in a.foes: f.stun = maxf(f.stun, .5)
+		a.step(1 / 60.0)
+func lost(i := 0) -> float: return 1e6 - a.foes[i].hp
+func swing3() -> void: # 연타 한 바퀴
+	for i in 3:
+		h.want.atk = .3
+		run(.6)
+
+func _process(_d: float) -> bool:
+	n += 1
+	if n < 3: return false
+	var F := Vector2(0, 2.4)
+	stage("stormboots", [Vector2(0, 1.2)]); h.face = Vector2(0, -1); h.want.dash = .2; run(.4); ok(lost() > 0, "뇌운의 장화: 대시 자리에 번개")
+	stage("tribow", [Vector2(0, 5)], 100); h.want.atk = .3; run(.05); run(.5); var c := a.hits; ok(lost() > h.st.atk * 1.5 * 1.3, "세 갈래 이빨: 치명타 추가 화살")
+	stage("bloodhelm", []); var r0 := h.rate(); h.hp = h.st.hp * .1; ok(h.rate() > r0 + .5, "핏빛 면갑: 빈사일 때 빨라짐")
+	stage("stormring", [F, F + Vector2(5, 0)]); for i in 5: a.hurt(a.foes[0], .1, {"main": true})
+	ok(lost(1) > 0, "폭풍의 눈: 떨어진 적에게 번개")
+	var avg := func(id: String) -> float:
+		stage(id, [F])
+		a.foes[0].boss = true
+		h.st.atk = 100
+		for i in 200: a.hurt(a.foes[0], 1.0, {"sec": true})
+		return lost() / 200
+	var base: float = avg.call("")
+	ok(absf(avg.call("hunterneck") / base - 1.35) < .05, "거인 사냥꾼: 보스 피해 +35%")
+	stage("mirror", [F]); h.harm(10, F); ok(lost() > 0, "거울 흉갑: 맞으면 충격파")
+	stage("emberhand", [F]); a.hurt(a.foes[0], .1, {"main": true}); var w := lost(); run(1.2); ok(lost() > w, "잿불 손아귀: 불탐")
+	stage("windblade", [Vector2(0, 7)]); h.face = Vector2(0, 1); swing3(); run(.6); ok(lost() > 0, "칼바람: 멀리 검기")
+	stage("earthrend", [Vector2(0, 8.5)]); swing3(); run(.6); ok(lost() > 0, "대지 분쇄자: 앞쪽 폭발")
+	stage("reaper", [F, Vector2(4, 3)]); a.foes[0].hp = 1; a.hurt(a.foes[0], 1); run(1.5); ok(lost(0) > 0, "묘지기의 낫날: 영혼이 추적")
+	stage("deadring", [F]); h.hp = 50; a.foes[0].hp = 1; a.hurt(a.foes[0], 1); ok(h.hp > 50, "망자의 고리: 처치 회복")
+	stage("gravemail", []); h.harm(1e6, F); var alive := not h.dead; h.safe = 0; h.harm(1e6, F); ok(alive and h.dead, "묘비 흉갑: 한 번만 부활")
+	stage("frostblade", [F]); a.hurt(a.foes[0], .1, {"main": true}); var sl := a.foes[0].slow > 0; for i in 5: a.hurt(a.foes[0], .1, {"main": true})
+	ok(sl and a.foes[0].frozen > 0, "서리 기사의 맹세: 느려지고 얼어붙음")
+	stage("glacier", []); ok(h.max_charges() == 3, "빙하 질주: 대시 3회")
+	stage("everfrost", [Vector2(-3, 0)]); h.want.s1 = .2; run(.05); ok(a.foes[0].frozen > 0, "영겁의 서리: 스킬이 얼림")
+	stage("abyssbow", [Vector2(5, 5)]); a.pad.mouse = true; a.pad.aim = Vector2(0, 5); h.want.atk = .3; run(1.0); a.pad.mouse = false; ok(lost() > 0, "심연의 눈동자: 빗나간 화살이 휨")
+	stage("", [F]); a.hurt(a.foes[0], 1, {"main": true}); var u0 := h.ult; stage("lordhand", [F]); a.hurt(a.foes[0], 1, {"main": true}); ok(is_equal_approx(h.ult, u0 * 1.6), "군주의 손: 궁극기 충전 +60%")
+	stage("abysscrown", [F, F + Vector2(1.9, 0)], 100); a.hurt(a.foes[0], 1, {"main": true}); ok(lost(1) > 0, "심연의 왕관: 치명타 폭발")
+	stage("midas", [F]); h.st.atk = 100; a.hurt(a.foes[0], 1, {"sec": true}); w = lost(); m.v.run.gold = 100000; a.hurt(a.foes[0], 1, {"sec": true}); ok(lost() - w > w * 1.2, "미다스의 반지: 골드만큼 피해")
+	stage("", []); var it := Loot.plain("ring", 2, 1, m.v.rng); var p0: int = m.v.price(it); stage("haggle", []); ok(absf(m.v.price(it) / float(p0) - .7) < .02, "거상의 외투: 30% 할인")
+	stage("gambler", [F]); h.st.atk = 100; var lo := 1e9; var hi := 0.0
+	for i in 200:
+		w = lost(); a.hurt(a.foes[0], 1, {"sec": true}); lo = minf(lo, lost() - w); hi = maxf(hi, lost() - w)
+	ok(lo < 70 and hi > 200, "도박사의 주사위: %d~%d" % [lo, hi])
+	stage("doom", [F]); h.cd = [5.0, 5.0]; a.foes[0].hp = 1; a.hurt(a.foes[0], 1); ok(h.cd[0] == 4.0, "파멸: 처치마다 재사용 -1초")
+	stage("shard", [F]); h.start_dash(Vector2.UP); h.harm(10, F); ok(a.slow_foes > 1, "시간의 파편: 회피하면 적이 느려짐")
+	stage("phoenix", [Vector2(2, 0)]); run(1.0); ok(lost() > 0, "불사조의 품: 가까운 적을 태움")
+	print("전투 규칙")
+	stage("", [F]); a.zone({"p": Vector2.ZERO, "r": 3.0, "t": .3, "dmg": 10.0, "src": a.foes[0]}); a.kill(a.foes[0]); run(.5); ok(h.hp == h.st.hp, "죽은 적의 공격은 취소")
+	stage("", []); a.zone({"p": Vector2.ZERO, "r": 3.0, "t": .1, "dmg": 10.0}); h.want.dash = .2; run(.13); ok(h.hp == h.st.hp, "대시 중 무적")
+	stage("", []); h.harm(1e6, F); var st: Dictionary = m.v.run; a.fx.wipe(); for i in 90: if m.ui.now != "fallen": a.step(1 / 60.0)
+	ok(m.ui.now == "fallen" and m.v.run.is_empty(), "사망 정산 화면")
+	print("결과: ", "모두 통과" if bad == 0 else "실패 %d" % bad)
+	quit(bad)
+	return true

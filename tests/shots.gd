@@ -1,0 +1,67 @@
+extends SceneTree
+# 화면 캡처: xvfb-run godot --path . -s tests/shots.gd -- <폴더>
+var m: Node
+var n := 0
+var dir := ""
+var step := 0
+var wait := 5
+func _initialize() -> void:
+	dir = OS.get_cmdline_user_args()[0]
+	seed(4)
+	m = load("res://scripts/main.gd").new()
+	m.bot = true
+	m.file = "user://test_shots.json"
+	for e in ["", ".bak"]: if FileAccess.file_exists(m.file + e): DirAccess.remove_absolute(m.file + e)
+	root.add_child(m)
+func snap(t: String) -> void: root.get_texture().get_image().save_png("%s/%02d_%s.png" % [dir, step, t])
+func fake(n: int) -> void:
+	for i in n: m.v.own(Loot.roll("boss" if i % 4 == 0 else "elite", 2, i % 3, 60, 0, m.v.rng))
+func bag(n: int) -> void:
+	for i in n: m.v.take(m.v.drop("elite"))
+func go(act: int, room: int, kind: String) -> void:
+	m.v.run.act = act
+	m.v.run.room = room
+	m.v.run.kind = kind
+	if kind == "shop": m.v.stock()
+	m.play()
+func _process(_d: float) -> bool:
+	wait -= 1
+	# 기다리는 동안은 그리지 않아 빨리 끝난다. --fixed-fps가 꼭 필요하다
+	RenderingServer.render_loop_enabled = wait < 5
+	var a: Arena = m.arena
+	if a.hero and not a.paused and wait > 0:
+		a.hero.hp = a.hero.st.hp
+		var near: Foe = null
+		for f in a.foes: if not f.gone() and (not near or f.p.distance_to(a.hero.p) < near.p.distance_to(a.hero.p)): near = f
+		a.pad.hold = near != null and near.p.distance_to(a.hero.p) < 3.5
+		a.pad.move = (near.p - a.hero.p).normalized() if near and not a.pad.hold else Vector2.ZERO
+	if wait > 0: return false
+	var v: Vault = m.v
+	match step:
+		0: snap("town"); m.ui.hunt(); wait = 3
+		1: snap("hunt"); m.ui.codex(m.ui.town); wait = 3
+		2:
+			snap("codex")
+			fake(46)
+			v.save.gold = 45210; v.save.mats = 238
+			for s in D.SLOTS:
+				for it in v.save.items: if it.slot == s and it.r >= 2 and Vault.power(v.stats(it)) > Vault.power(v.stats()): v.equip(it.id)
+			m.ui.pick = v.save.items.filter(func(i): return i.r >= 3)[0].id
+			m.ui.gear(m.ui.town); wait = 3
+		3: snap("gear"); v.begin(2); m.play(); a.hero.p = Vector2(0, 2); wait = 95
+		4: snap("act1"); a.hero.want.s1 = .2; a.hero.cd = [0, 0]; wait = 8
+		5: snap("skill"); a.put({"it": Loot.unique("stormring", 3, v.rng)}, a.hero.p, 3); a.put({"it": Loot.unique("windblade", 3, v.rng)}, a.hero.p, 3); a.put({"it": Loot.roll("chest", 1, 0, 0, 0, v.rng)}, a.hero.p, 3); wait = 16
+		6: snap("legend"); go(0, 6, "boss"); wait = 190
+		7: snap("boss1"); go(1, 3, "elite"); wait = 120
+		8: snap("act2"); go(1, 6, "boss"); wait = 200
+		9: snap("boss2"); go(2, 2, "fight"); wait = 130
+		10: snap("act3"); go(2, 6, "boss"); wait = 210
+		11: snap("boss3"); go(0, 3, "shop"); wait = 60
+		12: snap("shoproom"); m.hold(m.ui.shop); wait = 4
+		13: snap("shop"); m.resume(); m.hold(func(): m.ui.boons(v.boon_choices())); wait = 25
+		14: snap("boons"); v.run.gold = 1240; v.run.mats = 9; bag(9); m.arena.paused = false; m.on_boss(); wait = 70
+		15: snap("secured"); m.on_act("next", null); v.run.gold = 300; bag(4); m.hud.touch = true; wait = 100
+		16: snap("touch"); m.on_died(); wait = 5
+		17: snap("fallen"); quit(); return true
+	step += 1
+	return false

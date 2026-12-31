@@ -103,7 +103,7 @@ static func bones(m: Mesher, c: Color) -> void:
 	m.box(Vector3(0, .77, .1), Vector3(.2, .1, .16), c.darkened(.1))
 
 static func foe(id: String) -> Node3D:
-	var bone := Color("d8cfb4")
+	var bone := Color("a89f86")
 	var r: Node3D
 	match id:
 		"skel":
@@ -362,7 +362,8 @@ static func thing(id: String) -> ArrayMesh:
 				for x in [-1.5, 1.5]:
 					m.box(Vector3(x, 1.5, 0), Vector3(.6, 3.0, .7), Color("565464"), .85)
 					m.box(Vector3(x, .2, 0), Vector3(.9, .4, 1.0), Color("454352"))
-				m.box(Vector3(0, 3.1, 0), Vector3(3.9, .5, .8), Color("62607a"), .92))
+				m.box(Vector3(0, 3.1, 0), Vector3(3.9, .5, .8), Color("62607a"), .92)
+	)
 
 static func gear(it: Dictionary) -> ArrayMesh: # 바닥에 떨어진 장비
 	var c: Color = D.RCOL[it.r]
@@ -394,4 +395,5 @@ static func gear(it: Dictionary) -> ArrayMesh: # 바닥에 떨어진 장비
 					var a := TAU * i / 10
 					m.box(Vector3(cos(a) * .28, .35 + sin(a) * .28, 0), Vector3.ONE * .11, Color("d9a441"))
 				m.glow = true
-				m.ball(Vector3(0, .68 if it.slot == "ring" else .06, 0), Vector3.ONE * .15, c, 5))
+				m.ball(Vector3(0, .68 if it.slot == "ring" else .06, 0), Vector3.ONE * .15, c, 5)
+	)

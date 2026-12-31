@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>잿불 사냥꾼</title>
+<meta name="claude:search" content="디아블로식 아이템 파밍과 하데스식 조작을 합친 3D 핵앤슬래시 로그라이트 게임. 3막을 돌며 적을 쓸어버리고 전설·신화 장비를 모은다. 막 보스를 잡아야 그 막의 전리품이 확정된다. 강화, 도감, 끝없는 난이도. 어두운 로우폴리 던전, 키보드와 폰 터치 지원. Hack and slash action roguelite with loot, made in Godot.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body{height:100%;margin:0;overflow:hidden;background:#0e0c10;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+canvas{display:block;outline:0;touch-action:none}
+#load,#turn{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:20px;text-align:center;color:#f0e4cc;background:radial-gradient(circle at 50% 78%,#5a2412,#1c1016 42%,#0e0c10 72%);font:600 17px/1.6 "Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:24px;word-break:keep-all}
+h1{font-size:clamp(44px,11vw,76px);line-height:1;margin:0;color:#ffb95e;letter-spacing:-.03em;font-weight:900}
+#bar{height:10px;width:min(320px,76vw);background:#2c222c;border:2px solid #5a463e}#bar i{display:block;height:100%;width:3%;background:#c9502a}
+#turn{display:none;z-index:2}
+@media (orientation:portrait) and (pointer:coarse){#turn{display:grid}}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">이 브라우저에서는 게임을 열 수 없습니다.</canvas>
+<div id="load"><h1>잿불 사냥꾼</h1><div id="bar"><i></i></div><div id="msg">불씨를 살리는 중</div></div>
+<div id="turn"><h1>잿불 사냥꾼</h1><div>휴대폰을 가로로 돌려 주세요</div></div>
+<script src="$GODOT_URL"></script>
+<script>
+{
+const C = $GODOT_CONFIG, PARTS = /*PARTS*/null, load = document.getElementById('load'), msg = document.getElementById('msg'), bar = document.querySelector('#bar i');
+const fail = t => { msg.textContent = t; };
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => { if (['Tab', ' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault(); });
+// 엔진과 데이터를 압축된 글자 파일로 받아 브라우저에서 푼다 (tools/build_web.sh)
+async function unpack() {
+  const all = Object.values(PARTS).reduce((a, p) => a + p.size, 0), got = {}; let n = 0;
+  await Promise.all(Object.entries(PARTS).map(async ([name, p]) => {
+    const r = await fetch(p.file); if (!r.ok) throw new Error(p.file + ' ' + r.status);
+    const rd = r.body.getReader(), chunks = [];
+    for (;;) {
+      const { done, value } = await rd.read(); if (done) break;
+      chunks.push(value); n += value.length;
+      bar.style.width = 3 + 97 * Math.min(1, n / all) + '%';
+      msg.textContent = `불씨를 살리는 중 ${(n / 1048576).toFixed(0)} / ${(all / 1048576).toFixed(0)}MB`;
+    }
+    const b = atob(await new Blob(chunks).text()), u = new Uint8Array(b.length);
+    for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i);
+    got[name] = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }));
+  const real = window.fetch;
+  window.fetch = (u, o) => { const k = String(u.url || u).split(/[?#]/)[0].split('/').pop(); return got[k] ? Promise.resolve(new Response(got[k], { headers: { 'Content-Type': k.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } })) : real(u, o); };
+}
+(async () => {
+  if (!document.createElement('canvas').getContext('webgl2')) return fail('이 기기의 브라우저는 WebGL 2를 지원하지 않아 게임을 열 수 없습니다.');
+  if (PARTS) await unpack();
+  msg.textContent = '사냥터를 여는 중';
+  await new Engine(C).startGame({});
+  load.remove(); document.getElementById('canvas').focus();
+})().catch(e => { console.error(e); fail('게임을 불러오지 못했습니다. 새로고침해 주세요. (' + (e.message || e) + ')'); });
+}
+</script>
+</body>
+</html>
