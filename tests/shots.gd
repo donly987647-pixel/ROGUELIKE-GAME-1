@@ -48,6 +48,7 @@ func _process(_d: float) -> bool:
 	RenderingServer.render_loop_enabled = wait < 5
 	var a: Arena = m.arena
 	if a.hero and not a.paused and wait > 0:
+		if v_night(): a.hero.st.hp = 1e5 # 처음 장비로는 숨은 보스에게 한 대에 쓰러진다
 		a.hero.hp = a.hero.st.hp
 		var near: Foe = null
 		for f in a.foes: if not f.gone() and (not near or f.p.distance_to(a.hero.p) < near.p.distance_to(a.hero.p)): near = f
@@ -153,7 +154,7 @@ func _process(_d: float) -> bool:
 		507: snap("whale2"); v.run.good = 1; v.run.act = 2; v.run.moon = 2; v.run.phase = "boss"; m.on_boss(); wait = 95
 		508: snap("moonlit"); m.on_act("moon", null); m.on_act("relic", "sugar"); wait = 110
 		509: snap("gate"); m.on_act("arrive", null); wait = 200
-		510: snap("night"); a.foes.filter(func(f): return f.boss)[0].call("night2"); wait = 24
+		510: snap("night"); a.hero.st.hp = 1e5; a.foes.filter(func(f): return f.boss)[0].call("night2"); wait = 24
 		511: snap("night2"); a.foes.filter(func(f): return f.boss)[0].call("night4"); wait = 30
 		512: snap("night4"); v.run.phase = "boss"; m.on_boss(); wait = 95
 		513: snap("nightwin"); m.on_act("home", null); m.ui.clear(); a.paused = false; v.save.fest = 0; a.set_process(true); a.hero.p = Vector2(-1, 11.4); a.look = a.hero.p; wait = 40
@@ -233,3 +234,4 @@ func _process(_d: float) -> bool:
 		423: snap("hunt"); quit(); return true
 	step += 1
 	return false
+func v_night() -> bool: return m.v.run and m.v.run.secret
