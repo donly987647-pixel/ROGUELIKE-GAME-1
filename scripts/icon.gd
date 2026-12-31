@@ -18,6 +18,5 @@ func _draw() -> void:
 	if glow.a > 0: Art.fit(self, "glow", size / 2, z * .9, glow)
 	Art.fit(self, id, size / 2, z, col)
 
-const SKILL := {"sword": ["u_s_spin", "u_s_rush"], "great": ["u_s_slam", "u_s_leap"], "bow": ["u_s_fan", "u_s_rain"]}
 const DARK := Color(.16, .08, .16, .55) # 아직 얻지 못한 것의 그림자
 static func of(it: Dictionary) -> String: return "i_" + D.page(it)

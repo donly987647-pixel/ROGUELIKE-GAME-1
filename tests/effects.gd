@@ -2,6 +2,7 @@ extends SceneTree
 # 고유 효과 24개가 전투에서 실제로 일어나는지 본다: godot --headless --fixed-fps 60 --path . -s tests/effects.gd
 var m: Node
 var bad := 0
+var part := ""         # 나눠서 함께 돌린다: 뒤에 -- base / new / boss / room, 없으면 전부
 var n := 0
 func ok(c: bool, t: String) -> void:
 	print(("  통과 " if c else "  실패 ") + t)
@@ -10,7 +11,8 @@ func _initialize() -> void:
 	seed(3)
 	m = load("res://scripts/main.gd").new()
 	m.bot = true
-	m.file = "user://test_fx.json"
+	part = (OS.get_cmdline_user_args() + PackedStringArray([""]))[0]
+	m.file = "user://test_fx%s.json" % part
 	for e in ["", ".bak"]: if FileAccess.file_exists(m.file + e): DirAccess.remove_absolute(m.file + e)
 	root.add_child(m)
 
@@ -57,6 +59,18 @@ func swing3() -> void: # 연타 한 바퀴
 func _process(_d: float) -> bool:
 	n += 1
 	if n < 3: return false
+	if n > 3:
+		print("결과: 실패 (도중에 멈춤)")
+		quit(1)
+		return true
+	if part in ["", "base"]: base()
+	if part in ["", "new"]: fresh()
+	if part in ["", "boss"]: bosses()
+	if part in ["", "room"]: rooms()
+	print("결과: ", "모두 통과" if bad == 0 else "실패 %d" % bad)
+	quit(bad)
+	return true
+func base() -> void:
 	var F := Vector2(0, 2.4)
 	stage("stormboots", [Vector2(0, 1.2)]); h.face = Vector2(0, -1); h.want.dash = .2; run(.4); ok(lost() > 0, "따끔따끔 장화: 대시 자리에 번개")
 	stage("tribow", [Vector2(0, 5)], 100); h.want.atk = .3; run(.05); run(.5); var c := a.hits; ok(lost() > h.st.atk * 1.5 * 1.3, "세 갈래 프레첼: 치명타 추가 화살")
@@ -109,7 +123,7 @@ func _process(_d: float) -> bool:
 	with.call("twins", [Vector2(1.5, 0)]); h.face = Vector2(0, -1); h.want.dash = .2; run(3.0); ok(lost() > 0, "생강쿠키 쌍둥이: 분신이 싸움")
 	with.call("meteor", [Vector2(6, 0)]); a.live = true; run(3.0); ok(lost() > 0, "별똥별 사탕비")
 	with.call("hole", [F, Vector2(3, 3)]); var d0: float = a.foes[1].p.distance_to(F); swing3(); run(1.5); ok(lost() > 0 and a.foes[1].p.distance_to(F) < d0, "블랙홀 도넛: 끌어당김")
-	with.call("infinity", [F]); ok(h.full(0) <= D.WEAPON.sword.s1[1] * .5, "무한 젤리: 재사용 절반")
+	with.call("infinity", [F]); ok(h.full(0) <= D.SKILL.spin.cd * .5, "무한 젤리: 재사용 절반")
 	with.call("dice", []); ok(m.v.relic_choices("room").size() == 4, "초코 주사위: 4장")
 	stage("", []); h.cd = [5.0, 5.0]; a.zone({"p": Vector2.ZERO, "r": 9.0, "t": .1, "dmg": 10.0}); var g0 := a.grazes; h.want.dash = .2; run(.13); ok(h.cd[0] < 4.0 and a.grazes == g0 + 1, "아슬아슬 회피: 스킬이 빨리 돌아옴")
 	print("새 효과")
@@ -159,6 +173,83 @@ func _process(_d: float) -> bool:
 	m.reward("room", m.resume); ok(m.ui.shut and m.ui.get_child(-1).mouse_filter == Control.MOUSE_FILTER_STOP, "유물 화면은 잠깐 눌리지 않음"); m.ui.clear()
 	stage("", [F]); a.zone({"p": Vector2.ZERO, "r": 3.0, "t": .3, "dmg": 10.0, "src": a.foes[0]}); a.kill(a.foes[0]); run(.5); ok(h.hp == h.st.hp, "죽은 적의 공격은 취소")
 	stage("", []); a.zone({"p": Vector2.ZERO, "r": 9.0, "t": .1, "dmg": 10.0}); h.want.dash = .2; run(.13); ok(h.hp == h.st.hp, "대시 중 무적")
+func fresh() -> void:
+	var F := Vector2(0, 2.4)
+	print("기술과 궁극기")
+	var arm := func(k: String, s: String, foes: Array): # 이 무기와 이 기술로
+		if m.v.run: m.v.leave()
+		m.v.save.skill[s] = 1
+		m.v.save.pair = {k: [s, Vault.book(k).filter(func(x): return x != s)[0]]}
+		stage("", [])
+		var w_ := Loot.plain("weapon", 0, 1, m.v.rng, k)
+		m.v.save.equip = {}
+		m.v.run.worn = {}
+		w_.id = 9999
+		m.v.save.items.append(w_)
+		m.v.save.equip.weapon = 9999
+		m.v.run.worn.weapon = 9999
+		h.refresh()
+		h.p = Vector2.ZERO
+		h.face = Vector2(0, 1)
+		h.st.crit = 0
+		h.crew = []
+		a.shots.clear()
+		for q in foes:
+			var f := a.spawn("donut", q)
+			f.born = 0
+			f.top = 1e6
+			f.hp = 1e6
+			f.stun = 99
+	for id in D.SKILL:
+		arm.call(D.SKILL[id].k, id, [F, Vector2(.4, 5)])
+		h.want.s1 = .2; run(3.2)
+		var one: float = lost(0) / h.st.atk
+		ok(h.kind == D.SKILL[id].k and h.own[0] == id and h.cd[0] > 0 and one > .5 and one < 14 and not h.dead, "%s: 공격력의 %.0f%% + %.0f%%" % [D.SKILL[id].n, one * 100, lost(1) / h.st.atk * 100])
+		m.v.save.items.pop_back()
+	for k in D.KINDS:
+		arm.call(k, Vault.book(k)[0], [F, Vector2(.4, 5)])
+		h.ult = 100; h.want.ult = .3; run(.3); ok(h.ult < 5, "%s 게이지를 쓴다" % D.ULT[k].n); run(4.0)
+		var one: float = lost(0) / h.st.atk
+		ok(one > 7 and one < 40 and lost(1) > 0, "%s: 공격력의 %.0f%% + %.0f%%" % [D.ULT[k].n, one * 100, lost(1) / h.st.atk * 100])
+		m.v.save.items.pop_back()
+	arm.call("sword", "guard", [F]); h.want.s1 = .2; run(.2); h.harm(50, F); ok(h.hp == h.st.hp and lost() > h.st.atk * 4, "설탕 방패: 막으면 받아친다")
+	m.v.save.items.pop_back(); m.v.save.pair = {}; m.v.leave(); m.v.save.equip = {}
+	print("새 적")
+	var meet := func(id: String, q: Vector2) -> Foe:
+		var f := a.spawn(id, q); f.born = 0; f.cool = 0; return f
+	stage("", []); var hurt_: Foe = meet.call("donut", Vector2(6, 0)); hurt_.hp = hurt_.top * .3; hurt_.stun = 99; var doc: Foe = meet.call("cup", Vector2(6, 2)); for i in 180: h.safe = 1; a.step(1 / 60.0)
+	ok(hurt_.hp > hurt_.top * .5, "컵케이크 요정: 다친 친구를 낫게 한다"); a.kill(doc, true)
+	stage("", []); var mo: Foe = meet.call("mochi", Vector2(4, 0)); a.kill(mo); ok(a.foes.size() == 2 and a.foes.all(func(f): return f.kid and f.top < mo.top * .5), "찰떡 모찌: 둘로 갈라진다"); for f in a.foes.duplicate(): a.kill(f)
+	ok(a.foes.is_empty(), "작은 모찌는 더 갈라지지 않는다")
+	for id in ["roll", "boba", "wisp", "fount", "fake"]:
+		stage("", []); var f_: Foe = meet.call(id, Vector2(6, 3)); var hit := false; f_.top = 1e6; f_.hp = 1e6
+		for i in 60 * 8:
+			h.safe = 0; h.hp = h.st.hp; a.step(1 / 60.0); hit = hit or h.hp < h.st.hp
+		ok(hit and f_.p.abs() <= a.half + Vector2.ONE * .1, "%s: 서 있으면 맞는다" % D.FOE[id][0])
+func bosses() -> void:
+	print("새 보스")
+	for i in 3: for j in 2:
+		var id: String = D.ACT[i].boss[j]
+		stage("", []); m.v.run.act = i; m.v.run.boss = [j, j, j]; m.v.run.kind = "boss"; m.play(); a = m.arena; a.set_process(false); h = a.hero; m.ui.clear(); a.paused = false
+		for x in 240: h.hp = h.st.hp; h.safe = 1; if not a.foes.any(func(f): return f.boss and not f.gone()): a.step(1 / 60.0)
+		var b: Foe = a.foes.filter(func(f): return f.boss)[0]
+		var seen_ := {}; var struck_ := false; var hid := 0
+		b.raged = true
+		h.st.hp = 1e5 # 처음 장비로는 한 대에 쓰러질 수 있다
+		for x in 60 * 45:
+			h.hp = h.st.hp; h.safe = 0; h.p = a.fit(h.p + Vector2(sin(x * .01), cos(x * .013)) * .06, h.r); a.paused = false; a.step(1 / 60.0)
+			if b.under > 0: hid += 1
+			struck_ = struck_ or h.hp < h.st.hp
+			if x % 600 == 0: for f in a.foes.duplicate(): if f != b: a.kill(f, true)
+		ok(b.id == id and struck_ and not b.dead and b.p.abs() <= a.half and hid < 60 * 25, "%s: 45초 동안 공격을 되풀이한다" % D.BOSS_KO[id])
+		for k_ in 5:
+			b.under = 0; b.plan.clear(); b.busy = 0; b.call("%s%d" % [id, k_]); for x in 200: h.hp = h.st.hp; h.safe = 1; a.step(1 / 60.0)
+		b.under = 0; a.hurt(b, 1e9, {"sec": true}); for x in 240: a.paused = false; if m.ui.now == "": a.step(1 / 60.0)
+		ok(m.ui.now == "secured", "   쓰러뜨리면 전리품을 가져간다")
+	m.ui.clear(); a.paused = false
+	stage("", []); a.pools.append([h.p, 2.0, 3.0, 9.0]); h.safe = 0; a.step(1 / 60.0); ok(h.hp < h.st.hp, "치즈 웅덩이를 밟으면 뜨겁다"); run(3.2); ok(a.pools.is_empty(), "웅덩이는 식는다")
+func rooms() -> void:
+	var F := Vector2(0, 2.4)
 	print("특별한 방")
 	var room := func(k: String, ev := ""):
 		stage("", []); m.v.run.kind = k; m.v.run.event = ev; m.play(); a = m.arena; a.set_process(false); h = a.hero; m.ui.clear(); a.paused = false
@@ -200,6 +291,3 @@ func _process(_d: float) -> bool:
 	stage("", []); m.v.save.opt.melt = 2; m.v.save.opt.weak = true; var junk := Loot.plain("weapon", 0, 1, m.v.rng, m.v.at("weapon").get("kind", "sword")); junk.base = {"atk": 1}; junk.aff = []; m.v.save.equip.weapon = m.v.save.items[0].id; m.v.run.worn.weapon = m.v.save.items[0].id; a.put({"it": junk}, h.p, 1); a.sweep(); ok(m.v.run.bag.is_empty() and m.v.run.mats > 0, "자동 정리: 주우면 재료"); m.v.save.opt.melt = -1; m.v.save.opt.weak = false
 	stage("", []); var n0: int = m.v.save.note; h.harm(1e6, F); var st: Dictionary = m.v.run; a.fx.wipe(); for i in 90: if m.ui.now != "fallen": a.step(1 / 60.0)
 	ok(m.ui.now == "fallen" and m.v.run.is_empty() and m.v.save.note >= n0 + D.NOTE_FALL, "사망 정산 화면, 첫 방에서 져도 조각이 남는다")
-	print("결과: ", "모두 통과" if bad == 0 else "실패 %d" % bad)
-	quit(bad)
-	return true

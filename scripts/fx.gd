@@ -116,6 +116,9 @@ func draw(c: CanvasItem) -> void:
 			"lane":
 				var n: Vector2 = g.d.orthogonal() * g.w * Art.U * .5 * (1 - u)
 				c.draw_colored_polygon(PackedVector2Array([p - n, p + n, p + g.d * g.l * Art.U + n * .6 + Vector2(.1, .1), p + g.d * g.l * Art.U - n * .6]), k)
+			"fall": # 하늘에서 떨어지는 것
+				Art.put(c, "shade", p, Vector2.ONE * (1 + u * 3) * (1.6 if g.n == "bigcake" else .5), 0, Color(.2, .05, .2, .3 * u))
+				Art.put(c, g.n, p + Vector2(110, -330) * (1 - u) * (1 - u) * (Vector2(0, 1) if g.n == "bigcake" else Vector2.ONE), Vector2.ONE, 0 if g.n == "bigcake" else u * 9, Color.WHITE)
 			"bolt": zig(c, p - Vector2(0, 150), p, k, g.s)
 			"link": zig(c, p - Vector2(0, 10), g.b * Art.U - Vector2(0, 10), k, g.s, 1.0)
 			"hit": Art.put(c, "hit%d" % mini(2, int(u * 3)), p - Vector2(0, g.h * Art.U), Vector2.ONE * g.z, g.a, g.c)

@@ -273,7 +273,7 @@ func _draw() -> void:
 		blag = maxf(boss.hp / boss.top, lerpf(blag, boss.hp / boss.top, .05))
 		gauge(Rect2(cx - w / 2, 44, w, 32), boss.hp / boss.top, blag, Color("c060f0") if not boss.raged else Color("ff4a3a"))
 		pic("u_boss", Vector2(cx - w / 2, 58), 48)
-		txt(Vector2(cx - w / 2, 36), D.ACT[run.act].bn, 24, Color("ffe070"), HORIZONTAL_ALIGNMENT_CENTER, w)
+		txt(Vector2(cx - w / 2, 36), D.BOSS_KO[D.boss(run)], 24, Color("ffe070"), HORIZONTAL_ALIGNMENT_CENTER, w)
 	else: # 막과 방
 		draw_set_transform(Vector2(0, 78 if tall else 0))
 		txt(Vector2(cx - 300, 36), "%d막 %s" % [run.act + 1, D.ACT[run.act].n], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 600)
@@ -360,8 +360,8 @@ func boss_card() -> void: # 위아래가 좁아지고 보스 이름이 미끄러
 	var y := size.y * (.72 if not tall else .68)
 	draw_polygon(PackedVector2Array([Vector2(0, y - 56), Vector2(size.x * e, y - 72), Vector2(size.x * e, y + 48), Vector2(0, y + 60)]), PackedColorArray([Color(INK, .9 * k)]))
 	for i in 2: draw_line(Vector2(0, y - 56 + i * 116), Vector2(size.x * e, y - 72 + i * 120), Color(D.RCOL[4], k), 6)
-	txt(Vector2((1 - e) * -500, y + 6), D.ACT[v.run.act].bn, 72 if not tall else 60, Color(1, .9, .6, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	txt(Vector2((1 - e) * 500, y + 40), "쓰러뜨리면 이 막의 전리품이 내 것이 된다", 24, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	txt(Vector2((1 - e) * -500, y + 6), D.BOSS_KO[D.boss(v.run)], 72 if not tall else 60, Color(1, .9, .6, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	txt(Vector2((1 - e) * 500, y + 40), D.BOSS_SAY[D.boss(v.run)], 24, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 func room_card() -> void: # 방에 들어서면 어떤 방인지 잠깐 보여 준다
 	var k := clampf(minf(card * 5, (1.7 - card) * 4), 0, 1)
 	var e := 1 - pow(1 - k, 3)
@@ -395,7 +395,7 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 		p.y = maxf(p.y, 144)
 		var w := Ui.B11.get_string_size(o.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 32
 		draw_rect(Rect2(p.x - w / 2, p.y - 32, w, 40), Color("ff5a8a") if on or id == "gate" else Color(INK, .85))
-		if id == "cook" and D.COOK.keys().any(v.ready): # 배울 수 있는 레시피가 있다
+		if id == "cook" and D.COOK.keys().any(v.ready) or id == "dojo" and D.SKILL.keys().any(func(k): return not v.knows(k) and v.save.note >= D.SKILL[k].cost): # 배울 수 있는 레시피가 있다
 			var b := p + Vector2(w / 2 + 2, -34 + sin(a.clock * 5) * 4)
 			draw_circle(b, 16, INK)
 			draw_circle(b, 12, Color("ffd23f"))
@@ -493,7 +493,7 @@ func skills(h: Hero) -> void:
 		var r: float = bs[k][1]
 		var on: bool = k in held.values() or (k == "atk" and h.act.get("id", "") == "atk")
 		var cd := 0.0
-		var ic: String = "u_s_" + k if k in ["atk", "dash", "ult"] else Icon.SKILL[h.kind][0 if k == "s1" else 1]
+		var ic: String = "u_s_" + (k if k in ["atk", "dash"] else "ult_" + h.kind if k == "ult" else h.own[int(k == "s2")])
 		var ready := true
 		if k == "s1" or k == "s2":
 			var i := 0 if k == "s1" else 1

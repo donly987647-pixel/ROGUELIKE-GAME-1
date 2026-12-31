@@ -240,6 +240,21 @@ func _init() -> void:
 		ok(fine_, "%s: 고를 수 있고 값이 맞다" % D.EVENT[k].n)
 	v = fresh(); v.begin(1)
 	ok(not v.fits("trader") and not v.fits("fairy") and not v.can(D.EVENT.lost.o[0]), "치를 것이 없으면 나오지 않거나 고를 수 없다")
+	print("기술과 보스 고르기")
+	v = fresh()
+	ok(D.KINDS.all(func(k): return Vault.book(k).size() == 5 and v.moves(k) == Vault.book(k).slice(0, 2) and D.ULT.has(k) and Atlas.AT.has("u_s_ult_" + k)) and D.SKILL.keys().all(func(k): return Atlas.AT.has("u_s_" + k)), "무기마다 기술 다섯, 처음 둘을 안다")
+	ok(not v.study("gale") and not v.pair("gale", 0), "조각이 없으면 배우지 못하고, 모르는 기술은 못 끼운다")
+	v.save.note = 20; ok(v.study("gale") and v.save.note == 5 and not v.study("gale") and v.pair("gale", 1) and v.moves("sword") == ["spin", "gale"], "배워서 끼운다")
+	ok(v.pair("spin", 1) and v.moves("sword") == ["gale", "spin"] and v.moves("bow") == ["fan", "rain"], "자리를 서로 바꾼다")
+	ok(Vault.new(F).moves("sword") == ["gale", "spin"], "저장된다")
+	v.save.pair = {"sword": ["flit", "spin"], "bow": 3, "great": ["x", "y"]}; ok(D.KINDS.all(func(k): return v.moves(k) == Vault.book(k).slice(0, 2)), "모르는 기술이 적혀 있으면 기본 기술")
+	v = fresh(); v.begin(1); ok(v.run.boss == [0, 0, 0] and not v.pair("rush", 0), "첫 모험은 첫 보스, 모험 중에는 못 바꾼다")
+	v.leave(); v.save.n = {"boss0": 1, "boss1": 2, "b_gelato": 2}; v.begin(1); ok(v.run.boss[0] == 1 and v.run.boss[1] == 0, "덜 잡아 본 보스가 나온다 %s" % [v.run.boss])
+	var met_ := {}
+	for a_ in 3: for r_ in range(1, 4): for i in 40:
+		v.run.act = a_; v.run.room = r_; v.run.kind = "fight"
+		for w_ in Run.waves(v.run, v.rng): for e_ in w_: met_[e_[0]] = 1
+	ok(range(3).all(func(i): return D.ACT[i].foes.all(func(f): return met_.has(f))), "새 적까지 모두 나온다")
 	print("저장 옮기기")
 	v = fresh(); v.save.gold = 777; v.save.note = 9; v.save.cook.rice = 2
 	for i in 200: v.own(Loot.roll("boss", 3, i % 3, 0, 0, rng))

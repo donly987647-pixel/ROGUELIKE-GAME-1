@@ -34,6 +34,7 @@ var events := []      # [남은 시간, 할 일]
 var bodies := []      # 날아가는 몸 {id p v h vh t rot flip z}
 var pots := []        # 부서지는 병과 상자 [자리, 그림]
 var falls := []       # 떨어지는 별똥별 [자리, 남은 시간]
+var pools := []       # 뜨거운 웅덩이 [자리, 반지름, 남은 시간, 피해]
 var holes := []       # 블랙홀 [자리, 남은 시간, 다음 피해]
 var paint := []       # 바닥 무늬 [그림, 자리]
 var decor := []       # 바닥 장식과 울타리 밖 나무 [그림, 자리]
@@ -200,7 +201,7 @@ func start() -> void:
 	if hero.st.rest: hero.heal(hero.st.hp * hero.st.rest / 100.0)
 	if kind != "boss": clutter(rng)
 	if kind == "boss":
-		waves = [[[D.ACT[act].boss, false]]]
+		waves = [[[D.boss(run), false]]]
 		sfx.play("roar")
 	elif kind in D.FIGHTS: waves = Run.waves(run, v.rng)
 	if kind == "hold": timer = D.HOLD
@@ -294,11 +295,12 @@ const PLACES := {
 	"stash": {"p": Vector2(-17.6, -3), "w": 2.9, "h": 6.1, "n": "창고", "d": "장비 보관", "who": "waffle", "say": ["내가 지키면 안전해", "칸은 골드로 넓힐 수 있어"]},
 	"wear": {"p": Vector2(17.6, -3), "w": 3.0, "h": 6.8, "n": "의상실", "d": "코스튬 갈아입기", "who": "macaron", "say": ["옷이 날개랍니다!", "입으면 능력도 달라져요"]},
 	"cook": {"p": Vector2(15.8, 8.4), "w": 3.0, "h": 7.2, "n": "비밀 주방", "d": "레시피로 영원히 강해지기", "who": "donut", "say": ["져도 레시피는 남는단다", "배운 요리는 평생 가지!"]},
+	"dojo": {"p": Vector2(-6.9, 9.6), "w": 3.6, "h": 4.9, "n": "수련장", "d": "기술 배우기 · 고르기", "who": "mochi", "say": ["하나, 둘, 쫀득!", "기술은 둘까지 가져간다", "무기마다 필살기가 달라"]},
 	"codex": {"p": Vector2(-16, 8), "w": 3.1, "h": 6.0, "n": "도감관", "d": "수집 기록과 확률표", "who": "espresso", "say": ["쉿, 도서관이에요", "아직 못 본 건 ???로 남아요"]},
 }
-const YARD := [["fountain", Vector2(0, 3.4), 1.9], ["lamp", Vector2(-6.4, -1.6), .3], ["lamp", Vector2(6.4, -1.6), .3], ["lamp", Vector2(-9, 6.4), .3], ["lamp", Vector2(9, 5.4), .3], ["bench", Vector2(-5.6, 7.6), .8], ["bench", Vector2(5.4, 7.8), .8],
+const YARD := [["fountain", Vector2(0, 3.4), 1.9], ["lamp", Vector2(-6.4, -1.6), .3], ["lamp", Vector2(6.4, -1.6), .3], ["lamp", Vector2(-11.6, 6.0), .3], ["lamp", Vector2(9, 5.4), .3], ["bench", Vector2(5.2, 10.4), .8], ["bench", Vector2(5.4, 7.8), .8],
 	["table", Vector2(10.6, 8.6), .9], ["post", Vector2(4.2, -1.2), .3], ["hedge", Vector2(-13.4, -4.4), 1.0], ["hedge", Vector2(13.4, -4.4), 1.0], ["hedge", Vector2(-5.2, -5), .9], ["hedge", Vector2(5.4, -5), .9],
-	["big0_0", Vector2(20.6, 3.6), .7], ["big0_1", Vector2(-20.6, 2.6), .8], ["big0_2", Vector2(-10.6, 10.6), .6], ["big0_1", Vector2(9.6, 11), .8], ["rock0_0", Vector2(20, 10.6), .8], ["big0_0", Vector2(-20.8, 10.8), .7], ["rock0_1", Vector2(-21, -2), .8], ["rock0_1", Vector2(-2.4, 11.2), .8]]
+	["big0_0", Vector2(20.6, 3.6), .7], ["big0_1", Vector2(-20.6, 2.6), .8], ["big0_1", Vector2(9.6, 11), .8], ["rock0_0", Vector2(20, 10.6), .8], ["big0_0", Vector2(-20.8, 10.8), .7], ["rock0_1", Vector2(-21, -2), .8], ["rock0_1", Vector2(-2.4, 11.2), .8]]
 const FOLK := [["jelly", Vector2(11, 3), 0.0], ["mallow", Vector2(-8, 3.6), 1.4], ["choco", Vector2(8.4, 9.4), 2.3], ["pop", Vector2(-3, 9), 3.6], ["cone", Vector2(6.2, 3), 4.4], ["popping", Vector2(-13, 1.4), 5.2]]
 var route: PackedVector2Array = []
 func path(from: Vector2, to: Vector2) -> PackedVector2Array: # 건물과 분수대를 돌아가는 길
@@ -372,7 +374,7 @@ func duel(n: int, win: bool) -> void: # 만남이 싸움으로 바뀐다
 	gates.clear()
 	prize = win
 	for i in n:
-		var f := spawn(D.ACT[act].foes[v.rng.randi() % 4], Vector2((i * 2 - n + 1) * 4.0, -half.y * .55), true)
+		var f := spawn(D.ACT[act].foes[v.rng.randi() % 5], Vector2((i * 2 - n + 1) * 4.0, -half.y * .55), true)
 		f.top *= .7
 		f.hp = f.top
 	live = true
@@ -447,10 +449,10 @@ func buzz(ms: int) -> void: # 휴대폰 진동
 	if touch and fx.can_shake: Input.vibrate_handheld(ms)
 func token(f: Foe) -> bool: # 한꺼번에 공격할 수 있는 수를 묶어 피할 틈을 준다
 	var n := 0
-	if f.kind not in ["melee", "swarm"]: # 넓은 예고는 화면을 뒤덮지 않게 더 적게
-		for g in foes: if g != f and g.mode == "wind" and g.kind not in ["melee", "swarm"]: n += 1
+	if f.kind not in Foe.NEAR: # 넓은 예고는 화면을 뒤덮지 않게 더 적게
+		for g in foes: if g != f and g.mode == "wind" and g.kind not in Foe.NEAR: n += 1
 		return n < 3 + v.run.act + int(v.run.tier >= 4)
-	for g in foes: if g != f and g.mode == "wind" and g.kind in ["melee", "swarm"]: n += 1
+	for g in foes: if g != f and g.mode == "wind" and g.kind in Foe.NEAR: n += 1
 	return n < 5 + v.run.act + int(v.run.tier >= 4) + 2 * int(v.run.kind == "horde")
 
 func smash(q: Vector2, r: float) -> void: # 병과 상자를 부순다
@@ -593,6 +595,10 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 	f.dead = true
 	foes.erase(f)
 	calm(f, own)
+	if f.kind == "split" and not f.kid and not own: # 찰떡은 둘로 갈라진다
+		for i in 2:
+			var g := spawn(f.id, fit(f.p + Vector2(i * 2 - 1, .3) * .9, .4))
+			g.halve(f)
 	v.run.kills += 1
 	var c := jam(f)
 	for i in (8 if f.boss else 1): fx.splat(f.p + Vector2.from_angle(randf() * TAU) * randf() * f.r * (2.5 if f.boss else .6), Color(c.lerp(Color("fff0e0"), .5), .38), randf_range(1.0, 1.4) * (1.5 if f.elite else 1.0))
@@ -869,6 +875,7 @@ func step(dt: float) -> void:
 			var o := a.r + b.r - d.length()
 			if o > 0 and d.length() > .01:
 				d = d.normalized() * o * .5
+				if a.under > 0 or b.under > 0: continue
 				if not a.boss: a.p -= d
 				if not b.boss: b.p += d
 	for o in zones.duplicate():
@@ -880,6 +887,7 @@ func step(dt: float) -> void:
 			zones.erase(o)
 			land(o)
 	tick_shots(dt, k)
+	stew(dt)
 	magic(dt)
 	tick_bodies(dt)
 	if hero.dash > 0: smash(hero.p, .7)
@@ -919,6 +927,7 @@ func step(dt: float) -> void:
 				later(.9, func(): cleared.emit())
 	hot = false
 	for o in zones: if (o.dmg > 0 or o.get("w", 0.0) > 1) and o.t < .8 and inside(o, hero.p, hero.r): hot = true
+	for o in pools: if hero.p.distance_to(o[0]) < o[1]: hot = true
 	if thing: visit()
 	if into > 0: # 문에서 걸어 들어온다
 		into -= dt
@@ -941,6 +950,12 @@ func step(dt: float) -> void:
 			leave.emit()
 			return
 
+func stew(dt: float) -> void: # 바닥에 고인 뜨거운 웅덩이
+	for o in pools.duplicate():
+		o[2] -= dt
+		if o[2] <= 0: pools.erase(o)
+		elif hero.safe <= 0 and not hero.dead and hero.p.distance_to(o[0]) < o[1] - .1: hero.harm(o[3], o[0])
+
 func land(o: Dictionary) -> void:
 	var q: Vector2 = o.p
 	if o.has("roll"):
@@ -954,6 +969,7 @@ func land(o: Dictionary) -> void:
 		fx.jolt(.22)
 	var c := Color(1, .2, .35, .85)
 	if o.dmg > 0:
+		if o.has("pool"): pools.append([q, o.r * .85, o.pool, o.dmg * .45])
 		if o.has("line"): fx.lane(q, o.dir, o.line, o.w, c)
 		elif o.has("arc"): fx.slash(q, o.dir.angle(), o.r, Color("ff9a8a"), .2)
 		elif not o.has("in"):
@@ -1075,6 +1091,15 @@ func draw_under() -> void:
 		for i in 3: Art.put(under, "cloud", Vector2(fmod(clock * 9 + i * 310, 930) - 465, (i - 1) * 150 + sin(i * 4.0) * 40), Vector2(1.5, 1.4), 0, Color(.2, .1, .35, .07))
 	for o in drops:
 		if o.has("it") and o.it.r >= 1: Art.put(under, "glow", o.at * Art.U, Vector2(1, .6) * (.5 + .13 * o.it.r), 0, Color(D.tint(o.it), .55))
+	for o in pools:
+		var g := minf(1, o[2] * 2.0)
+		var z: float = o[1] * Art.U * (.7 + .3 * g)
+		under.draw_circle(o[0] * Art.U, z + 2, Color(1, .12, .2, .95 * g))
+		under.draw_circle(o[0] * Art.U, z, Color(1, .5, .12, .9 * g))
+		under.draw_circle(o[0] * Art.U - Vector2(0, 2), z * .78, Color(1, .74, .2, .9 * g))
+		for i in 5: # 보글보글
+			var u := fmod(clock * .9 + i * .37, 1.0)
+			under.draw_circle(o[0] * Art.U + Vector2.from_angle(i * 2.4 + o[0].x) * z * (.25 + .1 * i), 1 + 4 * u, Color(1, .93, .5, (1 - u) * g))
 	for o in holes:
 		Art.put(under, "hole", o[0] * Art.U, Vector2.ONE * minf(1.6, o[1] * 6) * (1 + .06 * sin(clock * 20)), -clock * 5)
 	for o in falls: under.draw_circle(o[0] * Art.U, 34 * (1 - o[1] / .5), Color(1, .8, .3, .35))
@@ -1163,6 +1188,9 @@ func draw_actors() -> void:
 		Art.put(c, SIGN[g[0]], q + Vector2(0, -26 + sin(clock * 4) * 2))])
 	if thing: l.append([-1.2, func(): Art.put(c, thing, Vector2(0, -1.5) * Art.U + Vector2(0, 10))])
 	for f in foes: l.append([f.p.y, f.draw.bind(c)])
+	for o in hero.crew: l.append([o.p.y, func():
+		Art.put(c, "shade", o.p * Art.U, Vector2.ONE * .8, 0, Color(.2, .05, .2, .28))
+		Art.put(c, "buddy%d" % (int(clock * 4) % 2 if o.next < .15 else 0), o.p * Art.U, Vector2(-1 if o.d.x < 0 else 1, 1), 0, Color(1, 1, 1, minf(1, o.t * 2)))])
 	for o in hero.clones: l.append([o[0].y, func(): hero.draw_clone(c, o)])
 	l.append([hero.p.y, hero.draw.bind(c)])
 	for o in drops: l.append([o.at.y, func():
@@ -1182,7 +1210,7 @@ func draw_actors() -> void:
 	for o in l: o[1].call()
 	for o in falls: Art.put(c, "meteor", o[0] * Art.U + Vector2(150, -300) * o[1], Vector2.ONE * 1.4)
 	for f in foes: # 생명력 막대
-		if f.boss or f.hp >= f.top or f.born > 0: continue
+		if f.boss or f.hp >= f.top or f.born > 0 or f.under > 0: continue
 		var w := 26 if f.elite else 14
 		var q := (f.p * Art.U - Vector2(w / 2.0, f.r * 46 + 6)).round()
 		c.draw_rect(Rect2(q - Vector2(1, 1), Vector2(w + 2, 4)), Color("4a2036"))

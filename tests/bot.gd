@@ -21,6 +21,7 @@ var tally := {"win": 0, "die": 0}
 var side := 1.0
 var err := 0
 var worst := 0.0
+var kit := []          # 써 볼 기술 둘 (kit=gale,flit)
 
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -33,6 +34,7 @@ func _initialize() -> void:
 	for k in D.KINDS: if k in a: only = k
 	if a.size() > 1 and only: file += "_" + only
 	clumsy = "clumsy" in a
+	for t in a: if t.begins_with("kit="): kit = t.substr(4).split(",")
 	m = load("res://scripts/main.gd").new()
 	m.bot = true
 	m.file = "user://test_bot%s%s.json" % [a[1] if a.size() > 1 else "1", file]
@@ -54,6 +56,9 @@ func best() -> void: # 전투력이 오르는 장비를 낀다
 
 func town() -> void:
 	var v: Vault = m.v
+	for i in kit.size():
+		v.save.skill[kit[i]] = 1
+		v.pair(kit[i], i)
 	best()
 	for k in 60: # 가진 돈으로 강화하고 남는 것은 분해한다
 		var any := false

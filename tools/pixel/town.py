@@ -75,7 +75,7 @@ def ground():  # 마을 땅 한 장
     m = s.el(*P_(0, 3), 150, 74)
     for a, b in ((-17.5, -2.4), (-9, -2.8), (9, -2.8), (17.5, -2.4)): m |= s.line(34, P_(a, b), P_(a * .72, 1.4), P_(a * .3, 2.4))
     m |= s.line(64, P_(0, -3.4), P_(0, 2)) | s.line(34, P_(-15.5, 9), P_(-8, 5.5)) | s.line(34, P_(13, 8), P_(6, 5.5))
-    m |= s.el(*P_(14, 8), 56, 34)
+    m |= s.el(*P_(14, 8), 56, 34) | s.el(*P_(-6.5, 10.4), 74, 26) | s.line(30, P_(-5.5, 10), P_(-3, 5.5))
     o = binary_dilation(m, iterations=3) & ~m; s.a[o, :3] = rgb('d09a5c'); s.a[binary_dilation(m, iterations=1) & ~m, :3] = rgb('b87c48')
     s.a[m, :3] = rgb('f8dca4'); t = m & (((x + (y // 14 % 2) * 11) % 22 == 0) | (y % 14 == 0)); s.a[t, :3] = rgb('ecc484'); t2 = m & (((x + (y // 14 % 2) * 11) % 22 == 1) | (y % 14 == 1)) & ~t; s.a[t2, :3] = rgb('fff0c8')
     ys, xs = np.nonzero(m)

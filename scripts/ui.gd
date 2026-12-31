@@ -540,6 +540,76 @@ func kitchen() -> void:
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sc.set_deferred("scroll_vertical", keep)
 
+# ---------- 수련장 ----------
+var school := ""       # 수련장에서 보고 있는 무기
+func dojo() -> void:
+	again = dojo
+	if school == "": school = v.at("weapon").get("kind", "sword")
+	var keep := seen_at("moves")
+	var m := screen("dojo")
+	var all := col(m, 10)
+	var head := row(all, 14)
+	title(head, "수련장", 36)
+	if not tall: label(head, "무기마다 기술 둘을 골라 갑니다", 20, CREAM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	gap(head)
+	var mr := row(panel(head, 12, "card"), 8)
+	mr.add_child(Icon.make("u_note", 34, Color.WHITE))
+	label(mr, "조각 %s" % num(v.save.note), 24, GOLD)
+	button(head, "닫기", func(): act.emit("close", null)).custom_minimum_size.x = 110
+	var kinds := row(all, 8)
+	for k in D.KINDS:
+		var b := button(kinds, D.KIND_KO[k], func():
+			school = k
+			dojo(), false, false, 24)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if k == school: for x in [["normal", "red"], ["hover", "red_h"]]: b.add_theme_stylebox_override(x[0], skin(x[1], 4))
+	var sc := scroll(all)
+	sc.name = "moves"
+	var g := shelf(sc, 1 if tall else 3)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for k in ["h_separation", "v_separation"]: g.add_theme_constant_override(k, 10)
+	var on := v.moves(school)
+	var card := func(ic: String, n: String, sub: String, d: String, tone: Color, dimmed: bool) -> VBoxContainer:
+		var p := panel(g, 14, "card", Color.WHITE if not dimmed else Color("eadcdc"))
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var q := col(p, 6)
+		var top := row(q, 12)
+		var pic := Icon.make(ic, 60, Color.WHITE)
+		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(pic)
+		var t := col(top, 2)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.alignment = BoxContainer.ALIGNMENT_CENTER
+		label(t, n, 24, tone)
+		label(t, sub, 20, DIM)
+		var w := col(q, 0)
+		w.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		rich(w, d, 20, TXT, false)
+		return q
+	for id in Vault.book(school):
+		var o: Dictionary = D.SKILL[id]
+		var at: int = on.find(id)
+		var q: VBoxContainer = card.call("u_s_" + id, o.n, "재사용 %s초" % num(o.cd) + ("" if at < 0 else "   기술 %d" % (at + 1)), o.d, ROSE if v.knows(id) else DIM, not v.knows(id))
+		var r := row(q, 8)
+		if not v.knows(id):
+			var b := button(r, "배우기  조각 %d" % o.cost, func():
+				if v.study(id): sfx.play("relic")
+				dojo(), v.save.note >= o.cost, v.save.note < o.cost)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.custom_minimum_size.y = 46
+		else: for i in 2:
+			var b := button(r, "기술 %d" % (i + 1) + ("에 끼움" if at == i else ""), func():
+				v.pair(id, i)
+				sfx.play("stamp")
+				act.emit("wear", null)
+				dojo(), at == i, false, 20)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.custom_minimum_size.y = 46
+	var u: VBoxContainer = card.call("u_s_ult_" + school, D.ULT[school].n, "%s 궁극기" % D.KIND_KO[school], D.ULT[school].d, GOLD, false)
+	label(u, "게이지가 다 차면 쓸 수 있습니다", 20, DIM)
+	sc.set_deferred("scroll_vertical", keep)
+
 # ---------- 수상한 만남 ----------
 func event() -> void:
 	again = event
@@ -957,6 +1027,10 @@ func sheet(to: Node, st: Dictionary) -> void: # 내 능력치와 발동 중인 �
 	label(q, "초당 피해", 20, TXT)
 	gap(q)
 	label(q, num(dps(st)) + " ", 20, Color("e0304c"))
+	rule(to)
+	label(to, "%s 기술" % D.KIND_KO[st.kind], 20, ROSE)
+	for i in 2: rich(to, "· %s: %s" % [D.SKILL[v.moves(st.kind)[i]].n, D.SKILL[v.moves(st.kind)[i]].d], 20, TXT, false)
+	rich(to, "· 궁극기 %s: %s" % [D.ULT[st.kind].n, D.ULT[st.kind].d], 20, TXT, false)
 	var on := []
 	on.append("%s: %s" % [D.COSTUME[v.save.costume].n, D.COSTUME[v.save.costume].d])
 	for it in v.kit().values(): if it and it.u and D.UNIQ[it.u].has("fx"): on.append(D.UNIQ[it.u].d)
@@ -1455,7 +1529,7 @@ func voyage(a: int, from: int) -> void: # 막 소개: 풍경, 여정 지도, 이
 			var r := Rect2(p - Vector2(42, 42), Vector2(84, 84))
 			c.draw_rect(r, Color(INK, k))
 			c.draw_rect(r.grow(-5), Color(Color("ffc4d8") if i <= head + .02 else Color("b89aa8"), k))
-			Art.fit(c, "%s_0" % D.ACT[i].boss, p, 24.0 * 72 / Atlas.AT[D.ACT[i].boss + "_0"][3], Color(Color.WHITE if i == a and go_on >= 1 else Color(.75, .7, .75) if i < a else Color(.3, .2, .3), k))
+			Art.fit(c, D.boss(v.run, i) + "_0", p, 24.0 * 72 / Atlas.AT[D.boss(v.run, i) + "_0"][3], Color(Color.WHITE if i == a and go_on >= 1 else Color(.75, .7, .75) if i < a else Color(.3, .2, .3), k))
 			if i < a: for d in [Vector2(1, 1), Vector2(1, -1)]: c.draw_line(p - d * 24, p + d * 24, Color(1, .25, .4, k), 9)
 			say.call(p + Vector2(-90, 72), D.ACT[i].n, 20, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, 180.0)
 		var w := Hero.dress(v)
@@ -1484,7 +1558,7 @@ func secured(got: Dictionary, a: int, up: bool) -> void: # 막 보스 처치: �
 	vista(a, .8, 1.06)
 	var c := col(m, 14)
 	c.alignment = BoxContainer.ALIGNMENT_CENTER
-	title(c, "%s 처치!" % D.ACT[a].bn, 36, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	title(c, "%s 처치!" % D.BOSS_KO[got.boss], 36, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	var t := title(c, "%d막 전리품 확정" % (a + 1), 72, ROSE, HORIZONTAL_ALIGNMENT_CENTER)
 	t.modulate.a = 0
 	t.resized.connect(func(): t.pivot_offset = t.size / 2)

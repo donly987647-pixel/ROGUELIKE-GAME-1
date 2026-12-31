@@ -121,6 +121,20 @@ func _process(_d: float) -> bool:
 		72: snap("tidy"); m.ui.move(m.resume, "읽을 수 없는 코드입니다. 처음부터 끝까지 모두 복사했는지 확인해 주세요.", Ui.BAD); wait = 4
 		73: snap("move"); m.ui.moving(Vault.blank(), m.resume); wait = 4
 		74: snap("moving"); m.ui.options(m.resume); wait = 4
-		75: snap("options"); quit(); return true
+		75: snap("options"); v.save.note = 30; v.save.skill = {"gale": 1}; m.ui.dojo(); wait = 4
+		76: snap("dojo"); m.ui.school = "bow"; m.ui.dojo(); wait = 4
+		77: snap("dojo2"); m.ui.clear(); a.paused = false; a.hero.p = a.door("dojo"); wait = 20
+		78: snap("town5"); v.save.cook = {}; v.begin(1); v.run.boss = [1, 1, 1]; go(0, 4, "boss"); wait = 330
+		79: snap("mole"); go(1, 4, "boss"); wait = 420
+		80: snap("gelato"); go(2, 4, "boss"); wait = 330
+		81: snap("fondue"); go(0, 2, "fight"); wait = 60
+		82: a.waves.clear(); for i in 12: a.spawn(["cup", "roll", "boba", "mochi", "wisp", "fount"][i % 6], a.hero.p + Vector2.from_angle(i * .53) * 6.5); wait = 90
+		83: snap("newfoes"); a.hero.ult = 100; a.hero.want.ult = .3; wait = 40
+		84: snap("ult1"); a.hero.kind = "great"; a.hero.ult = 100; a.hero.act = {}; a.hero.want.ult = .3; wait = 52
+		85: snap("ult2"); a.hero.kind = "bow"; a.hero.ult = 100; a.hero.act = {}; a.hero.want.ult = .3; wait = 80
+		86: snap("ult3"); a.hero.own = ["buddy", "snipe"]; a.hero.cd = [0, 0]; a.hero.act = {}; a.hero.want.s1 = .3; wait = 50
+		87: snap("buddy"); m.ui.pick = -1; m.ui.gear(m.resume); wait = 4
+		88: snap("gear3"); m.resume(); m.ui.clear(); m.ui.voyage(1, 0); wait = 60
+		89: snap("voyage2"); quit(); return true
 	step += 1
 	return false

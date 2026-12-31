@@ -16,7 +16,7 @@ func _init(file := "") -> void:
 static func blank() -> Dictionary:
 	return {"v": VER, "gold": 0, "mats": 0, "items": [], "equip": {}, "tier": 1, "last": 1, "pity": 0, "codex": {}, "relics": {}, "next": 1, "run": {},
 		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": true, "melt": -1, "weak": false}, "seen": false,
-		"stash": [], "stash_up": 0, "costume": "chef", "costumes": {"chef": 1}, "n": {}, "note": 0, "cook": {}}
+		"stash": [], "stash_up": 0, "costume": "chef", "costumes": {"chef": 1}, "n": {}, "note": 0, "cook": {}, "skill": {}, "pair": {}}
 
 # ---------- 파일 ----------
 func load_file() -> void:
@@ -33,7 +33,7 @@ func load_file() -> void:
 			save.merge(d, true)
 			save.opt = opt
 			run = save.run.duplicate(true)
-			if run: run.merge({"note": 0, "met": [], "event": "", "mod": {}, "again": 0, "lunch": 0}) # 옛 저장의 모험
+			if run: run.merge({"note": 0, "met": [], "event": "", "mod": {}, "again": 0, "lunch": 0, "boss": [0, 0, 0]}) # 옛 저장의 모험
 			if not d.has("stash"): upgrade()
 			got = true
 			break
@@ -138,10 +138,15 @@ func begin(tier: int) -> void:
 	save.last = tier
 	save.runs += 1
 	run = {"tier": tier, "act": 0, "room": 0, "kind": "fight", "phase": "room", "gold": 0, "mats": 0, "bag": [], "worn": save.equip.duplicate(), "relics": {}, "hp": 0.0, "ult": 0.0,
-		"pity": save.pity, "shop": [], "shops": 0, "once": {}, "revived": false, "kills": 0, "time": 0.0, "won": [], "wong": 0, "note": 0, "met": [], "event": "", "mod": {}, "again": cook("taste"), "lunch": cook("lunch")}
+		"pity": save.pity, "shop": [], "shops": 0, "once": {}, "revived": false, "kills": 0, "time": 0.0, "won": [], "wong": 0, "note": 0, "met": [], "event": "", "mod": {}, "again": cook("taste"), "lunch": cook("lunch"), "boss": [0, 1, 2].map(rival)}
 	run.hp = stats().hp
 	checkpoint()
 
+func rival(a: int) -> int: # 덜 잡아 본 보스가 막을 지킨다. 똑같으면 아무나, 처음에는 첫 보스
+	var new := int(save.n.get("b_" + D.ACT[a].boss[1], 0))
+	var old := int(save.n.get("boss%d" % a, 0)) - new
+	if old == new: return rng.randi() % 2 if old else 0
+	return int(old > new)
 func drop(src: String) -> Dictionary: # 추첨과 불운 보정
 	var it := Loot.roll(src, run.tier, run.act, stats().luck, run.pity, rng)
 	if src != "shop": run.pity = 0 if it.r >= 3 else run.pity + 1
@@ -181,6 +186,29 @@ func jot(kind: String) -> int: # 방을 깨고 얻은 조각. 판이 끝날 때 
 	var n := roundi((D.NOTE[kind] + run.act * (5 if kind == "boss" else 1)) * (1 + .25 * (run.tier - 1)))
 	run.note += n
 	return n
+
+# ---------- 기술 ----------
+static func book(kind: String) -> Array: return D.SKILL.keys().filter(func(k): return D.SKILL[k].k == kind)
+func knows(id: String) -> bool: return D.SKILL[id].cost == 0 or save.skill.has(id)
+func moves(kind: String) -> Array: # 고른 기술 둘. 모르는 것이 적혀 있으면 기본 기술
+	var l: Variant = save.pair.get(kind, [])
+	if l is Array and l.size() == 2 and l[0] != l[1] and l.all(func(k): return D.SKILL.has(k) and D.SKILL[k].k == kind and knows(k)): return l
+	return book(kind).slice(0, 2)
+func study(id: String) -> bool:
+	if run or knows(id) or save.note < D.SKILL[id].cost: return false
+	save.note -= D.SKILL[id].cost
+	save.skill[id] = 1
+	write()
+	return true
+func pair(id: String, i: int) -> bool: # i번 칸에 끼운다. 다른 칸에 있던 것이면 서로 바꾼다
+	if run or not knows(id): return false
+	var l := moves(D.SKILL[id].k).duplicate()
+	if l[i] == id: return false
+	if l[1 - i] == id: l[1 - i] = l[i]
+	l[i] = id
+	save.pair[D.SKILL[id].k] = l
+	write()
+	return true
 
 # ---------- 수상한 만남 ----------
 func fits(k: String) -> bool: # 치를 것이 있는 만남만 나온다
@@ -233,6 +261,8 @@ func secure() -> Dictionary:
 	run.mats = 0
 	run.bag = []
 	count("boss%d" % run.act)
+	count("b_" + D.boss(run))
+	got.boss = D.boss(run)
 	if got.items.any(func(i): return i.r >= 5): count("myth")
 	got.merge(settle(), true)
 	return got

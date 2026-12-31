@@ -55,7 +55,7 @@ func _ready() -> void:
 	arena.leave.connect(func():
 		sfx.play("gate")
 		drop(arena.EXIT))
-	arena.boss_dead.connect(func(): hud.say(D.ACT[v.run.act].bn, "냠냠! 전리품이 쏟아진다"))
+	arena.boss_dead.connect(func(): hud.say(D.BOSS_KO[D.boss(v.run)], "냠냠! 전리품이 쏟아진다"))
 	arena.enter.connect(func(k):
 		if v.run.kind not in D.FIGHTS: v.jot(v.run.kind)
 		Run.enter(v, k)
@@ -140,6 +140,7 @@ func enter(id: String) -> void:
 			ui.wardrobe()
 		"codex": ui.codex(resume)
 		"cook": ui.kitchen()
+		"dojo": ui.dojo()
 		_: ui.gear(resume, id)
 
 func play() -> void:
@@ -155,7 +156,7 @@ func play() -> void:
 	lift()
 	if v.run.phase == "camp":
 		arena.paused = true
-		ui.secured({"gold": v.run.wong, "mats": 0, "note": v.run.note, "items": v.run.won.map(func(i): return v.seek(i)).filter(func(i): return not i.is_empty()), "melted": 0}, v.run.act, false)
+		ui.secured({"gold": v.run.wong, "mats": 0, "note": v.run.note, "items": v.run.won.map(func(i): return v.seek(i)).filter(func(i): return not i.is_empty()), "melted": 0, "boss": D.boss(v.run)}, v.run.act, false)
 	elif v.run.kind == "boss": hud.intro = 2.3
 	elif v.run.kind == "horde": hud.say("간식 소굴", "끝없이 몰려온다! 모두 쓸어버려라")
 	elif v.run.kind == "hold": hud.say("버텨라!", "%d초만 살아남으면 된다" % D.HOLD)

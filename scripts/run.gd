@@ -55,6 +55,13 @@ static func next_act(v: Vault) -> void:
 # 이 방에 나올 적 무리들. 무리마다 [적 종류, 정예 여부]
 static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var f: Array = D.ACT[run.act].foes
+	var fresh: bool = run.act == 0 and run.room == 0 # 첫 방은 네 가지만
+	var one := func(r: float) -> String: # 가장 흔한 것부터 드문 것까지
+		var w := [.38, .25, .12, .07, .11, .07] if not fresh else [.44, .30, .17, .09]
+		for i in w.size():
+			r -= w[i]
+			if r < 0: return f[i]
+		return f[0]
 	var o := []
 	if run.kind == "horde": # 작고 빠른 것들이 끝없이 몰려온다
 		for i in 5:
@@ -67,18 +74,17 @@ static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 			var w := []
 			for j in 6 + run.act + mini(4, run.tier / 2):
 				var r := rng.randf()
-				w.append([f[0] if r < .5 else f[1] if r < .84 else f[2] if r < .95 else f[3], false])
+				w.append([f[0] if r < .46 else f[1] if r < .78 else f[2] if r < .86 else f[3] if r < .9 else f[4] if r < .97 else f[5], false])
 			o.append(w)
 		return o
 	for i in (2 if run.kind in ["thief", "trap"] else 3):
 		var w := []
 		for j in rng.randi_range(13, 16) + run.room + mini(6, run.tier / 2):
-			var r := rng.randf()
-			w.append([f[0] if r < .44 else f[1] if r < .74 else f[2] if r < .91 else f[3], false])
+			w.append([one.call(rng.randf()), false])
 		if run.kind == "elite" and i == 2:
 			w.resize(w.size() - 3)
-			w.append([f[rng.randi() % 4], true])
-			if run.room >= 2: w.append([f[rng.randi() % 4], true])
-		elif run.tier >= 2 and i == 2 and rng.randf() < .3: w.append([f[rng.randi() % 4], true])
+			w.append([f[rng.randi() % 5], true])
+			if run.room >= 2: w.append([f[rng.randi() % 5], true])
+		elif run.tier >= 2 and i == 2 and rng.randf() < .3: w.append([f[rng.randi() % 5], true])
 		o.append(w)
 	return o
