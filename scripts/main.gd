@@ -51,8 +51,22 @@ func _ready() -> void:
 		Run.enter(v, k)
 		play())
 	options()
+	arena.visited.connect(visit)
+	get_window().size_changed.connect(turn)
+	turn()
 	ui.tier = v.save.last
+	hud.logo = 5.0
 	town()
+
+func turn() -> void: # 화면을 돌리면 글자 크기는 그대로 두고 배치만 바꾼다
+	var w := get_window()
+	var tall := w.size.y > w.size.x * 1.1
+	if tall == ui.tall: return
+	ui.tall = tall
+	hud.tall = tall
+	w.content_scale_size = Vector2i(720, 1280) if tall else Vector2i(1280, 720)
+	hud.release()
+	if ui.now and ui.again.is_valid(): ui.again.call_deferred()
 
 func options() -> void:
 	var o: Dictionary = v.save.opt
@@ -86,12 +100,31 @@ func travel(from: int) -> void: # 막과 막 사이: 다음 땅의 풍경과 여
 		lift())
 
 func town() -> void:
-	arena.paused = true
-	hud.visible = false
+	ui.clear()
+	hud.visible = true
+	hud.release()
 	arena.town()
-	ui.town()
+	arena.paused = false
 	sfx.song("town")
 	lift()
+	greet()
+func greet() -> void: # 마을에 들어서면 알려 줄 것
+	if v.run: return hold(ui.unfinished)
+	var l := v.news()
+	if l.is_empty(): return
+	sfx.play("unique")
+	hold(func(): ui.unlocked(l))
+func visit(id: String) -> void: # 마을 건물에 들어간다
+	sfx.play("gate" if id == "gate" else "tap")
+	hold(func(): enter(id))
+func enter(id: String) -> void:
+	match id:
+		"gate": ui.hunt()
+		"wear":
+			ui.suit = ""
+			ui.wardrobe()
+		"codex": ui.codex(resume)
+		_: ui.gear(resume, id)
 
 func play() -> void:
 	ui.clear()
@@ -104,7 +137,7 @@ func play() -> void:
 	lift()
 	if v.run.phase == "camp":
 		arena.paused = true
-		ui.secured({"gold": v.run.wong, "mats": 0, "items": v.run.won.map(func(i): return v.find(i)).filter(func(i): return not i.is_empty()), "melted": 0}, v.run.act, false)
+		ui.secured({"gold": v.run.wong, "mats": 0, "items": v.run.won.map(func(i): return v.seek(i)).filter(func(i): return not i.is_empty()), "melted": 0}, v.run.act, false)
 	elif v.run.kind == "boss": hud.say(D.ACT[v.run.act].bn, "쓰러뜨리면 이 막의 전리품이 확정된다")
 	elif v.run.kind == "horde": hud.say("간식 소굴", "끝없이 몰려온다! 모두 쓸어버려라")
 	elif v.run.room == 0 and not fresh: hud.say("%d막  %s" % [v.run.act + 1, D.ACT[v.run.act].n], "난이도 %d" % v.run.tier)
@@ -115,10 +148,12 @@ func hold(f: Callable) -> void:
 	arena.paused = true
 	hud.release()
 	f.call()
-func open_bag() -> void: hold(func(): ui.gear(resume))
+func open_bag() -> void: hold(func(): ui.gear(resume, "bag"))
 func resume() -> void:
 	ui.clear()
+	arena.hero.refresh()
 	arena.paused = false
+	if arena.home: greet()
 
 func on_clear() -> void:
 	reward("elite" if v.run.kind in ["elite", "horde"] else "room", func():
@@ -156,11 +191,11 @@ func on_died() -> void:
 	arena.paused = true
 	hud.visible = false
 	var sum := {"tier": v.run.tier, "act": v.run.act, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong}
+	v.count("falls")
 	ui.fallen(v.lose(), sum)
 
 func on_act(id: String, arg) -> void:
 	match id:
-		"hunt": ui.hunt()
 		"begin":
 			v.begin(arg)
 			fresh = true
@@ -185,8 +220,7 @@ func on_act(id: String, arg) -> void:
 			arena.hero.refresh()
 			after.call()
 		"wear":
-			if arena.hero: arena.hero.refresh()
-			else: arena.dress()
+			arena.hero.refresh()
 		"bought": hud.toast(arg, false)
 		"offer":
 			resume()
@@ -213,6 +247,7 @@ func _process(dt: float) -> void:
 	if j.length() > .3 and not m: m = j # 게임패드 왼쪽 스틱
 	arena.touch = hud.touch
 	arena.pad.move = m.normalized() if m else hud.move()
+	if arena.home: return
 	arena.pad.hold = Input.is_physical_key_pressed(KEY_J) or Input.is_joy_button_pressed(0, JOY_BUTTON_X) or "atk" in hud.held.values() or (not hud.touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) or (hud.touch and v.save.opt.auto and arena.hero.eager())
 	if arena.pad.mouse:
 		arena.pad.aim = arena.to_ground(get_viewport().get_mouse_position()) + Vector2(0, .5) - arena.hero.p
@@ -235,13 +270,16 @@ func _input(e: InputEvent) -> void: # 마지막에 만진 것으로 조작 안�
 		ui.set_pad(false)
 func joy(b: int) -> void:
 	if arena.paused:
-		if b == JOY_BUTTON_B or (b in [JOY_BUTTON_START, JOY_BUTTON_BACK] and ui.now in ["paused", "gear"]): ui.cancel()
+		if b == JOY_BUTTON_B or arena.home and b == JOY_BUTTON_BACK or (b in [JOY_BUTTON_START, JOY_BUTTON_BACK] and ui.now in ["paused", "gear"]): ui.cancel()
 	elif b == JOY_BUTTON_START: hold(ui.paused)
 	elif b == JOY_BUTTON_BACK: open_bag()
 	elif JOY.has(b): hud.press(JOY[b])
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton and e.pressed: joy(e.button_index)
 	if e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION and not arena.paused:
+		if arena.home:
+			if e.button_index == MOUSE_BUTTON_LEFT: arena.poke(get_viewport().get_mouse_position())
+			return
 		arena.pad.mouse = true
 		if e.button_index == MOUSE_BUTTON_LEFT: hud.press("atk")
 		elif e.button_index == MOUSE_BUTTON_RIGHT: hud.press("s1")
@@ -251,9 +289,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		if ui.now == "relics" and not ui.shut and k >= KEY_1 and k <= KEY_4:
 			var l := ui.find_children("*", "Button", true, false)
 			if k - KEY_1 < l.size() and not l[k - KEY_1].disabled: l[k - KEY_1].pressed.emit()
+		elif arena.home and k in [KEY_ESCAPE, KEY_TAB]: ui.cancel()
 		elif k in [KEY_ESCAPE, KEY_TAB] and hud.visible and ui.now in ["paused", "gear", "shop", "altar"]: resume()
 		return
 	if k in [KEY_J, KEY_K, KEY_L, KEY_I]: arena.pad.mouse = false # 자판만 쓰면 자동 조준
+	if arena.home and k in [KEY_ENTER, KEY_KP_ENTER, KEY_F]: return arena.use()
 	if KEYS.has(k):
 		hud.touch = false
 		hud.press(KEYS[k])
@@ -261,4 +301,4 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif k in [KEY_TAB, KEY_B]: open_bag()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not bot and hud.visible: hold(ui.paused)
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not bot and hud.visible and not arena.home: hold(ui.paused)

@@ -2,8 +2,8 @@ class_name D
 extends RefCounted
 # 모든 수치는 여기에 모은다. 밸런스는 이 파일만 고치면 된다.
 
-const RAR := ["일반", "희귀", "레어", "전설", "유니크", "신화"]
-const RCOL := [Color("a8989c"), Color("4fbb62"), Color("3f92f2"), Color("f58a1e"), Color("b455f0"), Color("ff2f63")]
+const RAR := ["일반", "희귀", "레어", "전설", "유니크", "신화", "태초"]
+const RCOL := [Color("a8989c"), Color("4fbb62"), Color("3f92f2"), Color("f58a1e"), Color("b455f0"), Color("ff2f63"), Color("d49a00")]
 const SLOTS := ["weapon", "helm", "armor", "glove", "boot", "ring", "neck"]
 const SLOT_KO := {"weapon": "무기", "helm": "모자", "armor": "옷", "glove": "장갑", "boot": "장화", "ring": "반지", "neck": "목걸이"}
 const KINDS := ["sword", "great", "bow"]
@@ -28,30 +28,40 @@ const AFFIX := {
 	"atk": [2, 5], "hp": [10, 22], "armor": [3, 7], "heal": [1, 2], "crit": [3, 8], "critd": [10, 25], "aspd": [4, 10],
 	"mspd": [3, 7], "skill": [8, 18], "cdr": [4, 8], "gold": [8, 20], "luck": [5, 14],
 }
-const AFF_N := [0, 2, 3, 4, 4, 5]
-const RAR_MUL := [1.0, 1.12, 1.26, 1.48, 1.68, 1.95]
+const AFF_N := [0, 2, 3, 4, 4, 5, 6]
+const RAR_MUL := [1.0, 1.12, 1.26, 1.48, 1.68, 1.95, 2.35]
 const GROW := 1.09 # 아이템 레벨 1당
 
-# 장비 드랍표 (%). 일반, 희귀, 레어, 전설, 유니크, 신화
+# 장비 드랍표 (%). 일반, 희귀, 레어, 전설, 유니크, 신화, 태초
 const DROP := {
-	"mob": [58.0, 30.0, 11.0, .85, .13, .02], "elite": [0.0, 52.0, 38.0, 8.0, 1.7, .3], "chest": [0.0, 38.0, 47.0, 12.0, 2.5, .5],
-	"boss": [0.0, 0.0, 66.0, 25.0, 7.0, 2.0], "shop": [15.0, 42.0, 36.0, 5.8, 1.0, .2], "altar": [0.0, 0.0, 76.0, 18.0, 5.0, 1.0],
+	"mob": [58.0, 30.0, 11.0, .85, .13, .018, .002], "elite": [0.0, 52.0, 38.0, 8.0, 1.7, .26, .04], "chest": [0.0, 38.0, 47.0, 12.0, 2.5, .43, .07],
+	"boss": [0.0, 0.0, 66.0, 25.0, 7.0, 1.7, .3], "shop": [15.0, 42.0, 36.0, 5.8, 1.0, .18, .02], "altar": [0.0, 0.0, 76.0, 18.0, 5.0, .85, .15],
 }
 # 유물 등급표 (%). room 보통 방, elite 정예·소굴, boss 막 보스
 const RELIC_DROP := {"room": [45.0, 28.0, 16.0, 7.0, 3.0, 1.0], "elite": [0.0, 46.0, 32.0, 13.5, 6.0, 2.5], "boss": [0.0, 0.0, 56.0, 26.0, 13.0, 5.0]}
-const MOB_DROP := .07
+const MOB_DROP := .056
 const PITY_STEP := .1
 const PITY_MAX := 5.0
 const BOSS_OWN := .5  # 보스의 전설 이상 중 전용템 비율
 const SHOP_OWN := .3
 const DEEP_OWN := .2
 const DEEP_TIER := 3
-const STASH := 200
+const BAG := 60       # 가방 칸
+const STASH := 60     # 창고의 처음 칸
+const STASH_UP := 20  # 한 번 넓힐 때
+const STASH_MAX := 10
+const SELL := .3      # 상점 값의 이만큼에 판다
 
-const NAMES := {
-	"sword": ["와플 단검", "막대사탕 검", "설탕유리 세검"], "great": ["밀대", "초코바 대검", "케이크칼"], "bow": ["프레첼 활", "막대사탕 활", "포도맛 활"],
-	"helm": ["종이 고깔", "제빵사 모자", "컵케이크 모자"], "armor": ["밀가루 앞치마", "솜사탕 조끼", "와플 갑옷"], "glove": ["주방 장갑", "오븐 장갑", "은박 장갑"],
-	"boot": ["밀가루 장화", "민트 장화", "딸기초코 장화"], "ring": ["캐러멜 반지", "블루베리 반지", "하트 사탕 반지"], "neck": ["쿠키 목걸이", "젤리 목걸이", "별사탕 목걸이"],
+const NAMES := { # 부위 → 등급 → 생김새 셋
+	"sword": [["와플 단검", "바게트 검", "쿠키 나이프"], ["막대사탕 검", "민트바 검", "딸기우유 검"], ["설탕유리 세검", "커스터드 검", "포도 소다 검"]],
+	"great": [["밀대", "꽈배기 몽둥이", "나무 주걱"], ["초코바 대검", "딸기바 대검", "생크림 대검"], ["케이크칼", "빙수 대검", "와플 메이스"]],
+	"bow": [["프레첼 활", "크래커 활", "시나몬 활"], ["막대사탕 활", "민트초코 활", "레몬 사탕 활"], ["포도맛 활", "딸기맛 활", "소다맛 활"]],
+	"helm": [["종이 고깔", "밀짚 두건", "호두 베레모"], ["제빵사 모자", "딸기 베레모", "민트 비니"], ["컵케이크 모자", "별사탕 중절모", "하트 크림 모자"]],
+	"armor": [["밀가루 앞치마", "쌀겨 조끼", "줄무늬 앞치마"], ["솜사탕 조끼", "민트칩 조끼", "망고 조끼"], ["와플 갑옷", "포도 별 갑옷", "소다 하트 갑옷"]],
+	"glove": [["주방 장갑", "빵 장갑", "고무장갑"], ["오븐 장갑", "민트 오븐장갑", "별점 장갑"], ["은박 장갑", "포도 별 장갑", "딸기 하트 장갑"]],
+	"boot": [["밀가루 장화", "호밀 장화", "양은 장화"], ["민트 장화", "귤 장화", "딸기우유 장화"], ["딸기초코 장화", "포도 장화", "소다 하트 장화"]],
+	"ring": [["캐러멜 반지", "올리브 반지", "설탕 반지"], ["블루베리 반지", "민트 살구 반지", "노란 별 반지"], ["하트 사탕 반지", "보라 하트 반지", "소다 보석 반지"]],
+	"neck": [["쿠키 목걸이", "체리 목걸이", "우유 하트 목걸이"], ["젤리 목걸이", "민트 방울 목걸이", "귤 소용돌이 목걸이"], ["별사탕 목걸이", "포도 하트 목걸이", "레몬 눈꽃 목걸이"]],
 }
 const PRE := {"atk": "매콤한", "hp": "든든한", "armor": "바삭한", "heal": "촉촉한", "crit": "새콤한", "critd": "톡 쏘는", "aspd": "재빠른", "mspd": "폭신한", "skill": "달콤한", "cdr": "상쾌한", "gold": "반짝이는", "luck": "행운의"}
 
@@ -93,18 +103,60 @@ const UNIQ := {
 	"choco_armor": {"n": "초코 용암 갑옷", "slot": "armor", "r": 3, "src": "set3", "set": "choco", "d": "용암 초코 세트"},
 	"choco_glove": {"n": "초코 발톱", "slot": "glove", "r": 3, "src": "set3", "set": "choco", "d": "용암 초코 세트"},
 	"choco_boot": {"n": "초코 발톱 장화", "slot": "boot", "r": 3, "src": "set3", "set": "choco", "d": "용암 초코 세트"},
+	"popglove": {"n": "팝콘 장갑", "slot": "glove", "r": 3, "src": "any", "fx": "popkill", "d": "처치한 적이 팝콘처럼 폭발해 주변을 휩쓴다"},
+	"jellyboots": {"n": "탱탱 젤리 장화", "slot": "boot", "r": 3, "src": "any", "fx": "dashatk", "d": "대시한 뒤 1.5초 동안 모든 피해 +60%"},
+	"cocoaring": {"n": "따뜻한 코코아 반지", "slot": "ring", "r": 3, "src": "any", "fx": "stand", "d": "가만히 서 있으면 1초마다 생명력 3% 회복"},
+	"wafflehammer": {"n": "와플 망치", "slot": "weapon", "k": "great", "r": 3, "src": "any", "fx": "first", "d": "생명력이 가득한 적에게 주는 피해 +80%"},
+	"cottonneck": {"n": "구름 목걸이", "slot": "neck", "r": 3, "src": "any", "fx": "roomult", "d": "방에 들어설 때마다 궁극기가 35% 찬다"},
+	"mintsaber": {"n": "민트초코 쌍날검", "slot": "weapon", "k": "sword", "r": 4, "src": "any", "fx": "double", "d": "공격이 25% 확률로 한 번 더 때린다"},
+	"jellobow": {"n": "꼬마 젤리 활", "slot": "weapon", "k": "bow", "r": 4, "src": "any", "fx": "pet", "d": "활에 사는 젤리가 0.9초마다 가까운 적에게 사탕을 쏜다"},
+	"popcornhat": {"n": "팝콘 통 모자", "slot": "helm", "r": 4, "src": "any", "fx": "combo", "d": "처치할 때마다 그 방에서 모든 피해 +2%, 최대 50%"},
+	"candyvest": {"n": "사탕 껍질 망토", "slot": "armor", "r": 4, "src": "any", "fx": "fury", "d": "맞으면 4초 동안 모든 피해 +50%"},
+	"prismring": {"n": "무지개 사탕 반지", "slot": "ring", "r": 4, "src": "any", "fx": "candy", "d": "공격 3번마다 사탕 4발이 적을 쫓아간다"},
+	"sodaboot": {"n": "소다 제트 장화", "slot": "boot", "r": 4, "src": "any", "fx": "mines", "d": "대시한 자리에 톡톡 폭탄을 두고 간다"},
+	"sugarcrown": {"n": "설탕 왕관", "slot": "helm", "r": 5, "src": "any", "fx": "execute", "d": "생명력 25% 아래의 일반 적을 바로 처치한다"},
+	"meltarmor": {"n": "퐁뒤 갑옷", "slot": "armor", "r": 5, "src": "any", "fx": "slowfield", "s": {"guard": 15}, "d": "가까운 적이 늘 느려진다. 받는 피해 -15%"},
+	"giantglove": {"n": "거대 찹쌀 장갑", "slot": "glove", "r": 5, "src": "any", "fx": "skillreset", "d": "스킬을 쓰면 30% 확률로 바로 다시 쓸 수 있다"},
+	"cakehelm": {"n": "생일 케이크 모자", "slot": "helm", "r": 4, "src": "boss1", "fx": "grazeheal", "d": "아슬아슬하게 피하면 생명력 5% 회복"},
+	"icebow": {"n": "빙수 여왕의 고드름 활", "slot": "weapon", "k": "bow", "r": 5, "src": "boss2", "fx": ["frost", "critarrow"], "d": "공격이 적을 얼리고, 치명타가 나면 화살 3발이 더 날아간다"},
+	"lavasword": {"n": "흐르는 용암검", "slot": "weapon", "k": "sword", "r": 5, "src": "boss3", "fx": ["burn", "wave"], "d": "공격이 적을 불태우고, 마지막 타격이 크림 물결을 날린다"},
+	"coupon": {"n": "할인 쿠폰 목걸이", "slot": "neck", "r": 3, "src": "shop", "fx": "goldkill", "d": "처치하면 15% 확률로 골드가 쏟아진다"},
+	"vipboot": {"n": "단골손님 구두", "slot": "boot", "r": 4, "src": "shop", "fx": "goldkill", "s": {"luck": 40}, "d": "처치하면 15% 확률로 골드가 쏟아진다. 행운 +40%"},
+	"voidneck": {"n": "블랙홀 목걸이", "slot": "neck", "r": 5, "src": "deep", "fx": "hole", "d": "마지막 타격이 블랙홀을 열어 적을 빨아들인다"},
+	"clonehelm": {"n": "거울 사탕 모자", "slot": "helm", "r": 5, "src": "deep", "fx": "clone", "d": "대시할 때마다 분신이 남아 5초 동안 함께 싸운다"},
+	"nightbow": {"n": "밤하늘 활", "slot": "weapon", "k": "bow", "r": 5, "src": "deep", "fx": "meteor", "d": "1초마다 별똥별이 적에게 떨어져 크게 폭발한다"},
+	"honey_helm": {"n": "꿀벌 더듬이 모자", "slot": "helm", "r": 3, "src": "set4", "set": "honey", "d": "꿀벌 세트"},
+	"honey_armor": {"n": "꿀벌 조끼", "slot": "armor", "r": 3, "src": "set4", "set": "honey", "d": "꿀벌 세트"},
+	"honey_glove": {"n": "꿀벌 장갑", "slot": "glove", "r": 3, "src": "set4", "set": "honey", "d": "꿀벌 세트"},
+	"honey_boot": {"n": "꿀벌 장화", "slot": "boot", "r": 3, "src": "set4", "set": "honey", "d": "꿀벌 세트"},
+	"star_helm": {"n": "별빛 고깔", "slot": "helm", "r": 3, "src": "set5", "set": "star", "d": "별빛 마도사 세트"},
+	"star_armor": {"n": "별빛 로브", "slot": "armor", "r": 3, "src": "set5", "set": "star", "d": "별빛 마도사 세트"},
+	"star_glove": {"n": "별빛 장갑", "slot": "glove", "r": 3, "src": "set5", "set": "star", "d": "별빛 마도사 세트"},
+	"star_boot": {"n": "별빛 장화", "slot": "boot", "r": 3, "src": "set5", "set": "star", "d": "별빛 마도사 세트"},
+	"o_sword": {"n": "태초의 별빛 검", "slot": "weapon", "k": "sword", "r": 6, "src": "origin", "fx": ["wave", "chain", "double"], "s": {"all": 25}, "d": "크림 물결과 번개를 뿌리고, 공격이 25% 확률로 한 번 더 때린다. 모든 피해 +25%"},
+	"o_great": {"n": "태초의 은하 밀대", "slot": "weapon", "k": "great", "r": 6, "src": "origin", "fx": ["quake", "hole"], "s": {"all": 25}, "d": "마지막 타격이 땅을 폭발시키고 블랙홀을 연다. 모든 피해 +25%"},
+	"o_bow": {"n": "태초의 무지개 활", "slot": "weapon", "k": "bow", "r": 6, "src": "origin", "fx": ["homing", "candy", "critarrow"], "s": {"all": 25}, "d": "화살이 적을 쫓고, 사탕 4발과 화살 3발이 더 날아간다. 모든 피해 +25%"},
+	"o_helm": {"n": "태초의 왕관", "slot": "helm", "r": 6, "src": "origin", "fx": ["critboom", "execute"], "s": {"crit": 15}, "d": "치명타가 폭발하고, 생명력 25% 아래의 일반 적을 바로 처치한다. 치명타 확률 +15%"},
+	"o_armor": {"n": "태초의 은하 갑옷", "slot": "armor", "r": 6, "src": "origin", "fx": ["barrier", "revive"], "s": {"guard": 20}, "d": "9초마다 피해를 막아 주고, 한 판에 1번 다시 일어선다. 받는 피해 -20%"},
+	"o_glove": {"n": "태초의 손길", "slot": "glove", "r": 6, "src": "origin", "fx": ["burn", "frost", "skillreset"], "s": {"skill": 50}, "d": "공격이 불태우고 얼리며, 스킬을 30% 확률로 바로 다시 쓴다. 스킬 피해 +50%"},
+	"o_boot": {"n": "태초의 발자국", "slot": "boot", "r": 6, "src": "origin", "fx": ["dash1", "clone", "dashbolt"], "s": {"mspd": 10}, "d": "대시 횟수 +1, 대시할 때마다 분신과 번개가 남는다. 이동 속도 +10%"},
+	"o_ring": {"n": "태초의 고리", "slot": "ring", "r": 6, "src": "origin", "fx": ["orbit", "meteor"], "s": {"atkp": 40}, "d": "도넛 3개가 주위를 돌고 별똥별이 쏟아진다. 공격력 +40%"},
+	"o_neck": {"n": "태초의 심장", "slot": "neck", "r": 6, "src": "origin", "fx": ["infinity", "souls"], "s": {"hpp": 40}, "d": "스킬 재사용 시간이 절반이 되고, 처치하면 크림 유령이 솟는다. 생명력 +40%"},
 }
 # 세트: 네 부위(모자·옷·장갑·장화). 2개와 4개를 맞추면 힘이 깨어난다. s 능력치, fx 효과
 const SETS := {
 	"berry": {"n": "딸기 크림", 2: {"d": "생명력 +25%, 처치하면 생명력 2% 회복", "s": {"hpp": 25}, "fx": ["feast"]}, 4: {"d": "공격력 +45%, 처치하면 크림 유령이 솟아 적을 쫓는다", "s": {"atkp": 45}, "fx": ["souls"]}},
 	"mint": {"n": "민트 빙수", 2: {"d": "재사용 시간 -15%, 스킬 피해 +25%", "s": {"cdr": 15, "skill": 25}, "fx": []}, 4: {"d": "공격력 +35%, 공격이 적을 얼리고 스킬을 쓰면 얼음이 폭발한다", "s": {"atkp": 35}, "fx": ["frost", "skillnova"]}},
 	"choco": {"n": "용암 초코", 2: {"d": "치명타 확률 +12%, 공격이 적을 불태운다", "s": {"crit": 12}, "fx": ["burn"]}, 4: {"d": "공격력 +25%, 치명타 피해 +50%, 치명타가 폭발한다", "s": {"atkp": 25, "critd": 50}, "fx": ["critboom"]}},
+	"honey": {"n": "꿀벌", 2: {"d": "공격 속도 +20%, 이동 속도 +8%", "s": {"aspd": 20, "mspd": 8}, "fx": []}, 4: {"d": "공격력 +35%, 0.9초마다 가까운 적에게 사탕을 쏜다", "s": {"atkp": 35}, "fx": ["pet"]}},
+	"star": {"n": "별빛 마도사", 2: {"d": "스킬 피해 +25%, 치명타 확률 +10%", "s": {"skill": 25, "crit": 10}, "fx": []}, 4: {"d": "공격력 +40%, 1초마다 별똥별이 떨어진다", "s": {"atkp": 40}, "fx": ["meteor"]}},
 }
-const SET_OWN := .35 # 전설이 나올 때 그 막의 세트일 비율 (상점 제외)
+const SET_OWN := .35 # 전설이 나올 때 세트일 비율 (상점 제외)
+const SET_TIER := {4: 2, 5: 3} # 막을 가리지 않는 세트가 나오기 시작하는 난이도
 const SET_COL := Color("17b3a0")
 static func tint(it: Dictionary) -> Color: return SET_COL if it.u and UNIQ[it.u].has("set") else RCOL[it.r]
 static func rank(it: Dictionary) -> String: return "전설 세트" if it.u and UNIQ[it.u].has("set") else RAR[it.r]
-const SRC_KO := {"any": "어디서나", "boss1": "케이크 대왕 전용", "boss2": "빙수 여왕 전용", "boss3": "초코 드래곤 전용", "shop": "상점 전용", "deep": "난이도 3 이상", "set1": "1막 세트", "set2": "2막 세트", "set3": "3막 세트"}
+const SRC_KO := {"any": "어디서나", "boss1": "케이크 대왕 전용", "boss2": "빙수 여왕 전용", "boss3": "초코 드래곤 전용", "shop": "상점 전용", "deep": "난이도 3 이상", "set1": "1막 세트", "set2": "2막 세트", "set3": "3막 세트", "set4": "난이도 2 세트", "set5": "난이도 3 세트", "origin": "태초 등급"}
 
 # 유물: 그 판에서만. r 등급, s 능력치, fx 효과, m 최대 겹침. 그림은 r_<이름>
 const RELIC := {
@@ -150,6 +202,36 @@ const RELIC := {
 	"crown": {"n": "디저트 왕관", "r": 5, "d": "모든 피해 2배, 최대 생명력 +50%", "s": {"all": 100, "hpp": 50}, "m": 1},
 	"infinity": {"n": "무한 젤리", "r": 5, "d": "스킬 재사용 시간이 절반이 되고 궁극기가 2배 빨리 찬다", "fx": "infinity", "m": 1},
 	"hole": {"n": "블랙홀 도넛", "r": 5, "d": "마지막 타격이 블랙홀을 열어 적을 빨아들이고 갈아 버린다", "fx": "hole", "m": 1},
+	"latte": {"n": "라떼 한 모금", "r": 0, "d": "대시 회복 속도 +20%", "s": {"dashr": 20}, "m": 3},
+	"bubble": {"n": "풍선껌", "r": 0, "d": "스킬 피해 +16%", "s": {"skill": 16}, "m": 5},
+	"chips": {"n": "초코칩", "r": 0, "d": "치명타 피해 +20%", "s": {"critd": 20}, "m": 5},
+	"syrup": {"n": "바닐라 시럽", "r": 0, "d": "재사용 시간 -6%", "s": {"cdr": 6}, "m": 4},
+	"raisin": {"n": "건포도", "r": 0, "d": "행운 +25%", "s": {"luck": 25}, "m": 3},
+	"pair": {"n": "마카롱 한 쌍", "r": 1, "d": "공격 속도 +10%, 치명타 확률 +6%", "s": {"aspd": 10, "crit": 6}, "m": 3},
+	"pretzel": {"n": "꽈배기 프레첼", "r": 1, "d": "공격력 +10%, 치명타 피해 +25%", "s": {"atkp": 10, "critd": 25}, "m": 3},
+	"yogurt": {"n": "플레인 요거트", "r": 1, "d": "최대 생명력 +15%, 받는 피해 -6%", "s": {"hpp": 15, "guard": 6}, "m": 3},
+	"peach": {"n": "복숭아 통조림", "r": 1, "d": "최대 생명력 +10%, 방에 들어설 때마다 생명력 5% 회복", "s": {"hpp": 10, "rest": 5}, "m": 2},
+	"tea": {"n": "홍차 티백", "r": 1, "d": "재사용 시간 -8%, 스킬 피해 +18%", "s": {"cdr": 8, "skill": 18}, "m": 3},
+	"popcorn": {"n": "팝콘 한 통", "r": 2, "d": "처치한 적이 폭발해 주변을 휩쓴다", "fx": "popkill", "m": 1},
+	"shoe": {"n": "젤리 롤러스케이트", "r": 2, "d": "대시한 뒤 1.5초 동안 모든 피해 +60%", "fx": "dashatk", "m": 1},
+	"cocoa": {"n": "마시멜로 코코아", "r": 2, "d": "가만히 서 있으면 1초마다 생명력 3% 회복", "fx": "stand", "m": 1},
+	"kettle": {"n": "끓는 주전자", "r": 2, "d": "방에 들어설 때마다 궁극기가 35% 찬다", "fx": "roomult", "m": 1},
+	"bite": {"n": "첫 입 쿠키", "r": 2, "d": "생명력이 가득한 적에게 주는 피해 +80%", "fx": "first", "m": 1},
+	"bung": {"n": "화난 붕어빵", "r": 2, "d": "맞으면 4초 동안 모든 피해 +50%", "fx": "fury", "m": 1},
+	"piggy": {"n": "저금통 푸딩", "r": 2, "d": "처치하면 15% 확률로 골드가 쏟아진다", "fx": "goldkill", "m": 1},
+	"bomb": {"n": "톡톡 폭탄", "r": 2, "d": "대시한 자리에 폭탄을 두고 간다", "fx": "mines", "m": 1},
+	"bee": {"n": "꿀벌 친구", "r": 3, "d": "꿀벌이 0.9초마다 가까운 적에게 사탕을 쏜다", "fx": "pet", "m": 1},
+	"tower": {"n": "탑 쌓기 케이크", "r": 3, "d": "처치할 때마다 그 방에서 모든 피해 +2%, 최대 50%", "fx": "combo", "m": 1},
+	"butterfly": {"n": "나비 젤리", "r": 3, "d": "아슬아슬하게 피하면 생명력 5% 회복, 이동 속도 +8%", "s": {"mspd": 8}, "fx": "grazeheal", "m": 1},
+	"popsicle": {"n": "쌍쌍바", "r": 3, "d": "공격이 25% 확률로 한 번 더 때린다", "fx": "double", "m": 1},
+	"dryice": {"n": "드라이아이스", "r": 3, "d": "가까운 적이 늘 느려진다. 받는 피해 -10%", "s": {"guard": 10}, "fx": "slowfield", "m": 1},
+	"spatula": {"n": "마법 주걱", "r": 4, "d": "스킬을 쓰면 30% 확률로 바로 다시 쓸 수 있다. 스킬 피해 +30%", "s": {"skill": 30}, "fx": "skillreset", "m": 1},
+	"spoon": {"n": "거인의 숟가락", "r": 4, "d": "정예와 보스에게 주는 피해 +35%, 공격력 +40%", "s": {"atkp": 40}, "fx": "giant", "m": 1},
+	"wasabi": {"n": "고추냉이 떡", "r": 4, "d": "치명타 확률 +25%, 치명타 피해 +70%", "s": {"crit": 25, "critd": 70}, "m": 1},
+	"ticket": {"n": "황금 초대권", "r": 4, "d": "행운 +80%, 골드 획득 +100%, 처치하면 15% 확률로 골드가 쏟아진다", "s": {"luck": 80, "gold": 100}, "fx": "goldkill", "m": 1},
+	"parfait": {"n": "시간의 파르페", "r": 5, "d": "가까운 적이 늘 느려지고, 공격을 대시로 피하면 1.5초 동안 모든 적이 느려진다. 재사용 시간 -25%, 모든 피해 +40%", "s": {"cdr": 25, "all": 40}, "fx": ["slowfield", "timeslow"], "m": 1},
+	"galaxy": {"n": "우주 사탕", "r": 5, "d": "번개, 치명타 폭발, 쫓아가는 사탕이 한꺼번에 깨어난다", "fx": ["chain", "critboom", "candy"], "m": 1},
+	"bigheart": {"n": "대왕 젤리 심장", "r": 5, "d": "최대 생명력 2배, 처치하면 생명력 1.5% 회복, 한 판에 1번 다시 일어선다", "s": {"hpp": 100, "kill": 1.5}, "fx": "revive", "m": 1},
 }
 
 # 무기: 타격마다 [전체 시간, 판정 시점, 배율, 거리, 부채꼴 각도, 전진]
@@ -189,12 +271,34 @@ const ROOM_W := {"fight": 46, "elite": 26, "shop": 12, "chest": 9, "spring": 7, 
 
 const PLUS := [100, 100, 100, 100, 100, 80, 65, 50, 40, 30] # +n에서 +n+1로 갈 확률
 const PLUS_UP := .08
-const MATS := [1, 2, 5, 14, 24, 45]
-const PRICE := [30, 70, 160, 480, 900, 1700]
+const MATS := [1, 2, 5, 14, 24, 45, 100]
+const PRICE := [30, 70, 160, 480, 900, 1700, 5000]
 
 static func grow(ilv: int) -> float: return pow(GROW, ilv - 1)
 static func ilv(tier: int, act: int) -> int: return (tier - 1) * 5 + act + 1 # act는 0부터
 static func leg_mul(tier: int) -> float: return minf(3.0, 1.0 + .15 * (tier - 1))
 static func foe_hp(tier: int, act: int) -> float: return ACT_HP[act] * pow(TIER_HP, tier - 1)
 static func foe_dmg(tier: int, act: int) -> float: return ACT_DMG[act] * pow(TIER_DMG, tier - 1)
-static func page(it: Dictionary) -> String: return it.u if it.u else (it.kind if it.slot == "weapon" else it.slot) + str(mini(it.r, 2)) # 도감의 자리이자 그림 이름
+static func page(it: Dictionary) -> String: return it.u if it.u else (it.kind if it.slot == "weapon" else it.slot) + str(mini(it.r, 2)) + ["", "b", "c"][it.get("x", 0)] # 도감의 자리이자 그림 이름
+static func powers(o: Dictionary) -> Array: # 효과 이름들
+	var l := []
+	for k in ["fx", "fx2"]: if o.has(k): l.append_array(o[k] if o[k] is Array else [o[k]])
+	return l
+
+# 코스튬: 마을 의상실에서 갈아입는다. s 능력치, fx 효과, how 얻는 법, need [기록, 수]
+const COSTUME := {
+	"chef": {"n": "꼬마 파티시에", "d": "골드 획득 +10%. 장비 겉모습이 그대로 보인다", "s": {"gold": 10}, "how": "처음부터", "need": ["", 0]},
+	"berry": {"n": "딸기 요정", "d": "최대 생명력 +18%, 처치하면 생명력 0.4% 회복", "s": {"hpp": 18, "kill": .4}, "how": "케이크 대왕 물리치기", "need": ["boss0", 1]},
+	"penguin": {"n": "빙수 펭귄", "d": "재사용 시간 -12%, 대시 회복 속도 +25%", "s": {"cdr": 12, "dashr": 25}, "how": "빙수 여왕 물리치기", "need": ["boss1", 1]},
+	"dragon": {"n": "초코 드래곤", "d": "공격이 적을 불태운다. 공격력 +12%", "s": {"atkp": 12}, "fx": "burn", "how": "초코 드래곤 물리치기", "need": ["boss2", 1]},
+	"rabbit": {"n": "마시멜로 토끼", "d": "공격 속도 +15%, 이동 속도 +8%", "s": {"aspd": 15, "mspd": 8}, "how": "적 1,000마리 물리치기", "need": ["kills", 1000]},
+	"cat": {"n": "마카롱 고양이", "d": "대시 횟수 +1, 치명타 확률 +6%", "s": {"crit": 6}, "fx": "dash1", "how": "유물 25가지 발견하기", "need": ["relics", 25]},
+	"ghost": {"n": "크림 유령", "d": "한 판에 1번, 쓰러지는 대신 생명력 40%로 일어선다", "fx": "revive", "how": "모험에서 5번 쓰러지기", "need": ["falls", 5]},
+	"ninja": {"n": "말차 닌자", "d": "공격을 대시로 피하면 1.5초 동안 적이 느려진다. 치명타 피해 +25%", "s": {"critd": 25}, "fx": "timeslow", "how": "아슬아슬하게 100번 피하기", "need": ["grazes", 100]},
+	"pirate": {"n": "초코칩 해적", "d": "골드 획득 +60%, 행운 +30%", "s": {"gold": 60, "luck": 30}, "how": "장비 50개 팔기", "need": ["sold", 50]},
+	"boba": {"n": "버블티 탐험가", "d": "받는 피해 -12%, 방에 들어설 때마다 생명력 5% 회복", "s": {"guard": 12, "rest": 5}, "how": "의상실에서 구입", "need": ["", 0], "cost": 4000},
+	"wizard": {"n": "별사탕 마법사", "d": "스킬 피해 +35%, 궁극기가 60% 빨리 찬다", "s": {"skill": 35}, "fx": "ult", "how": "난이도 2 완주", "need": ["tier", 3]},
+	"king": {"n": "케이크 임금님", "d": "모든 피해 +15%, 행운 +40%", "s": {"all": 15, "luck": 40}, "how": "도감 장비 70가지 채우기", "need": ["gear", 70]},
+	"pudding": {"n": "황금 푸딩", "d": "유물이 4장씩 나온다", "fx": "four", "how": "신화 이상 장비 확정하기", "need": ["myth", 1]},
+	"unicorn": {"n": "무지개 유니콘", "d": "공격 3번마다 사탕 4발이 적을 쫓아간다. 모든 피해 +20%", "s": {"all": 20}, "fx": "candy", "how": "난이도 5 완주", "need": ["tier", 6]},
+}

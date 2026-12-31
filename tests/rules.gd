@@ -23,10 +23,10 @@ func _init() -> void:
 		ok(range(6).all(func(i): return absf(c[i] / 1000.0 - D.RELIC_DROP[src][i]) < .5), "유물 %s %s" % [src, c.map(func(x): return x / 1000.0)])
 	print("드랍 확률 (각 10만 회)")
 	for src in D.DROP:
-		var c := [0, 0, 0, 0, 0, 0]
+		var c := [0, 0, 0, 0, 0, 0, 0]
 		for i in 100000: c[Loot.rarity(src, 1, 0, 0, rng)] += 1
 		var good := true
-		for i in 6: good = good and absf(c[i] / 1000.0 - D.DROP[src][i]) < .5
+		for i in 7: good = good and absf(c[i] / 1000.0 - D.DROP[src][i]) < .5
 		ok(good, "%s %s" % [src, c.map(func(x): return x / 1000.0)])
 	for a in [["mob", 9, 300.0, 999], ["boss", 99, 300.0, 999], ["elite", 1, 0.0, 30]]:
 		var o := Loot.odds(a[0], a[1], a[2], a[3])
@@ -36,21 +36,22 @@ func _init() -> void:
 	var where := {}
 	for src in ["mob", "elite", "chest", "boss", "shop"]:
 		for act in 3:
-			for r in [3, 4, 5]:
+			for r in [3, 4, 5, 6]:
 				for i in 400:
-					for t in [1, 3]:
+					for t in [1, 2, 3]:
 						var u: String = D.UNIQ[Loot.pick_unique(src, r, t, act, rng)].src
 						if u.begins_with("boss") and (src != "boss" or u != "boss%d" % (act + 1)): where.boss = 1
 						if u == "shop" and src != "shop": where.shop = 1
-						if u.begins_with("set") and (src == "shop" or r != 3 or u != "set%d" % (act + 1)): where.set = 1
+						if u.begins_with("set") and (src == "shop" or r != 3 or u not in ["set%d" % (act + 1)] + (["set4"] if t >= 2 else []) + (["set5"] if t >= 3 else [])): where.set = 1
+						if (u == "origin") != (r == 6): where.origin = 1
 						if u == "deep" and t < 3: where.deep = 1
 	ok(where.is_empty(), "전용템은 정해진 곳에서만 %s" % where)
-	for r in 6:
-		var it := Loot.plain("ring", r, 1, rng) if r < 3 else Loot.unique(["deadring", "midas", "stormring"][r - 3], 1, rng)
+	for r in 7:
+		var it := Loot.plain("ring", r, 1, rng) if r < 3 else Loot.unique(["deadring", "midas", "stormring", "o_ring"][r - 3], 1, rng)
 		var ks := {}
 		for a in it.aff: ks[a[0]] = 1
 		ok(it.aff.size() == D.AFF_N[r] and ks.size() == it.aff.size(), "%s 옵션 %d개, 겹침 없음" % [D.RAR[r], it.aff.size()])
-	ok(D.UNIQ.size() == 36, "고유 아이템 24개 + 세트 12개")
+	ok(D.UNIQ.size() == 75, "고유 아이템 46개 + 세트 20개 + 태초 9개 (%d)" % D.UNIQ.size())
 
 	print("전리품 확정")
 	var v := fresh()
@@ -94,14 +95,44 @@ func _init() -> void:
 
 	print("보관함·강화")
 	v = fresh()
-	for i in 205: v.own(Loot.plain("helm", 0 if i < 100 else 2, 1, rng))
+	for i in 125: v.own(Loot.plain("helm", 0 if i < 100 else 2, 1, rng))
 	v.save.items[5].lock = true
 	var keep: int = v.save.items[5].id
 	v.begin(1)
-	var top := Loot.unique("reaper", 1, rng); v.stamp(top); v.take(top)
+	var top := Loot.unique("doom", 1, rng); v.stamp(top); v.take(top)
 	got = v.secure()
-	ok(v.save.items.size() == 200 and got.melted == 9 and v.find(keep) and v.find(top.id) and v.at("weapon"), "넘치면 낮은 등급부터 분해, 잠금·착용 보호")
-	v.leave(); v.save.gold = 100000000; v.save.mats = 1000000
+	ok(v.save.items.size() == D.BAG and v.save.stash.size() == D.STASH and got.melted == 9 and got.stashed == 60 and v.find(keep) and v.find(top.id) and v.at("weapon"), "가방이 넘치면 창고로, 창고도 차면 분해, 잠금·착용 보호")
+	v.leave()
+	print("팔기·창고·코스튬")
+	var x: Dictionary = v.save.items.filter(func(i): return not v.safe(i))[0]
+	v.save.gold = 0
+	var g := v.sell(x.id)
+	ok(g == v.value(x) and v.save.gold == g and not v.find(x.id) and v.tally("sold") == 1 and v.sell(v.save.equip.weapon) == 0, "팔면 골드를 받고, 입은 장비는 못 판다")
+	ok(v.rebuy(0) and v.save.gold == 0 and v.find(x.id) and not v.rebuy(0), "되사기")
+	ok(not v.store(x.id) and not v.fetch(v.save.stash[0].id), "가득 찬 창고와 가방에는 못 옮긴다")
+	v.save.gold = 1000
+	ok(v.widen() and v.save.gold == 600 and v.room() == 80 and v.store(x.id) and not v.find(x.id) and v.seek(x.id) and v.fetch(x.id) and v.find(x.id), "창고 넓히기, 넣고 꺼내기")
+	ok(str(v.news()) == "[\"berry\", \"pudding\"]" and v.news().is_empty() and not v.put_on("dragon"), "1막 보스와 신화 확정으로 둘이 풀리고, 얻지 못한 옷은 못 입는다")
+	v.save.n.boss2 = 1
+	var atk0: float = v.stats().atk
+	ok(v.news() == ["dragon"] and v.put_on("dragon") and v.stats().atk > atk0 and v.stats().fx.has("burn"), "보스를 잡으면 코스튬이 풀리고, 입으면 강해진다")
+	v.save.gold = 4000
+	ok(v.buy_costume("boba") and v.save.gold == 0 and not v.buy_costume("boba"), "코스튬 구입")
+	v.save.costume = "chef"
+	ok(D.COSTUME.keys().all(func(c): return c == "chef" or range(9).all(func(i): return Atlas.AT.has("c_%s_%d" % [c, i]))), "코스튬마다 동작 그림이 있다")
+	var old_ := FileAccess.open(F, FileAccess.WRITE) # 마을이 없던 때의 저장
+	var o_ := v.save.duplicate(true)
+	for k in ["stash", "stash_up", "costume", "costumes", "n"]: o_.erase(k)
+	o_.items = []
+	for i in 150: o_.items.append(Loot.plain("ring", 1, 1, rng).merged({"id": 9000 + i}, true))
+	for i in o_.items: i.erase("x")
+	o_.equip = {}
+	o_.run = {}
+	o_.wins = 1
+	old_.store_string(JSON.stringify(o_))
+	old_.close()
+	var z := Vault.new(F)
+	ok(z.save.items.size() == 60 and z.save.stash.size() == 90 and z.room() >= 90 and "dragon" in z.news() and Atlas.AT.has(Icon.of(z.save.items[0])), "옛 저장: 하나도 잃지 않고 창고로 나뉜다"); v.save.gold = 100000000; v.save.mats = 1000000
 	var fails := 0
 	for i in 400:
 		var p: int = v.find(top.id).plus
@@ -147,9 +178,9 @@ func _init() -> void:
 	ok(clean, "카드는 겹치지 않고 한도를 넘지 않는다")
 	for k_ in D.RELIC: v.run.relics[k_] = D.RELIC[k_].m
 	ok(v.relic_choices("room").is_empty() and v.stats().fx.size() > 20, "다 모으면 빈손이고 효과가 모두 켜진다")
-	ok(D.RELIC.keys().all(func(id): return Atlas.AT.has("r_" + id)) and Ui.pages().all(func(p): return Atlas.AT.has("i_" + p[0])) and Ui.pages().size() == 63, "유물 42개와 장비 63개에 저마다 그림이 있다")
+	ok(D.RELIC.keys().all(func(id): return Atlas.AT.has("r_" + id)) and Ui.pages().all(func(p): return Atlas.AT.has("i_" + p[0])) and D.RELIC.size() == 72 and Ui.pages().size() == 156, "유물 72개와 장비 156개에 저마다 그림이 있다")
 	v.save.codex = {}; v.leave(); v.own(Loot.unique("doom", 1, rng)); v.own(Loot.plain("helm", 1, 1, rng))
-	ok(v.save.codex.has("doom") and v.save.codex.has("helm1") and Ui.pages().filter(func(p): return v.save.codex.has(p[0])).size() == 2, "얻은 장비만 도감에 남는다")
+	ok(v.save.codex.has("doom") and v.save.codex.keys().any(func(i): return i.begins_with("helm1")) and Ui.pages().filter(func(p): return v.save.codex.has(p[0])).size() == 2, "얻은 장비만 도감에 남는다")
 	print("방 구성 (300막)")
 	var shops := 0; var fine := true
 	for i in 300:

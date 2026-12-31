@@ -112,6 +112,47 @@ func _process(_d: float) -> bool:
 	with.call("infinity", [F]); ok(h.full(0) <= D.WEAPON.sword.s1[1] * .5, "무한 젤리: 재사용 절반")
 	with.call("dice", []); ok(m.v.relic_choices("room").size() == 4, "초코 주사위: 4장")
 	stage("", []); h.cd = [5.0, 5.0]; a.zone({"p": Vector2.ZERO, "r": 9.0, "t": .1, "dmg": 10.0}); var g0 := a.grazes; h.want.dash = .2; run(.13); ok(h.cd[0] < 4.0 and a.grazes == g0 + 1, "아슬아슬 회피: 스킬이 빨리 돌아옴")
+	print("새 효과")
+	with.call("popcorn", [F, Vector2(1.5, 1.5)]); a.kill(a.foes[0]); run(.3); ok(lost() > 0, "팝콘 한 통: 폭발")
+	with.call("shoe", [F]); a.hurt(a.foes[0], 1, {"sec": true}); w = lost(); h.want.dash = .2; run(.05); a.hurt(a.foes[0], 1, {"sec": true}); ok(lost() - w > w * 1.3, "롤러스케이트: 대시 뒤 +60%")
+	with.call("cocoa", []); h.hp = 10; run(2.2); ok(h.hp > 11, "코코아: 가만히 서면 회복")
+	with.call("kettle", []); m.play(); ok(m.arena.hero.ult >= 35, "주전자: 궁극기 35%")
+	with.call("bite", [F]); a.hurt(a.foes[0], 1, {"sec": true}); w = lost(); a.hurt(a.foes[0], 1, {"sec": true}); ok(lost() - w < w * .8, "첫 입 쿠키: 처음만 +80%")
+	with.call("bung", [F]); a.hurt(a.foes[0], 1, {"sec": true}); w = lost(); h.harm(1, F); a.hurt(a.foes[0], 1, {"sec": true}); ok(lost() - w > w * 1.2, "붕어빵: 맞으면 +50%")
+	with.call("bomb", [Vector2(1, 0)]); h.face = Vector2(0, -1); h.want.dash = .2; run(1.2); ok(lost() > 0, "톡톡 폭탄")
+	with.call("bee", [Vector2(4, 0)]); run(2.0); ok(lost() > 0, "꿀벌 친구")
+	with.call("tower", [F, Vector2(9, 9)]); h.stack = 25; a.hurt(a.foes[0], 1, {"sec": true}); w = lost(); h.stack = 0; a.hurt(a.foes[0], 1, {"sec": true}); ok(w > (lost() - w) * 1.2, "탑 쌓기: 최대 +50%")
+	with.call("butterfly", []); h.hp = 10; h.graze(); ok(h.hp > 11, "나비 젤리: 회피하면 회복")
+	with.call("popsicle", [F]); for i in 20: a.hurt(a.foes[0], .1, {"main": true})
+	w = lost(); run(.3); ok(lost() > w, "쌍쌍바: 한 번 더")
+	with.call("dryice", [F]); run(.1); ok(a.foes[0].slow > 0, "드라이아이스: 느려짐")
+	with.call("spatula", [F]); var free := 0
+	for i in 40:
+		h.cd = [0.0, 0.0]; h.act = {}; h.skill(0)
+		if h.cd[0] == 0: free += 1
+	ok(free > 3 and free < 25, "마법 주걱: 가끔 바로 다시 (%d/40)" % free)
+	with.call("piggy", []); for i in 60:
+		a.spawn("jelly", Vector2(3, 3)); a.kill(a.foes[-1])
+	ok(a.drops.size() > 60 * .55 + 8, "저금통 푸딩: 골드가 쏟아짐")
+	for id in D.UNIQ:
+		if D.UNIQ[id].src != "origin": continue
+		stage(id, [F, Vector2(3, 0)]); a.live = true; for i in 3: swing3()
+		h.want.dash = .2; h.want.s1 = .2; run(1.5); ok(h.st.fx.size() >= D.UNIQ[id].fx.size() and not h.dead, "%s: 효과 %d가지" % [D.UNIQ[id].n, D.UNIQ[id].fx.size()])
+	print("마을")
+	if m.v.run: m.v.leave()
+	m.v.save.equip = {}
+	m.town(); a = m.arena; h = a.hero; m.ui.clear(); a.paused = false
+	ok(a.home and a.foes.is_empty() and h.hp == h.st.hp, "적이 없는 마을에 선다")
+	for id in Arena.PLACES:
+		h.p = Vector2(0, 7); a.goal = id; a.route.clear(); a.goal_t = 9.0; m.ui.clear(); a.paused = false
+		for i in 400: if m.ui.now == "": a._process(1 / 60.0)
+		ok(m.ui.now != "" and a.paused, "%s: 누르면 걸어가 들어간다 (%s)" % [Arena.PLACES[id].n, m.ui.now])
+	var stuck := false
+	for i in 300:
+		var q := a.fit(Vector2(randf_range(-22, 22), randf_range(-12, 12)), h.r)
+		for w_ in a.walls: if w_.grow(h.r - .02).has_point(q): stuck = true
+	ok(not stuck, "건물 속으로 들어가지 않는다")
+	a.set_process(false)
 	print("전투 규칙")
 	stage("earthrend", [F]); h.want.s1 = .2; run(.05); h.want.dash = .2; run(.05); ok(h.cd[0] == 0 and lost() == 0, "나가기 전에 대시로 끊은 기술은 돌려받음")
 	stage("", []); m.v.run.kind = "altar"; m.play(); a = m.arena; h = a.hero; var hp0 := h.hp; a.offer(); ok(is_equal_approx(h.hp, hp0 - h.st.hp * D.ALTAR_HP) and a.drops.size() == 1 and a.drops[0].it.r >= 2, "마법 솥: 생명력을 바치고 레어 이상")

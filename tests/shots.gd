@@ -40,25 +40,39 @@ func _process(_d: float) -> bool:
 	if wait > 0: return false
 	var v: Vault = m.v
 	match step:
-		0: snap("town"); m.ui.hunt(); wait = 3
-		1: snap("hunt"); m.ui.codex(m.ui.town); wait = 3
+		40: snap("town2"); a.hero.p = Vector2(16, 6); m.hud.logo = 0; v.save.costume = "wizard"; a.hero.refresh(); wait = 20
+		41: snap("town3"); m.ui.hunt(); wait = 3; step = 0
+		0: snap("town"); a.hero.p = a.door("smith"); wait = 20; step = 39
+		1: snap("hunt"); m.ui.codex(m.resume); wait = 3
 		2:
 			snap("codex")
 			fake(46)
+			v.own(Loot.unique("o_glove", 5, v.rng)); v.own(Loot.unique("o_armor", 5, v.rng))
 			v.save.gold = 45210; v.save.mats = 238
 			for i in ["choco_helm", "choco_armor", "choco_glove"]: v.own(Loot.unique(i, 9, v.rng)); v.equip(v.save.items[-1].id)
 			for s in D.SLOTS.slice(0, 5): # 반지·목걸이는 비워 더 강한 것 표시를 본다
 				for it in v.save.items: if it.slot == s and it.r >= 2 and Vault.power(v.stats(it)) > Vault.power(v.stats()): v.equip(it.id)
 			m.ui.pick = v.save.equip.glove
-			m.ui.gear(m.ui.town); wait = 3
+			m.ui.gear(m.resume); wait = 3
 		3:
-			snap("gear"); v.begin(2)
+			snap("gear"); step = 49; m.ui.gear(m.resume, "smith"); wait = 3
+		50: snap("smith"); v.sell(v.save.items[3].id); v.sell(v.save.items[5].id); m.ui.pick = v.save.items[6].id; m.ui.gear(m.resume, "sell"); wait = 3
+		51:
+			snap("sell")
+			for i in 20: v.store(v.save.items[i].id)
+			m.ui.pick = v.save.stash[2].id; m.ui.gear(m.resume, "stash"); wait = 3
+		52:
+			snap("stash")
+			for i in ["berry", "cat", "king", "wizard"]: v.save.costumes[i] = 1
+			m.ui.suit = "king"; m.ui.wardrobe(); wait = 3
+		53: snap("wear"); m.ui.unlocked(["cat", "king"]); wait = 3
+		54:
+			snap("unlocked"); v.save.costume = "chef"; v.begin(2)
 			for i in ["honey", "chili", "donut", "twins", "sugar", "sugar", "fondue"]: v.relic(i)
-			m.ui.pick = -1; m.ui.look = "twins"; m.ui.gear(m.ui.town); wait = 3
-			step = 29
+			m.ui.pick = -1; m.ui.look = "twins"; m.ui.gear(m.resume); wait = 3; step = 29
 		30: snap("gear2"); step = 3; m.play(); a.hero.p = Vector2(0, 2); wait = 95
 		4: snap("act1"); a.hero.want.s1 = .2; a.hero.cd = [0, 0]; wait = 8
-		5: snap("skill"); a.put({"it": Loot.unique("stormring", 3, v.rng)}, a.hero.p, 3); a.put({"it": Loot.unique("windblade", 3, v.rng)}, a.hero.p, 3); a.put({"it": Loot.roll("chest", 1, 0, 0, 0, v.rng)}, a.hero.p, 3); wait = 16
+		5: snap("skill"); a.put({"it": Loot.unique("o_ring", 3, v.rng)}, a.hero.p, 3); a.put({"it": Loot.unique("windblade", 3, v.rng)}, a.hero.p, 3); a.put({"it": Loot.roll("chest", 1, 0, 0, 0, v.rng)}, a.hero.p, 3); wait = 16
 		6: snap("legend"); go(0, 4, "boss"); wait = 190
 		7: snap("boss1"); go(1, 3, "elite"); wait = 120
 		8: snap("act2"); go(1, 4, "boss"); wait = 200

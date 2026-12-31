@@ -106,7 +106,7 @@ def skins():
             'red': button('ff6a88', 'c83058', 'ffb0c0'), 'red_h': button('ff86a0', 'd84068', 'ffd0dc'), 'red_p': button('e85070', 'c83058', 'ff90a8', True), 'bar': frame('', 20, 12, '5a2a44', 'fff0e0', r=4)}
 
 # ---------------- 풍경 480x270 ----------------
-def scene(k, props):  # 0~2 막, 3 마을
+def scene(k, props):  # 0~2 막
     w, h = 480, 270; s = S(w, h, 0, 0); y, x = np.mgrid[0:h, 0:w]
     sky = [['7cc8f8', 'a8dcfa', 'd0ecfa', 'ffe4ee', 'ffd0e0'], ['5868b8', '7c90d8', 'a4b8ec', 'c8dcf8', 'e4f4ff'], ['4a1c3c', '78284a', 'b04048', 'e86c44', 'ffa850'], ['ff9cb8', 'ffb4c4', 'ffcccc', 'ffe0cc', 'fff0d4']][k]
     b = y / 170 * 5; dith = ((x + y) % 2) * .35; i = np.clip((b + dith).astype(int), 0, 4); s.a[..., :3] = np.array([rgb(c) for c in sky])[i]; s.a[..., 3] = 255
@@ -131,14 +131,8 @@ def scene(k, props):  # 0~2 막, 3 마을
         for yy in range(H):
             for xx in range(W_):
                 if a[yy, xx, 3] > 0 and 0 <= Y_ - oy * z + yy < h and 0 <= X - ox * z + xx < w: s.a[int(Y_ - oy * z + yy), int(X - ox * z + xx)] = a[yy, xx]
-    act = 0 if k == 3 else k
-    if k == 3:  # 빵집
-        s.fill(s.rect(300, 118, 440, 218, 3), 'f8d8a8'); s.fill(s.poly((286, 122), (318, 76), (422, 76), (454, 122)), 'f0607c'); [s.fill(s.el(292 + i * 20, 122, 10, 8), W) for i in range(9)]
-        s.fill(s.rect(394, 44, 412, 84), 'e0a070'); s.fill(s.rect(390, 40, 416, 50, 3), W); s.fill(s.rect(318, 144, 364, 182, 3), 'a05a38'); s.fill(s.rect(322, 148, 360, 178), 'ffeca0', flat=True); [s.fill(s.el(330 + i * 11, 173, 5, 4.4), c, gloss=True) for i, c in enumerate((K, 'dc9c56', M))]
-        s.fill(s.rect(384, 146, 420, 218, 4), 'a05a38'); s.fill(s.el(402, 164, 10), 'ffeca0', flat=True); s.fill(s.el(414, 186, 2.6), Y); s.fill(s.rect(330, 92, 410, 114, 4), W); s.fill(s.el(370, 103, 8, 7), 'dc9c56', gloss=True); s.fill(s.star(350, 103, 6), K, flat=True); s.fill(s.star(390, 103, 6), K, flat=True)
-        for q in ((282, 226, 'big0_0'), (460, 230, 'big0_1'), (310, 226, 'jar0'), (436, 224, 'box'), (230, 206, 'big0_2'), (30, 212, 'big0_1'), (110, 200, 'dec0_1'), (150, 250, 'dec0_2'), (420, 252, 'dec0_1'), (350, 246, 'dec0_0')): put(q[2], q[0], q[1])
-    else:
-        for i in range(17):
-            X = int(r.integers(6, w - 6)); Y_ = 196 + i * 4; put(f'{["big", "rock", "dec", "dec"][i % 4]}{act}_{r.integers(3 if i % 4 != 1 else 2)}', X, Y_)
-        put(f'big{act}_0', 430, 268, 2); put(f'rock{act}_0', 370, 268, 2)
+    act = k
+    for i in range(17):
+        X = int(r.integers(6, w - 6)); Y_ = 196 + i * 4; put(f'{["big", "rock", "dec", "dec"][i % 4]}{act}_{r.integers(3 if i % 4 != 1 else 2)}', X, Y_)
+    put(f'big{act}_0', 430, 268, 2); put(f'rock{act}_0', 370, 268, 2)
     return s

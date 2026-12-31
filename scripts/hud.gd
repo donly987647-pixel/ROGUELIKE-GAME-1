@@ -6,6 +6,10 @@ signal bag
 var a: Arena
 var v: Vault
 var touch := false
+var tall := false        # 세로 화면
+var logo := 0.0          # 처음 켰을 때 제목
+var tap_t := 0           # 짧게 톡 누른 것인지
+var tap_p := Vector2.ZERO
 var stick := -1          # 이동 손가락
 var stick0 := Vector2.ZERO
 var stick1 := Vector2.ZERO
@@ -32,9 +36,11 @@ func say(t: String, s: String) -> void: banner = [t, s, 2.4]
 func wow(it: Dictionary) -> void: jack = [it, 2.0]
 
 func buttons() -> Dictionary: # 이름 → [가운데, 반지름]
-	var s := size
+	var s := size - Vector2(0, 60 if tall else 0)
+	if touch and a.home: return {"atk": [s + Vector2(-124, -124), 80.0], "dash": [s + Vector2(-276, -84), 56.0]}
 	if touch: return {"atk": [s + Vector2(-134, -132), 80.0], "dash": [s + Vector2(-298, -92), 60.0], "s1": [s + Vector2(-274, -226), 53.0], "s2": [s + Vector2(-152, -306), 53.0], "ult": [s + Vector2(-392, -190), 50.0]}
-	var c := Vector2(s.x / 2, s.y - 50)
+	var c := Vector2(s.x / 2, size.y - 50)
+	if a.home: return {}
 	return {"atk": [c + Vector2(-152, 0), 34.0], "dash": [c + Vector2(-76, 0), 34.0], "s1": [c, 34.0], "s2": [c + Vector2(76, 0), 34.0], "ult": [c + Vector2(152, 0), 34.0]}
 func corner() -> Dictionary: return {"pause": Rect2(size.x - 82, 14, 66, 66), "bag": Rect2(size.x - 158, 14, 66, 66)} if touch else {"pause": Rect2(size.x - 70, 14, 56, 56), "bag": Rect2(size.x - 134, 14, 56, 56)}
 
@@ -59,7 +65,11 @@ func _input(e: InputEvent) -> void:
 				stick = e.index
 				stick0 = p
 				stick1 = p
+				tap_t = Time.get_ticks_msec()
+				tap_p = p
+			elif a.home: a.poke(p)
 		else:
+			if a.home and e.index == stick and Time.get_ticks_msec() - tap_t < 260 and p.distance_to(tap_p) < 16: a.poke(p) # 건물을 톡
 			held.erase(e.index)
 			if e.index == stick: stick = -1
 	elif e is InputEventScreenDrag and e.index == stick:
@@ -82,7 +92,7 @@ func _input(e: InputEvent) -> void:
 var tip := 0
 var tip_t := 0.0
 func guide(dt: float) -> void:
-	if v.save.seen or not a.hero or a.paused: return
+	if v.save.seen or not a.hero or a.paused or a.home: return
 	var h := a.hero
 	var did := false
 	match tip:
@@ -124,6 +134,8 @@ func under(p: Vector2, slack: float) -> String: # 손가락 밑의 단추. 어�
 var tapped := {}         # 단추 → 눌린 뒤 지난 시간
 func press(k: String) -> void:
 	tapped[k] = 0.0
+	logo = minf(logo, .4)
+	if a.home and k != "dash": return a.use()
 	if a.hero: a.hero.want[k] = .34 if touch else .22 if k != "atk" else .3
 	if touch: a.buzz(8)
 func release() -> void:
@@ -137,6 +149,7 @@ func move() -> Vector2:
 func _process(dt: float) -> void:
 	if not visible: return
 	guide(dt)
+	if not a.paused: logo = maxf(0, logo - dt)
 	for k in tapped: tapped[k] += dt
 	for t in toasts: t[2] -= dt
 	toasts = toasts.filter(func(t): return t[2] > 0)
@@ -170,6 +183,9 @@ func gauge(r: Rect2, u: float, l: float, c: Color) -> void: # 도트 막대: 짙
 
 func _draw() -> void:
 	var h := a.hero
+	if h and a.home:
+		if not a.paused: town(h)
+		return
 	if not h or not v.run: return
 	var run := v.run
 	var cx := size.x / 2
@@ -201,8 +217,10 @@ func _draw() -> void:
 	# 얼굴, 생명력, 궁극기
 	draw_rect(Rect2(14, 14, 68, 68), INK)
 	draw_rect(Rect2(18, 18, 60, 60), Color("ffc4d8"))
-	var head: Array = Atlas.AT["hero_head_8" if h.hurt_t > 0 or h.dead else "hero_head_0"]
-	draw_texture_rect_region(Art.tex, Rect2(48 - head[2] * 1.5, 78 - head[3] * 3 + 2, head[2] * 3, head[3] * 3 - 2), Rect2(head[0], head[1], head[2], head[3] - .67))
+	if v.save.costume != "chef": pic("c_%s_%d" % [v.save.costume, 8 if h.hurt_t > 0 or h.dead else 0], Vector2(48, 48), 58)
+	else:
+		var head: Array = Atlas.AT["hero_head_8" if h.hurt_t > 0 or h.dead else "hero_head_0"]
+		draw_texture_rect_region(Art.tex, Rect2(48 - head[2] * 1.5, 78 - head[3] * 3 + 2, head[2] * 3, head[3] * 3 - 2), Rect2(head[0], head[1], head[2], head[3] - .67))
 	gauge(Rect2(80, 16, 272, 34), u, lag, Color("ff4f7a") if u >= .3 else Color("ff2a3a"))
 	pic("u_heart", Vector2(84, 33), 36)
 	txt(Vector2(80, 41), "%d / %d" % [ceili(h.hp), roundi(h.st.hp)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 272)
@@ -211,7 +229,8 @@ func _draw() -> void:
 	txt(Vector2(80, 70), "궁극기 준비!" if full else "궁극기 %d%%" % int(h.ult), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 226)
 	# 가진 유물
 	var x := 14.0
-	var by := 92.0
+	var low := 74.0 if tall else 0.0 # 세로에서는 막 이름이 한 줄을 더 쓴다
+	var by := 92.0 + low
 	for b in run.relics:
 		var z := 52.0
 		var pop: float = 1.0 + .5 * sin(minf(1, bump.get(b, 0.0)) * PI)
@@ -224,12 +243,14 @@ func _draw() -> void:
 			x = 14
 			by += z + 4
 	if boss:
-		var w := minf(620, size.x - 760)
+		draw_set_transform(Vector2(0, 78 if tall else 0))
+		var w := minf(620, size.x - (760 if not tall else 100))
 		blag = maxf(boss.hp / boss.top, lerpf(blag, boss.hp / boss.top, .05))
 		gauge(Rect2(cx - w / 2, 44, w, 32), boss.hp / boss.top, blag, Color("c060f0") if not boss.raged else Color("ff4a3a"))
 		pic("u_boss", Vector2(cx - w / 2, 58), 48)
 		txt(Vector2(cx - w / 2, 36), D.ACT[run.act].bn, 24, Color("ffe070"), HORIZONTAL_ALIGNMENT_CENTER, w)
 	else: # 막과 방
+		draw_set_transform(Vector2(0, 78 if tall else 0))
 		txt(Vector2(cx - 300, 36), "%d막 %s" % [run.act + 1, D.ACT[run.act].n], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 600)
 		draw_rect(Rect2(cx - 90, 57, 180, 8), INK)
 		for i in D.ROOMS + 1:
@@ -240,26 +261,25 @@ func _draw() -> void:
 				draw_rect(Rect2(p - Vector2(z, z), Vector2(z, z) * 2), INK)
 				z -= 4
 				draw_rect(Rect2(p - Vector2(z, z), Vector2(z, z) * 2), Color("ff5a8a") if i == run.room else Color("ffe070") if i < run.room else Color("b890a0"))
+	draw_set_transform(Vector2.ZERO)
 	var tip_ := tip_text()
 	if tip_ and not banner and not jack:
 		var w := Ui.F11.get_string_size(tip_, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 60
-		var tr := Rect2(cx - w / 2, size.y * .7 if not touch else 196.0, w, 58)
-		plate("tip", tr)
-		draw_string(Ui.F11, tr.position + Vector2(0, 38), tip_, HORIZONTAL_ALIGNMENT_CENTER, w, 24, CREAM)
+		speak(tip_, size.y * .7 if not touch and not tall else 196.0 if not tall else 300.0, w)
 	# 미확정 전리품
 	if run.gold != gold_was:
 		if run.gold > gold_was: gold_pop = 1
 		gold_was = run.gold
-	var r := Rect2(size.x - 266, 78 if not touch else 90, 252, 92)
+	var r := Rect2(size.x - 306, (78 if not touch else 90) + low, 292, 92)
 	draw_style_box(Ui.skin("dark", 0, Color(1, 1, 1, .85)), r)
 	txt(r.position + Vector2(16, 36), "미확정", 20, Color("ffb890"))
 	pic("u_gold", r.position + Vector2(98, 28), 24 + gold_pop * 12)
 	txt(r.position + Vector2(113, 36), Ui.num(run.gold), 20, Color("ffe070"))
 	pic("u_mats", r.position + Vector2(200, 28), 24)
 	txt(r.position + Vector2(214, 36), str(int(run.mats)), 20, Color("a0f0dc"))
-	var n := [0, 0, 0, 0, 0, 0]
+	var n := [0, 0, 0, 0, 0, 0, 0]
 	for it in run.bag: n[it.r] += 1
-	for i in 6:
+	for i in 7:
 		var q := r.position + Vector2(22 + i * 39, 62)
 		draw_rect(Rect2(q - Vector2(8, 8), Vector2(16, 16)), INK)
 		draw_rect(Rect2(q - Vector2(5, 5), Vector2(10, 10)), D.RCOL[i] if n[i] else Color(D.RCOL[i], .3))
@@ -289,12 +309,72 @@ func _draw() -> void:
 			txt(Vector2(0, y + 6), banner[0], 60, Color("fff0b0"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 			txt(Vector2(0, y + 42), banner[1], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
+func speak(t: String, y: float, w: float) -> void: # 말풍선. 좁으면 두 줄로
+	var l := [t]
+	if w > size.x - 24:
+		var k := t.find(". ") + 1
+		if k < 8 or k > t.length() - 6: k = t.find(" ", t.length() / 2)
+		l = [t.substr(0, k), t.substr(k + 1)]
+		w = 60 + maxf(Ui.F11.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x, Ui.F11.get_string_size(l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
+	var r := Rect2((size.x - w) / 2, y, w, 26 + 32 * l.size())
+	plate("tip", r)
+	for i in l.size(): draw_string(Ui.F11, r.position + Vector2(0, 38 + i * 32), l[i], HORIZONTAL_ALIGNMENT_CENTER, w, 24, CREAM)
+
+func town(h: Hero) -> void: # 마을에서 보이는 것
+	var cx := size.x / 2
+	for id in Arena.PLACES: # 건물 이름표
+		var o: Dictionary = Arena.PLACES[id]
+		var p := a.to_screen(o.p, o.h + .5)
+		if p.x < -90 or p.x > size.x + 90: continue
+		var on: bool = a.spot == id
+		p.y = maxf(p.y, 144)
+		var w := Ui.B11.get_string_size(o.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 32
+		draw_rect(Rect2(p.x - w / 2, p.y - 32, w, 40), Color("ff5a8a") if on or id == "gate" else Color(INK, .85))
+		txt(p - Vector2(100, 3), o.n, 24, Color("fff0b0") if on else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200)
+	draw_style_box(Ui.skin("dark", 0, Color(1, 1, 1, .88)), Rect2(14, 14, 330, 92))
+	pic("u_gold", Vector2(44, 42), 36)
+	txt(Vector2(68, 50), Ui.num(v.save.gold), 24, Color("ffe070"))
+	pic("u_mats", Vector2(214, 42), 36)
+	txt(Vector2(238, 50), Ui.num(v.save.mats), 24, Color("a0f0dc"))
+	txt(Vector2(34, 86), "전투력 %s · 난이도 %d" % [Ui.num(Vault.power(h.st)), v.save.tier], 20, Color.WHITE)
+	for k in corner():
+		plate("btn", corner()[k])
+		pic("u_" + k, corner()[k].get_center() - Vector2(0, 2), 36)
+	if touch: skills(h)
+	if v.save.kills == 0 and a.spot != "gate": # 처음이면 던전 쪽을 가리킨다
+		var p := a.to_screen(Arena.PLACES.gate.p, 10.4) + Vector2(0, sin(a.clock * 5) * 8)
+		p = p.clamp(Vector2(40, 170), size - Vector2(40, 40))
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-26, -30), p + Vector2(26, -30), p + Vector2(0, 8)]), INK)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-17, -25), p + Vector2(17, -25), p]), Color("ffe070"))
+	var t := ""
+	if a.spot:
+		var o: Dictionary = Arena.PLACES[a.spot]
+		t = "%s   %s" % [o.d, "분홍 단추" if touch else "X" if a.pad.joy else "E 또는 클릭"]
+		if o.who: # 가게 주인이 한마디 한다
+			var p := a.to_screen(o.p + Vector2(o.w * .62, .7), 2.7)
+			var s: String = o.say[int(a.clock / 4) % o.say.size()]
+			var w := Ui.F9.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 24
+			var r := Rect2(clampf(p.x - w / 2, 8, size.x - w - 8), p.y - 36, w, 34)
+			draw_rect(r.grow(4), INK)
+			draw_rect(r, CREAM)
+			draw_string(Ui.F9, r.position + Vector2(0, 24), s, HORIZONTAL_ALIGNMENT_CENTER, w, 20, INK)
+	elif v.save.kills == 0: t = "화면 왼쪽을 끌어 움직이고, 건물을 톡 누르면 들어갑니다" if touch else "왼쪽 스틱으로 움직이고 X로 들어갑니다" if a.pad.joy else "WASD로 움직이거나 건물을 클릭하세요"
+	if t and logo <= 0: speak(t, size.y * (.66 if tall else .64 if touch else .84), Ui.F11.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 60)
+	if logo > 0:
+		var k := clampf(logo * 2, 0, 1)
+		var y := size.y * (.46 if not tall else .8)
+		for i in 2:
+			var q := Vector2(0, y + i * 84 - (1 - k) * 30 + sin(a.clock * 2 + i) * 4)
+			draw_string_outline(Ui.B11, q, ["디저트 왕국", "대소동"][i], HORIZONTAL_ALIGNMENT_CENTER, size.x, 84, 30, Color(INK, k))
+			draw_string_outline(Ui.B11, q, ["디저트 왕국", "대소동"][i], HORIZONTAL_ALIGNMENT_CENTER, size.x, 84, 18, Color(Color("ff4a7a"), k))
+			draw_string(Ui.B11, q, ["디저트 왕국", "대소동"][i], HORIZONTAL_ALIGNMENT_CENTER, size.x, 84, Color(1, .97, .9, k))
+
 func wow_draw() -> void: # 전설 이상이 나온 순간: 번쩍, 돌아가는 햇살, 아이템 그림과 이름
 	var it: Dictionary = jack[0]
 	var t: float = 2.0 - jack[1]
 	var k := clampf(minf(t * 7, jack[1] * 4), 0, 1)
 	var c: Color = D.tint(it)
-	if it.r == 5: c = Color.from_hsv(fmod(a.clock * .9, 1), .6, 1)
+	if it.r >= 5: c = Color.from_hsv(fmod(a.clock * .9, 1), .6, 1)
 	if t < .16: draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, .75 * (1 - t / .16)))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(.2, .05, .18, .5 * k))
 	var o := Vector2(size.x / 2, size.y * .36)
@@ -312,7 +392,7 @@ static func rays(c: CanvasItem, o: Vector2, r: float, k: Color, spin: float, n: 
 func doors() -> void: # 문 이름표
 	for g in a.gates:
 		var p := a.to_screen(g[1], 3.9)
-		p.y = maxf(p.y, 150)
+		p.y = maxf(p.y, 150 if not tall else 240)
 		txt(p - Vector2(150, 24), D.ROOM_KO[g[0]], 24, Color("ffe070"), HORIZONTAL_ALIGNMENT_CENTER, 300)
 		txt(p - Vector2(150, 0), D.ROOM_GIFT[g[0]], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 300)
 
@@ -377,7 +457,7 @@ func skills(h: Hero) -> void:
 		elif cd > 0 and k != "ult" and k != "atk": txt(p + Vector2(-40, 10), "%.1f" % h.cd[0 if k == "s1" else 1], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 80)
 		if not touch: txt(p + Vector2(-34, r + 8), keys[k], 20, Color("ffe9c0"), HORIZONTAL_ALIGNMENT_CENTER, 68)
 	if touch:
-		var s0 := stick0 if stick >= 0 else Vector2(190, size.y - 165)
+		var s0 := stick0 if stick >= 0 else Vector2(180, size.y - (165 if not tall else 235))
 		var lit := .8 if stick >= 0 else .45
 		draw_circle(s0, 78, Color(INK, .3))
 		draw_arc(s0, 78, 0, TAU, 40, Color(1, 1, 1, lit), 6)

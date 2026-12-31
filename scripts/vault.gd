@@ -15,7 +15,8 @@ func _init(file := "") -> void:
 
 static func blank() -> Dictionary:
 	return {"v": VER, "gold": 0, "mats": 0, "items": [], "equip": {}, "tier": 1, "last": 1, "pity": 0, "codex": {}, "relics": {}, "next": 1, "run": {},
-		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": true}, "seen": false}
+		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": true}, "seen": false,
+		"stash": [], "stash_up": 0, "costume": "chef", "costumes": {"chef": 1}, "n": {}}
 
 # ---------- 파일 ----------
 func load_file() -> void:
@@ -32,6 +33,7 @@ func load_file() -> void:
 			save.merge(d, true)
 			save.opt = opt
 			run = save.run.duplicate(true)
+			if not d.has("stash"): upgrade()
 			got = true
 			break
 	if not got:
@@ -39,6 +41,12 @@ func load_file() -> void:
 			var it := Loot.plain("weapon", 0, 1, rng, k)
 			own(it)
 			if k == "sword": save.equip.weapon = it.id
+
+func upgrade() -> void: # 마을과 창고가 없던 때의 저장: 넘치는 장비는 창고로, 지난 업적은 인정한다
+	save.stash_up = clampi(ceili((save.items.size() - D.BAG - D.STASH) / float(D.STASH_UP)), 0, D.STASH_MAX)
+	settle()
+	if save.wins > 0 or save.tier > 1: for i in 3: save.n["boss%d" % i] = 1
+	if save.items.any(func(i): return i.r >= 5): save.n.myth = 1
 
 static func tidy(v): # JSON은 모든 수를 실수로 읽는다
 	if v is float and v == floorf(v) and absf(v) < 9e15: return int(v)
@@ -106,14 +114,26 @@ func secure() -> Dictionary:
 	run.gold = 0
 	run.mats = 0
 	run.bag = []
-	var over: int = save.items.size() - D.STASH # 넘치면 낮은 등급부터 분해한다
-	if over > 0:
-		var l: Array = save.items.filter(func(i): return not i.lock and i.id not in save.equip.values())
-		l.sort_custom(func(a, b): return a.r < b.r if a.r != b.r else a.ilv < b.ilv)
-		for i in mini(over, l.size()):
-			salvage(l[i].id)
-			got.melted += 1
+	count("boss%d" % run.act)
+	if got.items.any(func(i): return i.r >= 5): count("myth")
+	got.merge(settle(), true)
 	return got
+
+func settle() -> Dictionary: # 가방이 넘치면 낮은 등급부터 창고로, 창고도 차면 분해한다
+	var o := {"stashed": 0, "melted": 0}
+	var over: int = save.items.size() - D.BAG
+	if over <= 0: return o
+	var l: Array = save.items.filter(func(i): return i.id not in worn().values() and i.id not in save.equip.values())
+	l.sort_custom(func(a, b): return a.r < b.r if a.r != b.r else a.ilv < b.ilv)
+	for it in l:
+		if over <= 0: break
+		if store(it.id): o.stashed += 1
+		else:
+			if it.lock: continue
+			salvage(it.id)
+			o.melted += 1
+		over -= 1
+	return o
 
 # 죽음·포기: 이번 막의 미확정분만 잃는다
 func lose() -> Dictionary:
@@ -148,6 +168,10 @@ func find(id) -> Dictionary:
 		for i in run.bag: if i.id == id: return i
 	for i in save.items: if i.id == id: return i
 	return {}
+
+func seek(id) -> Dictionary: # 창고까지 찾는다
+	for i in save.stash: if i.id == id: return i
+	return find(id)
 
 func at(slot: String) -> Dictionary: return find(worn().get(slot, -1))
 
@@ -207,8 +231,8 @@ func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 �
 		for k in g: s[k] += g[k]
 		if it.u:
 			var u: Dictionary = D.UNIQ[it.u]
-			if u.has("fx"): s.fx[u.fx] = s.fx.get(u.fx, 0) + 1
-			else: s.sets[u.set] = s.sets.get(u.set, 0) + 1
+			gift(s, u)
+			if u.has("set"): s.sets[u.set] = s.sets.get(u.set, 0) + 1
 		if slot == "weapon": s.kind = it.kind
 	for k in s.sets:
 		for n in [2, 4]:
@@ -219,12 +243,16 @@ func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 �
 	if run:
 		for b in run.relics:
 			var o: Dictionary = D.RELIC[b]
-			for k in o.get("s", {}): s[k] += o.s[k] * run.relics[b]
-			for k in ["fx", "fx2"]: if o.has(k): s.fx[o[k]] = s.fx.get(o[k], 0) + 1
+			gift(s, o, run.relics[b])
+	gift(s, D.COSTUME[save.costume])
 	s.atk *= 1.0 + s.atkp / 100.0
 	s.hp *= 1.0 + s.hpp / 100.0
 	for k in D.CAP: s[k] = minf(s[k], D.CAP[k])
 	return s
+
+static func gift(s: Dictionary, o: Dictionary, n := 1) -> void: # 유물·장비·코스튬의 능력치와 효과를 얹는다
+	for k in o.get("s", {}): s[k] += o.s[k] * n
+	for k in D.powers(o): s.fx[k] = s.fx.get(k, 0) + 1
 
 static func power(s: Dictionary) -> int: # 한눈에 견주는 전투력
 	var dps: float = s.atk * (1 + s.crit / 100.0 * s.critd / 100.0) * (1 + s.aspd / 100.0) * (1 + s.skill / 300.0 + s.cdr / 200.0)
@@ -307,6 +335,87 @@ func salvage_all(r: int) -> int: # r 등급 이하 모두
 	for it in save.items.duplicate(): if it.r <= r: m += salvage(it.id)
 	write()
 	return m
+
+# ---------- 팔기 ----------
+var sold := [] # 되살 수 있는 최근 물건 [장비, 값]
+func value(it: Dictionary) -> int: return roundi(D.PRICE[it.r] * D.SELL * D.grow(it.ilv) * (1 + .15 * it.plus))
+func safe(it: Dictionary) -> bool: return it.lock or it.id in save.equip.values()
+func sell(id: int) -> int:
+	var it := find(id)
+	if run or not it or safe(it): return 0
+	var g := value(it)
+	save.items.erase(it)
+	save.gold += g
+	sold.push_front([it, g])
+	if sold.size() > 8: sold.pop_back()
+	count("sold")
+	write()
+	return g
+func sell_all(r: int) -> int: # r 등급 이하 모두
+	var g := 0
+	for it in save.items.duplicate(): if it.r <= r: g += sell(it.id)
+	return g
+func rebuy(i: int) -> bool:
+	if i >= sold.size() or save.gold < sold[i][1] or save.items.size() >= D.BAG: return false
+	save.gold -= sold[i][1]
+	save.items.append(sold[i][0])
+	sold.remove_at(i)
+	write()
+	return true
+
+# ---------- 창고 ----------
+func room() -> int: return D.STASH + D.STASH_UP * save.stash_up
+func store(id: int) -> bool: # 가방에서 창고로
+	var it := find(id)
+	if not it or it.id in worn().values() or it.id in save.equip.values() or save.stash.size() >= room(): return false
+	save.items.erase(it)
+	save.stash.append(it)
+	return true
+func fetch(id: int) -> bool: # 창고에서 가방으로
+	if save.items.size() >= D.BAG: return false
+	for it in save.stash:
+		if it.id != id: continue
+		save.stash.erase(it)
+		save.items.append(it)
+		return true
+	return false
+func widen_cost() -> int: return roundi(400 * pow(1.7, save.stash_up))
+func widen() -> bool:
+	if save.stash_up >= D.STASH_MAX or save.gold < widen_cost(): return false
+	save.gold -= widen_cost()
+	save.stash_up += 1
+	write()
+	return true
+
+# ---------- 코스튬 ----------
+func count(k: String) -> void: save.n[k] = int(save.n.get(k, 0)) + 1
+func tally(k: String) -> int: # 해금 기록
+	match k:
+		"kills", "tier": return save[k]
+		"relics": return save.relics.size()
+		"gear": return save.codex.keys().filter(func(i): return Atlas.AT.has("i_" + i)).size()
+	return int(save.n.get(k, 0))
+func news() -> Array: # 새로 풀린 코스튬
+	var l := []
+	for id in D.COSTUME:
+		var o: Dictionary = D.COSTUME[id]
+		if save.costumes.has(id) or o.has("cost") or tally(o.need[0]) < o.need[1]: continue
+		save.costumes[id] = 1
+		l.append(id)
+	if l: write()
+	return l
+func buy_costume(id: String) -> bool:
+	var c: int = D.COSTUME[id].get("cost", 0)
+	if c == 0 or save.costumes.has(id) or save.gold < c: return false
+	save.gold -= c
+	save.costumes[id] = 1
+	write()
+	return true
+func put_on(id: String) -> bool:
+	if run or not save.costumes.has(id): return false
+	save.costume = id
+	write()
+	return true
 
 # ---------- 상점 (판 안) ----------
 func price(it: Dictionary) -> int:

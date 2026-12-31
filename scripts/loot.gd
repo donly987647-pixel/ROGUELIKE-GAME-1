@@ -5,7 +5,7 @@ extends RefCounted
 # 전설 이상을 m배로, 전설에 add를 더하고 늘어난 몫은 가장 낮은 등급부터 뺀다
 static func lift(o: Array, m: float, add := 0.0) -> Array:
 	var over := add
-	for i in [3, 4, 5]:
+	for i in range(3, o.size()):
 		over += o[i] * (m - 1)
 		o[i] *= m
 	o[3] += add
@@ -14,7 +14,7 @@ static func lift(o: Array, m: float, add := 0.0) -> Array:
 		o[i] -= cut
 		over -= cut
 	if over > 0: # 낮은 등급이 바닥나면 전설부터 100%에 맞춘다
-		for i in [3, 4, 5]:
+		for i in range(3, o.size()):
 			var cut := minf(o[i], over)
 			o[i] -= cut
 			over -= cut
@@ -27,10 +27,10 @@ static func relic_odds(src: String, luck := 0.0) -> Array: return lift(D.RELIC_D
 
 static func pull(o: Array, rng: RandomNumberGenerator) -> int:
 	var x := rng.randf() * 100.0
-	for i in range(5, 0, -1):
+	for i in range(o.size() - 1, 0, -1):
 		x -= o[i]
 		if x < 0: return i
-	for i in 6: if o[i] > 0: return i
+	for i in o.size(): if o[i] > 0: return i
 	return 0
 static func rarity(src: String, tier: int, luck: float, pity: int, rng: RandomNumberGenerator) -> int: return pull(odds(src, tier, luck, pity), rng)
 
@@ -42,19 +42,23 @@ static func roll(src: String, tier: int, act: int, luck: float, pity: int, rng: 
 
 static func pick_unique(src: String, r: int, tier: int, act: int, rng: RandomNumberGenerator) -> String:
 	var pool := "any"
-	if src == "boss" and rng.randf() < D.BOSS_OWN: pool = "boss%d" % (act + 1)
+	if r == 6: pool = "origin"
+	elif src == "boss" and rng.randf() < D.BOSS_OWN: pool = "boss%d" % (act + 1)
 	elif src == "shop" and rng.randf() < D.SHOP_OWN: pool = "shop"
-	elif src != "shop" and r == 3 and rng.randf() < D.SET_OWN: pool = "set%d" % (act + 1)
+	elif src != "shop" and r == 3 and rng.randf() < D.SET_OWN: 
+		var sets := [act + 1]
+		for k in D.SET_TIER: if tier >= D.SET_TIER[k]: sets.append(k)
+		pool = "set%d" % sets[rng.randi() % sets.size()]
 	elif tier >= D.DEEP_TIER and rng.randf() < D.DEEP_OWN: pool = "deep"
 	var c := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == pool and D.UNIQ[k].r == r)
 	return c[rng.randi() % c.size()]
 
 static func plain(slot: String, r: int, ilv: int, rng: RandomNumberGenerator, kind := "") -> Dictionary:
-	var it := {"slot": slot, "kind": kind, "r": r, "ilv": ilv, "u": "", "plus": 0, "lock": false, "rr": 0}
+	var it := {"slot": slot, "kind": kind, "r": r, "ilv": ilv, "u": "", "plus": 0, "lock": false, "rr": 0, "x": rng.randi() % 3 if kind == "" else 0}
 	if slot == "weapon" and kind == "": it.kind = D.KINDS[rng.randi() % 3]
 	fill(it, rng)
 	var l: Array = D.NAMES[it.kind if slot == "weapon" else slot]
-	it.n = l[mini(r, 2)]
+	it.n = l[mini(r, 2)][it.x]
 	if it.aff: it.n = D.PRE[it.aff[0][0]] + " " + it.n
 	return it
 

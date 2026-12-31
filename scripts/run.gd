@@ -54,12 +54,12 @@ static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 	if run.kind == "horde": # 작고 빠른 것들이 끝없이 몰려온다
 		for i in 5:
 			var w := []
-			for j in 13 + mini(6, run.tier / 2): w.append([D.ACT[run.act].small[rng.randi() % 2], false])
+			for j in 17 + mini(6, run.tier / 2): w.append([D.ACT[run.act].small[rng.randi() % 2], false])
 			o.append(w)
 		return o
 	for i in 3:
 		var w := []
-		for j in rng.randi_range(10, 12) + run.room + mini(6, run.tier / 2):
+		for j in rng.randi_range(13, 16) + run.room + mini(6, run.tier / 2):
 			var r := rng.randf()
 			w.append([f[0] if r < .44 else f[1] if r < .74 else f[2] if r < .91 else f[3], false])
 		if run.kind == "elite" and i == 2:

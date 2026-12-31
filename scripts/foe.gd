@@ -64,7 +64,7 @@ func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 		cool = .6
 	else:
 		var f: Array = D.FOE[id]
-		top = f[1] * D.foe_hp(tier, act)
+		top = f[1] * D.foe_hp(tier, act) * .82
 		dmg = f[2] * D.foe_dmg(tier, act) * D.MOB_DMG
 		if a.v.run.kind == "horde": top *= D.HORDE_HP
 		speed = f[3] * randf_range(.92, 1.08)

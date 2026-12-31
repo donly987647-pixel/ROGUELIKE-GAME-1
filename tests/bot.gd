@@ -70,7 +70,7 @@ func _process(_dt: float) -> bool:
 	clock += dt
 	var v: Vault = m.v
 	var ui: Ui = m.ui
-	if ui.now == "town":
+	if m.arena.home and ui.now in ["", "unlocked", "unfinished"]:
 		if left <= 0:
 			print("결과: 승 %d / 패 %d, 최장 방 %.0f초" % [tally.win, tally.die, worst])
 			quit(1 if god and tally.win == 0 else 0)

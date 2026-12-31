@@ -27,7 +27,7 @@ var late := 0
 var seen := false
 func _process(_d: float) -> bool:
 	n += 1
-	if n == 59 and (m.arena.hero == null or m.arena.paused) and late < 600: # 막 소개를 A로 넘기고 방에 들어설 때까지
+	if n == 59 and (m.arena.home or m.arena.paused) and late < 600: # 막 소개를 A로 넘기고 방에 들어설 때까지
 		n = 58
 		late += 1
 		if m.ui.now == "voyage" and late % 20 == 0:
@@ -36,19 +36,16 @@ func _process(_d: float) -> bool:
 			hit(JOY_BUTTON_A, false)
 	var who := root.gui_get_focus_owner()
 	match n:
-		10: hit(JOY_BUTTON_DPAD_DOWN); hit(JOY_BUTTON_DPAD_DOWN, false)
-		14: ok(m.ui.pad and who is Button, "패드를 만지면 단추가 골라진다 (%s)" % (who.text if who else "없음"))
-		15: m.ui.focus()
-		16: hit(JOY_BUTTON_A)
-		18: hit(JOY_BUTTON_A, false)
-		24: ok(m.ui.now == "hunt" and who and who.text == "출발", "A로 사냥 시작, 출발에 놓인다")
-		25: hit(JOY_BUTTON_B); hit(JOY_BUTTON_B, false)
-		30: ok(m.ui.now == "town", "B로 뒤로"); m.ui.gear(m.ui.town)
-		34: hit(JOY_BUTTON_DPAD_DOWN); hit(JOY_BUTTON_DPAD_DOWN, false)
-		38: ok(who != null and m.ui.now == "gear", "장비창에서도 움직인다"); m.ui.town()
-		44: hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
-		50: hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
-		60: ok(m.arena.hero != null and not m.arena.paused and seen, "막 소개를 넘기고 판이 시작된다"); x0 = m.arena.hero.p.x; tilt(JOY_AXIS_LEFT_X, 1.0)
+		10: m.arena.hero.p = Vector2(0, 1.5); tilt(JOY_AXIS_LEFT_Y, -1.0)
+		45: tilt(JOY_AXIS_LEFT_Y, 0.0); ok(m.arena.spot == "gate", "마을에서 스틱으로 던전 문까지 걷는다")
+		46: hit(JOY_BUTTON_X); hit(JOY_BUTTON_X, false)
+		49: ok(m.ui.now == "hunt" and who and who.text == "출발", "X로 들어가면 출발에 놓인다"); hit(JOY_BUTTON_B); hit(JOY_BUTTON_B, false)
+		52: ok(m.ui.now == "" and not m.arena.paused, "B로 뒤로"); hit(JOY_BUTTON_BACK); hit(JOY_BUTTON_BACK, false)
+		54: hit(JOY_BUTTON_DPAD_DOWN); hit(JOY_BUTTON_DPAD_DOWN, false)
+		55: ok(who != null and m.ui.now == "gear", "가방에서도 움직인다"); hit(JOY_BUTTON_B); hit(JOY_BUTTON_B, false)
+		57: hit(JOY_BUTTON_X); hit(JOY_BUTTON_X, false)
+		58: hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
+		60: ok(not m.arena.home and not m.arena.paused and seen, "막 소개를 넘기고 판이 시작된다"); x0 = m.arena.hero.p.x; tilt(JOY_AXIS_LEFT_X, 1.0)
 		80: ok(m.arena.hero.p.x > x0 + .5, "스틱으로 이동"); hit(JOY_BUTTON_A)
 		82: ok(m.arena.hero.dash > 0, "A로 대시"); hit(JOY_BUTTON_A, false); tilt(JOY_AXIS_LEFT_X, 0.0)
 		110: hit(JOY_BUTTON_X)

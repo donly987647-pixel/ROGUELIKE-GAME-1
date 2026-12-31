@@ -18,6 +18,11 @@ var barrier := 0.0     # 마카롱 방패가 다시 차기까지
 var spin := 0.0        # 꼬마 도넛
 var spin_t := 0.0
 var blows := 0         # 공격 횟수
+var boost := 0.0      # 대시 뒤에 세진 시간
+var mad := 0.0        # 맞고 화난 시간
+var stack := 0        # 이 방에서 처치한 수
+var rest_t := 0.0
+var pet_t := 0.0
 var clones := []       # 분신 [자리, 남은 시간, 다음 공격, 보는 쪽]
 var rain := 0.0
 var grazed := false    # 이번 대시에서 이미 아슬아슬하게 피했다
@@ -46,13 +51,16 @@ var dead := false
 func setup(ar: Arena) -> void:
 	a = ar
 	refresh()
+	if a.home:
+		hp = st.hp
+		return
 	hp = a.v.run.hp
 	ult = a.v.run.ult
 	charges = max_charges()
 
 func refresh() -> void: # 장비·축복이 바뀔 때마다
 	st = a.v.stats()
-	hp = minf(a.v.run.hp, st.hp)
+	hp = minf(a.v.run.hp, st.hp) if not a.home else st.hp
 	kind = st.kind
 	var look := dress(a.v)
 	hat = look[0]
@@ -61,11 +69,13 @@ func refresh() -> void: # 장비·축복이 바뀔 때마다
 	act = {}
 	charges = mini(charges, max_charges())
 
-const CLOTH := {"armor0": "f0dcc0", "armor1": "ff90b8", "armor2": "e8ac58", "mirror": "a8e4fa", "gravemail": "fff0f4", "haggle": "5cc85a", "phoenix": "ff6838", "berry_armor": "f03c5c", "mint_armor": "8cf0d0", "choco_armor": "8a4c34"}
+const CLOTH := {"armor0": "f0dcc0", "armor1": "ff90b8", "armor2": "e8ac58", "mirror": "a8e4fa", "gravemail": "fff0f4", "haggle": "5cc85a", "phoenix": "ff6838", "berry_armor": "f03c5c", "mint_armor": "8cf0d0", "choco_armor": "8a4c34",
+	"armor0b": "e8d0a8", "armor0c": "d8d0e8", "armor1b": "7ce0c8", "armor1c": "ffd870", "armor2b": "b07ae8", "armor2c": "58b8ff", "candyvest": "9a6cf0", "meltarmor": "c88040", "honey_armor": "ffcc30", "star_armor": "5a60d0", "o_armor": "fff4c0"}
 static func dress(v: Vault) -> Array: # [모자, 옷 빛깔, 무기]
 	var h := v.at("helm")
 	var c := v.at("armor")
 	var w := v.at("weapon")
+	if v.save.costume != "chef": return ["c_" + v.save.costume, Color.WHITE, "w_" + D.page(w) if w else "w_sword0"] # 코스튬은 몸 전체를 덮는다
 	return ["i_" + D.page(h) if h else "", Color(CLOTH[D.page(c)]) if c else Color("7ab8f0"), "w_" + D.page(w) if w else "w_sword0"]
 func fx(id: String) -> bool: return st.fx.has(id)
 func max_charges() -> int: return 2 + mini(2, st.fx.get("dash1", 0))
@@ -99,10 +109,39 @@ func spot(reach: float) -> Vector2: # 스킬이 떨어질 자리
 			best = f
 	return best.p if best else p + face * 4.0
 
+func stroll(dt: float) -> void: # 마을에서는 걷고 구르기만 한다
+	charges = max_charges()
+	want.dash = maxf(0, want.dash - dt)
+	evade = 0
+	var mv: Vector2 = a.pad.move.limit_length(1)
+	if want.dash > 0 and dash <= 0:
+		want.dash = 0
+		dash_dir = mv.normalized() if mv.length() > .1 else face
+		face = dash_dir
+		dash = .17
+		dash_v = 22.0
+		a.fx.puff(p, Color(1, 1, 1, .8), 4, .4)
+		a.sfx.play("dash")
+	if dash > 0:
+		dash -= dt
+		p += dash_dir * dash_v * dt
+		trail -= dt
+		if trail <= 0:
+			trail = .03
+			ghosts.append([p, .28])
+	else:
+		p += mv * 7.4 * dt
+		if mv.length() > .1: face = mv.normalized()
+		walk += mv.length() * dt * 13
+	p = a.fit(p, r)
+	pose(mv, dt)
+
 func tick(dt: float) -> void:
 	for k in want: want[k] = maxf(0, want[k] - dt)
 	safe = maxf(0, safe - dt)
 	evade = maxf(0, evade - dt)
+	boost = maxf(0, boost - dt)
+	mad = maxf(0, mad - dt)
 	hurt_t = maxf(0, hurt_t - dt)
 	link -= dt
 	for i in 2: cd[i] = maxf(0, cd[i] - dt)
@@ -165,6 +204,16 @@ func start_dash(mv: Vector2) -> void:
 	dash_v = 27.0
 	safe = maxf(safe, .26)
 	evade = .26
+	if fx("dashatk"): boost = 1.5
+	if fx("mines"):
+		var g := p
+		a.fx.ring(g, 1.0, Color("c080ff"), .8)
+		a.later(.8, func():
+			a.fx.disc(g, 3.0, Color("ff90e0"), .35)
+			a.fx.candy(g, 25, 11)
+			a.fx.jolt(.3)
+			a.sfx.play("boom", 1.3)
+			a.strike(g, 3.0, 2.4, {"sec": true, "push": 9}))
 	if fx("dashbolt"):
 		var q := p
 		a.later(.12, func():
@@ -216,6 +265,9 @@ func full(i: int) -> float: return D.WEAPON[kind]["s%d" % (i + 1)][1] * (1.0 - s
 func skill(i: int) -> void:
 	want["s%d" % (i + 1)] = 0
 	cd[i] = full(i)
+	if fx("skillreset") and randf() < .3:
+		cd[i] = 0
+		a.fx.text(p, "한 번 더!", Color("ffa0ff"), 40, 2.6)
 	face = aim(14)
 	begin("s%d" % (i + 1), .42, .22 if kind == "great" else .05, 1.0, .5 if kind != "great" else .1)
 
@@ -337,6 +389,7 @@ func harm(dmg: float, from: Vector2) -> void: # 적에게 맞음
 	hp -= dmg
 	safe = .45
 	hurt_t = .35
+	if fx("fury"): mad = 4.0
 	slip = (p - from).normalized() * 9
 	a.fx.text(p, str(roundi(dmg)), Color("ff5a4a"), 50)
 	a.fx.burst(p, Color("ff6a8a"), 14, 6)
@@ -397,6 +450,8 @@ func graze() -> void: # 아슬아슬하게 피하면 스킬이 빨리 돌아온�
 	grazed = true
 	a.grazes += 1
 	for i in 2: cd[i] = maxf(0, cd[i] - D.GRAZE)
+	a.v.count("grazes")
+	if fx("grazeheal"): heal(st.hp * .05)
 	refill += .4
 	charge(3)
 	a.fx.text(p, "아슬아슬!", Color("8cf0ff"), 40, 2.2)
@@ -406,6 +461,20 @@ func graze() -> void: # 아슬아슬하게 피하면 스킬이 빨리 돌아온�
 
 func relics(dt: float) -> void:
 	barrier = maxf(0, barrier - dt)
+	if fx("stand"):
+		rest_t = 0.0 if a.pad.move.length() > .1 or dash > 0 or act else rest_t + dt
+		if rest_t >= 1:
+			rest_t = 0
+			heal(st.hp * .03)
+			a.fx.ring(p, 1.4, Color("8cf0a0"), .5)
+	if fx("slowfield"): for f in a.foes: if p.distance_to(f.p) < 5.5: f.slow = maxf(f.slow, .2)
+	if fx("pet"):
+		pet_t -= dt
+		var t := a.closest(p, 11) if pet_t <= 0 else null
+		if t:
+			pet_t = .9
+			var o := p + Vector2(-1.1 if not left else 1.1, -.6)
+			a.shot({"p": o, "v": (t.p - o).normalized() * 16, "r": .4, "m": .9, "life": 1.6, "mesh": "candy", "homing": 9.0, "sec": true, "push": 1.0})
 	if fx("orbit"):
 		spin += dt * 3.6
 		spin_t -= dt
@@ -454,6 +523,7 @@ func frame() -> int:
 
 static func doll(c: CanvasItem, q: Vector2, i: int, flip: bool, hat_: String, coat_: Color, z := 1.0, col := Color.WHITE) -> void: # 몸, 옷, 머리, 모자를 겹친다
 	var s := Vector2(-z if flip else z, z)
+	if hat_.begins_with("c_"): return Art.put(c, "%s_%d" % [hat_, i], q, s, 0, col)
 	Art.put(c, "hero_legs_%d" % i, q, s, 0, col)
 	Art.put(c, "hero_coat_%d" % i, q, s, 0, col * coat_)
 	Art.put(c, "hero_head_%d" % i, q, s, 0, col)
@@ -476,6 +546,7 @@ func draw(c: CanvasItem) -> void:
 	var i := frame()
 	for g in ghosts: doll(c, g[0] * Art.U, 3, left, hat, coat, 1.0, Color(.7, .85, 1, g[1] * 1.6))
 	Art.put(c, "shade", q, Vector2.ONE, 0, Color(.2, .05, .2, .28))
+	if a.home: return doll(c, q, i, left, hat, coat) # 마을에서는 무기를 넣어 둔다
 	if dead: 
 		doll(c, q, 8, left, hat, coat)
 		for k in 3: Art.put(c, "star", q + Vector2(cos(clock * 5 + k * 2.1) * 13, -32 + sin(clock * 5 + k * 2.1) * 4), Vector2.ONE * .6)
@@ -488,6 +559,7 @@ func draw(c: CanvasItem) -> void:
 	doll(c, q, i, left, hat, coat, 1.0, g)
 	if not behind: weapon(c, q, w)
 	if fx("barrier") and barrier <= 0: Art.put(c, "shield", q + Vector2(0, -14), Vector2.ONE * (1.05 + .04 * sin(clock * 5)))
+	if fx("pet"): Art.put(c, "r_bee", q + Vector2((-17 if not left else 17), -26 + sin(clock * 5) * 3), Vector2(.7 if not left else -.7, .7))
 	if fx("orbit"): for k in 3: Art.put(c, "donutlet", q + donut(k) * Art.U + Vector2(0, -7), Vector2.ONE, spin * 2)
 func weapon(c: CanvasItem, q: Vector2, w: Array) -> void: Art.put(c, arm, q + w[2], Vector2(1, -1 if w[1] else 1), w[0])
 func draw_clone(c: CanvasItem, o: Array) -> void:
