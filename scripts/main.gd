@@ -8,7 +8,7 @@ const RED := Color("f03d30")
 const BLUE := Color("1668c4")
 const PURPLE := Color("7440c8")
 
-var save := {"stars": 0, "meta": {}, "karts": ["duck"], "kart": "duck", "best": 0, "runs": 0, "wins": 0, "run": {}, "mute": false, "seen": false}
+var save := {"stars": 0, "meta": {}, "karts": ["duck"], "kart": "duck", "best": 0, "runs": 0, "wins": 0, "run": {}, "mute": false, "gfx": "auto", "tier": -1, "seen": false}
 var run := {}
 var race: Race
 var view: View
@@ -27,6 +27,7 @@ func _ready() -> void:
 	add_child(sfx)
 	view = View.new()
 	add_child(view)
+	apply_gfx()
 	layer = CanvasLayer.new()
 	add_child(layer)
 	hud = Hud.new()
@@ -57,8 +58,50 @@ func store() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(save))
 
+# --- 화질 ---
+const TIERS := {"low": 0, "mid": 1, "high": 2}
+var slow := 0.0  # 최근 화면 간격의 평균(초)
+var watch := 0.0
+
+func apply_gfx() -> void:
+	watch = -1.5 # 바꾼 직후의 끊김은 재지 않는다
+	slow = 1 / 60.0
+	if save.gfx != "auto":
+		view.set_quality(TIERS[save.gfx])
+		return
+	view.set_quality(clampi(int(save.tier), 0, 2) if save.tier >= 0 else 1 if DisplayServer.is_touchscreen_available() else 2)
+
+func gfx_name() -> String:
+	return "화질: " + {"auto": "자동", "low": "낮음", "mid": "보통", "high": "높음"}[save.gfx]
+
+func next_gfx() -> void:
+	var l := ["auto", "high", "mid", "low"]
+	save.gfx = l[(l.find(save.gfx) + 1) % 4]
+	save.tier = -1
+	apply_gfx()
+	store()
+
+# 자동: 느리면 한 단계 낮추고, 처음 한동안 매끄러우면 한 번 올려 본다
+func tune_gfx(real: float) -> void:
+	if save.gfx != "auto" or real > .5: return
+	watch += real
+	if watch < 0: return
+	slow = lerpf(slow, real, minf(1, real * 1.5))
+	if watch > 1.5 and slow > 1 / 45.0 and view.quality > 0:
+		save.tier = view.quality - 1
+		apply_gfx()
+		store()
+	elif watch > 6 and slow < 1 / 56.0 and save.tier < 0:
+		if view.quality < 2:
+			view.set_quality(view.quality + 1)
+			watch = -1.5
+		else:
+			save.tier = view.quality
+			store()
+
 # --- 진행 ---
 func _process(dt: float) -> void:
+	if race and (mode == "play" or race.demo): tune_gfx(dt)
 	dt = minf(dt, .1)
 	var live := mode == "play" or (race and race.demo)
 	if live and race:
@@ -332,7 +375,7 @@ func show_title() -> void:
 	s.add_theme_constant_override("outline_size", 12)
 	s.add_theme_color_override("font_outline_color", INK)
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 230 if wide() else clampf(get_viewport().get_visible_rect().size.y - 660, 200, 700)
+	gap.custom_minimum_size.y = 150 if wide() else clampf(get_viewport().get_visible_rect().size.y - 740, 140, 700)
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(gap)
 	var r := row(b)
@@ -349,6 +392,9 @@ func show_title() -> void:
 	button(r2, "소리 켜기" if save.mute else "소리 끄기", func():
 		toggle_mute()
 		show_title(), BLUE)
+	button(b, gfx_name(), func():
+		next_gfx()
+		show_title(), BLUE, false, 26, 64)
 
 func toggle_mute() -> void:
 	save.mute = not save.mute
@@ -531,4 +577,7 @@ func show_pause() -> void:
 	button(r, "소리 켜기" if save.mute else "소리 끄기", func():
 		toggle_mute()
 		show_pause(), BLUE)
+	button(b, gfx_name(), func():
+		next_gfx()
+		show_pause(), BLUE, false, 26, 64)
 	button(b, "처음 화면으로 (이 경기는 다시 달림)" if not save.run.is_empty() else "처음 화면으로 (첫 경기는 저장되지 않음)", show_title, BLUE)

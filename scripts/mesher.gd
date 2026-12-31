@@ -4,9 +4,12 @@ extends RefCounted
 var v := PackedVector3Array()
 var nr := PackedVector3Array()
 var c := PackedColorArray()
+var uv := PackedVector2Array()
+var fin := Vector2.ZERO # 지금 그리는 면의 재질감: x 광택(2는 금속), y 빛
+var map := []            # 길처럼 무늬 좌표가 필요한 면: 네 꼭짓점의 UV
 static var mats := {}
 
-func tri(a: Vector3, b: Vector3, d: Vector3, col: Color, na: Vector3, nb := Vector3.ZERO, nd := Vector3.ZERO) -> void:
+func tri(a: Vector3, b: Vector3, d: Vector3, col: Color, na: Vector3, nb := Vector3.ZERO, nd := Vector3.ZERO, us := []) -> void:
 	if nb == Vector3.ZERO:
 		nb = na
 		nd = na
@@ -17,11 +20,17 @@ func tri(a: Vector3, b: Vector3, d: Vector3, col: Color, na: Vector3, nb := Vect
 		t = nb
 		nb = nd
 		nd = t
+		if us: us = [us[0], us[2], us[1]]
 	v.append_array([a, b, d])
 	nr.append_array([na, nb, nd])
 	c.append_array([col, col, col])
+	uv.append_array(PackedVector2Array(us) if us else PackedVector2Array([fin, fin, fin]))
 
 func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, col: Color, n: Vector3) -> void:
+	if map:
+		tri(a, b, d, col, n, Vector3.ZERO, Vector3.ZERO, [map[0], map[1], map[2]])
+		tri(a, d, e, col, n, Vector3.ZERO, Vector3.ZERO, [map[0], map[2], map[3]])
+		return
 	tri(a, b, d, col, n)
 	tri(a, d, e, col, n)
 
@@ -63,7 +72,7 @@ func tube(a: Vector3, b: Vector3, r0: float, r1: float, col: Color, seg := 10, c
 		tri(a, a + d0 * r0, a + d1 * r0, cap, -ax)
 		tri(b, b + d0 * r1, b + d1 * r1, cap, ax)
 
-func done(unshaded := false) -> ArrayMesh:
+func done(unshaded := false, look := "lit") -> ArrayMesh:
 	var m := ArrayMesh.new()
 	if v.is_empty(): return m
 	var a := []
@@ -71,8 +80,9 @@ func done(unshaded := false) -> ArrayMesh:
 	a[Mesh.ARRAY_VERTEX] = v
 	a[Mesh.ARRAY_NORMAL] = nr
 	a[Mesh.ARRAY_COLOR] = c
+	a[Mesh.ARRAY_TEX_UV] = uv
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	m.surface_set_material(0, mat(unshaded))
+	m.surface_set_material(0, mat(true) if unshaded else Looks.mat(look))
 	return m
 
 static func mat(unshaded := false, alpha := false) -> StandardMaterial3D:
@@ -81,8 +91,6 @@ static func mat(unshaded := false, alpha := false) -> StandardMaterial3D:
 		var q := StandardMaterial3D.new()
 		q.vertex_color_use_as_albedo = true
 		q.vertex_color_is_srgb = true
-		q.roughness = 1
-		q.metallic_specular = .15
 		if unshaded: q.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		if alpha:
 			q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

@@ -3,14 +3,18 @@ extends RefCounted
 # 카트, 운전사, 소품 모형. 카트는 -Z를 바라본다.
 
 static func wheel(m: Mesher, p: Vector3, r: float, w: float) -> void:
-	m.tube(p - Vector3(w / 2, 0, 0), p + Vector3(w / 2, 0, 0), r, r, Color("23252e"), 14, Color("3b3f4c"))
+	m.fin = Vector2(.12, 0)
+	m.tube(p - Vector3(w / 2, 0, 0), p + Vector3(w / 2, 0, 0), r, r, Color("1a1b22"), 18, Color("3b3f4c"))
+	m.fin = Vector2(2, 0)
 	for s in [-1, 1]:
 		var q := p + Vector3(s * w * .51, 0, 0)
-		m.tube(q, q + Vector3(s * .03, 0, 0), r * .56, r * .5, Color("f4f6fa"), 8)
+		m.tube(q, q + Vector3(s * .03, 0, 0), r * .56, r * .5, Color("c9ced8"), 10)
+	m.fin = Vector2.ZERO
 
 static func kart(kind: String, col: Color, body: Color) -> ArrayMesh:
 	var m := Mesher.new()
 	var dark := body.darkened(.35)
+	m.fin = Vector2(.9, 0) # 반짝이는 도장
 	m.box(Vector3(0, .42, .1), Vector3(1.5, .34, 2.7), dark)
 	m.box(Vector3(0, .68, -.95), Vector3(1.25, .42, 1.1), body, .72)
 	m.box(Vector3(0, .5, -1.62), Vector3(1.9, .2, .42), Color("f4f6fa"), .9)
@@ -18,23 +22,36 @@ static func kart(kind: String, col: Color, body: Color) -> ArrayMesh:
 	for s in [-1, 1]:
 		m.box(Vector3(s * .82, .62, .25), Vector3(.42, .44, 1.5), body, .8)
 		m.box(Vector3(s * .82, .87, .2), Vector3(.2, .06, 1.2), Color("f4f6fa"))
-		m.ball(Vector3(s * .42, .84, -1.3), Vector3(.17, .15, .17), Color("fff7c8"), 8)
-		m.tube(Vector3(s * .42, .74, 1.3), Vector3(s * .42, .8, 1.75), .17, .2, Color("9aa4b4"), 8, Color("33363f"))
+		m.fin = Vector2(.6, .5)
+		m.ball(Vector3(s * .42, .84, -1.3), Vector3(.17, .15, .17), Color("fff7c8"), 10)
+		m.fin = Vector2(2, 0)
+		m.tube(Vector3(s * .42, .74, 1.3), Vector3(s * .42, .8, 1.75), .17, .2, Color("9aa4b4"), 8, Color("14151a"))
+		m.fin = Vector2(.9, 0)
+	m.fin = Vector2(.15, 0)
 	m.box(Vector3(0, .82, .95), Vector3(1.1, .7, .3), Color("33363f"), .85)
+	m.fin = Vector2(.9, 0)
 	m.box(Vector3(0, 1.32, 1.42), Vector3(1.8, .1, .42), body)
+	m.fin = Vector2(.4, 1.0) # 뒷등
+	for s in [-1, 1]: m.box(Vector3(s * .62, .86, 1.12), Vector3(.24, .12, .06), Color("ff2a20"))
+	m.fin = Vector2(.9, 0)
 	for s in [-1, 1]: m.box(Vector3(s * .72, 1.06, 1.42), Vector3(.1, .5, .3), dark)
 	for p in [[-.92, -1.02, .4], [.92, -1.02, .4], [-1.0, 1.02, .5], [1.0, 1.02, .5]]: wheel(m, Vector3(p[0], p[2], p[1]), p[2], .42)
+	m.fin = Vector2(.15, 0)
 	m.tube(Vector3(0, .95, -.5), Vector3(0, 1.12, -.3), .24, .24, Color("33363f"), 10)
+	m.fin = Vector2.ZERO
 	# 운전사
 	var lite := col.lightened(.35)
-	m.ball(Vector3(0, 1.15, .4), Vector3(.46, .5, .4), col)
+	m.ball(Vector3(0, 1.15, .4), Vector3(.46, .5, .4), col, 14)
 	m.ball(Vector3(0, 1.1, .2), Vector3(.3, .34, .28), lite)
 	for s in [-1, 1]: m.ball(Vector3(s * .38, 1.2, .02), Vector3(.14, .14, .3), col, 8)
 	var h := Vector3(0, 1.92, .3)
-	m.ball(h, Vector3(.6, .55, .55), col, 14)
+	m.ball(h, Vector3(.6, .55, .55), col, 20)
 	for s in [-1, 1]:
+		m.fin = Vector2(.9, .15)
 		m.ball(h + Vector3(s * .22, .08, -.47), Vector3(.13, .16, .08), Color.WHITE, 8)
 		m.ball(h + Vector3(s * .21, .07, -.54), Vector3(.07, .1, .05), Color("1b1d26"), 8)
+		m.ball(h + Vector3(s * .21 + .03, .12, -.585), Vector3(.025, .03, .015), Color.WHITE, 6)
+	m.fin = Vector2.ZERO
 	match kind:
 		"duck":
 			m.ball(h + Vector3(0, -.13, -.58), Vector3(.26, .09, .24), Color("ff8a1e"), 10)
@@ -79,9 +96,17 @@ static func kart(kind: String, col: Color, body: Color) -> ArrayMesh:
 
 static func flame() -> ArrayMesh:
 	var m := Mesher.new()
-	m.tube(Vector3.ZERO, Vector3(0, 0, 1.7), .27, .01, Color("38b6ff"), 8)
-	m.tube(Vector3(0, 0, -.02), Vector3(0, 0, 1.0), .17, .01, Color("eaffff"), 8)
-	return m.done(true)
+	for i in 5: # 배가 부른 불꽃 모양. 색과 흔들림은 셰이더가 맡는다
+		var z := [0.0, .3, .8, 1.5, 2.1, 2.5]
+		var r := [.2, .34, .36, .24, .1, .01]
+		for j in 14: # 안팎이 비치므로 마개 없는 통으로 만든다
+			var a := Vector3(cos(j * TAU / 14), sin(j * TAU / 14), 0)
+			var b := Vector3(cos((j + 1) * TAU / 14), sin((j + 1) * TAU / 14), 0)
+			var p0 := Vector3(0, 0, z[i])
+			var p1 := Vector3(0, 0, z[i + 1])
+			m.tri(p0 + a * r[i], p0 + b * r[i], p1 + b * r[i + 1], Color.WHITE, a, b, b)
+			m.tri(p0 + a * r[i], p1 + b * r[i + 1], p1 + a * r[i + 1], Color.WHITE, a, b, a)
+	return m.done(false, "flame")
 
 static func prop(kind: String, v: int) -> ArrayMesh:
 	var m := Mesher.new()
@@ -129,14 +154,19 @@ static func prop(kind: String, v: int) -> ArrayMesh:
 			var h: float = [15.0, 9.0, 21.0][v]
 			var cs: Array = [["3a2f78", "ff3f9a"], ["274a86", "ffe94a"], ["4a2a70", "28e0d8"]][v]
 			var w: float = [6.5, 8.0, 5.5][v]
+			m.fin = Vector2(.45, .12)
 			m.box(Vector3(0, h / 2, 0), Vector3(w, h, w), Color(cs[0]))
+			m.fin = Vector2(.3, 1.3)
 			m.box(Vector3(0, h + .3, 0), Vector3(w + .5, .6, w + .5), Color(cs[1]))
+			for e in [[-1, -1], [1, -1], [1, 1], [-1, 1]]: m.box(Vector3(e[0] * w / 2, h / 2, e[1] * w / 2), Vector3(.16, h, .16), Color(cs[1]))
+			m.fin = Vector2(.2, .9)
 			for y in range(2, int(h) - 1, 2):
 				for s in 4:
 					for i in 3:
 						if (y * 3 + s * 5 + i * 7 + v) % 4 == 0: continue
 						var d := Vector3(0, 0, 1).rotated(Vector3.UP, s * PI / 2)
 						m.box(d * (w / 2 + .03) + Vector3(0, y, 0) + d.cross(Vector3.UP) * (i - 1) * w * .28, Vector3(w * .17, 1.0, .1), Color("fff3b0") if (y + i) % 3 else Color(cs[1]), 1.0, s * PI / 2)
+			m.fin = Vector2(0, 1.6)
 			if v == 2: m.tube(Vector3(0, h, 0), Vector3(0, h + 5, 0), .2, .04, Color("ff3f9a"), 6)
 	return m.done()
 
@@ -144,13 +174,16 @@ static func thing(k: String) -> ArrayMesh:
 	var m := Mesher.new()
 	match k:
 		"coin":
+			m.fin = Vector2(2, .25)
 			m.tube(Vector3(0, 0, -.1), Vector3(0, 0, .1), .62, .62, Color("d98a0c"), 14, Color("ffc928"))
 			m.tube(Vector3(0, 0, -.13), Vector3(0, 0, .13), .36, .36, Color("fff0a8"), 8)
 		"box":
+			m.fin = Vector2(.8, .25)
 			m.box(Vector3.ZERO, Vector3(1.7, 1.7, 1.7), Color("8f5be8"))
 			for s in 4: # 물음표
 				var d := Vector3(0, 0, 1).rotated(Vector3.UP, s * PI / 2)
 				var x := Vector3.UP.cross(d)
+				m.fin = Vector2(0, .8)
 				for q in [[-.22, .42], [0, .52], [.24, .42], [.28, .2], [.1, .02], [0, -.16], [0, -.5]]: m.box(d * .88 + x * q[0] + Vector3(0, q[1], 0), Vector3(.26, .22, .08), Color("ffe94a"), 1.0, s * PI / 2)
 			for y in [-1, 1]:
 				for s in 4: m.box(Vector3(0, y * .85, .85).rotated(Vector3.UP, s * PI / 2), Vector3(1.84, .14, .14) if s % 2 == 0 else Vector3(1.84, .14, .14), Color.WHITE, 1.0, s * PI / 2)
@@ -160,13 +193,15 @@ static func thing(k: String) -> ArrayMesh:
 				var d := Vector3(cos(i * PI / 2), 0, sin(i * PI / 2))
 				m.tube(Vector3(0, .5, 0), d * .95 + Vector3(0, .08, 0), .24, .05, Color("ffd02e") if i % 2 else Color("f2b815"), 5)
 		"oil":
+			m.fin = Vector2(1, 0)
 			for i in 14:
 				var a := i * TAU / 14
 				var b := (i + 1) * TAU / 14
 				m.tri(Vector3(0, .07, 0), Vector3(cos(a), 0, sin(a)) * (2.6 + sin(i * 2.0) * .4) + Vector3(0, .07, 0), Vector3(cos(b), 0, sin(b)) * (2.6 + sin((i + 1) % 14 * 2.0) * .4) + Vector3(0, .07, 0), Color("1c1430"), Vector3.UP)
 			m.ball(Vector3(.6, .08, .4), Vector3(.7, .03, .3), Color("8a5ae0"), 8)
 		"rocket":
+			m.fin = Vector2(.9, .1)
 			m.tube(Vector3(0, 0, 1), Vector3(0, 0, -.6), .34, .38, Color("f4f6fa"), 10)
 			m.tube(Vector3(0, 0, -.6), Vector3(0, 0, -1.4), .38, .02, Color("ff4b3e"), 10)
 			for i in 3: m.box(Vector3(0, .5, .8).rotated(Vector3.BACK, i * TAU / 3), Vector3(.1, .5, .5), Color("ff4b3e"))
-	return m.done(k == "oil")
+	return m.done()

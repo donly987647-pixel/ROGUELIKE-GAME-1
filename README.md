@@ -18,6 +18,7 @@
 - `scripts/track.gd` 트랙 생성, `scripts/race.gd` 주행·상대·아이템 계산
 - `scripts/view.gd`, `models.gd`, `mesher.gd` 3D 화면. 모형은 모두 코드로 만든다
 - `music/` 배경음악. `python3 tools/make_music.py`로 다시 만든다
+- `scripts/looks.gd` 셰이더 재질(도장, 노면, 물, 불꽃). 화질 단계는 `view.gd`의 `set_quality`
 - `scripts/hud.gd` 계기판과 터치 단추, `scripts/main.gd` 메뉴와 저장, `scripts/sfx.gd` 소리 합성
 
 ## 실행과 검사
