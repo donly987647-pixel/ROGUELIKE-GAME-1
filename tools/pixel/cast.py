@@ -160,35 +160,15 @@ def dragon(s):
     else: s.dot(4, -40, '3a1830', 12, 1); s.dot(-1, -39, 'ffffff', 2, 2); s.dot(9, -39, 'ffffff', 2, 2)
 BOSS = {'cake': (cake, 92, 84), 'sundae': (sundae, 84, 92), 'dragon': (dragon, 100, 92)}
 
-# ---- 주인공: 옷은 갑옷 색을 입히도록 따로 그린다
-def hero(s, part):
-    if part == 'coat':
-        s.fill(s.poly((-5, -10), (5, -10), (6.5, -2.5), (-6.5, -2.5)), 'e8e8e8'); s.fill(s.el(-6, -7 + s.leg, 2.2, 2.6), 'e8e8e8'); s.fill(s.el(6, -7 - s.arm * 2, 2.2, 2.6), 'e8e8e8'); return
-    if part == 'legs': feet(s, '7a4632', 3, 2.2); return
-    s.fill(s.el(0, -16, 9, 8), 'ffd8b4')                                       # 얼굴
-    s.fill((s.el(0, -18.5, 9.6, 7.4) & ~s.el(1.5, -13.8, 7.4, 6)) | s.el(-8, -14, 2.4, 4.5) | s.poly((-3, -19), (5, -19), (2, -15.5)), 'c8683a')  # 머리칼
-    s.eyes(2, -13.5, 3.4, {'!': 'o'}.get(s.eye, s.eye), 4, 2); s.mouth(2, -10, 'u' if s.mou == 'n' else s.mou)
-    s.fill(s.rect(-6, -9.6, 6, -7.2, 1.2) | s.poly((-5, -9), (-13, -8 + s.leg * 1.5 - s.up * .5), (-12, -4 + s.leg - s.up * .5), (-5, -7)), 'f04058')  # 목도리
-
-# ---- 코스튬: 한 장에 몸까지 다 그린다. 이름은 c_<코스튬>_<자세>
+# ---- 코스튬: 한 장에 몸까지 다 그린다. 이름은 c_<코스튬>_<자세>. 몸(body)과 얼굴(face, hood, bare)은 sixth.py가 끼운다
 SKIN = 'ffd8b4'
-def body(s, col, legs, belly=None, wide=0):
-    feet(s, legs, 3, 2.2); s.up += 1.5
-    s.fill(s.poly((-5 - wide, -10), (5 + wide, -10), (6.5 + wide, -2.5), (-6.5 - wide, -2.5)), col)
-    if belly: s.fill(s.el(1, -5.4, 3.8, 3.4), belly, edge=False)
-    for k, y in ((-6, -7 + s.leg), (6, -7 - s.arm * 2)): s.fill(s.el(k, y, 2.2, 2.6), col)
-def face(s, blush='ff8fa8'): s.eyes(2, -13.5, 3.4, {'!': 'o'}.get(s.eye, s.eye), 4, 2, blush=blush); s.mouth(2, -10, 'u' if s.mou == 'n' else s.mou)
-def hood(s, col): s.fill(s.el(0, -17, 10, 9), col, gloss=True); s.fill(s.el(1.6, -14, 7.4, 6), SKIN)
-def bare(s, hair): s.fill(s.el(0, -16, 9, 8), SKIN); s.fill((s.el(0, -18.5, 9.6, 7.4) & ~s.el(1.5, -13.8, 7.4, 6)) | s.el(-8, -14, 2.4, 4.5) | s.poly((-3, -19), (5, -19), (2, -15.5)), hair)
 def c_berry(s): body(s, 'ff5a78', '58b060'); hood(s, 'f83858'); [s.dot(x, y, 'ffe890', 1, 2) for x, y in ((-7, -19), (-3, -23), (3, -23), (7, -20), (-8, -14))]; s.fill(s.star(0, -25, 7.5, 6, .45), '5ccf5e'); s.fill(s.line(2, (0, -26), (2, -30)), '3c9c48'); face(s)
 def c_penguin(s): body(s, '4a6cb8', 'ff9a30', 'ffffff'); hood(s, '4a6cb8'); s.fill(s.poly((-2, -22), (6, -22), (2, -18.5)), 'ffa630'); [s.dot(x, -24, 'ffffff', 2, 2) for x in (-3, 6)]; face(s)
 def c_dragon(s): s.fill(s.poly((-5, -8), (-16, -15 - s.up), (-14, -7), (-16, -3), (-6, -4)), 'ff7a28'); body(s, '7a4030', '5a2c22', 'ffb040'); [s.fill(s.poly((x, -22), (x * 1.9, -31), (x * 1.7 + 1, -20)), 'ffc040') for x in (-5, 6)]; hood(s, '7a4030'); [s.fill(s.poly((x - 2, -24), (x, -28), (x + 2, -24)), 'ff7a28') for x in (-1, 3)]; face(s)
 def c_cat(s): s.fill(s.line(3, (-5, -4), (-12, -6), (-13, -12)), 'ff9cc8'); body(s, 'ffb0d4', 'fff0f6', 'fff0f6'); [(s.fill(s.poly((x - 4, -22), (x + k, -31), (x + 4, -20)), 'ffb0d4'), s.fill(s.poly((x - 2, -23), (x + k * .7, -28), (x + 2, -22)), 'ff70a8', flat=True, edge=False)) for x, k in ((-6, -2), (6, 2))]; hood(s, 'ffb0d4'); face(s); s.fill(s.poly((0, -7), (-4, -9.5), (-4, -5)) | s.poly((0, -7), (4, -9.5), (4, -5)), '70e0c8')
 def c_rabbit(s): body(s, 'fff4f0', 'ffd0dc', 'ffd0dc'); [(s.fill(s.el(x, -30 + s.up * .3, 3, 8, r), 'fff4f0'), s.fill(s.el(x, -30 + s.up * .3, 1.4, 5.6, r), 'ff9cb8', flat=True, edge=False)) for x, r in ((-5, -.2), (4, .25))]; hood(s, 'fff4f0'); face(s); s.fill(s.el(-6, -4, 2.6), 'ffffff')
 def c_wizard(s): body(s, '7a50d8', '503090', wide=1); [s.fill(s.star(x, y, 1.8), 'ffe050', flat=True, edge=False) for x, y in ((-2, -5), (4, -6))]; bare(s, 'd8c8ff'); face(s); s.fill(s.poly((-8, -21), (8, -21), (3, -32), (-6, -39)), '7a50d8', gloss=True); s.fill(s.el(0, -21, 12.5, 2.8), '8c62ea'); s.fill(s.star(0, -27, 4), 'ffe050'); s.fill(s.el(-6, -39, 2.2), 'ffe050')
-def c_ghost(s): s.up += 1.5; s.fill(s.el(0, -16, 11, 10) | s.poly((-11, -16), (11, -16), (12, -2 + s.leg), (8, -4), (4, -1), (0, -4), (-4, -1), (-8, -4), (-12, -2 - s.leg)), 'fbf4ff', gloss=True); s.fill(s.el(11, -9 - s.arm * 2, 3, 2.4), 'fbf4ff'); s.fill(s.el(-11, -9 + s.leg, 3, 2.4), 'fbf4ff'); s.eyes(2, -14, 3.8, {'!': 'o'}.get(s.eye, s.eye), 5, 3); s.mouth(2, -9, 'o'); s.fill(s.el(-1, -26, 4.4, 2.4), '8a4c30', gloss=True); s.fill(s.el(0, -28.5, 2), 'f03050')
 def c_pirate(s): body(s, 'c83848', '4a2c28', 'fff0e0'); bare(s, '6a3a28'); face(s); s.fill(s.el(6, -14, 2.8, 2.6), '3a2028', flat=True); s.fill(s.line(1.2, (6, -14), (-6, -19)), '3a2028', flat=True); s.fill(s.poly((-13, -20), (-8, -29), (0, -25), (8, -29), (13, -20), (0, -22)) | s.el(0, -23, 9, 4), '5a3424', gloss=True); s.fill(s.line(1.6, (-11, -20.5), (0, -21.6), (11, -20.5)), 'ffc840', flat=True, edge=False); s.fill(s.el(0, -25, 2.8), 'f0b868'); s.dot(-1, -25, '5a3424'); s.dot(1, -24, '5a3424')
-def c_ninja(s): s.fill(s.poly((-7, -18), (-18, -20 + s.leg - s.up), (-17, -14 + s.leg - s.up), (-7, -15)), 'ff5a5a'); body(s, '5c9048', '2e4a2c'); s.fill(s.rect(-6, -6.4, 6, -4.4), 'ff5a5a', edge=False); s.fill(s.el(0, -16.5, 9.8, 9), '6fa858', gloss=True); s.fill(s.rect(-4.5, -17, 9.4, -11, 3), SKIN); s.fill(s.rect(-9, -20.6, 9.4, -17.4, 1), 'ff5a5a'); s.fill(s.rect(-1, -21, 5, -17, 1), 'dfe8f0'); s.eyes(2, -13.5, 3.4, {'!': 'o'}.get(s.eye, s.eye), 3, 2, blush=None)
 def c_king(s): s.fill(s.poly((-6, -10), (4, -10), (6, -1), (-12, -1 + s.leg - s.up * .4)), 'e83858'); body(s, 'fff4e0', '8a3050', 'ffd860'); bare(s, 'ffd070'); face(s); s.fill(s.poly((-8, -21), (-10, -31), (-4, -26), (0, -33), (4, -26), (10, -31), (8, -21)), 'ffc62e', gloss=True); [s.fill(s.el(x, y, 1.8), c) for x, y, c in ((-10, -32, 'f03050'), (0, -34, '58b8ff'), (10, -32, '5ccf5e'))]; s.fill(s.el(-3, -8, 3, 2) | s.el(3, -8, 3, 2), 'ffffff')
 def c_pudding(s): body(s, 'ffd850', 'b86a28', 'fff0b0'); hood(s, 'ffd850'); face(s); s.fill(s.poly((-9.6, -20), (-6.6, -30), (6.6, -30), (9.6, -20)), 'ffe06a', gloss=True); s.fill(s.el(0, -30, 7, 2.8) | s.el(-5, -27, 1.8, 3.6) | s.el(1, -26, 1.8, 4) | s.el(5.4, -28, 1.6, 3), 'b8682a'); s.fill(s.el(0, -34, 2.4), 'f03050', gloss=True)
 def c_boba(s): body(s, 'd8b088', '6a4632', 'f4e0c4'); [s.dot(x, y, '3a2028', 2, 2) for x, y in ((-1, -4), (2, -3), (4, -5))]; bare(s, '7a5038'); face(s); s.fill(s.line(3, (4, -26), (8, -37)), 'ff70a0'); s.fill(s.el(0, -21, 13, 3.4), 'e8c498'); s.fill(s.el(0, -24, 8, 6) & ~s.rect(-20, -21, 20, 0), 'e8c498', gloss=True); s.fill(s.rect(-8, -23.5, 8, -21, 1), '30b8a8'); s.fill(s.rect(-6, -9.6, 6, -7.2, 1.2), '30b8a8')
@@ -197,15 +177,10 @@ def c_unicorn(s):
     body(s, 'fbf6ff', 'ff9ccc', 'ffd8f0'); s.fill(s.poly((-7, -23), (-8, -30), (-2, -25)), 'fbf6ff'); s.fill(s.poly((5, -24), (9, -30), (9, -21)), 'fbf6ff'); hood(s, 'fbf6ff'); m = s.fill(s.poly((-1, -24), (6, -24), (4, -37)), 'ffd24a', gloss=True); [s.tone(s.line(1, (-3, y), (8, y - 3)) & m, 'e08a20', .8) for y in (-26, -30)]; face(s)
 WEAR = {n[2:]: f for n, f in list(globals().items()) if n.startswith('c_')}
 
+Pen = S  # sixth.py가 또렷한 명암의 붓으로 바꾼다
 def sheets(add):
-    for n, f in WEAR.items():
-        for i in range(9): s = S(48, 56); pose(s, i); s.sq *= .6; s.up *= .7; f(s); add(f'c_{n}_{i}', s.outline())
     for n, (f, w, h) in {**FOES, **BOSS}.items():
         for i in range(9):
-            s = S(w, h); pose(s, i)
+            s = Pen(w, h); pose(s, i)
             if n in BOSS: s.sq *= .45; s.up *= .7
             f(s); add(f'{n}_{i}', s.outline())
-    for i in range(9):
-        for part in ('legs', 'coat', 'head'):
-            s = S(34, 34); pose(s, i); s.sq *= .6; s.up *= .7; s.up += 0 if part == 'legs' else 1.5
-            hero(s, part); add(f'hero_{part}_{i}', s.outline())

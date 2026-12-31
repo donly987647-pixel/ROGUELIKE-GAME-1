@@ -150,10 +150,13 @@ func play(dt: float) -> void:
 		if f.gone(): continue
 		if not near or f.p.distance_to(h.p) < near.p.distance_to(h.p): near = f
 	var mv := Vector2.ZERO
+	var goal_ := Vector2.INF # 모퉁이를 돌아갈 곳
 	if near:
 		var d := near.p - h.p
 		var reach := 9.0 if h.far() else near.r + 2.0
-		if d.length() > reach: mv = d.normalized()
+		if d.length() > reach:
+			mv = d.normalized()
+			goal_ = near.p
 		elif h.far() and d.length() < 5: mv = -d.normalized() + d.normalized().orthogonal() * side * .6
 		else: pad.hold = true
 		if d.length() < 5.5 or h.far():
@@ -162,8 +165,11 @@ func play(dt: float) -> void:
 			h.want.s2 = .1
 			if a.foes.size() > 2 or near.boss: h.want.ult = .1
 	elif a.thing and not a.thing_used and v.run.kind not in ["shop", "altar", "event"] or (a.thing and v.run.kind in ["shop", "altar", "event"] and not a.thing_near and room_t < 3): mv = (Vector2(0, 0) - h.p).normalized()
-	elif a.gates and room_t > 2.5: mv = (a.gates[randi() % a.gates.size() if key == "" else 0][1] - h.p).normalized()
+	elif a.gates and room_t > 2.5:
+		goal_ = a.gates[0][1]
+		mv = (goal_ - h.p).normalized()
 	# 위험한 자리에서 비켜난다
+	var plain := mv
 	for o in a.zones:
 		if not o.has("seen"): o.seen = not clumsy or randf() < .5
 		if not o.seen: continue
@@ -183,6 +189,8 @@ func play(dt: float) -> void:
 			if dodge <= 0 and randf() < (.05 if clumsy else .3):
 				h.want.dash = .1
 				dodge = .6
+	if mv != plain: goal_ = Vector2.INF
+	if goal_ != Vector2.INF and mv: mv = a.plan.way(h.p, goal_)
 	if mv and a.blocked(h.p + mv * 1.4, .5): mv = mv.rotated(1.1 * side)
 	if randf() < .01: side = -side
 	pad.move = mv

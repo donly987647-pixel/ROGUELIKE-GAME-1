@@ -271,7 +271,7 @@ func _draw() -> void:
 	if v.save.costume != "chef": pic("c_%s_%d" % [v.save.costume, 8 if h.hurt_t > 0 or h.dead else 0], Vector2(48, 48), 58)
 	else:
 		var head: Array = Atlas.AT["hero_head_8" if h.hurt_t > 0 or h.dead else "hero_head_0"]
-		draw_texture_rect_region(Art.tex, Rect2(48 - head[2] * 1.5, 78 - head[3] * 3 + 2, head[2] * 3, head[3] * 3 - 2), Rect2(head[0], head[1], head[2], head[3] - .67))
+		draw_texture_rect_region(Art.tex, Rect2(20, 20, 56, 58), Rect2(head[0] + head[4] - 13, head[1] + head[5] - 33, 28, 29)) # 얼굴만 크게
 	gauge(Rect2(80, 16, 272, 34), u, lag, Color("ff4f7a") if u >= .3 else Color("ff2a3a"))
 	pic("u_heart", Vector2(84, 33), 36)
 	txt(Vector2(80, 41), "%d / %d" % [ceili(h.hp), roundi(h.st.hp)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 272)

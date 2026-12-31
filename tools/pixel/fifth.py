@@ -1,7 +1,7 @@
 """4번째 지역(별사탕 구름섬), 숨은 보스(밤의 파티셰), 펫의 그림. 바닥에는 붉은색과 분홍색을 쓰지 않는다"""
 import math
 import cast, icons, town, world, fourth, more
-from cast import feet, pose, body, bare, face, hood
+from cast import feet, pose
 from icons import sword, stripes, G, B, Y, P, W, C, O, M, WAF, GOLD, STEEL, CARA
 from third import stick
 from more import mail, mitt, boot, ring, beret

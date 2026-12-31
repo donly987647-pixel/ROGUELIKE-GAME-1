@@ -509,16 +509,16 @@ func frame() -> int:
 	if dash > 0: return 3
 	if act: return 7 if act.done else 6
 	if moving: return 2 + int(walk * .75) % 4
-	return int(clock * 2.4) % 2
+	return 9 if fmod(clock, 2.9) < .13 else int(clock * 2.4) % 2 # 이따금 눈을 깜빡인다
 
 static func doll(c: CanvasItem, q: Vector2, i: int, flip: bool, hat_: String, coat_: Color, z := 1.0, col := Color.WHITE, sq := Vector2.ONE) -> void: # 몸, 옷, 머리, 모자를 겹친다
 	var s := Vector2(-z if flip else z, z) * sq
 	if hat_.begins_with("c_"): return Art.put(c, "%s_%d" % [hat_, i], q, s, 0, col)
 	Art.put(c, "hero_legs_%d" % i, q, s, 0, col)
 	Art.put(c, "hero_coat_%d" % i, q, s, 0, col * coat_)
-	Art.put(c, "hero_head_%d" % i, q, s, 0, col)
+	Art.put(c, ("hero_cap_%d" if hat_ else "hero_head_%d") % i, q, s, 0, col)
 	if hat_: Art.put(c, hat_, q + Vector2(0, HEAD[i]) * z * sq, s, 0, col)
-const HEAD := [-24, -23, -22, -26, -22, -26, -20, -28, -22] # 자세마다 모자가 얹히는 높이
+const HEAD := [-28, -27, -26, -30, -26, -30, -24, -32, -26, -28] # 자세마다 모자가 얹히는 높이
 
 func hold() -> Array: # 무기의 [각도, 뒤집기, 손 자리]
 	var side := -1.0 if left else 1.0

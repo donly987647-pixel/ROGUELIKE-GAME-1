@@ -69,6 +69,10 @@ var place := 0        # 지역
 var skin := 0        # 풀과 돌의 생김새. 달빛 주방은 구름섬 것을 쓴다
 var home := false       # 마을
 var walls: Array[Rect2] = [] # 건물 자리
+var plan := Plan.box(Vector2(20, 14)) # 방의 생김새
+var wood := []          # 바닥 밖의 숲
+var slab := SubViewport.new() # 바닥 그림을 한 번 그려 두는 곳
+var slate := ColorRect.new()
 var spot := ""          # 문 앞에 선 건물
 var goal := ""          # 눌러서 찾아가는 건물
 var goal_t := 0.0
@@ -123,6 +127,14 @@ func _ready() -> void:
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	shine.material = add
+	slab.transparent_bg = true
+	slab.disable_3d = true
+	slab.gui_disable_input = true
+	slab.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	slate.material = ShaderMaterial.new()
+	slate.material.shader = load("res://shaders/slab.gdshader")
+	slab.add_child(slate)
+	add_child(slab)
 	alarm.material = ShaderMaterial.new()
 	alarm.material.shader = load("res://shaders/danger.gdshader")
 	ovp.transparent_bg = true
@@ -190,7 +202,9 @@ func start() -> void:
 	var kind: String = run.kind
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([run.act, run.room, run.tier, v.save.runs])
-	half = Vector2(20, 14) if kind == "boss" else Vector2(13, 9) if kind in ["shop", "chest", "spring", "altar", "event"] else Vector2(17, 12) if kind == "trap" else Vector2(rng.randf_range(17, 20), rng.randf_range(12, 14)).round()
+	var name := D.boss(run) if kind == "boss" else Plan.pick(kind, run.room, hash([run.act, run.tier, v.save.runs, "plan"]))
+	plan = Plan.make(name, kind in ["shop", "chest", "spring", "altar", "event"], rng.randf() < .5 and kind != "boss")
+	half = plan.half
 	rate = 1.4 if run.tier >= 10 else 1.2 if run.tier >= 3 else 1.0
 	sky = 3.0
 	heal_mul = .5 if run.tier >= 5 else 1.0
@@ -199,7 +213,7 @@ func start() -> void:
 	hero = Hero.new()
 	add_child(hero)
 	hero.setup(self)
-	hero.p = Vector2(0, half.y - 2.5)
+	hero.p = plan.into
 	pet.set_up()
 	look = hero.p
 	mood.material.set_shader_parameter("tint", [Color(.16, .22, .42, .3), Color(.16, .2, .5, .34), Color(.16, .02, .08, .5), Color(.2, .14, .46, .3), Color(.05, .03, .2, .5)][place])
@@ -218,7 +232,7 @@ func start() -> void:
 	if kind == "hold": timer = D.HOLD
 	elif kind == "thief":
 		timer = D.THIEF
-		thief = spawn("thief", Vector2(0, -half.y * .4))
+		thief = spawn("thief", fit(Vector2(plan.out, -half.y * .4), 1))
 	elif kind == "trap": roll_t = 1.6
 	timer_all = timer
 	if waves:
@@ -229,50 +243,96 @@ func start() -> void:
 		thing_used = kind == "event" and not run.event
 		rocks.append([Vector2(0, -1.5), 1.2, ""])
 		open_gates()
+	plan.chart(rocks) # 좌판과 보스 장치까지 넣어 길을 다시 잰다
 
 func clutter(rng: RandomNumberGenerator) -> void: # 벽 가까이에 모아 둔 잼 병과 상자. 부수면 이따금 골드가 나온다
 	for i in rng.randi_range(6, 9):
-		var side := rng.randi() % 3
-		var c := Vector2(rng.randf_range(-half.x + 2, half.x - 2), -half.y + 1.1) if side == 0 else Vector2((half.x - 1.2) * (1 if side == 1 else -1), rng.randf_range(-half.y + 2, half.y - 3))
+		var c := plan.hold(Vector2.from_angle(rng.randf() * TAU) * 30, 1.2)
 		for j in rng.randi_range(2, 4):
 			var q := fit(c + Vector2.from_angle(j * 2.2 + i) * .9 * minf(1, j), .5)
-			if q.distance_to(hero.p) < 3 or absf(q.x) < 2.5 and q.y < -half.y + 3 or absf(absf(q.x) - 5) < 2 and q.y < -half.y + 3: continue
+			if q.distance_to(plan.into) < 3 or [0.0, -plan.gap, plan.gap].any(func(x): return q.distance_to(plan.top(plan.out + x)) < 2.8): continue
 			pots.append([q, "box" if rng.randf() < .3 else "jar%d" % (rng.randi() % 3)])
 
 func build(rng: RandomNumberGenerator, kind: String) -> void:
-	if kind in ["fight", "elite", "boss", "horde", "hold", "thief"]:
-		for i in rng.randi_range(5, 8):
-			if kind == "boss": break
-			for tries in 20:
-				var q := Vector2(rng.randf_range(-half.x + 3, half.x - 3), rng.randf_range(-half.y + 3.4, half.y - 4.5))
-				if q.length() < 2.5 or rocks.any(func(o): return o[0].distance_to(q) < 4): continue
-				var tall := rng.randf() < .55
-				rocks.append([q, .7 if tall else .9, ("big%d_%d" % [skin, rng.randi() % 3]) if tall else "rock%d_%d" % [skin, rng.randi() % 2]])
-				break
 	paint = []
+	wood = []
+	if kind in ["fight", "elite", "horde", "hold", "thief"]: # 기둥이 서는 꼴도 방마다 다르다
+		var l := []
+		match rng.randi() % 4:
+			0: for i in 40: l.append(Vector2(rng.randf_range(-half.x, half.x), rng.randf_range(-half.y, half.y))) # 흩어져
+			1: for x in range(-2, 3): for y in range(-1, 2): l.append(Vector2(x * 7, y * 7)) # 줄지어
+			2: for i in 8: l.append(Vector2.from_angle(i * TAU / 8 + .39) * Vector2(9, 7)) # 둥글게
+			3: for y in range(-2, 3): for x in [-5, 5]: l.append(Vector2(x, y * 5)) # 가로수길
+		var same := rng.randi() % 3
+		for q in l:
+			if rocks.size() >= 8: break
+			if plan.deep(q) < 3.4 or q.distance_to(plan.into) < 4 or q.length() < 2.5 or rocks.any(func(o): return o[0].distance_to(q) < 4): continue
+			var tall := rng.randf() < .55 if l.size() == 40 else true
+			rocks.append([q, .7 if tall else .9, ("big%d_%d" % [skin, rng.randi() % 3 if l.size() == 40 else same]) if tall else "rock%d_%d" % [skin, rng.randi() % 2]])
 	if kind == "boss": rigs.set_up(D.boss(v.run))
 	elif kind != "home":
-		for i in 16: paint.append(["patch%d_%d" % [skin, i % 3], Vector2(rng.randf_range(-half.x, half.x), rng.randf_range(-half.y, half.y))])
-		var bend := rng.randf_range(-2, 2) # 문에서 문으로 이어지는 징검다리
-		for i in int(half.y * 2 / 1.15): for w in 2:
-			var y := half.y - .6 - i * 1.15
-			paint.append(["step%d_%d" % [skin, (i + w) % 3], Vector2(sin(y * .28) * bend + (w - .5) * 1.5 + rng.randf_range(-.15, .15), y + w * .45)])
-		for w in [-1, 1]: if rng.randf() < .8: paint.append(["set%d" % skin, Vector2(w * rng.randf_range(half.x * .45, half.x - 5), rng.randf_range(-half.y + 4, half.y - 4))])
+		plan.chart(rocks)
+		for i in 60:
+			if paint.size() >= 14: break
+			var q := Vector2(rng.randf_range(-half.x, half.x), rng.randf_range(-half.y, half.y))
+			var r: Array = Atlas.AT["patch%d_%d" % [skin, i % 3]]
+			var b := Rect2(q.x - r[4] / Art.U, q.y - r[5] / Art.U, r[2] / Art.U, r[3] / Art.U) # 네 귀퉁이가 모두 바닥 안이어야 한다
+			if [b.position, b.end, Vector2(b.end.x, b.position.y), Vector2(b.position.x, b.end.y), q].all(func(c): return plan.deep(c) > .6): paint.append(["patch%d_%d" % [skin, i % 3], q])
+		var l := plan.trail(plan.into, plan.top(plan.out)) # 문에서 문으로 이어지는 징검다리
+		for i in range(1, l.size() - 1, 2):
+			var n := (l[i + 1] - l[i - 1]).normalized().orthogonal()
+			for w in [-1, 1]:
+				var q: Vector2 = l[i] + n * w * .75 + Vector2(rng.randf_range(-.15, .15), rng.randf_range(-.15, .15))
+				if plan.deep(q) > .9: paint.append(["step%d_%d" % [skin, (i + w) % 3], q])
+		for i in 2:
+			var q := Vector2(rng.randf_range(-half.x, half.x), rng.randf_range(-half.y, half.y))
+			if plan.deep(q) > 3: paint.append(["set%d" % skin, q])
 		for i in 34: # 풀과 꽃은 벽을 따라 무더기로 피고, 싸우는 가운데는 비워 둔다
-			var e := rng.randf_range(-1, 1)
-			var c := [Vector2(e * half.x, -half.y + 1.2), Vector2(e * half.x, half.y - .7), Vector2(-half.x + .8, e * half.y), Vector2(half.x - .8, e * half.y)][i % 4] as Vector2
-			for j in 3: decor.append(["dec%d_%d" % [skin, rng.randi() % 3], (c + Vector2(rng.randf_range(-1.3, 1.3), rng.randf_range(-.6, .6))).clamp(-half + Vector2(.5, .8), half - Vector2(.5, .3))])
-		for i in 9: decor.append(["dec%d_0" % skin, Vector2(rng.randf_range(-half.x, half.x), rng.randf_range(-half.y + 1, half.y - 1)) * .8])
-	# 울타리 밖의 숲. 뒤쪽은 빽빽하게, 앞쪽은 낮은 것만
-	var wood := []
-	for x in range(int(-half.x) - 15, int(half.x) + 16, 2):
-		for y in 6: wood.append([("big%d_%d" % [skin, rng.randi() % 3]) if rng.randf() < .8 else "rock%d_%d" % [skin, rng.randi() % 2], Vector2(x + rng.randf_range(-.7, .7) + y % 2, -half.y - 2.0 - y * 1.7)])
-		for y in 9: wood.append(["rock%d_%d" % [skin, rng.randi() % 2] if rng.randf() < .5 else "dec%d_%d" % [skin, rng.randi() % 3], Vector2(x + rng.randf_range(-.7, .7), half.y + 2.6 + y * 1.6)])
-	for y in range(int(-half.y), int(half.y) + 2, 2):
-		for s in [-1, 1]: for j in 7: wood.append([("big%d_%d" % [skin, rng.randi() % 3]) if rng.randf() < .6 else "rock%d_%d" % [skin, rng.randi() % 2], Vector2(s * (half.x + 2.4 + j * 2.0 + rng.randf()), y + rng.randf_range(-.6, .6))])
+			var c := plan.hold(Vector2(rng.randf_range(-1.3, 1.3), rng.randf_range(-1.3, 1.3)) * half, 1.0)
+			for j in 3:
+				var q := c + Vector2(rng.randf_range(-1.3, 1.3), rng.randf_range(-.6, .6))
+				if plan.deep(q) > .8: decor.append(["dec%d_%d" % [skin, rng.randi() % 3], q])
+		for i in 9:
+			var q := Vector2(rng.randf_range(-half.x, half.x), rng.randf_range(-half.y, half.y))
+			if plan.deep(q) > 1.5: decor.append(["dec%d_0" % skin, q])
+		var x := -half.x + 2
+		while x < half.x: # 뒷담의 깃발과 등불은 곧은 담에만
+			var q := plan.top(x)
+			if absf(plan.top(x - 1.2).y - q.y) < .3 and absf(plan.top(x + 1.2).y - q.y) < .3 and absf(x - plan.out) > 2.4 and absf(absf(x - plan.out) - plan.gap) > 2.4: decor.append(["wall%d" % place, q - Vector2(0, .25)])
+			x += 4.75
+	# 바닥 밖의 숲. 모양이 움푹한 곳까지 채운다
+	for y in range(int(-half.y) - 11, int(half.y) + 16, 2): for x in range(int(-half.x) - 15, int(half.x) + 16, 2):
+		var q := Vector2(x + rng.randf_range(-.7, .7) + (y / 2) % 2, y + rng.randf_range(-.6, .6))
+		if plan.ground(q) > (-2.2 if q.y < half.y else -2.6) or plan.ground(q - Vector2(0, 1.6)) > -.6: continue
+		var low := home and q.y > half.y
+		wood.append([("big%d_%d" % [skin, rng.randi() % 3]) if rng.randf() < .55 and not low else "rock%d_%d" % [skin, rng.randi() % 2] if rng.randf() < .5 else "dec%d_%d" % [skin, rng.randi() % 3], q])
 	wood.sort_custom(func(p, q): return p[1].y < q[1].y)
-	decor.append_array(wood)
+	if not home: bake(rng, kind)
 	ground.queue_redraw()
+const CREAM := [Color("fff2f6"), Color("ffffff"), Color("ff9a5c"), Color("fbf8ff"), Color("8a86e0")]
+const SPONGE := [Color("f0c480"), Color("a4d4f0"), Color("8c5440"), Color("b8c4f8"), Color("3c3a88")]
+const JAM := [Color("ff8fae"), Color("ffffff"), Color("ffb450"), Color("ffe88a"), Color("ffe88a")]
+const WATER := [Color("7ce0dc"), Color("58a4ea"), Color("f0d8bc"), Color("8cb4f4"), Color("1c1650")]
+const RIM := 48 # 바닥 그림의 여백 (도트)
+func bake(rng: RandomNumberGenerator, kind: String) -> void: # 바닥 그림을 한 번만 그려 둔다
+	var z := Vector2i((half * Art.U * 2).ceil()) + Vector2i(RIM, RIM) * 2
+	slab.size = z
+	var m: ShaderMaterial = slate.material
+	slate.size = z
+	var put_ := func(name: String, rs: String, l: Array, n: int):
+		var p := PackedVector4Array()
+		var r := PackedFloat32Array()
+		for i in n:
+			var o: Array = l[i] if i < l.size() else [Vector2.ZERO, Vector2.ONE, 0.0]
+			p.append(Vector4(o[0].x, o[0].y, o[1].x, o[1].y) * Art.U)
+			r.append(o[2] * Art.U)
+		m.set_shader_parameter(name, p)
+		m.set_shader_parameter(rs, r)
+	put_.call("part", "round_", plan.parts, 10)
+	put_.call("pit", "pitr", plan.pits, 4)
+	for e in [["size", Vector2(z)], ["parts", plan.parts.size()], ["pits", plan.pits.size()], ["tiles", Ui.art("floor%d" % place)], ["motif", 0 if kind == "boss" else rng.randi() % 6], ["cream", CREAM[place]], ["sponge", SPONGE[place]],
+		["jam", JAM[place]], ["water", WATER[place]], ["empty", place == D.SKY], ["stage", Ui.art("stage_" + rigs.id) if rigs.id else null], ["stage_half", Vector2(20, 14) * Art.U if rigs.id else Vector2.ZERO]]: m.set_shader_parameter(e[0], e[1])
+	slab.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func town() -> void:
 	wipe()
@@ -282,8 +342,8 @@ func town() -> void:
 	half = Vector2(20, 16)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
+	plan = Plan.box(half)
 	build(rng, "home")
-	decor = decor.filter(func(d): return absf(d[1].x) > half.x or absf(d[1].y) > half.y)
 	for id in PLACES:
 		var o: Dictionary = PLACES[id]
 		var b := Rect2(o.p.x - o.w, o.p.y - 2.4, o.w * 2, 2.5)
@@ -405,7 +465,7 @@ func open_gates() -> void:
 	if v.run.phase != "camp": sfx.play("gate", 1.2)
 	var ks := Run.doors(v.run, v.rng)
 	for i in ks.size():
-		var q := Vector2(0 if ks.size() == 1 else (i * 2 - 1) * 5.0, -half.y + .2)
+		var q := plan.top(plan.out + (0.0 if ks.size() == 1 else (i * 2 - 1) * plan.gap))
 		gates.append([ks[i], q])
 		fx.puff(q, Color.WHITE, 8, 1.2)
 
@@ -472,20 +532,36 @@ var nests := 0
 func next_wave() -> void:
 	for e in waves.pop_front():
 		var q := Vector2(0, -half.y * .45)
-		if e[0] == "nest": # 둥지는 세 귀퉁이에
+		if e[0] == "nest": # 둥지는 흩어 놓는다
 			nests += 1
-			q = fit([Vector2(-.64, -.35), Vector2(.64, -.35), Vector2(.5 if randf() < .5 else -.5, .5)][nests % 3] * half + Vector2(randf_range(-1.5, 1.5), randf_range(-1, 1)), 1.4)
+			var far := -1.0
+			for i in 24: # 주인공과 다른 둥지에서 먼 자리
+				var c := room_for(2.6)
+				var d := c.distance_to(hero.p)
+				for f in foes: if f.kind == "nest": d = minf(d, c.distance_to(f.p))
+				if d > far:
+					far = d
+					q = c
 		elif not D.BOSS.has(e[0]):
 			for i in 12:
-				q = fit(Vector2(randf_range(-half.x + 1.5, half.x - 1.5), randf_range(-half.y + 1.5, half.y - 1.5)), .8)
+				q = room_for(1.2)
 				if q.distance_to(hero.p) > 7: break
 		spawn(e[0], q, e[1])
 
 # ---------- 자리 ----------
+func room_for(r: float) -> Vector2: # 벽과 연못에서 r만큼 떨어진 아무 자리
+	var q := Vector2.ZERO
+	for i in 20:
+		q = Vector2(randf_range(-half.x, half.x), randf_range(-half.y, half.y))
+		if plan.deep(q) >= r: break
+	return fit(q, r)
 func fit(q: Vector2, r: float) -> Vector2:
-	for o in rocks:
-		var d: Vector2 = q - o[0]
-		if d.length() < o[1] + r: q = o[0] + (d.normalized() if d.length() > .01 else Vector2.RIGHT) * (o[1] + r)
+	for i in 2:
+		for o in rocks:
+			var d: Vector2 = q - o[0]
+			if d.length() < o[1] + r: q = o[0] + (d.normalized() if d.length() > .01 else Vector2.RIGHT) * (o[1] + r)
+		if plan.pits.is_empty(): break
+		q = plan.hold(plan.shove(q, r), r)
 	for w in walls + walls: # 한 벽이 다른 벽 속으로 밀어 넣을 수 있어 두 번 본다
 		var b := w.grow(r)
 		if not b.has_point(q): continue
@@ -495,8 +571,8 @@ func fit(q: Vector2, r: float) -> Vector2:
 			1: q.x = b.end.x
 			2: q.y = b.position.y
 			3: q.y = b.end.y
-	return q.clamp(-half + Vector2(r, r), half - Vector2(r, r))
-func blocked(q: Vector2, r: float) -> bool: return rocks.any(func(o): return q.distance_to(o[0]) < o[1] + r)
+	return plan.hold(q, r)
+func blocked(q: Vector2, r: float) -> bool: return plan.wet(q, r) and r > 0 or rocks.any(func(o): return q.distance_to(o[0]) < o[1] + r)
 
 # 카메라가 때린 쪽으로 튀었다 돌아온다
 func kick(d: Vector2, _z := 0.0) -> void:
@@ -517,7 +593,7 @@ func gaps() -> int: # 주인공 둘레의 24자리 가운데 곧 맞지 않을 �
 	var n := 0
 	for i in 24:
 		var q := hero.p + Vector2.from_angle(i * TAU / 12) * (2.2 if i < 12 else 4.0)
-		if absf(q.x) > half.x or absf(q.y) > half.y: continue
+		if plan.deep(q) < 0: continue
 		if not l.any(func(o): return inside(o, q, hero.r)): n += 1
 	return n
 
@@ -1139,43 +1215,17 @@ func follow(dt: float) -> void:
 # ---------- 그리기 ----------
 func draw_ground() -> void:
 	var h := half * Art.U
-	var fl: Texture2D = Ui.art("floor%d" % place)
-	var edge: Texture2D = Ui.art("cream%d" % place)
 	ground.draw_rect(Rect2(-h - Vector2(700, 700), h * 2 + Vector2(1400, 1400)), VOID[place] if not home else Color("9be08a"))
 	if home:
 		ground.draw_texture(Ui.art("town"), -h)
-		for d in decor: Art.put(ground, d[0], d[1] * Art.U)
+		for d in wood: Art.put(ground, d[0], d[1] * Art.U)
 		return
-	for d in decor: if d[1].y < -half.y - 1 or absf(d[1].x) > half.x + 1:
+	for d in wood:
 		if not d[0].begins_with("dec"): Art.put(ground, "shade", d[1] * Art.U + Vector2(4, 0), Vector2.ONE * 1.6, 0, Color(.15, .05, .25, .25))
 		Art.put(ground, d[0], d[1] * Art.U)
-	ground.draw_rect(Rect2(-h - Vector2(6, 6), h * 2 + Vector2(12, 14)), Color("4a2036"))
-	ground.draw_texture_rect(fl, Rect2(-h, h * 2), true)
-	if rigs.id: ground.draw_texture(Ui.art("stage_" + rigs.id), -h)
-	for o in paint:
-		var q: Vector2 = o[1] * Art.U
-		var r: Array = Atlas.AT[o[0]]
-		if o[0].begins_with("patch"): q = q.clamp(-h + Vector2(r[4], r[5]), h - Vector2(r[2] - r[4], r[3] - r[5])) # 방 밖으로 삐져나가지 않게
-		Art.put(ground, o[0], q, Vector2.ONE, 0, Color(1, 1, 1, .8 if o[0].begins_with("step") else 1.0))
-	for s in [-1, 1]: # 옆과 앞의 크림 테두리
-		ground.draw_set_transform(Vector2(s * (h.x + 3), 0), PI / 2 * s)
-		tile(edge, -h.y - 6, h.y + 6, -20)
-	ground.draw_set_transform(Vector2(0, h.y + 4), PI)
-	tile(edge, -h.x - 23, h.x + 23, -20)
-	ground.draw_set_transform(Vector2(0, -h.y - 3))
-	tile(edge, -h.x - 23, h.x + 23, -20)
-	ground.draw_set_transform(Vector2.ZERO)
-	var x := -h.x + 38
-	while x < h.x: # 뒷담의 깃발과 등불
-		if absf(x) > 130: Art.put(ground, "wall%d" % place, Vector2(x, -h.y + 1))
-		x += 76
-	for d in decor: if d[1].y >= -half.y - 1 and absf(d[1].x) <= half.x + 1: Art.put(ground, d[0], d[1] * Art.U)
-	ground.draw_rect(Rect2(-h - Vector2(0, -6), Vector2(h.x * 2, 7)), Color(.2, .05, .2, .16)) # 벽 그림자
-func tile(t: Texture2D, a: float, b: float, y: float) -> void:
-	while a < b:
-		var w := minf(t.get_width(), b - a)
-		ground.draw_texture_rect_region(t, Rect2(a, y, w, t.get_height()), Rect2(0, 0, w, t.get_height()))
-		a += w
+	ground.draw_texture(slab.get_texture(), -Vector2(slab.size) / 2)
+	for o in paint: Art.put(ground, o[0], o[1] * Art.U, Vector2.ONE, 0, Color(1, 1, 1, .8 if o[0].begins_with("step") else 1.0))
+	for d in decor: Art.put(ground, d[0], d[1] * Art.U)
 
 func shape(o: Dictionary, z: float) -> PackedVector2Array: # 예고 모양
 	var p: Vector2 = o.p * Art.U
@@ -1292,7 +1342,7 @@ func draw_actors() -> void:
 		Art.put(c, o[2], o[0] * Art.U)])
 	for o in rigs.list: l.append([o[0].y, func(): rigs.draw(c, o)])
 	for o in pots: l.append([o[0].y, func(): Art.put(c, o[1], o[0] * Art.U)])
-	for g in gates: l.append([-half.y - .5, func():
+	for g in gates: l.append([g[1].y - .7, func():
 		var q: Vector2 = g[1] * Art.U
 		Art.put(c, "door", q + Vector2(0, 4))
 		Art.put(c, SIGN[g[0]], q + Vector2(0, -26 + sin(clock * 4) * 2))])

@@ -379,9 +379,9 @@ func unlocked(l: Array) -> void: # 새 코스튬
 	for id in l.slice(0, 6):
 		var q := col(f, 4)
 		q.custom_minimum_size.x = 170
-		dummy(q, id, 130, 3.0)
+		dummy(q, id, 156, 3.0)
 		label(q, D.COSTUME[id].n, 24, ROSE, HORIZONTAL_ALIGNMENT_CENTER, true)
-	label(c, "케이크 언덕 위 의상실에서 갈아입을 수 있습니다", 20, DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	label(c, "마을 의상실에서 갈아입을 수 있습니다", 20, DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
 	button(c, "닫기", func(): act.emit("close", null), true)
 	guard()
 
@@ -445,7 +445,7 @@ func wardrobe() -> void:
 			wardrobe(), CONNECT_DEFERRED)
 		f.add_child(b)
 		var d := dummy(b, id, 124, 3.0, false, has_)
-		d.position = Vector2(10, 22)
+		d.position = Vector2(10, 38)
 
 # ---------- 펫 목장 ----------
 var pal := "" # 보고 있는 펫

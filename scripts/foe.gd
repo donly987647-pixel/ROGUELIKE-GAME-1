@@ -195,7 +195,7 @@ func flee(k: float) -> void: # 황금 도둑: 구석에 몰리지 않게 트인 
 		var d := Vector2.from_angle(TAU * i / 12)
 		var q := p + d * 3.0
 		var s := minf(q.distance_to(a.hero.p), 12) + d.dot(face) * 1.2 - (9.0 if a.blocked(q, r) else 0.0)
-		s -= 4.0 * (maxf(0, absf(q.x) - a.half.x + 2.5) + maxf(0, absf(q.y) - a.half.y + 2.5))
+		s -= 4.0 * maxf(0, 2.5 - a.plan.deep(q))
 		if s > best:
 			best = s
 			go = d
@@ -206,6 +206,8 @@ func flee(k: float) -> void: # 황금 도둑: 구석에 몰리지 않게 트인 
 		rest(.9)
 		a.fx.text(p, "헥헥", Color("fff0b0"), 24, 1.6)
 
+var road := Vector2.ZERO
+var road_t := 0.0
 func think(k: float) -> void:
 	if kind == "thief": return flee(k)
 	if kind == "nest": return nest(k)
@@ -225,6 +227,12 @@ func think(k: float) -> void:
 				go = n.orthogonal() * side * .55 - n * (.5 if l < r + 2.2 else 0.0)
 				if randf() < k * .5: side = -side
 			elif l < r + 1.0: go = Vector2.ZERO
+			if go == n: # 연못과 모퉁이를 돌아서 간다
+				road_t -= k
+				if road_t <= 0:
+					road_t = randf_range(.12, .24)
+					road = a.plan.way(p, a.hero.p)
+				go = road
 			var step := go * speed * k * (.6 if far and l < 9 else 1.0)
 			if a.blocked(p + go * 1.5, r): step = step.rotated(side * 1.1)
 			move(step, k)

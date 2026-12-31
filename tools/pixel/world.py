@@ -89,10 +89,6 @@ def floor(act):
         X, Y_ = r.integers(n, size=2); c = dots[0 if i < 22 else 1 if i < 42 else 2]
         for dx, dy in ((0, 0), (1, 0)) + (((0, -1),) if i % 3 == 0 else ()): s.a[(Y_ + dy) % n, (X + dx) % n, :3] = rgb(c)
     return s
-def cream(act):  # 방 둘레의 크림 테두리 (가로로 이어 붙음)
-    s = S(48, 26, 0, 0); c = ['fff2f6', 'ffffff', 'ff7a3c', 'fbf8ff', '8a86e0'][act]; m = s.rect(-9, -9, 60, 10)
-    for i in range(-1, 5): m |= s.el(6 + i * 12, 11, 6.4, [9, 6, 11, 7][i % 4])
-    s.fill(m, c, deep=5); e = s.a[..., 3] > 0; o = binary_dilation(e) & ~e; s.a[o] = [*mix(c, '5a2050', .55), 255]; s.a[:, 0] = s.a[:, 24]; return s
 
 # ---------------- 메뉴 틀 (3배로 저장) ----------------
 def frame(n, w, h, body, edge, line=INK, r=4, top=None, dots=None):

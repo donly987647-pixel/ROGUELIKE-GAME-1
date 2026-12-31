@@ -11,6 +11,7 @@ func _initialize() -> void:
 	seed(3)
 	m = load("res://scripts/main.gd").new()
 	m.bot = true
+	Plan.force = "hall" # 자리를 숫자로 적은 시험이라 네모난 방에서 한다
 	part = (OS.get_cmdline_user_args() + PackedStringArray([""]))[0]
 	m.file = "user://test_fx%s.json" % part
 	for e in ["", ".bak"]: if FileAccess.file_exists(m.file + e): DirAccess.remove_absolute(m.file + e)

@@ -44,7 +44,7 @@
 ## 구조
 - `scripts/data.gd` **모든 수치** (드랍률, 장비, 유물, 적, 난이도)
 - `scripts/loot.gd` 등급 추첨과 아이템 생성, `vault.gd` 저장·확정·강화·상점·유물, `run.gd` 방 순서와 적 무리
-- `scripts/arena.gd` 전투 진행과 방 그리기, `hero.gd` 주인공, `moves.gd` 무기 기술과 궁극기, `foe.gd` 적과 보스, `pet.gd` 펫, `fx.gd` 타격 효과
+- `scripts/arena.gd` 전투 진행과 방 그리기, `hero.gd` 주인공, `moves.gd` 무기 기술과 궁극기, `foe.gd` 적과 보스, `pet.gd` 펫, `plan.gd` 방의 생김새와 길 찾기, `fx.gd` 타격 효과
 - 화면은 1/3 크기로 그려 정수배로 키운다. 세계 1칸 = 도트 16개(`Art.U`)
 - `art/`와 `scripts/atlas.gd`는 `python3 tools/make_pixels.py`(numpy, scipy, Pillow)가 만든다. 직접 고치지 말고 `tools/pixel/`을 고친 뒤 `godot --headless --path . --import`
 - 그림 이름: 유물 `r_<이름>`, 장비 `i_<이름>`(기본 장비는 `i_<부위><등급>`에 b, c), 코스튬 `c_<이름>_<0~8>`, 건물 `b_<이름>`, 적 `<이름>_<0~8>`
@@ -59,6 +59,7 @@ godot --headless --path . -s tests/rules.gd                                     
 godot --headless --fixed-fps 60 --path . -s tests/effects.gd                    # 고유 효과, 기술, 적, 보스 (끝에 -- base/new/boss/sky/pet/room을 붙이면 그 부분만)
 godot --headless --fixed-fps 60 --path . -s tests/pad.gd                        # 게임패드
 godot --headless --fixed-fps 30 --path . -s tests/bot.gd -- 5 1 1 up clumsy     # 봇이 5판 (난이도 확인, 끝에 bow·great를 붙이면 그 무기만, kit=gale,flit는 기술, tower는 탑, geared는 갖추고 시작, sky는 구름섬과 숨은 막까지)
+godot --headless --fixed-fps 60 --path . -s tests/plans.gd                      # 모든 방 모양에서 문까지 갈 수 있고 끼지 않는지
 godot --headless --fixed-fps 60 --path . -s tests/town.gd                       # 마을 건물 사이를 모두 걸어서 갈 수 있는지
 xvfb-run godot --fixed-fps 30 --resolution 1280x720 --path . -s tests/shots.gd -- <폴더>              # 화면 캡처
 tools/build_web.sh                                                              # 웹 빌드 → build/dist
