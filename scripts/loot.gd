@@ -34,20 +34,20 @@ static func pull(o: Array, rng: RandomNumberGenerator) -> int:
 	return 0
 static func rarity(src: String, tier: int, luck: float, pity: int, rng: RandomNumberGenerator) -> int: return pull(odds(src, tier, luck, pity), rng)
 
-# src: mob elite chest boss shop altar. act는 0부터
-static func roll(src: String, tier: int, act: int, luck: float, pity: int, rng: RandomNumberGenerator, lv := 0) -> Dictionary:
+# src: mob elite chest boss shop altar. act는 0부터, land는 지역 (없으면 막과 같다)
+static func roll(src: String, tier: int, act: int, luck: float, pity: int, rng: RandomNumberGenerator, lv := 0, land := -1) -> Dictionary:
 	var r := rarity(src, tier, luck, pity, rng)
 	if lv == 0: lv = D.ilv(tier, act)
-	if r >= 3: return unique(pick_unique(src, r, tier, act, rng), lv, rng)
+	if r >= 3: return unique(pick_unique(src, r, tier, act if land < 0 else land, rng), lv, rng)
 	return plain(D.SLOTS[rng.randi() % 7], r, lv, rng)
 
-static func pick_unique(src: String, r: int, tier: int, act: int, rng: RandomNumberGenerator) -> String:
+static func pick_unique(src: String, r: int, tier: int, land: int, rng: RandomNumberGenerator) -> String:
 	var pool := "any"
 	if r == 6: pool = "origin"
-	elif src == "boss" and rng.randf() < D.BOSS_OWN: pool = "boss%d" % (act + 1)
+	elif src == "boss" and rng.randf() < D.BOSS_OWN: pool = "boss%d" % (land + 1) if land < D.NIGHT else "night" if r == 5 else "any"
 	elif src == "shop" and rng.randf() < D.SHOP_OWN: pool = "shop"
 	elif src != "shop" and r == 3 and rng.randf() < D.SET_OWN: 
-		var sets := [act + 1]
+		var sets := [land + 1 if land < D.SKY else 6]
 		for k in D.SET_TIER: if tier >= D.SET_TIER[k]: sets.append(k)
 		pool = "set%d" % sets[rng.randi() % sets.size()]
 	elif tier >= D.DEEP_TIER and rng.randf() < D.DEEP_OWN: pool = "deep"

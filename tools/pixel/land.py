@@ -2,7 +2,7 @@
 import math
 from lib import *
 
-TONE_ = [('a9e897', '89d27b'), ('e9fbff', 'c0e4f4'), ('88503c', '66382a')]
+TONE_ = [('a9e897', '89d27b'), ('e9fbff', 'c0e4f4'), ('88503c', '66382a'), ('f0f2ff', 'c4d0fa')]
 def patch(s, c, seed):  # 바닥의 큰 얼룩: 가장자리가 도트로 흩어진다
     r = np.random.default_rng(seed); d = np.full(s.x.shape, 9.0)
     for i in range(6):
@@ -33,9 +33,9 @@ def land(add):
     def mk(n, w, h, f, line=False, ox=None, oy=None): s = S(w, h, w / 2 if ox is None else ox, h / 2 if oy is None else oy); f(s); add(n, s.outline() if line else s)
     for k, (a, b) in enumerate(TONE_):
         for i in range(3): mk(f'patch{k}_{i}', 150, 80, lambda s: patch(s, [a, b, a][i], k * 9 + i))
-        for i in range(3): mk(f'step{k}_{i}', 28, 18, lambda s: step(s, [('ecd9a0', 'e4cc90', 'f0e0ae'), ('f6feff', 'dcf2fb', 'ffffff'), ('9a6248', '92583f', 'a46c50')][k][i], i - 1))
-    mk('set0', 90, 46, cloth); mk('set1', 100, 50, lambda s: pool(s, 'f8feff', 'a8d8f0', 'ffffff')); mk('set2', 100, 50, lambda s: pool(s, '8a5642', '4e281e', '9a6a54'))
-    mk('wall0', 76, 44, lambda s: bunting(s, ['ffd24a', '6cc8f0', 'b48cf0', '8be06a'], 0), True, oy=42); mk('wall1', 76, 44, lambda s: bunting(s, ['fff0a0', '90d8f8', 'c8b0f8', 'a0f0d8'], 1), True, oy=42); mk('wall2', 76, 44, lambda s: bunting(s, ['e8b050', 'c89850'], 2), True, oy=42)
+        for i in range(3): mk(f'step{k}_{i}', 28, 18, lambda s: step(s, [('ecd9a0', 'e4cc90', 'f0e0ae'), ('f6feff', 'dcf2fb', 'ffffff'), ('9a6248', '92583f', 'a46c50'), ('fff2c0', 'f4e4a4', 'fff8dc')][k][i], i - 1))
+    mk('set0', 90, 46, cloth); mk('set1', 100, 50, lambda s: pool(s, 'f8feff', 'a8d8f0', 'ffffff')); mk('set2', 100, 50, lambda s: pool(s, '8a5642', '4e281e', '9a6a54')); mk('set3', 100, 50, lambda s: pool(s, 'ffffff', '8cbcf8', 'e8f4ff'))
+    mk('wall0', 76, 44, lambda s: bunting(s, ['ffd24a', '6cc8f0', 'b48cf0', '8be06a'], 0), True, oy=42); mk('wall1', 76, 44, lambda s: bunting(s, ['fff0a0', '90d8f8', 'c8b0f8', 'a0f0d8'], 1), True, oy=42); mk('wall2', 76, 44, lambda s: bunting(s, ['e8b050', 'c89850'], 2), True, oy=42); mk('wall3', 76, 44, lambda s: bunting(s, ['ffe070', 'c8b4f8', '9cd8ff'], 1), True, oy=42); mk('wall4', 76, 44, lambda s: bunting(s, ['8c88e0', 'ffe88a'], 2), True, oy=42)
     # 구름 그림자
     mk('cloud', 190, 90, lambda s: s.fill(s.el(-30, 4, 52, 26) | s.el(26, -4, 58, 30) | s.el(0, 12, 70, 24), 'ffffff', flat=True))
     # 타격: 진행 방향(오른쪽)으로 길게 터지는 별

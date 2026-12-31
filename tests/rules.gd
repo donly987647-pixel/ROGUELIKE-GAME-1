@@ -35,14 +35,15 @@ func _init() -> void:
 	ok(is_equal_approx(high.call(10), 2.0) and is_equal_approx(high.call(500), 6.0), "불운 보정 +0.1%p, 최대 +5%p")
 	var where := {}
 	for src in ["mob", "elite", "chest", "boss", "shop"]:
-		for act in 3:
+		for act in 5: # 지역 셋, 구름섬, 숨은 막
 			for r in [3, 4, 5, 6]:
 				for i in 400:
 					for t in [1, 2, 3]:
 						var u: String = D.UNIQ[Loot.pick_unique(src, r, t, act, rng)].src
 						if u.begins_with("boss") and (src != "boss" or u != "boss%d" % (act + 1)): where.boss = 1
+						if u == "night" and (src != "boss" or act != D.NIGHT or r != 5): where.night = 1
 						if u == "shop" and src != "shop": where.shop = 1
-						if u.begins_with("set") and (src == "shop" or r != 3 or u not in ["set%d" % (act + 1)] + (["set4"] if t >= 2 else []) + (["set5"] if t >= 3 else [])): where.set = 1
+						if u.begins_with("set") and (src == "shop" or r != 3 or u not in ["set%d" % (act + 1 if act < 3 else 6)] + (["set4"] if t >= 2 else []) + (["set5"] if t >= 3 else [])): where.set = 1
 						if (u == "origin") != (r == 6): where.origin = 1
 						if u == "deep" and t < 3: where.deep = 1
 	ok(where.is_empty(), "전용템은 정해진 곳에서만 %s" % where)
@@ -51,7 +52,7 @@ func _init() -> void:
 		var ks := {}
 		for a in it.aff: ks[a[0]] = 1
 		ok(it.aff.size() == D.AFF_N[r] and ks.size() == it.aff.size(), "%s 옵션 %d개, 겹침 없음" % [D.RAR[r], it.aff.size()])
-	ok(D.UNIQ.size() == 83, "고유 아이템 52개 + 세트 20개 + 태초 11개 (%d)" % D.UNIQ.size())
+	ok(D.UNIQ.size() == 93, "고유 아이템 58개 + 세트 24개 + 태초 11개 (%d)" % D.UNIQ.size())
 
 	print("전리품 확정")
 	var v := fresh()
@@ -215,7 +216,7 @@ func _init() -> void:
 	ok(clean, "카드는 겹치지 않고 한도를 넘지 않는다")
 	for k_ in D.RELIC: v.run.relics[k_] = D.RELIC[k_].m
 	ok(v.relic_choices("room").is_empty() and v.stats().fx.size() > 20, "다 모으면 빈손이고 효과가 모두 켜진다")
-	ok(D.RELIC.keys().all(func(id): return Atlas.AT.has("r_" + id)) and Ui.pages().all(func(p): return Atlas.AT.has("i_" + p[0])) and D.RELIC.size() == 72 and Ui.pages().size() == 182, "유물 72개와 장비 182개에 저마다 그림이 있다")
+	ok(D.RELIC.keys().all(func(id): return Atlas.AT.has("r_" + id)) and Ui.pages().all(func(p): return Atlas.AT.has("i_" + p[0])) and D.RELIC.size() == 72 and Ui.pages().size() == 192, "유물 72개와 장비 192개에 저마다 그림이 있다")
 	v.save.codex = {}; v.leave(); v.own(Loot.unique("doom", 1, rng)); v.own(Loot.plain("helm", 1, 1, rng))
 	ok(v.save.codex.has("doom") and v.save.codex.keys().any(func(i): return i.begins_with("helm1")) and Ui.pages().filter(func(p): return v.save.codex.has(p[0])).size() == 2, "얻은 장비만 도감에 남는다")
 	print("방 구성 (300막)")
@@ -308,12 +309,52 @@ func _init() -> void:
 	ok(Vault.new(F).moves("sword") == ["gale", "spin"], "저장된다")
 	v.save.pair = {"sword": ["flit", "spin"], "bow": 3, "great": ["x", "y"]}; ok(D.KINDS.all(func(k): return v.moves(k) == Vault.book(k).slice(0, 2)), "모르는 기술이 적혀 있으면 기본 기술")
 	v = fresh(); v.begin(1); ok(v.run.boss == [0, 0, 0] and not v.pair("rush", 0), "첫 모험은 첫 보스, 모험 중에는 못 바꾼다")
-	v.leave(); v.save.n = {"boss0": 1, "boss1": 2, "b_gelato": 2}; v.begin(1); ok(v.run.boss[0] == 1 and v.run.boss[1] == 0, "덜 잡아 본 보스가 나온다 %s" % [v.run.boss])
+	v.leave(); v.save.n = {"b_cake": 1, "b_gelato": 2}; v.begin(1); ok(v.run.boss[0] == 1 and v.run.boss[1] == 0, "덜 잡아 본 보스가 나온다 %s" % [v.run.boss])
 	var met_ := {}
 	for a_ in 3: for r_ in range(1, 4): for i in 40:
 		v.run.act = a_; v.run.room = r_; v.run.kind = "fight"
 		for w_ in Run.waves(v.run, v.rng): for e_ in w_: met_[e_[0]] = 1
 	ok(range(3).all(func(i): return D.ACT[i].foes.all(func(f): return met_.has(f))), "새 적까지 모두 나온다")
+	ok(Ui.pages().all(func(p): return p[3] != "armor" or Hero.CLOTH.has(p[0])) and Ui.pages().all(func(p): return p[3] != "weapon" or Atlas.AT.has("w_" + p[0])), "옷마다 입은 빛깔이, 무기마다 든 모습이 있다")
+	print("구름섬과 숨은 막")
+	v = fresh(); v.begin(1); ok(v.run.land == [0, 1, 2] and not v.sky_open(), "첫 완주 전에는 늘 세 지역")
+	v.leave(); v.save.wins = 1; v.begin(1); ok(v.run.land.count(D.SKY) == 1 and v.run.land.size() == 3, "완주하면 다음 모험에 구름섬이 반드시 끼어든다 %s" % [v.run.land])
+	v.leave(); v.save.n.sky = 1; var skies := 0; var spot := {}
+	for i in 400:
+		v.begin(1)
+		if D.SKY in v.run.land:
+			skies += 1
+			spot[v.run.land.find(D.SKY)] = 1
+		v.leave()
+	ok(absf(skies / 400.0 - D.SKY_ODDS) < .08 and spot.size() == 3, "그 뒤로는 %d%%, 어느 막이든 (%d/400)" % [D.SKY_ODDS * 100, skies])
+	v.begin(1); v.run.land = [D.SKY, 1, 2]; var skyfoe := {}
+	for r_ in range(1, 4): for i in 40:
+		v.run.room = r_; v.run.kind = "fight"
+		for w_ in Run.waves(v.run, v.rng): for e_ in w_: skyfoe[e_[0]] = 1
+	ok(D.ACT[D.SKY].foes.all(func(f): return skyfoe.has(f)) and skyfoe.keys().all(func(f): return D.FOE.has(f) and Atlas.AT.has(f + "_0")), "구름섬의 적 %s" % [skyfoe.keys()])
+	for a_ in 3:
+		v.run.act = a_; v.run.good = 1; var got_ := v.secure()
+		if got_.get("moon", 0) != a_ + 1: ok(false, "달빛 조각 %d" % a_)
+	ok(v.run.moon == 3 and v.moonlit() and v.tally("sky") == 2 and v.tally("boss0") == 1, "달빛 조각 셋이면 숨은 문이 열린다")
+	var had_: int = v.save.items.size(); v.win(); v.into_night(); ok(v.run.secret and D.boss(v.run) == "night" and D.land(v.run) == D.NIGHT and v.save.items.size() == had_, "들어가기 전에 3막 전리품은 이미 내 것")
+	var w3 := Vault.new(F); ok(w3.run and w3.run.secret and D.boss(w3.run) == "night", "숨은 막에서도 이어진다")
+	var gift := v.moon_gift(); var last := v.secure(); ok(gift.r == 5 and D.UNIQ[gift.u].src == "night" and v.find(gift.id) and last.get("pet") == "owl" and v.save.pets.has("owl") and v.tally("boss2") == 1 and v.tally("b_night") == 1, "숨은 보스는 전용 신화와 부엉이를 준다")
+	var gifts := {}
+	for i in 3: gifts[v.moon_gift().u] = 1
+	ok(gifts.size() == 3 and Vault.sound(v.save), "아직 없는 전용 신화부터")
+	print("펫")
+	v = fresh(); v.begin(1); var g1 := v.secure(); ok(g1.get("egg") and v.save.egg == 1 and v.badge("pet"), "첫 보스는 반드시 알을 준다")
+	v.leave(); var born := v.hatch(); ok(born.new and v.save.pets.has(born.id) and v.save.pet == born.id and v.save.egg == 0 and v.hatch().is_empty(), "알을 깨우면 펫이 태어나 따라온다")
+	ok(v.bring(born.id) and v.save.pet == "" and v.bring(born.id) and v.save.pet == born.id and not v.bring("없음"), "쉬게 하고 다시 데려간다")
+	ok(D.PET.keys().all(func(k): return Atlas.AT.has("p_%s_0" % k) and Atlas.AT.has("p_%s_1" % k) and D.pet_say(k, 1) != D.pet_say(k, 10)) and D.pet_lv(0) == 1 and D.pet_lv(235) == 9 and D.pet_lv(9999) == 10, "펫 여덟: 그림과 단계 설명")
+	v.save.pets = {"cat": 0, "hamster": 0, "chick": 0}; v.save.pet = "hamster"; var pet0: float = v.stats().gold; v.save.pets.hamster = 999; ok(v.stats().gold > pet0, "자라면 능력이 세진다")
+	var cnt := [0, 0, 0]; v.save.egg = 3000
+	for i in 3000: cnt[D.PET[v.hatch().id].r] += 1
+	ok(range(3).all(func(i): return absf(cnt[i] / 30.0 - D.PET_ODDS[i]) < 3) and v.save.pets.size() == 8, "부화 확률 %s" % [cnt.map(func(x): return x / 30.0)])
+	v.save.egg = 0; v.save.egg_pity = 0
+	for i in 1000: v.hatchable({})
+	ok(v.save.egg > 330 and v.save.egg < 520 and v.save.egg_pity <= 7, "알은 1000번에 %d개, 못 얻을수록 잘 나온다" % v.save.egg)
+	var bad_: Dictionary = v.save.duplicate(true); bad_.pets = {"용": 3}; ok(not Vault.sound(bad_), "모르는 펫이 적힌 기록은 받지 않는다")
 	print("유물 조합")
 	v = fresh()
 	ok(D.COMBO.size() == 20 and D.COMBO.values().all(func(o): return o.r.size() == 2 and o.r.all(func(r): return D.RELIC.has(r)) and (o.has("s") or o.has("fx"))), "조합 20개가 모두 있는 유물로 되어 있다")

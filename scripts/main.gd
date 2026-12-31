@@ -107,7 +107,7 @@ func shade(x: float, y: float, s: float) -> void:
 	var mid := Vector2(.5, .5) # 구멍은 주인공에게서 닫히고 주인공에게서 열린다
 	if hud.visible and arena.hero: mid = (arena.to_screen(arena.hero.p, .8) / get_viewport().get_visible_rect().size).clamp(Vector2(.1, .1), Vector2(.9, .9))
 	veil.material.set_shader_parameter("mid", mid)
-	veil.material.set_shader_parameter("paint", Color("ffa8c4") if not v.run else [Color("ffa8c4"), Color("8ccdf2"), Color("a8603c")][v.run.act])
+	veil.material.set_shader_parameter("paint", Color("ffa8c4") if not v.run else [Color("ffa8c4"), Color("8ccdf2"), Color("a8603c"), Color("b8a8f4"), Color("3c3878")][D.land(v.run)])
 	fade = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if x > y else Tween.EASE_IN)
 	fade.tween_method(func(k): veil.material.set_shader_parameter("k", k), x, y, s)
 func pass_by(f: Callable) -> void: # 장막을 내리고, 바꾸고, 걷는다
@@ -120,7 +120,7 @@ func travel(from: int) -> void: # 막과 막 사이: 다음 땅의 풍경과 여
 	if bot: return play()
 	pass_by(func():
 		hud.visible = false
-		sfx.song(D.ACT[v.run.act].song)
+		sfx.song(D.here(v.run).song)
 		ui.voyage(v.run.act, from)
 		lift())
 
@@ -150,6 +150,9 @@ func enter(id: String) -> void:
 			ui.wardrobe()
 		"codex": ui.codex(resume)
 		"cook": ui.kitchen()
+		"pet":
+			ui.pal = ""
+			ui.ranch()
 		"dojo": ui.dojo()
 		"board": ui.board()
 		_: ui.gear(resume, id)
@@ -163,7 +166,7 @@ func play() -> void:
 	arena.frame()
 	if not bot: arena.into = .34
 	arena.paused = false
-	sfx.song("boss" if v.run.kind == "boss" and v.run.phase != "camp" else D.ACT[v.run.act].song)
+	sfx.song("night" if v.run.secret else "boss" if v.run.kind == "boss" and v.run.phase != "camp" else D.here(v.run).song)
 	lift()
 	if v.run.phase == "camp":
 		arena.paused = true
@@ -173,7 +176,7 @@ func play() -> void:
 	elif v.run.kind == "hold": hud.say("버텨라!", "%d초만 살아남으면 된다" % D.HOLD)
 	elif v.run.kind == "thief": hud.say("황금 도둑이다!", "도망치기 전에 잡아라")
 	elif v.run.kind == "trap": hud.say("사탕 볼링장", "굴러오는 사탕을 피하고, 적을 치이게 하라")
-	elif v.run.room == 0 and not fresh: hud.say("%s  %s" % [D.where(v.run), D.ACT[v.run.act].n], "난이도 %d" % v.run.tier if not v.run.deep else "끝없는 탑")
+	elif v.run.room == 0 and not fresh: hud.say("%s  %s" % [D.where(v.run), D.here(v.run).n], "난이도 %d" % v.run.tier if not v.run.deep else "끝없는 탑")
 	hud.card = 0.0 if v.run.kind != "boss" and v.run.phase != "camp" else 9.0
 	fresh = false
 	if v.run.lunch and v.run.phase != "camp": # 모험 도시락
@@ -203,6 +206,12 @@ func on_clear() -> void:
 	if v.run.kind == "event":
 		v.run.event = ""
 		if not arena.prize: return go.call()
+	if v.train(D.PET_ROOM): arena.grow()
+	if v.run.kind in D.GOOD_ROOMS and not v.run.deep and not v.run.good: # 숨은 보스로 가는 실마리
+		v.run.good = 1
+		hud.bump.moon = 1.0
+		arena.fx.text(arena.hero.p, "달빛이 어렸다", Color("c8c0ff"), 28, 4.2)
+		sfx.play("relic", 1.4)
 	reward("elite" if v.run.kind in D.GOOD_ROOMS or arena.prize else "room", go)
 func choose(i: int) -> void: # 수상한 만남에서 고른 것
 	var o: Array = D.EVENT[v.run.event].o[i]
@@ -274,14 +283,21 @@ func on_boss() -> void:
 	arena.paused = true
 	hud.release()
 	var a: int = v.run.act
+	ui.land_ = D.land(v.run)
 	v.jot("boss")
+	if v.run.secret: v.moon_gift()
 	var got := v.secure()
 	got.note = v.run.note
 	var up := false
-	if a == 2 and not v.run.deep:
+	if v.run.secret: v.leave()
+	elif a == 2 and not v.run.deep:
 		up = v.win()
 		ui.tier = v.save.tier
-		v.leave()
+		if v.moonlit(): # 달빛 조각을 다 모았다: 떠나기 전에 문이 하나 더 있다
+			v.run.phase = "camp"
+			v.run.done = true
+			v.checkpoint()
+		else: v.leave()
 	else:
 		v.run.phase = "camp"
 		v.checkpoint()
@@ -293,7 +309,7 @@ func on_died() -> void:
 	arena.paused = true
 	hud.visible = false
 	v.run.note += D.NOTE_FALL
-	var sum := {"tier": v.run.tier, "act": v.run.act, "where": D.where(v.run), "deep": v.run.deep, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "note": v.run.note}
+	var sum := {"tier": v.run.tier, "act": v.run.act, "land": D.land(v.run), "secret": v.run.secret, "where": D.where(v.run), "deep": v.run.deep, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "note": v.run.note}
 	v.count("falls")
 	ui.fallen(v.lose(), sum)
 	if not bot: shade(.72, 0, .5)
@@ -328,8 +344,19 @@ func on_act(id: String, arg) -> void:
 		"quit":
 			v.lose()
 			town()
+		"moon": # 달빛 문
+			sfx.play("gate", .7)
+			reward("boss", func():
+				v.into_night()
+				fresh = true
+				travel(2))
+		"hatched":
+			arena.hero.refresh()
+			arena.pet.set_up()
 		"ending":
+			if v.run: v.leave()
 			sfx.play("secure")
+			if v.feast.is_empty(): return pass_by(town) # 앱을 껐다 켰으면 잔치는 지나갔다
 			pass_by(func():
 				ui.ending()
 				lift())
@@ -361,6 +388,7 @@ func on_act(id: String, arg) -> void:
 			town()
 		"wear":
 			arena.hero.refresh()
+			arena.pet.set_up()
 		"bought": hud.toast(arg, false)
 		"offer":
 			resume()

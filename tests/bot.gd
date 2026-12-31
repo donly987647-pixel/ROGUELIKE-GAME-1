@@ -93,7 +93,12 @@ func _process(_dt: float) -> bool:
 		print("판 %d | 난이도 %d 전투력 %d 골드 %d 재료 %d 장비 %d 레시피 %d단계" % [runs - left, v.save.tier if up else tier, Vault.power(v.stats()), v.save.gold, v.save.mats, v.save.items.size(), v.save.cook.values().reduce(func(x, y): return x + y, 0)])
 		v.save.tier = maxi(v.save.tier, tier)
 		if up: tier = v.save.tier
+		if "sky" in OS.get_cmdline_user_args(): # 구름섬과 숨은 막까지 가 본다
+			v.save.wins = maxi(1, v.save.wins)
+			v.save.n.erase("sky")
+		if v.save.egg: v.hatch()
 		m.on_act("climb" if "tower" in OS.get_cmdline_user_args() else "begin", tier)
+		if "sky" in OS.get_cmdline_user_args(): v.run.moon = 3
 	elif ui.now == "relics":
 		var l := ui.find_children("*", "Button", true, false).filter(func(b): return not b.has_meta("again"))
 		l[randi() % l.size()].pressed.emit()
@@ -107,7 +112,8 @@ func _process(_dt: float) -> bool:
 	elif ui.now == "altar": m.on_act("offer" if v.run.hp > v.stats().hp * .75 else "close", null)
 	elif ui.now == "secured":
 		print("   %s 확정: 보관 %d개 골드 %d | %.0f초" % [D.where(v.run) if v.run else "3막", v.save.items.size(), v.save.gold, clock])
-		if v.run: m.on_act("next", null)
+		if v.moonlit(): m.on_act("moon", null)
+		elif v.run: m.on_act("next", null)
 		else:
 			tally.win += 1
 			m.on_act("home", null)

@@ -84,6 +84,19 @@ func burst(o: Array) -> void:
 			a.pools.clear()
 			a.fx.link(q, b.p, Color("c4f0ff"))
 			b.slow = 4.0
+		"moon":
+			a.fx.link(q, b.p, Color("fffaf0"))
+			b.slow = 5.0
+			b.stun = 2.8
+		"whale": # 바람이 고래를 돌려세우고 탄을 날려 버린다
+			for s in a.shots.duplicate(): if s.has("dmg"): a.shots.erase(s)
+			for i in 3: a.fx.ring(b.p, 3.0 + i * 2, Color("d8ecff"), .5 + i * .15)
+			b.stun = 3.2
+		"night":
+			for s in a.shots.duplicate(): if s.has("dmg"): a.shots.erase(s)
+			a.zones.clear()
+			a.fx.lane(q, d, b.p.distance_to(q), 2.0, Color("fff0a0"), .4)
+			b.burn = 4.0
 	a.fx.disc(q, 2.6, Color("fff6d0"), .35)
 	a.fx.candy(q, 30, 11)
 	a.fx.candy(b.p, 20, 9)

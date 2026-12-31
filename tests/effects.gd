@@ -65,7 +65,9 @@ func _process(_d: float) -> bool:
 		return true
 	if part in ["", "base"]: base()
 	if part in ["", "new"]: fresh()
-	if part in ["", "boss"]: bosses()
+	if part in ["", "boss"]: bosses([0, 1, 2])
+	if part in ["", "sky"]: bosses([D.SKY, D.NIGHT])
+	if part in ["", "pet"]: pets()
 	if part in ["", "room"]: rooms()
 	print("결과: ", "모두 통과" if bad == 0 else "실패 %d" % bad)
 	quit(bad)
@@ -228,11 +230,23 @@ func fresh() -> void:
 		for i in 60 * 8:
 			h.safe = 0; h.hp = h.st.hp; a.step(1 / 60.0); hit = hit or h.hp < h.st.hp
 		ok(hit and f_.p.abs() <= a.half + Vector2.ONE * .1, "%s: 서 있으면 맞는다" % D.FOE[id][0])
-func bosses() -> void:
+func pets() -> void:
+	print("펫")
+	for id in D.PET:
+		m.v.save.pets = {id: 0}; m.v.save.pet = id
+		stage("", [Vector2(0, 3), Vector2(1, 3.4)]); a.pet.p = Vector2(0, .5); a.pet.cool = 0
+		if id == "hamster": a.drops.append({"at": Vector2(8, 0), "p": Vector2(8, 0), "from": Vector2(8, 0), "gold": 5, "t": 1.0, "h": 0.0})
+		run(3.5)
+		if D.PET[id].has("pow"): ok(lost() + lost(1) > 0, "%s: 적을 친다 (%.0f)" % [D.PET[id].n, lost() + lost(1)])
+		elif id != "hamster": ok(a.pet.id == id, "%s: 따라온다" % D.PET[id].n)
+		else: ok(a.drops.is_empty() and m.v.run.gold >= 5, "%s: 멀리 있는 골드를 물어 온다" % D.PET[id].n)
+		h.p = Vector2(9, 5); run(2.5); ok(a.pet.p.distance_to(h.p) < 4 or id == "hamster", "   곁으로 돌아온다")
+	m.v.save.pet = ""
+func bosses(lands: Array) -> void:
 	print("새 보스")
-	for i in 3: for j in 2:
+	for i in lands: for j in (2 if i < D.NIGHT else 1):
 		var id: String = D.ACT[i].boss[j]
-		stage("", []); m.v.run.act = i; m.v.run.boss = [j, j, j]; m.v.run.kind = "boss"; m.play(); a = m.arena; a.set_process(false); h = a.hero; m.ui.clear(); a.paused = false
+		stage("", []); m.v.run.act = mini(i, 2); m.v.run.land = [i, i, i] if i < D.NIGHT else [0, 1, 2]; m.v.run.secret = i == D.NIGHT; m.v.run.boss = [j, j, j]; m.v.run.kind = "boss"; m.play(); a = m.arena; a.set_process(false); h = a.hero; m.ui.clear(); a.paused = false
 		for x in 240: h.hp = h.st.hp; h.safe = 1; if not a.foes.any(func(f): return f.boss and not f.gone()): a.step(1 / 60.0)
 		var b: Foe = a.foes.filter(func(f): return f.boss)[0]
 		var seen_ := {}; var struck_ := false; var hid := 0
@@ -252,7 +266,7 @@ func bosses() -> void:
 		a.pools.clear(); a.shots.clear(); a.rigs.cool = 0; b.stun = 0; var g2: Array = a.rigs.list[3]; g2[1] = 0.0; b.p = g2[0] - Vector2(2.6, 0); b.face = Vector2.RIGHT; b.lunge(20, .3); a.step(1 / 60.0); ok(g2[1] > 0 and b.stun > 0, "   돌진하다 장치를 들이받아도 비틀거린다")
 		b.stun = 0; b.busy = 0; for x in 60 * 27: h.hp = h.st.hp; h.safe = 1; a.paused = false; a.step(1 / 60.0)
 		ok(not b.dead and a.rigs.list.any(func(o): return o[1] <= 0), "   쓴 장치는 다시 선다")
-		for k_ in 5:
+		for k_ in (5 if i < D.NIGHT else 6):
 			b.under = 0; b.plan.clear(); b.busy = 0; b.call("%s%d" % [id, k_]); for x in 200: h.hp = h.st.hp; h.safe = 1; a.step(1 / 60.0)
 		b.under = 0; a.hurt(b, 1e9, {"sec": true}); for x in 240: a.paused = false; if m.ui.now == "": a.step(1 / 60.0)
 		ok(m.ui.now == "secured", "   쓰러뜨리면 전리품을 가져간다")

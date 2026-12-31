@@ -80,7 +80,7 @@ func refresh() -> void: # 장비·축복이 바뀔 때마다
 	charges = mini(charges, max_charges())
 
 const CLOTH := {"armor0": "f0dcc0", "armor1": "ff90b8", "armor2": "e8ac58", "mirror": "a8e4fa", "gravemail": "fff0f4", "haggle": "5cc85a", "phoenix": "ff6838", "berry_armor": "f03c5c", "mint_armor": "8cf0d0", "choco_armor": "8a4c34",
-	"armor0b": "e8d0a8", "armor0c": "d8d0e8", "armor1b": "7ce0c8", "armor1c": "ffd870", "armor2b": "b07ae8", "armor2c": "58b8ff", "candyvest": "9a6cf0", "meltarmor": "c88040", "honey_armor": "ffcc30", "star_armor": "5a60d0", "o_armor": "fff4c0"}
+	"armor0b": "e8d0a8", "armor0c": "d8d0e8", "armor1b": "7ce0c8", "armor1c": "ffd870", "armor2b": "b07ae8", "armor2c": "58b8ff", "candyvest": "9a6cf0", "meltarmor": "c88040", "honey_armor": "ffcc30", "star_armor": "5a60d0", "o_armor": "fff4c0", "cloud_armor": "dcecff"}
 static func dress(v: Vault) -> Array: # [모자, 옷 빛깔, 무기]
 	var h := v.at("helm")
 	var c := v.at("armor")

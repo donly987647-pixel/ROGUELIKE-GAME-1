@@ -45,7 +45,7 @@ var clock := randf() * 9
 var hop := 0.0       # 공격 직후 몸을 내미는 시간
 var last_d := Vector2.ZERO # 마지막에 맞은 방향과 세기
 var last_m := 0.0
-const JAM := {"nest": "e8b060", "thief": "ffd23f", "jelly": "ff4a70", "cookie": "c88848", "mallow": "ffd0dc", "donut": "ff86b0", "pop": "58b8ec", "cone": "9cf0d8", "macaron": "b888f4", "waffle": "e8ac4a", "choco": "7c4430", "popping": "ff5a4a", "espresso": "8a4a30", "brownie": "ff7a3c", "cup": "ffd8ec", "roll": "f4c878", "boba": "c88c58", "mochi": "fff0f4", "wisp": "c87848", "fount": "7c4430", "fake": "c8f4ff", "mole": "a86a48", "gelato": "b8a0f8", "fondue": "ffb028", "cake": "ffb0c8", "sundae": "9cf0e0", "dragon": "ff8a3c"} # 터질 때 튀는 색
+const JAM := {"nest": "e8b060", "thief": "ffd23f", "jelly": "ff4a70", "cookie": "c88848", "mallow": "ffd0dc", "donut": "ff86b0", "pop": "58b8ec", "cone": "9cf0d8", "macaron": "b888f4", "waffle": "e8ac4a", "choco": "7c4430", "popping": "ff5a4a", "espresso": "8a4a30", "brownie": "ff7a3c", "starlet": "ffe070", "bunny": "f0e4ff", "floaty": "c8b0ff", "thunder": "a8b8e8", "comet": "8cc8ff", "lamb": "e0f0ff", "moon": "f8f0d8", "whale": "a8c4ff", "night": "8a78e0", "cup": "ffd8ec", "roll": "f4c878", "boba": "c88c58", "mochi": "fff0f4", "wisp": "c87848", "fount": "7c4430", "fake": "c8f4ff", "mole": "a86a48", "gelato": "b8a0f8", "fondue": "ffb028", "cake": "ffb0c8", "sundae": "9cf0e0", "dragon": "ff8a3c"} # 터질 때 튀는 색
 
 const NEAR := ["melee", "swarm", "split", "blink"] # 붙어서 때리는 것들
 var under := 0.0      # 땅속에 있는 시간
@@ -70,7 +70,7 @@ func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 	boss = D.BOSS.has(id)
 	if boss:
 		var b: Array = D.BOSS[id]
-		top = b[0] * D.hp(a.v.run)
+		top = b[0] * D.hp(a.v.run) * (D.SKY_HP[act] if i in D.ACT[D.SKY].boss else 1.0)
 		dmg = b[1] * D.dmg(a.v.run)
 		speed = b[2]
 		r = b[3]
@@ -111,11 +111,13 @@ func nest(k: float) -> void: # 둥지: 제자리에서 새끼를 쏟아 낸다
 	a.fx.puff(p, Color.WHITE, 6, 1.2)
 	var at := (a.hero.p - p).angle()
 	for i in 3:
-		var g := a.spawn(D.ACT[a.v.run.act].small[randi() % 2], a.fit(p + Vector2.from_angle(at + (i - 1) * .8) * 2.0, .5))
+		var g := a.spawn(D.here(a.v.run).small[randi() % 2], a.fit(p + Vector2.from_angle(at + (i - 1) * .8) * 2.0, .5))
 		g.kid = true # 하늘에서 떨어지지 않고 둥지에서 튀어나온다
 		g.born = .3
 		g.cool = randf_range(.2, .7)
 var home_ := Vector2.ZERO
+var goal := Vector2.ZERO # 뛰어내릴 자리
+var air := 0.0       # 공중에 떠 있는 시간
 func gone() -> bool: return dead or born > 0 or under > 0
 func fast() -> float: return a.rate * (1.4 if "swift" in elite else 1.0) * (1.25 if raged else 1.0)
 func ang() -> float: return atan2(face.x, face.y)
@@ -214,7 +216,7 @@ func think(k: float) -> void:
 	match mode:
 		"move":
 			turn(n, minf(1, k * 8))
-			var far := kind in ["shoot", "cast", "fan", "heal", "mine"]
+			var far := kind in ["shoot", "cast", "fan", "heal", "mine", "march"]
 			var go := n
 			if far:
 				go = n if l > 9 else -n if l < 5.5 else n.orthogonal() * side
@@ -320,6 +322,17 @@ func start(l: float, n: Vector2) -> void:
 			warn({"p": p, "r": 2.2, "t": 1.7 / f, "boom": true, "own": true})
 			warn({"p": a.fit(a.hero.p + a.pad.move * 2.6, .5), "r": 1.8, "t": 1.3 / f, "boom": true, "own": true})
 			wind(.4)
+		"leap": # 뛰어올라 발밑을 찧는다
+			if l > 8.5: return
+			face = n
+			goal = a.fit(a.hero.p + a.pad.move * 1.2, r)
+			warn({"p": goal, "r": 2.1, "t": .85 / f, "boom": true, "own": true})
+			wind(.4)
+		"march": # 별이 줄지어 떨어지며 다가온다
+			if l > 13: return
+			face = n
+			for i in (5 if a.v.run.act < 2 else 6): warn({"p": a.fit(p + n * (2.4 + i * 2.3), .5), "r": 1.5, "t": (.75 + i * .2) / f, "boom": true, "spare": i > 0})
+			wind(.9)
 		"blink": # 사라졌다가 등 뒤에서
 			if l > 10: return
 			a.fx.puff(p, Color("f0b878"), 6)
@@ -344,19 +357,28 @@ func fire(n: Vector2) -> void:
 	swing = 0
 	hop = .25
 	match kind:
-		"shoot": a.shot({"p": p + face * .8, "v": face * 13, "r": .3, "dmg": dmg, "life": 1.4, "mesh": "orb%d" % a.v.run.act, "src": self})
+		"shoot": a.shot({"p": p + face * .8, "v": face * 13, "r": .3, "dmg": dmg, "life": 1.4, "mesh": "orb0", "src": self})
 		"slam": # 땅을 치면 부스러기가 사방으로 튄다
 			var off := randf() * TAU
-			for i in 8: a.shot({"p": p + n * 1.6, "v": Vector2.from_angle(TAU * i / 8 + off) * 6.5, "r": .3, "dmg": dmg * .5, "life": 1.3, "mesh": "orb%d" % a.v.run.act, "src": self})
+			for i in 8: a.shot({"p": p + n * 1.6, "v": Vector2.from_angle(TAU * i / 8 + off) * 6.5, "r": .3, "dmg": dmg * .5, "life": 1.3, "mesh": "orb0", "src": self})
 		"fan":
 			face = n
-			for i in 5: a.shot({"p": p + n * .8, "v": n.rotated((i - 2) * .26) * 9, "r": .3, "dmg": dmg, "life": 1.6, "mesh": "orb1", "src": self})
+			for i in 5: a.shot({"p": p + n * .8, "v": n.rotated((i - 2) * .26) * 9, "r": .3, "dmg": dmg, "life": 1.6, "mesh": "orb0", "src": self})
 		"charge":
 			mode = "dash"
 			t = .42
 			bit = false
 			dash_v = face * 21
 			a.sfx.play("dash", .7)
+			return
+		"leap":
+			mode = "dash"
+			t = .45
+			kid = true
+			bit = true
+			hop = .45
+			air = .45
+			dash_v = (goal - p) / .45
 			return
 		"heal":
 			if is_instance_valid(mend) and not mend.dead:
@@ -367,7 +389,7 @@ func fire(n: Vector2) -> void:
 					g.hp = minf(g.top, g.hp + g.top * (.3 if not g.elite else .08))
 					a.fx.text(g.p, "+", Color("60e080"), 40, 1.4)
 				cool = 2.6 / fast()
-			else: a.shot({"p": p + face * .8, "v": face * 11, "r": .3, "dmg": dmg, "life": 1.5, "mesh": "orb%d" % a.v.run.act, "src": self})
+			else: a.shot({"p": p + face * .8, "v": face * 11, "r": .3, "dmg": dmg, "life": 1.5, "mesh": "orb0", "src": self})
 			mend = null
 		"roll":
 			mode = "dash"
@@ -379,7 +401,7 @@ func fire(n: Vector2) -> void:
 		"blink": cool += .8
 		"spray":
 			var off := (a.hero.p - p).angle() # 한 발은 꼭 이쪽으로
-			for i in 9: a.shot({"p": p, "v": Vector2.from_angle(TAU * i / 9 + off) * 6.5, "r": .3, "dmg": dmg, "life": 2.0, "mesh": "orb%d" % a.v.run.act, "src": self})
+			for i in 9: a.shot({"p": p, "v": Vector2.from_angle(TAU * i / 9 + off) * 6.5, "r": .3, "dmg": dmg, "life": 2.0, "mesh": "orb0", "src": self})
 			a.sfx.play("cast", .8)
 			cool += .7
 		"bomb":
@@ -419,7 +441,7 @@ func think_boss(k: float) -> void:
 		a.fx.text(p, "화났다!", Color("ff5a3a"), 70, r * 3.4)
 		if id == "dragon": r *= 1.1
 		if a.v.run.tier >= 7: # 부하를 부른다
-			for i in 6: a.spawn(D.ACT[a.act].small[i % 2], a.fit(p + Vector2.from_angle(TAU * i / 6) * 4.5, .5))
+			for i in 6: a.spawn(D.here(a.v.run).small[i % 2], a.fit(p + Vector2.from_angle(TAU * i / 6) * 4.5, .5))
 	if mode == "dash":
 		t -= k
 		move(dash_v * k, k)
@@ -443,6 +465,7 @@ func think_boss(k: float) -> void:
 	cool -= k
 	if cool > 0 or a.hero.dead: return
 	var n := 5 if raged or a.v.run.tier >= 4 else 4
+	if id == "night": n = 6 if raged else 5
 	var i := randi() % n
 	if i == last: i = (i + 1) % n
 	last = i
@@ -469,7 +492,7 @@ func cleave(rr: float, arc: float, x: float) -> void:
 func rain(n: int, x: float, rr: float, wide := 13.0) -> void:
 	for i in n: warn({"p": a.fit(a.hero.p + (Vector2.from_angle(randf() * TAU) * randf_range(2, wide) if i else Vector2.ZERO), .5), "r": rr, "t": (x + randf() * .5 * int(i > 0)) / fast(), "boom": true})
 func radial(n: int, v: float, off := 0.0) -> void:
-	for i in n: a.shot({"p": p, "v": Vector2.from_angle(TAU * i / n + off) * v, "r": .32, "dmg": dmg * .75, "life": 3.0, "mesh": "orb%d" % a.v.run.act, "src": self})
+	for i in n: a.shot({"p": p, "v": Vector2.from_angle(TAU * i / n + off) * v, "r": .32, "dmg": dmg * .75, "life": 3.0, "mesh": "orb0", "src": self})
 	a.sfx.play("cast")
 func call_up(i: String, n: int) -> void:
 	if a.foes.size() > 9: return
@@ -528,7 +551,7 @@ func sundae4() -> void: # (화나면) 얼음 고리
 func dragon0() -> void: # 나선 탄막
 	var n := 26 if raged else 18
 	for i in n: then(.3 + i * .11, func():
-		for j in 3: a.shot({"p": p, "v": Vector2.from_angle(TAU * j / 3 + i * .27) * 8, "r": .32, "dmg": dmg * .7, "life": 3.0, "mesh": "orb2", "src": self})
+		for j in 3: a.shot({"p": p, "v": Vector2.from_angle(TAU * j / 3 + i * .27) * 8, "r": .32, "dmg": dmg * .7, "life": 3.0, "mesh": "orb0", "src": self})
 		if i % 3 == 0: a.sfx.play("cast"))
 	busy = (.8 + n * .11) / fast()
 func dragon1() -> void: # 바닥 붕괴: 절반씩
@@ -624,7 +647,7 @@ func gelato0() -> void: # 사라졌다 나타나며 카드를 뿌린다
 		warn({"p": p, "line": 12.0, "w": .3, "dir": face, "t": .4 / fast(), "dmg": 0.0})
 		then(.42, func():
 			hop = .25
-			for j in 5: a.shot({"p": p + face, "v": face.rotated((j - 2) * .24) * 10, "r": .32, "dmg": dmg * .75, "life": 2.4, "mesh": "orb1", "src": self})
+			for j in 5: a.shot({"p": p + face, "v": face.rotated((j - 2) * .24) * 10, "r": .32, "dmg": dmg * .75, "life": 2.4, "mesh": "orb0", "src": self})
 			a.sfx.play("cast", 1.2)))
 	busy = (.3 + (5 if raged else 4) * .72 + .5) / fast()
 func gelato1() -> void: # 허상 셋. 진짜는 하나
@@ -680,9 +703,150 @@ func fondue3() -> void: # 끓어넘치기: 안에서 밖으로
 func fondue4() -> void: # (화나면) 톡톡 폭탄과 치즈 소용돌이
 	call_up("popping", 4)
 	for i in 20: then(.5 + i * .12, func():
-		for j in 3: a.shot({"p": p, "v": Vector2.from_angle(TAU * j / 3 - i * .3) * 7.5, "r": .32, "dmg": dmg * .7, "life": 3.0, "mesh": "orb2", "src": self})
+		for j in 3: a.shot({"p": p, "v": Vector2.from_angle(TAU * j / 3 - i * .3) * 7.5, "r": .32, "dmg": dmg * .7, "life": 3.0, "mesh": "orb0", "src": self})
 		if i % 3 == 0: a.sfx.play("cast"))
 	busy = 3.3 / fast()
+
+func bound(q: Vector2, x := .45) -> void: # 뛰어올라 그 자리에 내려앉는다
+	mode = "dash"
+	bit = true
+	t = x
+	air = .45
+	hop = x
+	dash_v = (q - p) / x
+	a.sfx.play("dash", .8)
+func shelter(g: Vector2, rr: float, x: float) -> void: # 둥근 자리만 빼고 모두 위험하다
+	warn({"p": g, "r": 44.0, "in": rr, "t": x / fast(), "boom": true})
+	a.fx.ring(g, rr, Color("fff0a0"), x / fast())
+func near_(rr: float) -> Vector2: # 주인공이 달려갈 만한 자리
+	for i in 12:
+		var q: Vector2 = a.fit((a.hero.p + Vector2.from_angle(randf() * TAU) * rr).clamp(-a.half + Vector2(3, 3), a.half - Vector2(3, 3)), 1)
+		if q.distance_to(a.hero.p) > rr * .6: return q
+	return a.hero.p
+
+func moon0() -> void: # 떡방아: 세 번 뛰어 내려찍는다
+	for i in (4 if raged else 3): then(i * 1.05, func():
+		var g: Vector2 = a.fit(a.hero.p, r)
+		look()
+		swing = 1
+		warn({"p": g, "r": 3.2, "t": .8 / fast(), "boom": true})
+		then(.36, func(): bound(g, .44 / fast()))
+		then(.82, func():
+			swing = 0
+			warn({"p": p, "r": 5.8, "in": 3.2, "t": .4 / fast(), "boom": true})))
+	busy = (.4 + (4 if raged else 3) * 1.05) / fast()
+func moon1() -> void: # 온 바닥이 붉어진다. 달빛 원 안으로
+	a.sfx.play("roar", 1.4)
+	for i in 2: then(i * 1.75, func(): shelter(near_(6.5), 3.4, 1.6))
+	then(1.7, func(): radial(10, 6.5))
+	busy = 3.6 / fast()
+func moon2() -> void: # 찹쌀 반죽 던지기
+	for i in 3: then(.3 + i * .6, func():
+		hop = .2
+		var b := look().angle()
+		for j in 9: a.shot({"p": p, "v": Vector2.from_angle(b + (j - 4) * .17) * (7.0 + 2.4 * (j % 2)), "r": .32, "dmg": dmg * .75, "life": 2.6, "mesh": "orb0", "src": self})
+		a.sfx.play("cast")
+		rain(3, .9, 1.9, 6))
+	busy = 2.4 / fast()
+func moon3() -> void: # 달토끼 병사들과 절굿공이 휘두르기
+	call_up("bunny", 3)
+	cleave(6.0, 2.6, .8)
+	then(1.0, func():
+		lunge(12, .18)
+		then(.2, func(): cleave(6.0, 2.6, .55)))
+	then(2.0, func(): cleave(7.0, TAU, .8))
+	busy = 3.0 / fast()
+func moon4() -> void: # (화나면) 쿵 짝 쿵 짝
+	for i in 4: warn({"p": p, "r": 3.4 * (i + 1), "in": 3.4 * i, "t": (.85 + (i % 2) * .6) / fast(), "boom": i < 2})
+	then(1.6, func(): for i in 4: warn({"p": p, "r": 3.4 * (i + 1), "in": 3.4 * i, "t": (.7 + ((i + 1) % 2) * .6) / fast(), "boom": i < 2}))
+	then(1.9, func(): radial(16, 7))
+	busy = 3.4 / fast()
+
+func whale0() -> void: # 숨을 들이마셨다가 터뜨린다
+	a.sfx.play("roar", .7)
+	a.fx.text(p, "흐으읍!", Color("d0e4ff"), 60, 6)
+	warn({"p": p, "r": 6.6, "t": 1.7 / fast(), "boom": true})
+	for i in 34: then(.1 + i * .045, func():
+		if a.hero.dash <= 0 and not a.hero.dead: a.hero.p = a.fit(a.hero.p.move_toward(p, .15), a.hero.r)
+		if i % 4 == 0: a.fx.ring(p, 9.0 - i * .2, Color(.85, .92, 1, .6), .25))
+	then(1.75, func(): radial(18 if raged else 14, 8.0))
+	busy = 2.5 / fast()
+func whale1() -> void: # 별사탕 물줄기
+	for i in 16: then(.3 + i * .12, func():
+		for j in 2: a.shot({"p": p, "v": Vector2.from_angle(PI * j + i * .36) * 7.5, "r": .32, "dmg": dmg * .7, "life": 3.0, "mesh": "orb0", "src": self})
+		if i % 3 == 0: a.sfx.play("cast", 1.2))
+	for i in 3: then(.3 + i * .6, func(): rain(5, 1.0, 2.1))
+	busy = 2.7 / fast()
+func whale2() -> void: # 배로 미끄러져 온다
+	for i in 3: then(i * 1.05, func():
+		var d := look()
+		swing = 1
+		warn({"p": p, "line": 14.0, "w": 4.2, "dir": d, "t": .65 / fast(), "dmg": 0.0})
+		then(.65, func():
+			mode = "dash"
+			bit = false
+			dash_v = face * 30
+			t = .44
+			swing = 0
+			a.sfx.play("dash", .5)))
+	busy = 3.4 / fast()
+func whale3() -> void: # 벽에서 밀려오는 파도. 빈틈으로 빠져나간다
+	for j in (3 if raged else 2): then(j * 1.15, func():
+		var left_ := j % 2 == 0
+		var gap := randf_range(-a.half.y + 4, a.half.y - 4)
+		a.sfx.play("slam", 1.2)
+		var y := -a.half.y + .6
+		while y < a.half.y:
+			if absf(y - gap) > 2.5: a.shot({"p": Vector2(-a.half.x + .3 if left_ else a.half.x - .3, y), "v": Vector2(8.5 if left_ else -8.5, 0), "r": .36, "dmg": dmg * .8, "life": a.half.x * 2 / 8.5, "mesh": "orb0", "src": self})
+			y += 1.15)
+	then(.6, func(): cleave(6.4, TAU, .9))
+	busy = 3.4 / fast()
+func whale4() -> void: # (화나면) 해파리 떼와 물결
+	call_up("floaty", 3)
+	for i in 4: warn({"p": p, "r": 4.0 * (i + 1), "in": 4.0 * i, "t": (.85 + i * .38) / fast(), "boom": true})
+	then(1.5, func(): rain(6, 1.0, 2.2))
+	busy = 2.8 / fast()
+
+func night0() -> void: # 달이 셋 뜬다. 빛을 따라 옮겨 다닌다
+	a.sfx.play("roar", .6)
+	a.fx.text(p, "불을 끄겠습니다", Color("d8ccff"), 56, 5)
+	for i in 3: then(i * 1.45, func(): shelter(near_(6.0), 3.1 - i * .15, 1.4))
+	then(1.4, func(): radial(10, 6))
+	then(2.85, func(): radial(12, 6.5))
+	busy = 4.5 / fast()
+func night1() -> void: # 케이크 자르기: 여덟 조각을 번갈아
+	var b := look().angle() + TAU / 16
+	for j in (3 if raged else 2): then(j * .95, func():
+		for i in 4: warn({"p": p, "r": 22.0, "arc": TAU / 8 + .02, "dir": Vector2.from_angle(b + TAU * (i * 2 + j) / 8), "t": .95 / fast(), "boom": i == 0}))
+	busy = ((3 if raged else 2) * .95 + .5) / fast()
+func night2() -> void: # 어둠 속에서 나타나 벤다
+	for i in (5 if raged else 4): then(i * .8, func():
+		hopto(3.6)
+		cleave(5.6, 2.4, .5))
+	then((5 if raged else 4) * .8 + .1, func(): cleave(7.4, TAU, .75))
+	busy = ((5 if raged else 4) * .8 + 1.2) / fast()
+func night3() -> void: # 별똥별 길: 가로, 세로, 대각선
+	for j in 3: then(j * .85, func():
+		var d: Vector2 = [Vector2.RIGHT, Vector2.DOWN, Vector2(1, 1).normalized()][j]
+		var o := randf_range(-1.5, 1.5)
+		for i in 7:
+			var c: Vector2 = d.orthogonal() * (o + (i - 3) * 5.2)
+			warn({"p": c - d * 24, "line": 48.0, "w": 1.9, "dir": d, "t": 1.0 / fast(), "boom": i == 0}))
+	then(1.2, func(): radial(14, 7))
+	busy = 3.2 / fast()
+func night4() -> void: # 두 갈래 소용돌이
+	for i in 22: then(.3 + i * .11, func():
+		for j in 2:
+			a.shot({"p": p, "v": Vector2.from_angle(PI * j + i * .31) * 7.5, "r": .32, "dmg": dmg * .7, "life": 3.0, "mesh": "orb0", "src": self})
+			a.shot({"p": p, "v": Vector2.from_angle(PI * j - i * .23) * 6.0, "r": .32, "dmg": dmg * .7, "life": 3.4, "mesh": "orb0", "src": self})
+		if i % 3 == 0: a.sfx.play("cast"))
+	for i in 2: then(.8 + i * 1.0, func(): rain(5, 1.0, 2.0, 8))
+	busy = 3.3 / fast()
+func night5() -> void: # (화나면) 그믐: 좁아지는 고리와 달빛
+	for i in 4: warn({"p": p, "r": 4.0 * (4 - i), "in": 4.0 * (3 - i), "t": (.9 + i * .36) / fast(), "boom": true})
+	call_up("starlet", 5)
+	then(2.3, func(): shelter(near_(5.5), 3.0, 1.35))
+	busy = 4.1 / fast()
 
 # ---------- 모습 ----------
 func struck() -> void: if not boss or flash < -.12: flash = .1 if not boss else .07 # 보스는 잇달아 맞아도 모습이 보인다
@@ -696,6 +860,7 @@ func pose(dt: float) -> void:
 	was = p
 	clock += dt
 	hop = maxf(0, hop - dt)
+	air = maxf(0, air - dt)
 	pace = lerpf(pace, minf(v, 12), minf(1, dt * 8))
 	if absf(face.x) > .12: left = face.x < 0
 var left := false
@@ -725,9 +890,10 @@ func draw(c: CanvasItem) -> void:
 		z *= Vector2(1 + s, 1 - s * .8) # 맞으면 눌렸다 펴진다
 		if flash > 0: q += last_d * 3 + Vector2(sin(clock * 90 + Time.get_ticks_msec() * .09) * 2, 0) # 맞은 쪽으로 밀리며 떤다
 		if mode == "wind" or swing > 0: q.x += sin(clock * 60) * .9 # 때리기 전에 부르르 떤다
+	if air > 0: up = sin(clampf(air / .45, 0, 1) * PI) * (26 if not boss else 60)
 	if kind == "nest":
 		z *= Vector2(1.0 + .04 * sin(clock * 5) + (.1 if hop > 0 else 0.0), 1.0 - .04 * sin(clock * 5))
-		return Art.put(c, "nest%d%s" % [a.v.run.act, "_x" if hp < top * .5 else ""], q - Vector2(0, up), z, 0, col if flash <= 0 else Color(2, 2, 2))
+		return Art.put(c, "nest%d%s" % [mini(a.place, 3), "_x" if hp < top * .5 else ""], q - Vector2(0, up), z, 0, col if flash <= 0 else Color(2, 2, 2))
 	if elite: c.draw_arc(q, r * 21, 0, TAU, 32, Color(1, .8, .2, .8), 2)
 	if frozen > 0: col = Color(.55, .85, 1.5)
 	elif flash > 0: col = Color(3.5, 3.5, 3.5) if not boss else Color(1.45, 1.35, 1.35)

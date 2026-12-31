@@ -16,7 +16,8 @@ func _init(file := "") -> void:
 static func blank() -> Dictionary:
 	return {"v": VER, "gold": 0, "mats": 0, "items": [], "equip": {}, "tier": 1, "last": 1, "pity": 0, "codex": {}, "relics": {}, "next": 1, "run": {},
 		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": true, "melt": -1, "weak": false, "cash": true}, "seen": false,
-		"stash": [], "stash_up": 0, "costume": "chef", "costumes": {"chef": 1}, "n": {}, "note": 0, "cook": {}, "skill": {}, "pair": {}, "combo": {}, "quest": [], "stamps": 0, "deep": {}, "bag_up": 0, "won": {}, "fest": 0}
+		"stash": [], "stash_up": 0, "costume": "chef", "costumes": {"chef": 1}, "n": {}, "note": 0, "cook": {}, "skill": {}, "pair": {}, "combo": {}, "quest": [], "stamps": 0, "deep": {}, "bag_up": 0, "won": {}, "fest": 0,
+		"egg": 0, "egg_pity": 0, "pet": "", "pets": {}}
 
 # ---------- 파일 ----------
 func load_file() -> void:
@@ -34,7 +35,9 @@ func load_file() -> void:
 			save.merge(d, true)
 			save.opt = opt
 			run = save.run.duplicate(true)
-			if run: run.merge({"note": 0, "met": [], "event": "", "mod": {}, "again": 0, "lunch": 0, "boss": [0, 0, 0], "deep": 0, "base": 1}) # 옛 저장의 모험
+			if run: run.merge({"note": 0, "met": [], "event": "", "mod": {}, "again": 0, "lunch": 0, "boss": [0, 0, 0], "deep": 0, "base": 1, "land": [0, 1, 2], "moon": 0, "good": 0, "secret": false, "done": false}) # 옛 저장의 모험
+			for i in 3: # 첫 보스를 따로 세지 않던 옛 기록
+				if not save.n.has("b_" + D.ACT[i].boss[0]) and save.n.has("boss%d" % i): save.n["b_" + D.ACT[i].boss[0]] = maxi(0, int(save.n["boss%d" % i]) - int(save.n.get("b_" + D.ACT[i].boss[1], 0)))
 			if not d.has("stash"): upgrade()
 			got = true
 			had = true
@@ -126,6 +129,7 @@ static func sound(d: Dictionary) -> bool: # 이 게임이 읽을 수 있는 저�
 		if not i is Dictionary or not i.has_all(["id", "slot", "kind", "r", "ilv", "u", "plus", "lock", "rr", "n", "base", "aff"]): return false
 		if i.slot not in D.SLOTS or i.slot == "weapon" and i.kind not in D.KINDS or i.u and not D.UNIQ.has(i.u) or not Atlas.AT.has(Icon.of(i)): return false
 	if d.get("run") and not d.run.get("relics", {}).keys().all(func(k): return D.RELIC.has(k)): return false
+	if not d.get("pets", {}).keys().all(func(k): return D.PET.has(k)) or d.get("pet", "") and not D.PET.has(d.pet): return false
 	return D.COSTUME.has(d.get("costume", "chef"))
 func replace(d: Dictionary) -> bool: # 지금 저장은 옆에 남겨 두고 바꾼다
 	if not sound(d): return false
@@ -167,17 +171,25 @@ func begin(tier: int, tower := false) -> void:
 	save.runs += 1
 	save.fest = 0
 	run = {"tier": tier, "act": 0, "room": 0, "kind": "fight", "phase": "room", "gold": 0, "mats": 0, "bag": [], "worn": save.equip.duplicate(), "relics": {}, "hp": 0.0, "ult": 0.0,
-		"pity": save.pity, "shop": [], "shops": 0, "once": {}, "revived": false, "kills": 0, "time": 0.0, "won": [], "wong": 0, "note": 0, "met": [], "event": "", "mod": {}, "again": cook("taste"), "lunch": cook("lunch"), "boss": [0, 1, 2].map(rival), "deep": int(tower), "base": tier}
+		"pity": save.pity, "shop": [], "shops": 0, "once": {}, "revived": false, "kills": 0, "time": 0.0, "won": [], "wong": 0, "note": 0, "met": [], "event": "", "mod": {}, "again": cook("taste"), "lunch": cook("lunch"), "boss": [0, 0, 0], "deep": int(tower), "base": tier,
+		"land": [0, 1, 2], "moon": 0, "good": 0, "secret": false, "done": false}
+	route()
 	run.hp = stats().hp
 	checkpoint()
 
+func sky_open() -> bool: return save.wins > 0 or save.tier > 1 # 한 번 완주하면 구름섬 길이 열린다
+func route() -> void: # 이번 세 막의 지역과 보스
+	run.land = [0, 1, 2]
+	if sky_open() and (not save.n.get("sky", 0) or rng.randf() < D.SKY_ODDS): run.land[rng.randi() % 3] = D.SKY
+	run.boss = [0, 1, 2].map(rival)
 func rival(a: int) -> int: # 덜 잡아 본 보스가 막을 지킨다. 똑같으면 아무나, 처음에는 첫 보스
-	var new := int(save.n.get("b_" + D.ACT[a].boss[1], 0))
-	var old := int(save.n.get("boss%d" % a, 0)) - new
+	var l: Array = D.here(run, a).boss
+	var new := int(save.n.get("b_" + l[1], 0))
+	var old := int(save.n.get("b_" + l[0], 0))
 	if old == new: return rng.randi() % 2 if old else 0
 	return int(old > new)
 func drop(src: String) -> Dictionary: # 추첨과 불운 보정
-	var it := Loot.roll(src, run.tier, run.act, stats().luck, run.pity, rng, D.lv(run))
+	var it := Loot.roll(src, run.tier, run.act, stats().luck, run.pity, rng, D.lv(run), D.land(run))
 	if src != "shop": run.pity = 0 if it.r >= 3 else run.pity + 1
 	stamp(it)
 	return it
@@ -294,7 +306,14 @@ func secure() -> Dictionary:
 	run.gold = 0
 	run.mats = 0
 	run.bag = []
-	count("boss%d" % run.act)
+	if not run.get("secret", false):
+		count("boss%d" % run.act)
+		if D.land(run) == D.SKY: count("sky")
+		if run.get("good", 0) and not run.get("deep", 0): # 달빛이 어린 막의 보스는 조각을 품고 있다
+			run.moon += 1
+			run.good = 0
+			got.moon = run.moon
+	hatchable(got)
 	count("b_" + D.boss(run))
 	count("bosses")
 	count("k_" + at("weapon").get("kind", "sword"))
@@ -348,12 +367,70 @@ func climbed() -> Dictionary: # 탑 한 층을 끝냈다. 새 기록이면 알�
 	save.deep[k] = run.deep
 	if run.deep % D.DEEP_GIFT: return {"record": true}
 	var r := 4 + int(rng.randf() < .25)
-	var it := Loot.unique(Loot.pick_unique("elite", r, run.tier, run.act, rng), D.lv(run), rng)
+	var it := Loot.unique(Loot.pick_unique("elite", r, run.tier, D.land(run), rng), D.lv(run), rng)
 	keep(it)
 	run.won.append(it.id)
 	return {"record": true, "gift": it}
 func tower_open() -> bool: return save.tier >= 2 or save.wins > 0
 func record() -> int: return save.deep.values().max() if save.deep else 0
+
+# ---------- 숨은 보스 ----------
+func moonlit() -> bool: return run and not run.get("deep", 0) and not run.get("secret", false) and run.act == 2 and int(run.get("moon", 0)) >= D.MOON
+func into_night() -> void: # 확정한 것은 이미 내 것이다. 져도 잃을 것이 없다
+	run.secret = true
+	run.kind = "boss"
+	run.phase = "room"
+	run.room = D.ROOMS
+	run.hp = minf(stats().hp, run.hp + stats().hp * .6)
+	checkpoint()
+func moon_gift() -> Dictionary: # 숨은 보스는 전용 신화를 반드시 준다. 덜 가진 것부터
+	var l := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == "night")
+	var least: int = l.map(func(k): return int(save.codex.get(k, 0))).min()
+	l = l.filter(func(k): return int(save.codex.get(k, 0)) == least)
+	var it := Loot.unique(l[rng.randi() % l.size()], D.lv(run) + 1, rng)
+	stamp(it)
+	take(it)
+	return it
+
+# ---------- 펫 ----------
+func pet_level(id: String) -> int: return D.pet_lv(int(save.pets.get(id, 0))) if save.pets.has(id) else 0
+func train(n: int) -> bool: # 함께 다닌 펫이 자란다. 단계가 오르면 true
+	if not save.pet: return false
+	var was := pet_level(save.pet)
+	save.pets[save.pet] = int(save.pets[save.pet]) + n
+	return pet_level(save.pet) > was
+func hatchable(got: Dictionary) -> void: # 보스가 알을 떨어뜨렸을까. 펫도 알도 없으면 반드시
+	got.grew = train(D.PET_BOSS)
+	if run.get("secret", false) and not save.pets.has("owl"): # 숨은 보스의 단짝이 따라온다
+		save.pets.owl = 0
+		got.pet = "owl"
+		if not save.pet: save.pet = "owl"
+		return
+	if (save.pets.is_empty() and save.egg == 0) or rng.randf() * 100 < D.EGG + D.EGG_UP * save.egg_pity:
+		save.egg += 1
+		save.egg_pity = 0
+		got.egg = true
+	else: save.egg_pity += 1
+func hatch() -> Dictionary: # 알 하나를 깬다
+	if save.egg < 1: return {}
+	save.egg -= 1
+	var x := rng.randf() * 100
+	var r := 0 if x < D.PET_ODDS[0] else 1 if x < D.PET_ODDS[0] + D.PET_ODDS[1] else 2
+	var l := D.PET.keys().filter(func(k): return D.PET[k].r == r)
+	var fresh := l.filter(func(k): return not save.pets.has(k))
+	if fresh and rng.randf() < .6: l = fresh # 아직 없는 아이가 조금 더 잘 나온다
+	var id: String = l[rng.randi() % l.size()]
+	var o := {"id": id, "new": not save.pets.has(id), "was": pet_level(id)}
+	save.pets[id] = 0 if o.new else int(save.pets[id]) + D.PET_TWIN
+	o.lv = pet_level(id)
+	if not save.pet: save.pet = id
+	write()
+	return o
+func bring(id: String) -> bool: # 데려갈 펫을 고른다. 다시 고르면 쉬게 한다
+	if run or not save.pets.has(id): return false
+	save.pet = "" if save.pet == id else id
+	write()
+	return true
 
 func win() -> bool: # 3막 클리어. 새 난이도가 열리면 true
 	count("clears")
@@ -464,6 +541,9 @@ func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 �
 		for k in combos(): gift(s, D.COMBO[k])
 		for k in run.mod: s[k] += run.mod[k]
 	gift(s, D.COSTUME[save.costume])
+	if save.pet and D.PET.has(save.pet): # 함께 다니는 펫
+		var o: Dictionary = D.PET[save.pet]
+		for k in o.get("s", {}): s[k] += D.pet_num(o.s[k], pet_level(save.pet))
 	for id in save.cook: # 비밀 레시피
 		if not D.COOK.has(id): continue
 		var o: Dictionary = D.COOK[id]
@@ -711,6 +791,7 @@ func badge(id: String) -> bool: # 마을 건물에 볼일이 생겼다
 		"cook": return D.COOK.keys().any(ready)
 		"dojo": return D.SKILL.keys().any(func(k): return not knows(k) and save.note >= D.SKILL[k].cost)
 		"board": return finished()
+		"pet": return save.egg > 0
 	return false
 
 # ---------- 의뢰 게시판 ----------

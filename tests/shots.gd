@@ -143,6 +143,27 @@ func _process(_d: float) -> bool:
 		87: snap("buddy"); m.ui.pick = -1; m.ui.gear(m.resume); wait = 4
 		88: snap("gear3"); m.resume(); m.ui.clear(); m.ui.voyage(1, 0); wait = 60
 		89: snap("voyage2"); quit(); return true
+		500: v.save.seen = true; v.save.wins = 1; v.save.pets = {"fox": 40, "hamster": 3, "cat": 0}; v.save.pet = "fox"; v.save.egg = 1; v.begin(1); v.run.land = [3, 1, 2]; v.run.boss = [0, 0, 0]; m.ui.voyage(0, -1); wait = 75
+		501: snap("voyage"); m.ui.clear(); go(0, 1, "fight"); wait = 110
+		502: snap("sky"); go(0, 2, "horde"); wait = 130
+		503: snap("sky2"); go(0, 4, "boss"); wait = 190
+		504: snap("moon"); a.foes.filter(func(f): return f.boss)[0].call("moon1"); wait = 22
+		505: snap("moon1"); v.run.boss = [1, 1, 1]; go(0, 4, "boss"); wait = 190
+		506: snap("whale"); a.foes.filter(func(f): return f.boss)[0].call("whale2"); wait = 22
+		507: snap("whale2"); v.run.good = 1; v.run.act = 2; v.run.moon = 2; v.run.phase = "boss"; m.on_boss(); wait = 95
+		508: snap("moonlit"); m.on_act("moon", null); m.on_act("relic", "sugar"); wait = 110
+		509: snap("gate"); m.on_act("arrive", null); wait = 200
+		510: snap("night"); a.foes.filter(func(f): return f.boss)[0].call("night2"); wait = 24
+		511: snap("night2"); a.foes.filter(func(f): return f.boss)[0].call("night4"); wait = 30
+		512: snap("night4"); v.run.phase = "boss"; m.on_boss(); wait = 95
+		513: snap("nightwin"); m.on_act("home", null); m.ui.clear(); a.paused = false; v.save.fest = 0; a.set_process(true); a.hero.p = Vector2(-1, 11.4); a.look = a.hero.p; wait = 40
+		514: snap("ranch"); m.ui.pal = ""; m.ui.ranch(); wait = 10
+		515: snap("pets"); v.save.egg = 1; m.ui.hatching(v.hatch()); wait = 36
+		516: snap("hatch"); wait = 40
+		517: snap("hatched"); m.ui.tab = "pet"; m.ui.codex(m.resume); wait = 4
+		518: snap("codex"); m.ui.guide(); wait = 4
+		519: snap("guide"); m.ui.suit = "night"; m.ui.wardrobe(); wait = 4
+		520: snap("wear"); quit(); return true
 		300: v.begin(1); v.save.seen = true; go(0, 2, "horde"); wait = 130
 		301: snap("nest0"); go(2, 2, "horde"); wait = 170
 		302: snap("nest2"); v.run.boss = [0, 0, 0]; go(0, 4, "boss"); wait = 110

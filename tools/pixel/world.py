@@ -60,7 +60,7 @@ PROP = {
 def fx_(add):
     def mk(n, w, h, f, line=True): s = S(w, h, w / 2, h / 2); f(s); add(n, s.outline() if line else s)
     mk('soul', 14, 14, lambda s: (s.fill(s.el(0, 0, 5), W), s.dot(-2, 0, INK, 1, 2), s.dot(2, 0, INK, 1, 2)))
-    for i, (c, d) in enumerate((('ff6a94', W), ('8ad4f8', W), ('7a4430', O))): mk(f'roll{i}', 44, 44, lambda s: (s.fill(s.el(0, 0, 18), c, gloss=True), [s.fill(s.line(4.4, (0, 0), (15 * math.cos(g), 15 * math.sin(g))), d, flat=True, edge=False) for g in (0, 2.09, 4.19)], s.fill(s.el(0, 0, 5), c)))
+    for i, (c, d) in enumerate((('ff6a94', W), ('8ad4f8', W), ('7a4430', O), ('b8a0f0', Y))): mk(f'roll{i}', 44, 44, lambda s: (s.fill(s.el(0, 0, 18), c, gloss=True), [s.fill(s.line(4.4, (0, 0), (15 * math.cos(g), 15 * math.sin(g))), d, flat=True, edge=False) for g in (0, 2.09, 4.19)], s.fill(s.el(0, 0, 5), c)))
     mk('candy', 14, 12, lambda s: (s.fill(s.poly((-2, 0), (-6, -4), (-6, 4)), Y), s.fill(s.poly((2, 0), (6, -4), (6, 4)), Y), s.fill(s.el(0, 0, 3.4), P, gloss=True)))
     mk('star', 16, 16, lambda s: s.fill(s.star(0, 0, 7), Y, gloss=True)); mk('meteor', 26, 26, lambda s: (s.fill(s.poly((2, -2), (-9, -11), (-4, 2)), O, flat=True), s.fill(s.star(3, 3, 9), Y, gloss=True)))
     mk('shield', 34, 34, lambda s: (s.fill(s.ring(0, 0, 15, 2), 'ffb0d0', flat=True), s.tone(s.el(0, 0, 13), 'ffffff', .3)), False)
@@ -77,7 +77,7 @@ def fx_(add):
 
 # ---------------- 바닥: 이어 붙는 96x96 ----------------
 def floor(act):
-    base, spots, dots = [('9be08a', '8ad67c', ['b4eca0', '7cc870', 'fff0f4']), ('d4f2fb', 'c4e8f6', ['ffffff', 'b0dcf0', 'e8fbff']), ('7a4634', '6c3c2e', ['8c5440', '5c3026', 'ff9a48'])][act]
+    base, spots, dots = [('9be08a', '8ad67c', ['b4eca0', '7cc870', 'fff0f4']), ('d4f2fb', 'c4e8f6', ['ffffff', 'b0dcf0', 'e8fbff']), ('7a4634', '6c3c2e', ['8c5440', '5c3026', 'ff9a48']), ('dfe6ff', 'cfd8fc', ['f6f8ff', 'bccaf6', 'ffe88a']), ('3a3a82', '323276', ['4a4a9a', '2c2c66', 'ffe88a'])][act]
     n = 96; r = np.random.default_rng(act + 5); s = S(n, n, 0, 0); s.a[..., :3] = rgb(base); s.a[..., 3] = 255
     y, x = np.mgrid[0:n, 0:n]
     f = sum(np.sin(2 * np.pi * (a * x + b * y) / n + p) for a, b, p in ((1, 1, .4), (2, -1, 2), (-1, 2, 4), (3, 2, 1)))
@@ -90,7 +90,7 @@ def floor(act):
         for dx, dy in ((0, 0), (1, 0)) + (((0, -1),) if i % 3 == 0 else ()): s.a[(Y_ + dy) % n, (X + dx) % n, :3] = rgb(c)
     return s
 def cream(act):  # 방 둘레의 크림 테두리 (가로로 이어 붙음)
-    s = S(48, 26, 0, 0); c = ['fff2f6', 'ffffff', 'ff7a3c'][act]; m = s.rect(-9, -9, 60, 10)
+    s = S(48, 26, 0, 0); c = ['fff2f6', 'ffffff', 'ff7a3c', 'fbf8ff', '8a86e0'][act]; m = s.rect(-9, -9, 60, 10)
     for i in range(-1, 5): m |= s.el(6 + i * 12, 11, 6.4, [9, 6, 11, 7][i % 4])
     s.fill(m, c, deep=5); e = s.a[..., 3] > 0; o = binary_dilation(e) & ~e; s.a[o] = [*mix(c, '5a2050', .55), 255]; s.a[:, 0] = s.a[:, 24]; return s
 

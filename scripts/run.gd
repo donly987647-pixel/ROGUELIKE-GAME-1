@@ -47,7 +47,7 @@ static func next_act(v: Vault) -> void:
 		v.run.act = (v.run.deep - 1) % 3
 		if v.run.act == 0:
 			v.run.tier += 1
-			v.run.boss = [0, 1, 2].map(v.rival)
+			v.route()
 	else: v.run.act += 1
 	v.run.room = 0
 	v.run.kind = "fight"
@@ -60,7 +60,7 @@ static func next_act(v: Vault) -> void:
 
 # 이 방에 나올 적 무리들. 무리마다 [적 종류, 정예 여부]
 static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
-	var f: Array = D.ACT[run.act].foes
+	var f: Array = D.here(run).foes
 	var fresh: bool = run.act == 0 and run.room == 0 and run.get("deep", 0) < 2 # 첫 방은 네 가지만
 	var one := func(r: float) -> String: # 가장 흔한 것부터 드문 것까지
 		var w := [.38, .25, .12, .07, .11, .07] if not fresh else [.44, .30, .17, .09]
@@ -73,7 +73,7 @@ static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 		for i in 4:
 			var w := []
 			if i == 0: for j in 3: w.append(["nest", false])
-			for j in 15 + mini(6, run.tier / 2): w.append([D.ACT[run.act].small[rng.randi() % 2], false])
+			for j in 15 + mini(6, run.tier / 2): w.append([D.here(run).small[rng.randi() % 2], false])
 			if i: for j in 2 + int(run.tier >= 4): w.append([f[2 + rng.randi() % 3], false])
 			o.append(w)
 		return o

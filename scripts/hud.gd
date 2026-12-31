@@ -257,6 +257,11 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	# 가진 유물
 	var x := 14.0
+	if not run.get("deep", 0) and not run.secret and (run.moon or run.good): # 달빛 조각
+		for i in D.MOON:
+			var pop: float = 1.0 + .5 * sin(minf(1, bump.get("moon", 0.0)) * PI) * int(i == run.moon)
+			var lit: bool = i < run.moon
+			pic("moonbit", Vector2(332 + i * 30, 64), 30 * pop, Color.WHITE if lit else Color(.75, .7, 1, .75) if i == run.moon and run.good else Color(.2, .12, .3, .5))
 	var low := 74.0 if tall else 0.0 # 세로에서는 막 이름이 한 줄을 더 쓴다
 	var by := 92.0 + low
 	for b in run.relics:
@@ -279,7 +284,7 @@ func _draw() -> void:
 		txt(Vector2(cx - w / 2, 36), D.BOSS_KO[D.boss(run)], 24, Color("ffe070"), HORIZONTAL_ALIGNMENT_CENTER, w)
 	else: # 막과 방
 		draw_set_transform(Vector2(0, 78 if tall else 0))
-		txt(Vector2(cx - 300, 36), "%s %s" % [D.where(run), D.ACT[run.act].n], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 600)
+		txt(Vector2(cx - 300, 36), "%s %s" % [D.where(run), D.here(run).n], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 600)
 		var last := D.rooms(run)
 		draw_rect(Rect2(cx - last * 22, 57, last * 44, 8), INK)
 		for i in last + 1:

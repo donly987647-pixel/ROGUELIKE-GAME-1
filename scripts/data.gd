@@ -144,6 +144,16 @@ const UNIQ := {
 	"chopdual": {"n": "쌍둥이 젓가락", "slot": "weapon", "k": "dual", "r": 3, "src": "any", "fx": "double", "d": "공격이 25% 확률로 한 번 더 때린다"},
 	"candledual": {"n": "생일 촛불 단검", "slot": "weapon", "k": "dual", "r": 4, "src": "boss1", "fx": "burn", "s": {"aspd": 15}, "d": "공격이 적을 불태운다. 공격 속도 +15%"},
 	"fangdual": {"n": "초코 드래곤 송곳니", "slot": "weapon", "k": "dual", "r": 5, "src": "boss3", "fx": ["critboom", "feast"], "d": "치명타가 폭발해 주변 적까지 휩쓸고, 처치하면 생명력 2% 회복"},
+	"starboots": {"n": "별똥 장화", "slot": "boot", "r": 3, "src": "boss4", "fx": "mines", "s": {"mspd": 6}, "d": "대시한 자리에 별사탕 폭탄을 두고 간다. 이동 속도 +6%"},
+	"moonhammer": {"n": "달토끼 절굿공이", "slot": "weapon", "k": "great", "r": 4, "src": "boss4", "fx": ["quake", "first"], "d": "마지막 타격이 땅을 갈라 폭발시키고, 생명력이 가득한 적에게 피해 +80%"},
+	"whalewand": {"n": "별고래 요술봉", "slot": "weapon", "k": "wand", "r": 5, "src": "boss4", "fx": ["homing", "critarrow", "roomult"], "d": "마법이 적을 쫓아 휘고, 치명타가 나면 3발이 더 날아간다. 방에 들어설 때마다 궁극기가 35% 찬다"},
+	"cloud_helm": {"n": "구름 베레모", "slot": "helm", "r": 3, "src": "set6", "set": "cloud", "d": "솜사탕 구름 세트"},
+	"cloud_armor": {"n": "구름 망토", "slot": "armor", "r": 3, "src": "set6", "set": "cloud", "d": "솜사탕 구름 세트"},
+	"cloud_glove": {"n": "구름 장갑", "slot": "glove", "r": 3, "src": "set6", "set": "cloud", "d": "솜사탕 구름 세트"},
+	"cloud_boot": {"n": "구름 장화", "slot": "boot", "r": 3, "src": "set6", "set": "cloud", "d": "솜사탕 구름 세트"},
+	"nighthat": {"n": "밤의 파티셰 모자", "slot": "helm", "r": 5, "src": "night", "fx": ["timeslow", "combo"], "s": {"all": 15}, "d": "공격을 대시로 피하면 적이 느려지고, 처치할 때마다 그 방에서 모든 피해 +2%, 최대 50%. 모든 피해 +15%"},
+	"nightring": {"n": "그믐달 반지", "slot": "ring", "r": 5, "src": "night", "fx": ["chain", "reset"], "d": "5번째 타격마다 번개가 적 4명을 잇고, 처치할 때마다 스킬 재사용 시간이 1초 준다"},
+	"nightdual": {"n": "초승달 케이크칼", "slot": "weapon", "k": "dual", "r": 5, "src": "night", "fx": ["souls", "double"], "s": {"crit": 10}, "d": "처치하면 크림 유령이 솟고, 공격이 25% 확률로 한 번 더 때린다. 치명타 확률 +10%"},
 	"o_wand": {"n": "태초의 오로라 요술봉", "slot": "weapon", "k": "wand", "r": 6, "src": "origin", "fx": ["skillnova", "candy", "meteor"], "s": {"all": 25}, "d": "스킬마다 얼음이 폭발하고, 쫓아가는 사탕과 별똥별이 쏟아진다. 모든 피해 +25%"},
 	"o_dual": {"n": "태초의 쌍무지개", "slot": "weapon", "k": "dual", "r": 6, "src": "origin", "fx": ["double", "clone", "chain"], "s": {"all": 25}, "d": "공격이 25% 확률로 한 번 더 때리고, 대시하면 분신이 남고, 번개가 적을 잇는다. 모든 피해 +25%"},
 	"o_sword": {"n": "태초의 별빛 검", "slot": "weapon", "k": "sword", "r": 6, "src": "origin", "fx": ["wave", "chain", "double"], "s": {"all": 25}, "d": "크림 물결과 번개를 뿌리고, 공격이 25% 확률로 한 번 더 때린다. 모든 피해 +25%"},
@@ -163,13 +173,14 @@ const SETS := {
 	"choco": {"n": "용암 초코", 2: {"d": "치명타 확률 +12%, 공격이 적을 불태운다", "s": {"crit": 12}, "fx": ["burn"]}, 4: {"d": "공격력 +25%, 치명타 피해 +50%, 치명타가 폭발한다", "s": {"atkp": 25, "critd": 50}, "fx": ["critboom"]}},
 	"honey": {"n": "꿀벌", 2: {"d": "공격 속도 +20%, 이동 속도 +8%", "s": {"aspd": 20, "mspd": 8}, "fx": []}, 4: {"d": "공격력 +35%, 0.9초마다 가까운 적에게 사탕을 쏜다", "s": {"atkp": 35}, "fx": ["pet"]}},
 	"star": {"n": "별빛 마도사", 2: {"d": "스킬 피해 +25%, 치명타 확률 +10%", "s": {"skill": 25, "crit": 10}, "fx": []}, 4: {"d": "공격력 +40%, 1초마다 별똥별이 떨어진다", "s": {"atkp": 40}, "fx": ["meteor"]}},
+	"cloud": {"n": "솜사탕 구름", 2: {"d": "이동 속도 +8%, 대시 회복 속도 +30%", "s": {"mspd": 8, "dashr": 30}, "fx": []}, 4: {"d": "공격력 +35%, 대시할 때마다 분신이 남아 함께 싸운다", "s": {"atkp": 35}, "fx": ["clone"]}},
 }
 const SET_OWN := .35 # 전설이 나올 때 세트일 비율 (상점 제외)
 const SET_TIER := {4: 2, 5: 3} # 막을 가리지 않는 세트가 나오기 시작하는 난이도
 const SET_COL := Color("17b3a0")
 static func tint(it: Dictionary) -> Color: return SET_COL if it.u and UNIQ[it.u].has("set") else RCOL[it.r]
 static func rank(it: Dictionary) -> String: return "전설 세트" if it.u and UNIQ[it.u].has("set") else RAR[it.r]
-const SRC_KO := {"any": "어디서나", "boss1": "1막 보스 전용", "boss2": "2막 보스 전용", "boss3": "3막 보스 전용", "shop": "상점 전용", "deep": "난이도 3 이상", "set1": "1막 세트", "set2": "2막 세트", "set3": "3막 세트", "set4": "난이도 2 세트", "set5": "난이도 3 세트", "origin": "태초 등급"}
+const SRC_KO := {"any": "어디서나", "boss1": "딸기 초원 보스 전용", "boss2": "빙수 설원 보스 전용", "boss3": "초코 화산 보스 전용", "boss4": "구름섬 보스 전용", "night": "숨은 보스 전용", "shop": "상점 전용", "deep": "난이도 3 이상", "set1": "딸기 초원 세트", "set2": "빙수 설원 세트", "set3": "초코 화산 세트", "set6": "구름섬 세트", "set4": "난이도 2 세트", "set5": "난이도 3 세트", "origin": "태초 등급"}
 
 # 유물: 그 판에서만. r 등급, s 능력치, fx 효과, m 최대 겹침. 그림은 r_<이름>
 const RELIC := {
@@ -298,25 +309,43 @@ const FOE := {
 	"pop": ["아이스바 강아지", 24, 10, 5.0, .6, "charge"], "cone": ["콘 사수", 20, 7, 3.0, .5, "fan"], "macaron": ["마카롱 마법사", 24, 11, 2.8, .5, "cast"], "waffle": ["와플 방패병", 80, 14, 2.6, .8, "slam"],
 	"cup": ["컵케이크 요정", 26, 7, 3.4, .48, "heal"], "roll": ["롤케이크 구르미", 30, 10, 3.2, .6, "roll"], "boba": ["버블티 문어", 26, 11, 3.8, .52, "mine"], "mochi": ["찰떡 모찌", 40, 10, 3.4, .66, "split"],
 	"wisp": ["시나몬 유령", 24, 13, 4.2, .5, "blink"], "fount": ["초코 분수", 62, 11, 0, .75, "spray"], "nest": ["간식 둥지", 170, 9, 0, 1.3, "nest"], "fake": ["젤라또 허상", 46, 9, 3.4, 1.0, "fan"],
+	"starlet": ["별사탕 꼬마", 14, 7, 5.6, .45, "swarm"], "bunny": ["달토끼 병사", 25, 10, 4.0, .55, "leap"], "floaty": ["솜사탕 해파리", 21, 9, 2.8, .5, "shoot"], "thunder": ["천둥 구름빵", 82, 15, 2.4, .9, "slam"],
+	"comet": ["별똥별 술사", 26, 11, 3.0, .5, "march"], "lamb": ["솜사탕 양", 34, 11, 4.4, .62, "charge"],
 	"thief": ["황금 도둑", 150, 0, 6.4, .5, "thief"],
 	"choco": ["초코 꼬마악마", 15, 7, 6.0, .42, "swarm"], "popping": ["톡톡 폭탄", 19, 18, 4.6, .5, "bomb"], "espresso": ["에스프레소 술사", 28, 12, 2.8, .52, "cast"], "brownie": ["브라우니 기사", 88, 17, 3.0, .85, "charge"],
 }
+# 지역. 앞의 셋이 기본이고, 4번째 구름섬은 막 하나를 대신해서 나온다. 마지막은 숨은 보스의 방
 const ACT := [
 	{"n": "딸기 크림 초원", "foes": ["jelly", "cookie", "mallow", "donut", "roll", "cup"], "small": ["jelly", "cookie"], "boss": ["cake", "mole"], "song": "meadow", "say": "소풍 나온 디저트들이 깨어났다. 배고픈 건 이제 그쪽이다"},
 	{"n": "민트 빙수 설원", "foes": ["pop", "cone", "macaron", "waffle", "mochi", "boba"], "small": ["pop", "cone"], "boss": ["sundae", "gelato"], "song": "snow", "say": "한 입 먹으면 머리가 띵, 두 입 먹으면 꽁꽁. 이곳 주인은 녹는 걸 싫어한다"},
 	{"n": "초코 용암 화산", "foes": ["choco", "popping", "espresso", "brownie", "wisp", "fount"], "small": ["choco", "popping"], "boss": ["dragon", "fondue"], "song": "volcano", "say": "모든 초콜릿이 끓어오르는 곳. 공기까지 카카오 99%다"},
+	{"n": "별사탕 구름섬", "foes": ["starlet", "bunny", "floaty", "thunder", "comet", "lamb"], "small": ["starlet", "bunny"], "boss": ["moon", "whale"], "song": "sky", "say": "솜사탕 구름 위에 별사탕이 쏟아진다. 발밑은 폭신하지만 떨어지면 끝이다"},
+	{"n": "달빛 주방", "foes": ["starlet", "comet", "floaty", "thunder", "wisp", "bunny"], "small": ["starlet", "choco"], "boss": ["night", "night"], "song": "night", "say": "모두가 잠든 밤, 아무도 모르는 주방에 불이 켜졌다. 초대장은 달빛 조각 셋"},
 ]
 const BOSS := {"cake": [2000, 19, 3.4, 1.5], "sundae": [2700, 18, 4.2, 1.35], "dragon": [4100, 23, 3.2, 1.7],
-	"mole": [1900, 18, 3.8, 1.5], "gelato": [2350, 17, 3.6, 1.2], "fondue": [3900, 21, 2.6, 1.8]} # 생명력, 피해, 속도, 크기
-const BOSS_KO := {"cake": "케이크 대왕", "sundae": "빙수 여왕", "dragon": "초코 드래곤", "mole": "타르트 두더지 대장", "gelato": "젤라또 마술사", "fondue": "퐁듀 마녀"}
-const BOSS_SAY := {"cake": "포크가 쫓아온다. 멈추지 말 것", "sundae": "세 번 돌진한다. 옆으로 비켜라", "dragon": "바닥 절반이 무너진다. 반대편으로", "mole": "땅속에서 발밑을 노린다", "gelato": "허상에 속지 말 것. 진짜는 하나", "fondue": "바닥에 고인 치즈는 밟지 말 것"}
+	"mole": [1900, 18, 3.8, 1.5], "gelato": [2350, 17, 3.6, 1.2], "fondue": [3900, 21, 2.6, 1.8],
+	"moon": [2000, 18, 4.0, 1.4], "whale": [2150, 18, 3.4, 1.8], "night": [8200, 23, 4.0, 1.35]} # 생명력, 피해, 속도, 크기
+const BOSS_KO := {"cake": "케이크 대왕", "sundae": "빙수 여왕", "dragon": "초코 드래곤", "mole": "타르트 두더지 대장", "gelato": "젤라또 마술사", "fondue": "퐁듀 마녀", "moon": "달토끼 떡방아 장군", "whale": "솜사탕 고래", "night": "밤의 파티셰"}
+const BOSS_SAY := {"cake": "포크가 쫓아온다. 멈추지 말 것", "sundae": "세 번 돌진한다. 옆으로 비켜라", "dragon": "바닥 절반이 무너진다. 반대편으로", "mole": "땅속에서 발밑을 노린다", "gelato": "허상에 속지 말 것. 진짜는 하나", "fondue": "바닥에 고인 치즈는 밟지 말 것", "moon": "온 바닥이 붉어지면 달빛 원 안으로", "whale": "숨을 들이마시면 반대로 달려라", "night": "달이 셋 뜬다. 빛을 따라 옮겨 다닐 것"}
 const RIG := { # 보스 무대의 장치: 그림, 이름표
 	"cake": ["candle", "촛대를 때리면 대왕에게 불이 붙는다"], "mole": ["gong", "징을 때리면 땅속에서도 튀어나온다"],
 	"sundae": ["icicle", "고드름을 깨면 여왕이 느려진다"], "gelato": ["mirror", "거울을 때리면 허상과 탄이 사라진다"],
-	"dragon": ["milk", "우유병을 때리면 바닥이 식고 기운이 난다"], "fondue": ["icebox", "얼음통을 때리면 뜨거운 치즈가 굳는다"]}
+	"dragon": ["milk", "우유병을 때리면 바닥이 식고 기운이 난다"], "fondue": ["icebox", "얼음통을 때리면 뜨거운 치즈가 굳는다"],
+	"moon": ["mortar", "절구를 때리면 장군의 발에 떡이 달라붙는다"], "whale": ["pinwheel", "바람개비를 때리면 고래가 빙글빙글 돈다"],
+	"night": ["starlamp", "별 등불을 때리면 어둠과 탄이 걷힌다"]}
+const SKY := 3             # 구름섬
+const NIGHT := 4           # 달빛 주방
+const SKY_HP := [1.0, 1.32, 1.95] # 구름섬 보스는 어느 막에 나오느냐로 세기가 정해진다
+const SKY_ODDS := .6       # 구름섬이 막 하나를 대신할 확률
+const MOON := 3            # 달빛 조각을 이만큼 모으면 달빛 주방이 열린다
+static func land(run: Dictionary, a := -1) -> int: # 그 막이 어느 지역인가
+	if run.get("secret", false) and a < 0: return NIGHT
+	var i: int = run.act if a < 0 else a
+	return int(run.get("land", [0, 1, 2])[i])
+static func here(run: Dictionary, a := -1) -> Dictionary: return ACT[land(run, a)]
 static func boss(run: Dictionary, a := -1) -> String: # 이번 판에서 그 막을 지키는 보스
 	var i: int = run.act if a < 0 else a
-	return ACT[i].boss[run.get("boss", [0, 0, 0])[i]]
+	return here(run, a).boss[run.get("boss", [0, 0, 0])[i]]
 const ELITE := {"swift": "신속", "volatile": "폭발", "shield": "보호막", "vampire": "흡혈", "storm": "번개"}
 const ACT_HP := [1.3, 2.9, 5.6]
 const ACT_DMG := [1.9, 3.3, 5.0]
@@ -389,7 +418,7 @@ static func rooms(run: Dictionary) -> int: return DEEP_ROOMS if run.get("deep", 
 static func lv(run: Dictionary) -> int: return ilv(run.base, 0) + roundi((run.deep - 1) * 1.7) if run.get("deep", 0) else ilv(run.tier, run.act)
 static func hp(run: Dictionary) -> float: return foe_hp(run.base, 0) * pow(DEEP_HP, run.deep - 1) if run.get("deep", 0) else foe_hp(run.tier, run.act)
 static func dmg(run: Dictionary) -> float: return foe_dmg(run.base, 0) * pow(DEEP_DMG, run.deep - 1) if run.get("deep", 0) else foe_dmg(run.tier, run.act)
-static func where(run: Dictionary) -> String: return "%d층" % run.deep if run.get("deep", 0) else "%d막" % (run.act + 1)
+static func where(run: Dictionary) -> String: return "%d층" % run.deep if run.get("deep", 0) else "숨은 막" if run.get("secret", false) else "%d막" % (run.act + 1)
 
 # 유물 조합: 둘을 함께 지니면 깨어난다
 const COMBO := {
@@ -464,5 +493,36 @@ const COSTUME := {
 	"wizard": {"n": "별사탕 마법사", "d": "스킬 피해 +35%, 궁극기가 60% 빨리 찬다", "s": {"skill": 35}, "fx": "ult", "how": "난이도 2 완주", "need": ["tier", 3]},
 	"king": {"n": "케이크 임금님", "d": "모든 피해 +15%, 행운 +40%", "s": {"all": 15, "luck": 40}, "how": "도감 장비 70가지 채우기", "need": ["gear", 70]},
 	"pudding": {"n": "황금 푸딩", "d": "유물이 4장씩 나온다", "fx": "four", "how": "신화 이상 장비 확정하기", "need": ["myth", 1]},
+	"cloud": {"n": "구름섬 양치기", "d": "이동 속도 +10%, 대시한 뒤 1.5초 동안 모든 피해 +60%", "s": {"mspd": 10}, "fx": "dashatk", "how": "구름섬 보스 물리치기", "need": ["sky", 1]},
+	"night": {"n": "밤의 파티셰", "d": "모든 피해 +25%, 치명타 피해 +40%. 적을 처치하면 크림 유령이 솟는다", "s": {"all": 25, "critd": 40}, "fx": "souls", "how": "숨은 보스 물리치기", "need": ["b_night", 1]},
 	"unicorn": {"n": "무지개 유니콘", "d": "공격 3번마다 사탕 4발이 적을 쫓아간다. 모든 피해 +20%", "s": {"all": 20}, "fx": "candy", "how": "난이도 5 완주", "need": ["tier", 6]},
 }
+
+# 펫: 보스가 떨어뜨린 알에서 태어나 모험을 따라다닌다. 한 마리만 데려간다
+# r 귀함(0 흔함, 1 귀함, 2 아주 귀함), d 하는 일(%s에 숫자), s 능력치 [처음, 단계마다], act 스스로 하는 일, pow [처음, 단계마다], cd 쉬는 시간(초)
+const PET := {
+	"hamster": {"n": "모찌 햄스터", "r": 0, "d": "골드 획득 +%s%%. 멀리 떨어진 골드와 재료도 물어 온다", "s": {"gold": [20, 6]}, "act": "fetch"},
+	"chick": {"n": "푸딩 병아리", "r": 0, "d": "방에 들어설 때마다 생명력 %s%% 회복", "s": {"rest": [4, .9]}},
+	"cat": {"n": "별사탕 고양이", "r": 0, "d": "1.1초마다 가까운 적에게 공격력 %s%% 피해의 별사탕을 던진다", "act": "shoot", "pow": [60, 14], "cd": 1.1},
+	"turtle": {"n": "멜론빵 거북이", "r": 0, "d": "받는 피해 -%s%%", "s": {"guard": [4, 1]}},
+	"fox": {"n": "빙수 여우", "r": 1, "d": "4초마다 눈덩이를 터뜨려 둘레의 적에게 공격력 %s%% 피해를 주고 느리게 한다", "act": "frost", "pow": [120, 26], "cd": 4.0},
+	"drake": {"n": "아기 초코 용", "r": 1, "d": "3초마다 불을 뿜어 앞의 적에게 공격력 %s%% 피해를 주고 불태운다", "act": "fire", "pow": [150, 34], "cd": 3.0},
+	"lamb": {"n": "구름 아기 양", "r": 1, "d": "행운 +%s%%. 전설 이상이 더 잘 나온다", "s": {"luck": [15, 4]}},
+	"owl": {"n": "밤하늘 부엉이", "r": 2, "d": "모든 피해 +%s%%. 2초마다 달빛을 쏘아 적 3마리를 꿰뚫는다", "s": {"all": [8, 1.8]}, "act": "moon", "pow": [130, 28], "cd": 2.0},
+}
+const PET_KO := ["흔함", "귀함", "아주 귀함"]
+const PET_COL := [Color("4fbb62"), Color("3f92f2"), Color("b455f0")]
+const PET_ODDS := [70.0, 27.0, 3.0]
+const PET_XP := [0, 8, 20, 36, 56, 80, 110, 146, 188, 236] # 단계마다 필요한 경험
+const PET_ROOM := 1        # 방 하나를 끝내면
+const PET_BOSS := 5        # 보스를 잡으면
+const PET_TWIN := 16       # 이미 있는 펫이 또 태어나면
+const EGG := 25.0          # 보스가 알을 떨어뜨릴 확률(%)
+const EGG_UP := 12.0       # 못 얻을 때마다 더해지는 확률
+static func pet_lv(xp: int) -> int: return PET_XP.filter(func(x): return xp >= x).size()
+static func pet_num(l: Array, lv_: int) -> float: return l[0] + l[1] * (lv_ - 1)
+static func pet_say(id: String, lv_: int) -> String: # 지금 단계의 설명
+	var o: Dictionary = PET[id]
+	var x := pet_num(o.pow if o.has("pow") else o.s.values()[0], lv_)
+	if id == "owl": x = pet_num(o.s.all, lv_)
+	return o.d % (str(roundi(x)) if absf(x - roundf(x)) < .05 else "%.1f" % x)

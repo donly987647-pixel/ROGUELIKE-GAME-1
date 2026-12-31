@@ -119,7 +119,7 @@ def icebox(on):
 RIG = {'candle': candle, 'gong': gong, 'icicle': icicle, 'mirror': mirror, 'milk': milk, 'icebox': icebox}
 
 def nest(act, hurt):  # 간식 둥지: 막마다 재료가 다르고, 많이 맞으면 갈라진다
-    a, b, c = [('e8b060', 'c88840', 'ffe0a0'), ('9cd4f0', '6cb0dc', 'eafaff'), ('8a5840', '6a3c2c', 'c89060')][act]
+    a, b, c = [('e8b060', 'c88840', 'ffe0a0'), ('9cd4f0', '6cb0dc', 'eafaff'), ('8a5840', '6a3c2c', 'c89060'), ('d0c0f8', 'a894e0', 'f4f0ff')][act]
     def f(s):
         s.fill(s.el(0, -9, 29, 12), b); s.fill(s.el(0, -20, 24, 19), a, gloss=True); s.fill(s.el(-15, -29, 9, 8) | s.el(13, -32, 10, 9), a, gloss=True); s.fill(s.el(1, -36, 11, 9), a, gloss=True)
         for x, y, r in ((0, -15, 9), (-14, -26, 4.4), (13, -29, 4.8)): s.fill(s.el(x, y, r, r * .9), '2c1424', flat=True); [s.dot(x + k * r * .4, y, 'ffe45a', 2, 2) for k in (-1, 1)]
@@ -146,5 +146,5 @@ def extra(add):
     def ico(n, f): s = S(24, 24, 12, 12); f(s); add(n, s.outline())
     mk('feast', 84, 84, feast); [mk(f'lantern{i}', 18, 22, lantern(c)) for i, c in enumerate(('ff9ab8', 'ffc850', '8ad8f0', 'b8a0f8'))]; ico('u_hammer', hammer); ico('u_medal', medal)
     for n, f in RIG.items(): mk('rig_' + n, 60, 84, f(True)); mk('rig_' + n + '_x', 72, 84, f(False))
-    for i in range(3): mk(f'nest{i}', 68, 56, nest(i, False)); mk(f'nest{i}_x', 68, 56, nest(i, True))
+    for i in range(4): mk(f'nest{i}', 68, 56, nest(i, False)); mk(f'nest{i}_x', 68, 56, nest(i, True))
     mk('rigmark', 18, 14, mark)
