@@ -186,10 +186,63 @@ static func cuirass(m: Mesher, cloth: Color, plate: Color, w := .2) -> void: # �
 	m.metal = 0.0
 
 # ---------- 주인공 ----------
-static func hero(kind: String, glow := Color.TRANSPARENT) -> Node3D:
-	var cloth := Color("571511")
-	var plate := Color("5f6168")
-	var r := rig("hero", func(m: Mesher):
+# 고유 장비의 생김새: 쇠 색, 장식 색, 빛 색, 덧붙임. tools/make_art.py도 이 표를 읽어 그림을 만든다
+const SKIN := {
+	"stormboots": ["3f5578", "c0c8d8", "5aa0ff", "wing"],
+	"tribow": ["6a2a1c", "b8b0a0", "ff5a3a", "spike"],
+	"bloodhelm": ["6a1c18", "b89048", "ff3020", "plain"],
+	"stormring": ["8a94b0", "c0c8d8", "6aa8ff", "spike"],
+	"hunterneck": ["a08a60", "c8b48c", "ff9a30", "fang"],
+	"mirror": ["c8d4e0", "e8eef4", "a8e0ff", "plain"],
+	"emberhand": ["3a2a28", "a8622a", "ff6a1a", "spike"],
+	"windblade": ["b0c8b8", "9ab0a0", "7af0c0", "wing"],
+	"earthrend": ["6a5c4c", "a87838", "ff8a2a", "spike"],
+	"reaper": ["4c5048", "8a8468", "8af060", "fang"],
+	"deadring": ["b8ac8c", "8a8468", "8af060", "skull"],
+	"gravemail": ["5c6054", "a89c78", "8af060", "skull"],
+	"frostblade": ["a8c8e0", "d8e4f0", "6ad0ff", "spike"],
+	"glacier": ["7aa0c0", "d8e4f0", "6ad0ff", "spike"],
+	"everfrost": ["90b4d0", "d8e4f0", "6ad0ff", "spike"],
+	"abyssbow": ["2c1c2c", "8a3a2a", "ff5a2a", "wing"],
+	"lordhand": ["2c2020", "b8762a", "ff5a1a", "fang"],
+	"abysscrown": ["2c2026", "d89a3a", "ff4a1a", "crown"],
+	"midas": ["e0a838", "f4d070", "ffd860", "crown"],
+	"haggle": ["5a3a5a", "e0b050", "ffd060", "plain"],
+	"gambler": ["d8d0c0", "c8963c", "ff4a6a", "plain"],
+	"doom": ["24202a", "6a2a4a", "ff2a6a", "spike"],
+	"shard": ["6a5a90", "c0b0e0", "b080ff", "spike"],
+	"phoenix": ["8a3a1c", "f0b040", "ffa020", "wing"],
+	"grave_helm": ["8a8468", "4a5a3a", "8af060", "skull"],
+	"grave_armor": ["8a8468", "4a5a3a", "8af060", "skull"],
+	"grave_glove": ["8a8468", "4a5a3a", "8af060", "skull"],
+	"grave_boot": ["8a8468", "4a5a3a", "8af060", "skull"],
+	"frost_helm": ["5a7ca8", "d0e0f0", "6ad0ff", "horn"],
+	"frost_armor": ["5a7ca8", "d0e0f0", "6ad0ff", "horn"],
+	"frost_glove": ["5a7ca8", "d0e0f0", "6ad0ff", "horn"],
+	"frost_boot": ["5a7ca8", "d0e0f0", "6ad0ff", "horn"],
+	"abyss_helm": ["33201e", "a8481c", "ff6a1a", "spike"],
+	"abyss_armor": ["33201e", "a8481c", "ff6a1a", "spike"],
+	"abyss_glove": ["33201e", "a8481c", "ff6a1a", "spike"],
+	"abyss_boot": ["33201e", "a8481c", "ff6a1a", "spike"],
+}
+static func shine(w: Dictionary) -> Color: # 무기 문양의 빛
+	return Color.TRANSPARENT if not w or w.r < 2 else Color(SKIN[w.u][2]) if w.u else D.RCOL[2]
+
+# 입은 장비가 그대로 보인다. kit: 부위 → 장비
+static func hero(kind: String, glow := Color.TRANSPARENT, kit := {}) -> Node3D:
+	var id := "hero"
+	var tone := {}
+	for s in ["helm", "armor", "glove", "boot"]:
+		var it: Dictionary = kit.get(s, {})
+		var g: int = -1 if not it else it.r
+		var u: Array = SKIN[it.u] if it and it.u else []
+		tone[s] = {"g": g, "plate": Color(u[0]).lerp(Color("55565c"), .35).darkened(.32) if u else [Color("5f6168"), Color("5a5048"), Color("6c7078"), Color("7a7f88")][g + 1], "trim": Color(u[1]).darkened(.35) if u else BRASS.darkened(.15), "glow": Color(u[2]) if u else Color("ffb040"), "add": u[3] if u else "", "u": not u.is_empty()}
+		id += "_" + (it.u if u else str(g))
+	var A: Dictionary = tone.armor
+	var H: Dictionary = tone.helm
+	var cloth: Color = Color(A.glow).darkened(.58).lerp(Color("571511"), .3) if A.u else [Color("571511"), Color("4a3524"), Color("3a3a42"), Color("6a1410")][A.g + 1]
+	var plate: Color = A.plate
+	var r := rig(id, func(m: Mesher):
 		cuirass(m, Color("241c1c"), plate, .21)
 		rags(m, .02, -.5, .2, .3, Color("2a1d1a"), 9)
 		m.sheet(V(-.09, .02, .16), V(.09, .02, .16), V(.11, -.62, .24), V(-.11, -.55, .24), cloth, .5) # 앞자락
@@ -197,22 +250,44 @@ static func hero(kind: String, glow := Color.TRANSPARENT) -> Node3D:
 		for s in [-1, 1]:
 			m.box(V(.17 * s, -.12, .04), V(.13, .24, .2), plate.darkened(.2), .8)
 			m.box(V(.18 * s, .1, .13), V(.06, .09, .05), LEATHER)
+		if A.g >= 2: # 가슴 장식
+			for s in [-1, 1]: m.tube([V(0, .3, .19), V(.09 * s, .42, .2), V(.17 * s, .5, .12)], [.02, .018, .01], A.trim, 5)
 		m.metal = 0.0
-		pauldron(m, 1, plate, .27, .57, 1.12, 0)
-		pauldron(m, -1, plate, .28, .58, 1.3, 3)
+		if A.u:
+			m.glow = true
+			m.ball(V(0, .4, .2), V(.045, .06, .03), A.glow, 6, 4)
+			m.glow = false
+		pauldron(m, 1, plate, .27, .57, 1.12 + .1 * maxi(0, A.g - 1), 3 if A.g >= 3 else 0)
+		pauldron(m, -1, plate, .28, .58, 1.3 + .05 * maxi(0, A.g - 1), 3)
+		if A.add == "skull": for s in [-1, 1]: skull(m, V(.33 * s, .66, .1), .9, BONE, A.glow)
+		if A.add == "wing": for s in [-1, 1]: for i in 3: m.cone(V(.3 * s, .62, -.08), V((.5 + i * .09) * s, .98 - i * .15, -.24), .045, 0, A.glow.darkened(.25), 4)
 		for i in 9: # 털 깃
 			var a := TAU * i / 9
 			m.cone(V(cos(a) * .13, .58, sin(a) * .11 - .02), V(cos(a) * .24, .6, sin(a) * .2 - .04), .075, .01, Color("2b211b").lightened(.04 * (i % 3)), 5)
 		m.ball(V(0, .76, .0), V(.105, .13, .115), Color("120d0d"), 9, 6)
-		m.cone(V(0, .6, -.02), V(0, .8, -.03), .17, .155, cloth.darkened(.15), 10) # 두건
-		m.tube([V(0, .79, -.03), V(0, .9, -.05), V(0, .98, -.12), V(0, .97, -.24)], [.16, .125, .06, .01], cloth, 10)
-		m.box(V(0, .77, .105), V(.17, .2, .07), Color("0b0808"), .7)
-		m.metal = .9
-		m.box(V(0, .7, .13), V(.13, .1, .05), plate, .8)
+		if H.g < 1: # 두건
+			m.cone(V(0, .6, -.02), V(0, .8, -.03), .17, .155, cloth.darkened(.15), 10)
+			m.tube([V(0, .79, -.03), V(0, .9, -.05), V(0, .98, -.12), V(0, .97, -.24)], [.16, .125, .06, .01], cloth, 10)
+			m.metal = .9
+			m.box(V(0, .7, .13), V(.13, .1, .05), H.plate, .8)
+		else: # 투구
+			m.metal = .88
+			m.cone(V(0, .62, -.01), V(0, .84, -.01), .15, .152, H.plate, 10)
+			m.ball(V(0, .84, -.01), V(.152, .13, .16), H.plate.lightened(.06), 10, 6)
+			m.box(V(0, .87, .12), V(.032, .2, .08), H.trim if H.g >= 2 else H.plate.lightened(.2))
+			m.box(V(0, .68, .135), V(.15, .1, .06), H.plate.darkened(.12), .75)
+			if H.g >= 2: m.cone(V(0, .835, -.01), V(0, .865, -.01), .162, .162, H.trim, 10)
+			m.metal = 0.0
+			if H.g == 2 or H.add in ["horn", "plain", "fang", "skull"]:
+				for s in [-1, 1]: m.tube([V(.13 * s, .87, 0), V(.27 * s, .9, .0), V(.33 * s, 1.08, .04)], [.045, .034, .004], BONE.darkened(.1), 6)
+			if H.add in ["crown", "spike", "horn"]:
+				for i in 5: m.cone(V((i - 2) * .06, .93, .06 - absf(i - 2) * .035), V((i - 2) * .09, 1.16 - absf(i - 2) * .05, .06 - absf(i - 2) * .05), .026, 0, H.trim, 4)
+			m.metal = .9
+		m.box(V(0, .77, .105), V(.17, .06, .1), Color("0b0808"), .7)
 		m.metal = 0.0
-		eyes(m, .785, .146, Color("ffb040"), .042, .034)
-		, leg("hero", Color("1f1a1b"), plate.darkened(.1)), arm("hero", Color("262023"), LEATHER, plate.darkened(.05)))
-	part(r.get_node("body"), cloak("cape", cloth, .27, 1.3), V(0, .6, -.06), "cape").rotation.x = .1
+		eyes(m, .785, .162 if H.g >= 1 else .146, H.glow, .042, .038 if H.u else .034)
+		, leg(id, Color("1f1a1b"), tone.boot.plate.darkened(.1)), arm(id, Color("262023"), tone.glove.glow.darkened(.6) if tone.glove.u else LEATHER, tone.glove.plate.darkened(.05)))
+	part(r.get_node("body"), cloak("cape" + cloth.to_html(), cloth, .27, 1.3), V(0, .6, -.06), "cape").rotation.x = .1
 	hold(r, weapon(kind, glow), kind != "bow")
 	return r
 
@@ -707,10 +782,10 @@ static func thing(id: String) -> ArrayMesh:
 	return keep(id, make, "rock" if id in ["spring", "springdry", "altar", "gate"] else "body")
 
 static func gear(it: Dictionary) -> ArrayMesh: # 바닥에 떨어진 장비
-	var c: Color = D.RCOL[it.r]
-	if it.slot == "weapon": return weapon(it.kind, c if it.r >= 2 else Color.TRANSPARENT)
-	return keep("g%s%d" % [it.slot, it.r], func(m: Mesher):
-		var s := Color("7c7a7e")
+	var c: Color = D.tint(it)
+	if it.slot == "weapon": return weapon(it.kind, shine(it))
+	return keep("g%s%d%s" % [it.slot, it.r, it.u], func(m: Mesher):
+		var s: Color = Color(SKIN[it.u][0]) if it.u else [Color("5a5048"), Color("6c7078"), Color("8a8f98")][mini(it.r, 2)]
 		m.metal = .85
 		match it.slot:
 			"helm":

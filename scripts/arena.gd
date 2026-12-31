@@ -12,7 +12,7 @@ signal opened
 
 var v: Vault
 var sfx: Sfx
-var pad := {"move": Vector2.ZERO, "aim": Vector2.ZERO, "mouse": false, "hold": false}
+var pad := {"move": Vector2.ZERO, "aim": Vector2.ZERO, "mouse": false, "hold": false, "joy": false}
 var half := Vector2(15, 11)
 var hero: Hero
 var foes: Array[Foe] = []
@@ -193,7 +193,7 @@ func dress() -> void: # 마을에 서 있는 모습
 	if room.has_node("doll"):
 		room.get_node("doll").free()
 	var w := v.at("weapon")
-	var d := Models.hero(w.kind if w else "sword", D.RCOL[w.r] if w and w.r >= 2 else Color.TRANSPARENT)
+	var d := Models.hero(w.kind if w else "sword", Models.shine(w), v.kit())
 	d.name = "doll"
 	d.position = Vector3(1.0, 0, .2)
 	d.scale = Vector3.ONE * 1.35
@@ -567,7 +567,7 @@ func put(o: Dictionary, q: Vector2, wide: float) -> void:
 	add_child(o.node)
 	if o.has("it"):
 		var r: int = o.it.r
-		var c: Color = D.RCOL[r]
+		var c: Color = D.tint(o.it)
 		var b := Models.part(o.node, Models.gear(o.it), Vector3(0, .5, 0), "b")
 		b.scale = Vector3.ONE * (.75 if o.it.slot == "weapon" else 1.1)
 		if o.it.slot == "weapon": b.rotation.x = -.5
@@ -588,7 +588,7 @@ func put(o: Dictionary, q: Vector2, wide: float) -> void:
 			fx.ring(q, 6 + r, c, .9)
 			fx.burst(q, c, 40, 11, 1, .2, 1.0)
 			fx.jolt(.7)
-			fx.text(q, D.RAR[r] + "!", c, 90, 3.4)
+			fx.text(o.to, D.rank(o.it) + "!", c, 90, 3.4)
 			sfx.play("mythic" if r == 4 else "legend")
 		elif r == 2: sfx.play("rare")
 	else: Models.part(o.node, Models.thing("coin" if o.has("gold") else "shard"), Vector3(0, .25, 0), "b")

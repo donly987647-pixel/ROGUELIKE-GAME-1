@@ -29,6 +29,7 @@ def conf(name, mip=False, lossy=True): # 고도에 넘길 설정: 손실 압축�
     if not os.path.exists(p):
         open(p, 'w').write(f'[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[deps]\n\nsource_file="res://art/{name}.png"\n\n[params]\n\ncompress/mode={int(lossy)}\ncompress/lossy_quality=0.86\nmipmaps/generate={"true" if mip else "false"}\nprocess/fix_alpha_border=true\ndetect_3d/compress_to=0\n')
 
+half = lambda x: (x[::2, ::2] + x[1::2, ::2] + x[::2, 1::2] + x[1::2, 1::2]) / 4
 def normal(h, k): # 높이 → 기울기 (rg), b에는 거칠기를 넣는다
     return np.clip(.5 - (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k, 0, 1), np.clip(.5 - (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k, 0, 1)
 
@@ -86,7 +87,7 @@ def floor(name, n, kind):
         l = (1 - step(.0, .1, e + (mid - .5) * .1)) * step(.6, .8, fbm(n, 1.8, 1, 8)); c = mix(c, C('ff7a12') * (.5 + mid[..., None]), l[..., None]); h -= l * .3
         halo = np.clip(blur(l, 14) * 1.1, 0, .5); c += halo[..., None] * C('3a1204')
     nx, ny = normal(blur(h, .8), 2.6 * n / 1024 * 1.4)
-    save(name, c, mip=True); save(name + '_n', np.dstack([nx, ny, rough]), mip=True)
+    save(name, c, mip=True); save(name + '_n', half(np.dstack([nx, ny, rough])), mip=True) # 결은 반 크기로도 충분하다
 
 def wall(n=512):
     e, w = slabs(n, 7, .16, .3, .012); mid, fine, big = fbm(n, 1.3, 3), fbm(n, .7, 14), fbm(n, 1.8)
@@ -230,7 +231,9 @@ def s_ult(d, z):
 def s_atk(d, z): curve(d, z, [(.14, .3), (.55, .0), (.88, .5)], .08, .0); P(d, z, [(.2, .74), (.74, .2), (.8, .16), (.78, .24), (.26, .8)]); P(d, z, [(.16, .66), (.34, .84), (.3, .88), (.12, .7)]); P(d, z, [(.2, .78), (.1, .88), (.13, .91), (.24, .82)])
 
 # ---------- 장비 그림: 부품마다 부풀려서 빛을 비춘다 ----------
-def item(name, parts, n=160):
+OUT = {}; KINDS = 'sword great bow helm armor glove boot ring neck'.split()
+def item(name, parts, n=160, glow=None):
+    if name[2:] in KINDS and name.startswith('i_') and n == 160: OUT[name[2:]] = parts
     s = 2; N = n * s; out = np.zeros((N, N, 3)); al = np.zeros((N, N)); G = lambda x, r: blur(x, r)
     a0, b0 = fbm(N, 1.3, 4), fbm(N, .6, 40)
     for shape, colr, hgt, rnd, spec in parts:
@@ -248,6 +251,8 @@ def item(name, parts, n=160):
         c = lit((dome * hgt * Z + b0 * .9 + a0 * 3), np.ones((N, N, 3)) * C(colr) * (.55 + .9 * a0)[..., None], .75, spec)
         e = 1 - np.clip(G(m, .7 * Z) * 2 - 1, 0, 1); c *= (1 - e * .55)[..., None] # 어두운 테두리
         out = mix(out, c, m[..., None]); al = np.maximum(al, m)
+    if glow: # 뒤로 번지는 빛
+        g = np.clip(G(al, 9 * Z / 3) * 1.1 + G(al, 9 * Z) * .5, 0, 1) * .8 * (.6 + .8 * a0); out = mix(C(glow) * np.ones((N, N, 3)), out, (al / np.maximum(1e-3, al + g * (1 - al)))[..., None]); al = al + g * (1 - al)
     im = Image.fromarray((np.clip(np.dstack([out, al]), 0, 1) * 255).astype(np.uint8)).resize((n, n), Image.LANCZOS)
     im.save(f'art/{name}.png'); conf(name)
 ST, GO, LE, WO, BO, RE = 'a8adb5', 'c8963c', '5a3824', '6b4628', 'c8b48c', '8a1a14'
@@ -268,6 +273,47 @@ def items():
     item('i_coin', [(('o', -10, 22, 34, 16), 'b8842c', 6, 9, .7), (('o', 12, 8, 34, 16), 'd09a38', 6, 9, .8), (('o', -4, -12, 34, 18), 'e0ac44', 6, 9, .9), (('r', -4, -12, 20, 2), '8a6020', 1, 2, .3)], 96)
     item('i_shard', [([(-26, 34), (-34, 0), (-20, -18), (-10, 10), (-8, 38)], '3c9c90', 8, 12, 1.), ([(26, 34), (34, 6), (22, -12), (12, 10), (10, 38)], '3c9c90', 8, 12, 1.), ([(-14, 40), (-16, -20), (0, -50), (16, -20), (14, 40), (0, 48)], '62d0c0', 11, 16, 1.)], 96)
     item('i_skull', [([(-24, 14), (-34, -4), (-32, -28), (-16, -44), (16, -44), (32, -28), (34, -4), (24, 14), (20, 40), (-20, 40)], BO, 15, 24, .4), ([('o', -14, -4, 10, 10), ('o', 14, -4, 10, 10), [(0, 8), (6, 20), (-6, 20)]], '0a0505', 0, 1, 0), ([('l', [(x, 27), (x, 41)], 2) for x in (-12, -4, 4, 12)], '2a1c14', 0, 1, 0)], 96)
+
+METAL = ('a8adb5', '8f9299', '8b9098', '7d828a', '9aa0a8')
+def variants(): # 격이 낮은 것 두 가지와 고유 장비. 기본 그림의 부품을 빼고 물들인다
+    import re
+    def make(name, k, metal, trim, gem, drop=(), dark=None, wood=None, add=(), glow=None, eye=None):
+        pal = {m: metal for m in METAL if metal}; pal.update({GO: trim, RE: gem, ST: metal or ST})
+        if dark: pal.update({'50545c': dark, '3c3e44': dark, '5a5e66': dark})
+        if wood: pal[WO] = wood
+        if eye: pal['0a0606'] = eye
+        item(name, [(p[0], pal.get(p[1], p[1]), *p[2:]) for i, p in enumerate(OUT[k]) if i not in drop] + list(add), glow=glow)
+    low = {'sword': (5,), 'great': (2, 6), 'bow': (3,), 'helm': (0, 1, 7), 'armor': (4, 5, 6, 7, 8), 'glove': (5, 6), 'boot': (6,), 'ring': (3,), 'neck': (2,)}
+    mid = {'sword': (5,), 'great': (2,), 'bow': (), 'helm': (0, 1), 'armor': (7, 8), 'glove': (6,), 'boot': (), 'ring': (), 'neck': ()}
+    for k in KINDS:
+        hide = k in ('helm', 'armor', 'glove', 'boot')
+        make(f'i_{k}0', k, '6a4c34' if hide else '8c7c6c', {'ring': 'a8623a', 'neck': 'c0b08c'}.get(k, '5c5046'), '5a5048', low[k])
+        make(f'i_{k}1', k, '767b84', 'a4a9b2', '3a68b0', mid[k], wood='2e2826')
+    src = open('scripts/models.gd').read(); dat = open('scripts/data.gd').read()
+    kind = {m[1]: m[3] or m[2] for m in re.finditer(r'\t"(\w+)": \{"n": "[^"]*", "slot": "(\w+)"(?:, "k": "(\w+)")?', dat)}
+    q = np.pi / 4; R = lambda p: rot(p, q); tri = lambda x, y, a, l, w: [(x + np.cos(a + 1.57) * w, y + np.sin(a + 1.57) * w), (x + np.cos(a) * l, y + np.sin(a) * l), (x - np.cos(a + 1.57) * w, y - np.sin(a + 1.57) * w)]
+    for m in re.finditer(r'\t"(\w+)": \["(\w+)", "(\w+)", "(\w+)", "(\w+)"\]', src):
+        u, metal, trim, gl, ex = m.groups(); k = kind[u]; add = []; drop = ()
+        if k == 'helm':
+            if ex in ('crown', 'spike'): add = [([tri(x, -34 + abs(x) * .35, -1.57 + x * .018, 22, 5) for x in (-22, -11, 0, 11, 22)], trim, 5, 5, .9)]; drop = (0, 1)
+            if ex == 'skull': add = [([('o', -14, 3, 9, 9), ('o', 14, 3, 9, 9)], '0a0605', 1, 3, 0), ([('o', -14, 3, 4, 4), ('o', 14, 3, 4, 4)], gl, 3, 4, 1.), ([('l', [(x, 26), (x, 42)], 2.4) for x in (-16, -8, 8, 16)], '241a12', 0, 1, 0)]; drop = (0, 1, 3, 4, 6, 7)
+            if ex == 'horn': add = [([tri(x, -36, -1.57 + x * .02, 18, 5) for x in (-9, 0, 9)], gl, 5, 5, 1.)]
+        if k == 'armor':
+            if ex == 'spike' or ex == 'horn': add = [([tri(s * x, -36, -1.57 + s * .5, 24, 5) for s in (-1, 1) for x in (32, 44)], trim, 5, 5, .9)]
+            if ex == 'wing': add = [([tri(s * 36, -28 + i * 8, -1.57 + s * (.55 + i * .35), 30 - i * 3, 5) for s in (-1, 1) for i in range(4)], gl, 5, 5, .9)]
+            if ex == 'skull': add = [([('o', s * 38, -26, 11, 11) for s in (-1, 1)], BO, 8, 10, .4), ([('o', s * 38 + e * 4, -25, 2.8, 3) for s in (-1, 1) for e in (-1, 1)], '0a0605', 0, 1, 0), ([('l', [(x * 3, 22 + abs(x)), (x * 8, 30 + abs(x) * 2)], 3) for x in (-3, -2, -1, 1, 2, 3)], BO, 4, 4, .4)]
+        if k == 'glove' and ex in ('spike', 'fang', 'skull', 'horn'): add = [([tri(x, y, -1.57 + x * .012, 16, 4) for x, y in ((-20, -40), (-7, -47), (6, -45), (19, -37))], BO if ex in ('fang', 'skull') else gl, 5, 4, .9)]
+        if k == 'boot': add = [([tri(-24, -30 + i * 13, 3.6 - i * .2, 24 - i * 2, 6) for i in range(3)], gl if ex == 'wing' else BO if ex == 'skull' else trim, 5, 5, .9)]
+        if k == 'ring' and ex in ('spike', 'crown'): add = [([tri(x, -30, -1.57 + x * .045, 26, 4) for x in (-18, 18)] + [tri(x, 34, 1.57 - x * .02, 18, 4) for x in (-14, 0, 14)], trim, 5, 5, .9)]
+        if k == 'ring' and ex == 'skull': add = [(('o', 0, -32, 17, 16), BO, 9, 12, .4), ([('o', -6, -32, 4.5, 5), ('o', 6, -32, 4.5, 5)], gl, 1, 2, 1.)]
+        if k == 'neck' and ex in ('spike', 'fang'): add = [([tri(x, 14 + abs(x) * -.3, 1.57 - x * .012, 26, 5) for x in (-28, 28)], BO if ex == 'fang' else gl, 5, 5, .9)]
+        if u == 'gambler': add = [([(-17, 12), (17, 12), (17, 46), (-17, 46)], 'e8e0d0', 7, 9, .7), ([('o', x, y, 3.4, 3.4) for x, y in ((-9, 20), (9, 20), (0, 29), (-9, 38), (9, 38))], 'a01020', 0, 1, 0)]
+        if k in ('sword', 'great'):
+            w = 7 if k == 'sword' else 13
+            if ex == 'wing': add = [([R(tri(s * 14, 24, -1.57 + s * (.5 + i * .4), 26 - i * 3, 4)) for s in (-1, 1) for i in range(3)], trim, 5, 5, .9)]
+            else: add = [([R(tri(s * w, y, -1.57 + s * .9, 14, 5)) for s in (-1, 1) for y in (-34, -16, 2)], BO if ex == 'fang' else metal, 4, 4, .9)]
+        if k == 'bow': b = rot([(26, -22), (30, 0), (26, 22)], -.35); add = [([tri(x, y, a - .35, 24, 5) for (x, y), a in zip(b, (-.7, 0, .7))], gl if ex == 'wing' else BO, 5, 5, .8)]
+        make('u_' + u, k, metal, trim, gl, drop, dark=gl, wood=metal, add=add, glow=gl, eye=gl if k == 'helm' and ex != 'skull' else None)
 
 def glyphs(): # 축복 그림: icon.gd의 도형을 불빛으로 다시 그린다
     import re
@@ -294,4 +340,4 @@ if __name__ == '__main__':
     button('red', '6e1610', '9a7440'); button('red_h', '96200f', 'd8a85a', glow=.35); button('red_p', '430c09', '8a6a3a', 1)
     orb(); slot('slot', False); slot('slot_g', True); plate(); bar()
     for n, f, c in (('spin', s_spin, 'ff5a1a'), ('rush', s_rush, 'ff8a2a'), ('smash', s_smash, 'ff4a12'), ('leap', s_leap, 'e8641e'), ('fan', s_fan, 'd8a83a'), ('rain', s_rain, 'e0b850'), ('dash', s_dash, '4a8ad8'), ('ult', s_ult, 'e0201a'), ('atk', s_atk, 'b8a890')): skill('s_' + n, f, c)
-    items(); glyphs()
+    items(); variants(); glyphs()

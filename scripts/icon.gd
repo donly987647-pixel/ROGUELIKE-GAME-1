@@ -39,8 +39,9 @@ const POLY := { # -50~50 좌표
 }
 const PIC := ["sword", "great", "bow", "helm", "armor", "glove", "boot", "ring", "neck", "coin", "shard", "skull"] # 그려 둔 그림이 있는 것
 static func put(c: CanvasItem, i: String, p: Vector2, z: float, k: Color) -> void:
-	if i in PIC or i.begins_with("g_") or i.begins_with("s_"):
-		c.draw_texture_rect(Ui.art("i_" + i if i in PIC else i), Rect2(p - Vector2(z, z) / 2, Vector2(z, z)), false, k)
+	var base := i.rstrip("01") in PIC
+	if base or i.substr(1, 1) == "_":
+		c.draw_texture_rect(Ui.art("i_" + i if base else i), Rect2(p - Vector2(z, z) / 2, Vector2(z, z)), false, k)
 		return
 	var u := z / 100.0
 	for poly in POLY.get(i, []):
@@ -52,4 +53,5 @@ static func put(c: CanvasItem, i: String, p: Vector2, z: float, k: Color) -> voi
 const BOON := {"fury": "great", "haste": "wing", "vital": "heart", "swift": "boot", "keen": "eye", "cruel": "fang", "arcane": "star", "focus": "clock", "stone": "shield", "blink": "dash",
 	"bolt": "bolt", "ember": "flame", "rime": "snow", "arc": "bolt", "feast": "fang", "zeal": "burst", "echo": "wave", "spike": "burst"}
 const SKILL := {"sword": ["s_spin", "s_rush"], "great": ["s_smash", "s_leap"], "bow": ["s_fan", "s_rain"]}
-static func of(it: Dictionary) -> String: return it.kind if it.slot == "weapon" else it.slot
+static func of(it: Dictionary) -> String: # 고유 장비는 제 그림, 나머지는 격에 따라 세 가지
+	return "u_" + it.u if it.u else (it.kind if it.slot == "weapon" else it.slot) + ["0", "1", ""][mini(it.r, 2)]

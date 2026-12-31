@@ -172,8 +172,10 @@ func _process(dt: float) -> void:
 	watch(dt)
 	var m := Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
 		float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
+	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
+	if j.length() > .3 and not m: m = j # 게임패드 왼쪽 스틱
 	arena.pad.move = m.normalized() if m else hud.move()
-	arena.pad.hold = Input.is_physical_key_pressed(KEY_J) or "atk" in hud.held.values() or (not hud.touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+	arena.pad.hold = Input.is_physical_key_pressed(KEY_J) or Input.is_joy_button_pressed(0, JOY_BUTTON_X) or "atk" in hud.held.values() or (not hud.touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 	if arena.pad.mouse:
 		var q := get_viewport().get_mouse_position()
 		var o := arena.cam.project_ray_origin(q)
@@ -182,7 +184,29 @@ func _process(dt: float) -> void:
 		arena.pad.aim = Vector2(g.x, g.z) - arena.hero.p
 
 const KEYS := {KEY_SPACE: "dash", KEY_SHIFT: "dash", KEY_J: "atk", KEY_K: "s1", KEY_Q: "s1", KEY_L: "s2", KEY_E: "s2", KEY_I: "ult", KEY_R: "ult"}
+const JOY := {JOY_BUTTON_A: "dash", JOY_BUTTON_X: "atk", JOY_BUTTON_Y: "s1", JOY_BUTTON_B: "s2", JOY_BUTTON_RIGHT_SHOULDER: "ult", JOY_BUTTON_LEFT_SHOULDER: "dash"}
+func _input(e: InputEvent) -> void: # 마지막에 만진 것으로 조작 안내를 바꾼다
+	var joy := e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > .5)
+	if joy:
+		arena.pad.joy = true
+		arena.pad.mouse = false
+		hud.touch = false
+		ui.set_pad(true)
+		if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_A and arena.paused: # 고른 단추 누르기
+			get_viewport().set_input_as_handled()
+			var b := get_viewport().gui_get_focus_owner()
+			if b is Button and not b.disabled and not ui.shut: b.pressed.emit()
+	elif e is InputEventKey or e is InputEventMouseButton or e is InputEventScreenTouch or (e is InputEventMouseMotion and e.relative.length() > 3):
+		arena.pad.joy = false
+		ui.set_pad(false)
+func joy(b: int) -> void:
+	if arena.paused:
+		if b == JOY_BUTTON_B or (b in [JOY_BUTTON_START, JOY_BUTTON_BACK] and ui.now in ["paused", "gear"]): ui.cancel()
+	elif b == JOY_BUTTON_START: hold(ui.paused)
+	elif b == JOY_BUTTON_BACK: open_bag()
+	elif JOY.has(b): hud.press(JOY[b])
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton and e.pressed: joy(e.button_index)
 	if e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION and not arena.paused:
 		arena.pad.mouse = true
 		if e.button_index == MOUSE_BUTTON_LEFT: hud.press("atk")

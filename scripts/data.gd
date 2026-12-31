@@ -78,8 +78,30 @@ const UNIQ := {
 	"doom": {"n": "파멸", "slot": "weapon", "k": "great", "r": 4, "src": "deep", "fx": "reset", "d": "처치할 때마다 스킬 재사용 시간이 1초 준다"},
 	"shard": {"n": "시간의 파편", "slot": "ring", "r": 3, "src": "deep", "fx": "timeslow", "d": "공격을 대시로 피하면 1.5초 동안 적이 느려진다"},
 	"phoenix": {"n": "불사조의 품", "slot": "armor", "r": 4, "src": "deep", "fx": "aura", "d": "몸을 감싼 불길이 가까운 적을 계속 태운다"},
+	"grave_helm": {"n": "망자의 두개골", "slot": "helm", "r": 3, "src": "set1", "set": "grave", "d": "망자의 군단 세트"},
+	"grave_armor": {"n": "망자의 늑골", "slot": "armor", "r": 3, "src": "set1", "set": "grave", "d": "망자의 군단 세트"},
+	"grave_glove": {"n": "망자의 손뼈", "slot": "glove", "r": 3, "src": "set1", "set": "grave", "d": "망자의 군단 세트"},
+	"grave_boot": {"n": "망자의 발걸음", "slot": "boot", "r": 3, "src": "set1", "set": "grave", "d": "망자의 군단 세트"},
+	"frost_helm": {"n": "서리 맹세의 뿔투구", "slot": "helm", "r": 3, "src": "set2", "set": "frost", "d": "서리 맹세 세트"},
+	"frost_armor": {"n": "서리 맹세의 갑주", "slot": "armor", "r": 3, "src": "set2", "set": "frost", "d": "서리 맹세 세트"},
+	"frost_glove": {"n": "서리 맹세의 손", "slot": "glove", "r": 3, "src": "set2", "set": "frost", "d": "서리 맹세 세트"},
+	"frost_boot": {"n": "서리 맹세의 발굽", "slot": "boot", "r": 3, "src": "set2", "set": "frost", "d": "서리 맹세 세트"},
+	"abyss_helm": {"n": "심연의 불꽃 가면", "slot": "helm", "r": 3, "src": "set3", "set": "abyss", "d": "심연의 불꽃 세트"},
+	"abyss_armor": {"n": "심연의 불꽃 갑옷", "slot": "armor", "r": 3, "src": "set3", "set": "abyss", "d": "심연의 불꽃 세트"},
+	"abyss_glove": {"n": "심연의 불꽃 발톱", "slot": "glove", "r": 3, "src": "set3", "set": "abyss", "d": "심연의 불꽃 세트"},
+	"abyss_boot": {"n": "심연의 불꽃 군화", "slot": "boot", "r": 3, "src": "set3", "set": "abyss", "d": "심연의 불꽃 세트"},
 }
-const SRC_KO := {"any": "어디서나", "boss1": "1막 보스 전용", "boss2": "2막 보스 전용", "boss3": "3막 보스 전용", "shop": "상점 전용", "deep": "난이도 3 이상"}
+# 세트: 네 부위(투구·갑옷·장갑·장화). 2개와 4개를 맞추면 힘이 깨어난다. s 능력치, fx 효과
+const SETS := {
+	"grave": {"n": "망자의 군단", 2: {"d": "생명력 +25%, 처치하면 생명력 2% 회복", "s": {"hpp": 25}, "fx": ["feast"]}, 4: {"d": "공격력 +45%, 처치하면 영혼이 솟아 적을 쫓는다", "s": {"atkp": 45}, "fx": ["souls"]}},
+	"frost": {"n": "서리 맹세", 2: {"d": "재사용 시간 -15%, 스킬 피해 +25%", "s": {"cdr": 15, "skill": 25}, "fx": []}, 4: {"d": "공격력 +35%, 공격이 적을 얼리고 스킬을 쓰면 얼음이 폭발한다", "s": {"atkp": 35}, "fx": ["frost", "skillnova"]}},
+	"abyss": {"n": "심연의 불꽃", 2: {"d": "치명타 확률 +12%, 공격이 적을 불태운다", "s": {"crit": 12}, "fx": ["burn"]}, 4: {"d": "공격력 +25%, 치명타 피해 +50%, 치명타가 폭발한다", "s": {"atkp": 25, "critd": 50}, "fx": ["critboom"]}},
+}
+const SET_OWN := .35 # 전설이 나올 때 그 막의 세트일 비율 (상점 제외)
+const SET_COL := Color("4fd368")
+static func tint(it: Dictionary) -> Color: return SET_COL if it.u and UNIQ[it.u].has("set") else RCOL[it.r]
+static func rank(it: Dictionary) -> String: return "세트" if it.u and UNIQ[it.u].has("set") else RAR[it.r]
+const SRC_KO := {"any": "어디서나", "boss1": "1막 보스 전용", "boss2": "2막 보스 전용", "boss3": "3막 보스 전용", "shop": "상점 전용", "deep": "난이도 3 이상", "set1": "1막 세트", "set2": "2막 세트", "set3": "3막 세트"}
 
 # 축복: 그 판에서만. s 능력치, fx 효과, m 최대 겹침
 const BOON := {

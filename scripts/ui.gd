@@ -6,6 +6,7 @@ var v: Vault
 var sfx: Sfx
 var big: Font = load("res://fonts/SongMyung-Regular.ttf")
 var now := ""
+var pad := false        # 게임패드로 고르는 중
 var shut := false       # 막 열려서 아직 누를 수 없다
 var tier := 1
 var pick := -1          # 장비창에서 고른 아이템
@@ -57,6 +58,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var t := Theme.new()
 	var sb := box(Color("6a4e2c"), 2)
+	var ring := box(Color.TRANSPARENT, 3, 0, Color("ffe2a8"), 3) # 게임패드로 고른 단추의 테
+	ring.set_expand_margin_all(4)
+	t.set_stylebox("focus", "Button", ring)
 	for k in ["grabber", "grabber_highlight", "grabber_pressed"]: t.set_stylebox(k, "VScrollBar", sb)
 	var bg := box(Color("0c0808"), 2)
 	bg.content_margin_left = 6
@@ -129,6 +133,7 @@ func button(to: Node, t: String, f: Callable, main := false, off := false, z := 
 	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, .7))
 	b.add_theme_constant_override("outline_size", 5)
 	if z >= 26: b.add_theme_font_override("font", big)
+	b.set_meta("main", main)
 	b.pressed.connect(func():
 		sfx.play("tap")
 		f.call(), CONNECT_DEFERRED) # 눌림 처리가 끝난 뒤에 화면을 바꾼다
@@ -150,6 +155,7 @@ func rule(to: Node, w := 0.0) -> void: # 가운데 마름모가 있는 금빛 �
 	to.add_child(c)
 func scroll(to: Node) -> ScrollContainer:
 	var s := ScrollContainer.new()
+	s.follow_focus = true
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -163,7 +169,9 @@ func guard() -> void: # 전투 중 두드리던 손이 단추를 잘못 누르�
 	shut = true
 	var t := g.create_tween() # 화면이 먼저 닫히면 함께 사라진다
 	t.tween_interval(.55)
-	t.tween_callback(func(): shut = false)
+	t.tween_callback(func():
+		shut = false
+		focus())
 	t.tween_callback(g.queue_free)
 func clear() -> void:
 	now = ""
@@ -171,9 +179,32 @@ func clear() -> void:
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
+func picks() -> Array: return find_children("*", "Button", true, false).filter(func(b): return not b.disabled and b.is_visible_in_tree())
+func focus(i := -1) -> void: # 게임패드: 고를 단추를 정한다
+	if not pad or shut or now == "": return
+	var l := picks()
+	if l.is_empty(): return
+	for b in l: b.focus_mode = Control.FOCUS_ALL
+	if i < 0:
+		var red := l.filter(func(b): return b.get_meta("main", false))
+		l = red if red else l
+	l[clampi(i, 0, l.size() - 1)].grab_focus()
+func set_pad(on: bool) -> void:
+	if pad == on: return
+	pad = on
+	if on: focus()
+	elif get_viewport().gui_get_focus_owner(): get_viewport().gui_release_focus()
+func cancel() -> void: # 게임패드의 뒤로 단추
+	if shut: return
+	for b in picks():
+		if b.text in ["닫기", "돌아가기", "취소", "나가기", "계속하기", "지나간다"]:
+			b.pressed.emit()
+			return
 func screen(id: String, dim := .7) -> MarginContainer: # 화면 하나를 새로 깐다
+	var at := picks().find(get_viewport().gui_get_focus_owner()) if pad and now == id else -1
 	clear()
 	now = id
+	focus.call_deferred(at)
 	var r := ColorRect.new()
 	r.color = Color(.02, .01, .01, dim)
 	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -389,11 +420,11 @@ func gear(from: Callable) -> void:
 	detail(ds, it)
 	if note: label(d, note, 21, note_col, HORIZONTAL_ALIGNMENT_CENTER, true)
 	var on: bool = it.id in wear
-	button(d, "착용 중" if on else "착용", func():
+	if not on: button(d, "착용", func():
 		v.equip(it.id)
 		sfx.play("pick")
 		act.emit("wear", null)
-		gear(Callable()), true, on)
+		gear(Callable()), true)
 	if v.run: return
 	var pc := v.plus_cost(it)
 	if it.plus < 10:
@@ -426,28 +457,29 @@ func gear(from: Callable) -> void:
 			v.write()
 			sfx.play("forge", .7)
 			gear(Callable())
-		if it.r >= 3: ask("%s 등급입니다. 정말 분해할까요?" % D.RAR[it.r], "분해", go, func(): gear(Callable()))
+		if it.r >= 3: ask("%s 등급입니다. 정말 분해할까요?" % D.rank(it), "분해", go, func(): gear(Callable()))
 		else: go.call(), false, on or it.lock, 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func stat_text(k: String, n) -> String: return "%s +%s%s" % [D.STAT[k][0], num(n), "%" if D.STAT[k][1] else ""]
 
 func detail(d: Node, it: Dictionary, brief := false) -> void:
-	var c: Color = D.RCOL[it.r]
+	var c: Color = D.tint(it)
 	var mid := HORIZONTAL_ALIGNMENT_CENTER
-	var ic := Cell.make(it, 62 if brief else 84)
+	var ic := Cell.make(it, 62 if brief else 70)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	d.add_child(ic)
 	var nm := label(d, it.n + (" +%d" % it.plus if it.plus else ""), 25 if not brief else 22, c, mid, true)
 	nm.add_theme_font_override("font", big)
-	label(d, "%s %s · 레벨 %d" % [D.RAR[it.r], D.KIND_KO[it.kind] if it.slot == "weapon" else D.SLOT_KO[it.slot], it.ilv], 17, DIM, mid, true)
+	label(d, "%s %s · 레벨 %d" % [D.rank(it), D.KIND_KO[it.kind] if it.slot == "weapon" else D.SLOT_KO[it.slot], it.ilv], 17, DIM, mid, true)
 	if v.unsafe(it.id if it.has("id") else -1): label(d, "미확정: 막 보스를 잡아야 내 것이 됩니다", 17, Color("e0783a"), mid, true)
 	rule(d)
 	for k in it.base: label(d, stat_text(k, roundi(it.base[k] * (1 + D.PLUS_UP * it.plus))), 23, BONE, mid)
 	for a in it.aff: label(d, stat_text(a[0], a[1]), 19, Color("8fa8ea"), mid, true)
 	if it.u:
 		rule(d)
-		label(d, D.UNIQ[it.u].d, 19, c.lightened(.2), mid, true)
-		label(d, D.SRC_KO[D.UNIQ[it.u].src], 16, DIM, mid)
+		if D.UNIQ[it.u].has("set"): set_text(d, D.UNIQ[it.u].set, brief)
+		else: label(d, D.UNIQ[it.u].d, 19, c.lightened(.2), mid, true)
+		label(d, D.SRC_KO[D.UNIQ[it.u].src] + (" (전설 드랍)" if D.UNIQ[it.u].has("set") else ""), 16, DIM, mid)
 	if it.get("id", -1) in v.worn().values(): return
 	var a := v.stats()
 	var b := v.stats(it)
@@ -462,6 +494,15 @@ func detail(d: Node, it: Dictionary, brief := false) -> void:
 	for k in D.STAT:
 		var x := roundi(b[k] - a[k])
 		if x: label(f, "%s %s%s%s" % [D.STAT[k][0], "+" if x > 0 else "−", num(absi(x)), "%" if D.STAT[k][1] else ""], 18, GOOD if x > 0 else BAD)
+
+func set_text(d: Node, k: String, brief := false) -> void: # 세트: 모은 부위와 깨어난 힘
+	var mid := HORIZONTAL_ALIGNMENT_CENTER
+	var n: int = v.stats().sets.get(k, 0)
+	label(d, "%s (%d/4)" % [D.SETS[k].n, n], 20, D.SET_COL, mid, true)
+	if not brief:
+		var wear: Array = v.kit().values().map(func(i): return i.get("u", ""))
+		for id in D.UNIQ: if D.UNIQ[id].get("set", "") == k: label(d, D.UNIQ[id].n, 17, D.SET_COL if id in wear else Color("6a6258"), mid)
+	for i in [2, 4]: label(d, "%d개: %s" % [i, D.SETS[k][i].d], 18, D.SET_COL.lightened(.25) if n >= i else Color("8a7f70"), mid, true)
 
 func reroll(it: Dictionary) -> void:
 	var c := center("reroll", 560)
@@ -495,6 +536,9 @@ func codex(from: Callable) -> void:
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for src in D.SRC_KO:
 		title(s, D.SRC_KO[src], 28, Color("d89a5a"))
+		if src.begins_with("set"):
+			var k: String = D.SETS.keys()[int(src) - 1]
+			label(s, "%s   2개: %s\n4개: %s" % [D.SETS[k].n, D.SETS[k][2].d, D.SETS[k][4].d], 19, D.SET_COL, HORIZONTAL_ALIGNMENT_LEFT, true)
 		var g := GridContainer.new()
 		g.columns = 3
 		g.add_theme_constant_override("h_separation", 10)
@@ -504,15 +548,16 @@ func codex(from: Callable) -> void:
 			var u: Dictionary = D.UNIQ[id]
 			if u.src != src: continue
 			var got: bool = v.save.codex.has(id)
-			var p := panel(g, 14, "panel2", Color.WHITE.lerp(D.RCOL[u.r], .35) if got else Color(.6, .58, .58))
+			var tone: Color = D.SET_COL if u.has("set") else D.RCOL[u.r]
+			var p := panel(g, 14, "panel2", Color.WHITE.lerp(tone, .35) if got else Color(.6, .58, .58))
 			p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			p.mouse_filter = Control.MOUSE_FILTER_PASS
 			var r := row(p, 12)
-			r.add_child(Icon.make(u.get("k", u.slot), 62, Color.WHITE if got else Color(.12, .1, .1)))
+			r.add_child(Icon.make("u_" + id, 66, Color.WHITE if got else Color(.3, .27, .26)))
 			var q := col(r, 2)
 			q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			label(q, u.n if got else "???", 22, D.RCOL[u.r] if got else DIM)
-			label(q, u.d if got else "%s %s" % [D.RAR[u.r], D.KIND_KO[u.k] if u.has("k") else D.SLOT_KO[u.slot]], 18, BONE if got else DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
+			label(q, u.n if got else "???", 22, tone if got else DIM)
+			label(q, u.d if got else "%s %s" % ["세트" if u.has("set") else D.RAR[u.r], D.KIND_KO[u.k] if u.has("k") else D.SLOT_KO[u.slot]], 18, BONE if got else DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
 	var t: int = v.save.tier
 	title(s, "등급 확률 (난이도 %d, 불운 보정 +%.1f%%p 포함)" % [t, minf(D.PITY_MAX, v.save.pity * D.PITY_STEP)], 25, Color("d89a5a"))
 	var g := GridContainer.new()
@@ -584,7 +629,7 @@ func shop() -> void:
 	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for i in v.run.shop.size():
 		var it: Dictionary = v.run.shop[i]
-		var p := panel(r, 20, "card", Color.WHITE.lerp(D.RCOL[it.r], .3) if it else Color(.6, .58, .58))
+		var p := panel(r, 20, "card", Color.WHITE.lerp(D.tint(it), .3) if it else Color(.6, .58, .58))
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		p.size_flags_stretch_ratio = 1
 		p.custom_minimum_size.x = 100
@@ -658,7 +703,7 @@ func paused() -> void:
 	button(c, "장비", func(): gear(paused))
 	button(c, "설정", func(): options(paused))
 	button(c, "포기하고 마을로", func(): ask("이번 막에서 얻은 장비와 골드를 잃습니다. 포기할까요?", "포기", func(): act.emit("quit", null), paused))
-	label(c, "이동 WASD · 공격 J/왼클릭 · 대시 Space\n기술 K, L (Q, E) · 궁극기 I (R) · 가방 Tab", 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	label(c, "이동 WASD · 공격 J/왼클릭 · 대시 Space\n기술 K, L (Q, E) · 궁극기 I (R) · 가방 Tab\n게임패드: X 공격 · A 대시 · Y, B 기술 · RB 궁극기", 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 func options(from: Callable) -> void:
 	var c := center("options", 460)

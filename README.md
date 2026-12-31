@@ -22,6 +22,8 @@
 - `scripts/loot.gd` 등급 추첨과 아이템 생성, `vault.gd` 저장·확정·강화·상점, `run.gd` 방 순서와 적 무리
 - `scripts/arena.gd` 전투 진행, `hero.gd` 주인공, `foe.gd` 적과 보스, `fx.gd` 타격 효과
 - `scripts/models.gd`, `mesher.gd` 모형 (모두 코드), `shaders/` 재질, `orb.gd` 생명력·분노 구슬, `icon.gd` 아이콘
+- 고유·세트 장비의 색과 덧붙임은 `models.gd`의 `SKIN` 표 하나로 정하고, 그림과 캐릭터 모습이 함께 바뀐다. 세트 효과는 `data.gd`의 `SETS`
+- `tests/pad.gd` 게임패드 시험, `tools/shrink_fonts.py` 글꼴 줄이기. 새 글자를 쓰면 원본 글꼴로 다시 돌린다
 - `art/` 바닥·벽·액자·아이콘 그림. 직접 고치지 말고 `python3 tools/make_art.py`(numpy, Pillow)로 다시 만든 뒤 `godot --headless --path . --import`
 - `scripts/ui.gd` 메뉴, `hud.gd` 계기판과 터치, `main.gd` 전체 흐름, `sfx.gd` 소리 합성
 - `music/`는 `python3 tools/make_music.py`로 다시 만든다

@@ -44,7 +44,7 @@ func refresh() -> void: # 장비·축복이 바뀔 때마다
 	kind = st.kind
 	if rig: rig.queue_free()
 	var w := a.v.at("weapon")
-	rig = Models.hero(kind, D.RCOL[w.r] if w and w.r >= 2 else Color.TRANSPARENT)
+	rig = Models.hero(kind, Models.shine(w), a.v.kit())
 	rig.scale = Vector3.ONE * 1.38
 	add_child(rig)
 	act = {}
@@ -297,6 +297,7 @@ func harm(dmg: float, from: Vector2) -> void: # 적에게 맞음
 	a.fx.jolt(.6)
 	a.freeze(.05)
 	a.sfx.play("hurt")
+	if a.pad.joy and a.fx.can_shake: Input.start_joy_vibration(0, .3, .7, .18)
 	if fx("thorns"):
 		a.fx.ring(p, 4, Color(.8, .9, 1, .9))
 		a.strike(p, 4, 2.0, {"sec": true, "push": 14})

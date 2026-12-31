@@ -46,9 +46,10 @@ func _process(_d: float) -> bool:
 			snap("codex")
 			fake(46)
 			v.save.gold = 45210; v.save.mats = 238
+			for i in ["abyss_helm", "abyss_armor", "abyss_glove"]: v.own(Loot.unique(i, 9, v.rng)); v.equip(v.save.items[-1].id)
 			for s in D.SLOTS.slice(0, 5): # 반지·목걸이는 비워 더 강한 것 표시를 본다
 				for it in v.save.items: if it.slot == s and it.r >= 2 and Vault.power(v.stats(it)) > Vault.power(v.stats()): v.equip(it.id)
-			m.ui.pick = v.save.items.filter(func(i): return i.r >= 3)[0].id
+			m.ui.pick = v.save.equip.glove
 			m.ui.gear(m.ui.town); wait = 3
 		3: snap("gear"); v.begin(2); m.play(); a.hero.p = Vector2(0, 2); wait = 95
 		4: snap("act1"); a.hero.want.s1 = .2; a.hero.cd = [0, 0]; wait = 8
@@ -69,6 +70,7 @@ func _process(_d: float) -> bool:
 		19: snap("altarroom"); a.hero.p = Vector2(0, -a.half.y + 4.2); wait = 30
 		20: snap("gates"); m.hold(m.ui.altar); wait = 45
 		21: snap("altar"); a.quality(true); m.resume(); go(0, 1, "fight"); wait = 90
-		22: snap("low"); quit(); return true
+		22: snap("low"); m.resume(); m.hold(func(): m.ui.codex(m.ui.paused)); wait = 5
+		23: snap("codex2"); quit(); return true
 	step += 1
 	return false

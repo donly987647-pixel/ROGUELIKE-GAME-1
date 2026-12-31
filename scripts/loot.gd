@@ -36,6 +36,7 @@ static func pick_unique(src: String, r: int, tier: int, act: int, rng: RandomNum
 	var pool := "any"
 	if src == "boss" and rng.randf() < D.BOSS_OWN: pool = "boss%d" % (act + 1)
 	elif src == "shop" and rng.randf() < D.SHOP_OWN: pool = "shop"
+	elif src != "shop" and r == 3 and rng.randf() < D.SET_OWN: pool = "set%d" % (act + 1)
 	elif tier >= D.DEEP_TIER and rng.randf() < D.DEEP_OWN: pool = "deep"
 	var c := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == pool and D.UNIQ[k].r == r)
 	return c[rng.randi() % c.size()]

@@ -37,6 +37,7 @@ func _init() -> void:
 						var u: String = D.UNIQ[Loot.pick_unique(src, r, t, act, rng)].src
 						if u.begins_with("boss") and (src != "boss" or u != "boss%d" % (act + 1)): where.boss = 1
 						if u == "shop" and src != "shop": where.shop = 1
+						if u.begins_with("set") and (src == "shop" or r != 3 or u != "set%d" % (act + 1)): where.set = 1
 						if u == "deep" and t < 3: where.deep = 1
 	ok(where.is_empty(), "전용템은 정해진 곳에서만 %s" % where)
 	for r in 5:
@@ -44,7 +45,7 @@ func _init() -> void:
 		var ks := {}
 		for a in it.aff: ks[a[0]] = 1
 		ok(it.aff.size() == [0, 2, 4, 4, 5][r] and ks.size() == it.aff.size(), "%s 옵션 %d개, 겹침 없음" % [D.RAR[r], it.aff.size()])
-	ok(D.UNIQ.size() == 24, "고유 아이템 24개")
+	ok(D.UNIQ.size() == 36, "고유 아이템 24개 + 세트 12개")
 
 	print("전리품 확정")
 	var v := fresh()
@@ -115,6 +116,21 @@ func _init() -> void:
 	ok(v.enhance(v.save.items[0].id) == -1 and v.save.gold == 0, "돈이 없으면 강화 불가")
 	ok(v.salvage(v.save.equip.weapon) == 0, "착용 장비는 분해 불가")
 
+	print("세트")
+	for k in D.SETS:
+		v = fresh()
+		var ids: Array = D.UNIQ.keys().filter(func(i): return D.UNIQ[i].get("set", "") == k)
+		var pow0 := Vault.power(v.stats())
+		var on := []
+		for i in ids:
+			var it := Loot.unique(i, 1, rng); it.aff = []; v.own(it); v.equip(it.id)
+			var st := v.stats()
+			on.append(D.SETS[k][2].s.keys().all(func(x): return st[x] >= D.SETS[k][2].s[x]) and D.SETS[k][4].fx.all(func(x): return st.fx.has(x)))
+		ok(ids.size() == 4 and on == [false, false, false, true] and v.stats().sets[k] == 4 and Vault.power(v.stats()) > pow0, "%s: 네 개를 모으면 깨어난다" % D.SETS[k].n)
+	v = fresh()
+	for i in D.UNIQ: if D.UNIQ[i].get("set", "") == "grave": v.own(Loot.unique(i, 9, rng))
+	v.best_set()
+	ok(v.stats().sets.get("grave", 0) == 4, "가장 강하게 입기가 세트를 맞춘다")
 	print("방 구성 (300막)")
 	var shops := 0; var fine := true
 	for i in 300:

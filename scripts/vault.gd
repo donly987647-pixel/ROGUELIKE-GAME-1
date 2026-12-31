@@ -175,25 +175,46 @@ func better(it: Dictionary, k: Dictionary, now: int) -> bool: # 바꿔 끼면 �
 
 func all() -> Array: return (run.bag + save.items) if run else save.items
 
-func best_set() -> int: # 가장 강한 조합으로 갈아입고 바꾼 개수를 준다
-	var n := {}
-	for turn in 2:
+func best_set() -> int: # 가장 강한 조합으로 갈아입고 바꾼 개수를 준다. 세트를 맞춘 경우도 견준다
+	var now := kit()
+	var top := climb(now.duplicate())
+	for k in D.SETS:
+		var o := now.duplicate()
 		for s in D.SLOTS:
-			for it in all():
-				if it.slot == s and better(it, kit(), power(stats())):
-					equip(it.id)
-					n[s] = 1
-	return n.size()
+			var l := all().filter(func(i): return i.slot == s and i.u and D.UNIQ[i.u].get("set", "") == k)
+			l.sort_custom(func(a, b): return power(stats(a, now)) > power(stats(b, now)))
+			if l: o[s] = l[0]
+		o = climb(o)
+		if power(stats({}, o)) > power(stats({}, top)): top = o
+	var n := 0
+	for s in D.SLOTS:
+		if top[s] and top[s].id != now[s].get("id", -1):
+			equip(top[s].id)
+			n += 1
+	return n
+func climb(k: Dictionary) -> Dictionary: # 한 점씩 더 나은 것으로 바꿔 올라간다
+	for turn in 2:
+		for it in all(): if better(it, k, power(stats({}, k))): k[it.slot] = it
+	return k
 
 func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 낄 장비, eq: 미리 찾아 둔 kit()
-	var s := {"atk": 8, "hp": 100, "armor": 0, "heal": 0, "crit": 5, "critd": 50, "aspd": 0, "mspd": 0, "skill": 0, "cdr": 0, "gold": 0, "luck": 0, "guard": 0, "atkp": 0, "hpp": 0, "fx": {}, "kind": "sword"}
+	var s := {"atk": 8, "hp": 100, "armor": 0, "heal": 0, "crit": 5, "critd": 50, "aspd": 0, "mspd": 0, "skill": 0, "cdr": 0, "gold": 0, "luck": 0, "guard": 0, "atkp": 0, "hpp": 0, "fx": {}, "sets": {}, "kind": "sword"}
 	for slot in D.SLOTS:
 		var it: Dictionary = swap if swap and swap.slot == slot else eq[slot] if eq else at(slot)
 		if not it: continue
 		var g := gear(it)
 		for k in g: s[k] += g[k]
-		if it.u: s.fx[D.UNIQ[it.u].fx] = s.fx.get(D.UNIQ[it.u].fx, 0) + 1
+		if it.u:
+			var u: Dictionary = D.UNIQ[it.u]
+			if u.has("fx"): s.fx[u.fx] = s.fx.get(u.fx, 0) + 1
+			else: s.sets[u.set] = s.sets.get(u.set, 0) + 1
 		if slot == "weapon": s.kind = it.kind
+	for k in s.sets:
+		for n in [2, 4]:
+			if s.sets[k] < n: continue
+			var o: Dictionary = D.SETS[k][n]
+			for x in o.s: s[x] += o.s[x]
+			for x in o.fx: s.fx[x] = s.fx.get(x, 0) + 1
 	if run:
 		for b in run.boons:
 			var o: Dictionary = D.BOON[b]

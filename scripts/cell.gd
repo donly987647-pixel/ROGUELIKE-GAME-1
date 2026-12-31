@@ -21,7 +21,7 @@ static func make(i: Dictionary, z: float, s := "") -> Cell:
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var z := minf(size.x, size.y)
-	var c: Color = D.RCOL[it.r] if it else Color("4a3f48")
+	var c: Color = D.tint(it) if it else Color("4a3f48")
 	draw_texture_rect(Ui.art("slot_g" if it and it.r >= 3 else "slot"), r, false)
 	var q := r.grow(-z * .11)
 	if it: # 등급 색이 밑에서 배어 나온다

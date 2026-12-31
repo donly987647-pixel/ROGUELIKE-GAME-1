@@ -30,7 +30,7 @@ func _ready() -> void:
 	add_child(rage)
 
 func toast(it: Dictionary, up: bool) -> void:
-	toasts.push_front([it.n + ("  ▲" if up else ""), D.RCOL[it.r], 4.0, Icon.of(it)])
+	toasts.push_front([it.n + ("  ▲" if up else ""), D.tint(it), 4.0, Icon.of(it)])
 	if toasts.size() > 5: toasts.pop_back()
 func say(t: String, s: String) -> void: banner = [t, s, 2.6]
 
@@ -103,10 +103,10 @@ func guide(dt: float) -> void:
 func tip_text() -> String:
 	if v.save.seen or a.paused: return ""
 	match tip:
-		0: return "왼쪽 화면을 끌어 움직이세요" if touch else "WASD로 움직이세요"
-		1: return "큰 칼 단추를 누르고 있으면 계속 공격합니다" if touch else "J나 왼클릭을 누르고 있으면 계속 공격합니다"
-		2: return "바닥이 붉어지면 화살 단추로 대시하세요. 대시 중에는 맞지 않습니다" if touch else "바닥이 붉어지면 Space로 대시하세요. 대시 중에는 맞지 않습니다"
-		3: return "작은 단추 둘은 기술입니다" if touch else "K와 L은 기술입니다"
+		0: return "왼쪽 화면을 끌어 움직이세요" if touch else "왼쪽 스틱으로 움직이세요" if a.pad.joy else "WASD로 움직이세요"
+		1: return "큰 칼 단추를 누르고 있으면 계속 공격합니다" if touch else "X를 누르고 있으면 계속 공격합니다" if a.pad.joy else "J나 왼클릭을 누르고 있으면 계속 공격합니다"
+		2: return "바닥이 붉어지면 화살 단추로 대시하세요. 대시 중에는 맞지 않습니다" if touch else "바닥이 붉어지면 A로 대시하세요. 대시 중에는 맞지 않습니다" if a.pad.joy else "바닥이 붉어지면 Space로 대시하세요. 대시 중에는 맞지 않습니다"
+		3: return "작은 단추 둘은 기술입니다" if touch else "Y와 B는 기술입니다" if a.pad.joy else "K와 L은 기술입니다"
 		4: return "" if v.run.bag.is_empty() else "주운 장비는 오른쪽 위 상자를 열어 바로 낄 수 있습니다"
 		5: return "막 보스를 잡아야 미확정 전리품이 내 것이 됩니다"
 	return ""
@@ -274,7 +274,7 @@ func loot() -> void: # 바닥 장비의 이름표. 겹치면 위로 쌓는다
 			if hit.is_empty(): break
 			r.position.y = hit[0].position.y - 29
 		put.append(r)
-		var c: Color = D.RCOL[o.it.r]
+		var c: Color = D.tint(o.it)
 		draw_rect(r, Color(0, 0, 0, .78))
 		draw_rect(r, Color(c, .7 if o.it.r >= 2 else .3), false, 1.0)
 		draw_string(f, r.position + Vector2(0, 20 + int(o.it.r >= 3)), o.it.n, HORIZONTAL_ALIGNMENT_CENTER, w, z, c)
@@ -286,7 +286,7 @@ func skills(h: Hero, u: float) -> void:
 	var ox := 296.0 if not touch else 60.0
 	life.put(Vector2(cx - ox, size.y - z + 4), z, u, lag, "%d / %d" % [ceili(h.hp), roundi(h.st.hp)])
 	rage.put(Vector2(cx + ox, size.y - z + 4), z, h.ult / 100.0, 0, "분노 %d" % int(h.ult) if h.ult < 100 else "폭발!", 1.0 if h.ult >= 100 else 0.0)
-	var keys := {"atk": "J", "dash": "Space", "s1": "K", "s2": "L", "ult": "I"}
+	var keys := {"atk": "J", "dash": "Space", "s1": "K", "s2": "L", "ult": "I"} if not a.pad.joy else {"atk": "X", "dash": "A", "s1": "Y", "s2": "B", "ult": "RB"}
 	var bs := buttons()
 	for k in bs:
 		var p: Vector2 = bs[k][0]
