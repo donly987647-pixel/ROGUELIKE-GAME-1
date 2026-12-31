@@ -59,4 +59,6 @@ godot --headless --fixed-fps 60 --path . -s tests/town.gd                       
 xvfb-run godot --fixed-fps 30 --resolution 1280x720 --path . -s tests/shots.gd -- <폴더>              # 화면 캡처
 tools/build_web.sh                                                              # 웹 빌드 → build/dist
 ```
+`.claude/hooks/session-start.sh`는 Claude Code 클라우드 세션이 열릴 때 Godot와 내보내기 틀, 파이썬 묶음을 준비한다.
+
 그림·음악·소리는 모두 이 저장소의 코드로 만들었다. 글꼴: [Galmuri](https://github.com/quiple/galmuri) (SIL OFL, `fonts/OFL-Galmuri.txt`)
