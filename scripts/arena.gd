@@ -4,6 +4,7 @@ extends Node
 # 자리는 모두 땅 칸(Vector2)이고 1칸이 16도트다. 낮은 해상도 화면(vp)에 그려 정수 배로 키운다.
 signal cleared
 signal died
+signal falling
 signal boss_down
 signal boss_dead
 signal leave
@@ -32,6 +33,7 @@ var bodies := []      # 날아가는 몸 {id p v h vh t rot flip z}
 var pots := []        # 부서지는 병과 상자 [자리, 그림]
 var falls := []       # 떨어지는 별똥별 [자리, 남은 시간]
 var holes := []       # 블랙홀 [자리, 남은 시간, 다음 피해]
+var paint := []       # 바닥 무늬 [그림, 자리]
 var decor := []       # 바닥 장식과 울타리 밖 나무 [그림, 자리]
 var fx := Fx.new()
 var thing := ""       # 상인·상자·샘·솥의 그림
@@ -62,6 +64,8 @@ var spot := ""          # 문 앞에 선 건물
 var goal := ""          # 눌러서 찾아가는 건물
 var goal_t := 0.0
 var clock := 0.0
+var into := 0.0         # 방에 걸어 들어오는 중
+var hot := false        # 곧 터질 자리에 서 있다
 const DUST := [Color("fff0d8"), Color("e8f8ff"), Color("ff9a4a")]
 const VOID := [Color("6cc46a"), Color("9cc8ec"), Color("4a2028")]
 
@@ -71,6 +75,11 @@ var glass := TextureRect.new()
 var ground := Node2D.new()
 var stains := Node2D.new()
 var under := Node2D.new()
+var alarm := Node2D.new()      # 적의 공격 예고 한 겹
+var ovp := SubViewport.new()  # 예고만 따로 그리는 화면
+var danger := Node2D.new()
+var edges := Node2D.new() # 겨누는 선과 돌진 화살표
+var mood := ColorRect.new()
 var actors := Node2D.new()
 var over := Node2D.new()
 var shine := Node2D.new() # 더해지는 빛
@@ -83,6 +92,11 @@ func _ready() -> void:
 	l.layer = -1
 	add_child(l)
 	l.add_child(glass)
+	mood.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mood.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mood.material = ShaderMaterial.new()
+	mood.material.shader = load("res://shaders/mood.gdshader")
+	l.add_child(mood)
 	add_child(vp)
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
@@ -95,7 +109,15 @@ func _ready() -> void:
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	shine.material = add
-	for o in [[ground, draw_ground], [stains, func(): fx.draw_marks(stains)], [under, draw_under], [actors, draw_actors], [shine, draw_shine], [over, func(): fx.draw(over)], [words, func(): fx.draw_text(words)]]:
+	alarm.material = ShaderMaterial.new()
+	alarm.material.shader = load("res://shaders/danger.gdshader")
+	ovp.transparent_bg = true
+	ovp.disable_3d = true
+	ovp.gui_disable_input = true
+	vp.add_child(ovp)
+	ovp.add_child(danger)
+	danger.draw.connect(draw_danger)
+	for o in [[ground, draw_ground], [stains, func(): fx.draw_marks(stains)], [under, draw_under], [alarm, func(): alarm.draw_texture_rect(ovp.get_texture(), Rect2(origin.floor(), Vector2(ovp.size)), false)], [edges, draw_edges], [actors, draw_actors], [shine, draw_shine], [over, draw_over], [words, func(): fx.draw_text(words)]]:
 		vp.add_child(o[0])
 		o[0].draw.connect(o[1])
 
@@ -114,7 +136,13 @@ func frame() -> void: # 화면 크기에 맞는 정수 배율과 카메라
 	vp.canvas_transform = Transform2D(0, -whole)
 	glass.size = Vector2(vp.size) * kl
 	glass.position = -(origin - whole) * kl
-	for n in [under, actors, shine, over, words]: n.queue_redraw()
+	alarm.visible = not zones.is_empty()
+	if alarm.visible:
+		if ovp.size != vp.size: ovp.size = vp.size
+		ovp.canvas_transform = vp.canvas_transform
+		alarm.material.set_shader_parameter("from", whole)
+	ovp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if alarm.visible else SubViewport.UPDATE_DISABLED
+	for n in [under, alarm, danger, edges, actors, shine, over, words]: n.queue_redraw()
 	if fx.fresh:
 		stains.queue_redraw()
 		fx.fresh = false
@@ -152,6 +180,7 @@ func start() -> void:
 	hero.setup(self)
 	hero.p = Vector2(0, half.y - 2.5)
 	look = hero.p
+	mood.material.set_shader_parameter("tint", [Color(.16, .22, .42, .3), Color(.16, .2, .5, .34), Color(.16, .02, .08, .5)][act])
 	shown = 0
 	out = 0
 	thing_used = false
@@ -191,7 +220,19 @@ func build(rng: RandomNumberGenerator, kind: String) -> void:
 				var tall := rng.randf() < .55
 				rocks.append([q, .7 if tall else .9, ("big%d_%d" % [act, rng.randi() % 3]) if tall else "rock%d_%d" % [act, rng.randi() % 2]])
 				break
-	for i in 60: decor.append(["dec%d_%d" % [act, rng.randi() % 3], Vector2(rng.randf_range(-half.x + .6, half.x - .6), rng.randf_range(-half.y + .8, half.y - .4))])
+	paint = []
+	if kind != "home":
+		for i in 16: paint.append(["patch%d_%d" % [act, i % 3], Vector2(rng.randf_range(-half.x, half.x), rng.randf_range(-half.y, half.y))])
+		var bend := rng.randf_range(-2, 2) # 문에서 문으로 이어지는 징검다리
+		for i in int(half.y * 2 / 1.15): for w in 2:
+			var y := half.y - .6 - i * 1.15
+			paint.append(["step%d_%d" % [act, (i + w) % 3], Vector2(sin(y * .28) * bend + (w - .5) * 1.5 + rng.randf_range(-.15, .15), y + w * .45)])
+		for w in [-1, 1]: if rng.randf() < .8: paint.append(["set%d" % act, Vector2(w * rng.randf_range(half.x * .45, half.x - 5), rng.randf_range(-half.y + 4, half.y - 4))])
+		for i in 34: # 풀과 꽃은 벽을 따라 무더기로 피고, 싸우는 가운데는 비워 둔다
+			var e := rng.randf_range(-1, 1)
+			var c := [Vector2(e * half.x, -half.y + 1.2), Vector2(e * half.x, half.y - .7), Vector2(-half.x + .8, e * half.y), Vector2(half.x - .8, e * half.y)][i % 4] as Vector2
+			for j in 3: decor.append(["dec%d_%d" % [act, rng.randi() % 3], (c + Vector2(rng.randf_range(-1.3, 1.3), rng.randf_range(-.6, .6))).clamp(-half + Vector2(.5, .8), half - Vector2(.5, .3))])
+		for i in 9: decor.append(["dec%d_0" % act, Vector2(rng.randf_range(-half.x, half.x), rng.randf_range(-half.y + 1, half.y - 1)) * .8])
 	# 울타리 밖의 숲. 뒤쪽은 빽빽하게, 앞쪽은 낮은 것만
 	var wood := []
 	for x in range(int(-half.x) - 15, int(half.x) + 16, 2):
@@ -221,6 +262,7 @@ func town() -> void:
 	add_child(hero)
 	hero.setup(self)
 	hero.p = Vector2(0, 7.5)
+	mood.material.set_shader_parameter("tint", Color(.3, .16, .4, .28))
 	hero.left = false
 	look = Vector2(0, -.8)
 	spot = ""
@@ -333,15 +375,16 @@ func fit(q: Vector2, r: float) -> Vector2:
 	return q.clamp(-half + Vector2(r, r), half - Vector2(r, r))
 func blocked(q: Vector2, r: float) -> bool: return rocks.any(func(o): return q.distance_to(o[0]) < o[1] + r)
 
-# 카메라가 때린 쪽으로 튀었다 돌아온다. z는 당김
-
 # 카메라가 때린 쪽으로 튀었다 돌아온다
 func kick(d: Vector2, _z := 0.0) -> void:
 	if fx.can_shake: jab = (jab + d).limit_length(1.0)
 func buzz(ms: int) -> void: # 휴대폰 진동
 	if touch and fx.can_shake: Input.vibrate_handheld(ms)
-func token(f: Foe) -> bool: # 한꺼번에 달려들 수 있는 수를 묶어 피할 틈을 준다
+func token(f: Foe) -> bool: # 한꺼번에 공격할 수 있는 수를 묶어 피할 틈을 준다
 	var n := 0
+	if f.kind not in ["melee", "swarm"]: # 넓은 예고는 화면을 뒤덮지 않게 더 적게
+		for g in foes: if g != f and g.mode == "wind" and g.kind not in ["melee", "swarm"]: n += 1
+		return n < 3 + v.run.act + int(v.run.tier >= 4)
 	for g in foes: if g != f and g.mode == "wind" and g.kind in ["melee", "swarm"]: n += 1
 	return n < 5 + v.run.act + int(v.run.tier >= 4) + 2 * int(v.run.kind == "horde")
 
@@ -406,12 +449,12 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 	f.last_d = d
 	f.last_m = x / f.top
 	f.struck()
-	fx.text(f.p, Fx.big(x) + ("!" if crit else ""), Color("ffd23f") if crit else Color("ffa860") if o.get("dot") else Color.WHITE if not o.get("skill") else Color("a8ecff"), 62 if crit else 42 if not o.get("dot") else 32, 1.6 + f.r)
+	fx.num(f.get_instance_id(), f.p, x, crit, Color("ffd23f") if crit else Color("ffa860") if o.get("dot") else Color.WHITE if not o.get("skill") else Color("a8ecff"), 1.6 + f.r * 1.6)
 	if not o.get("mute"):
 		fx.burst(f.p, jam(f), 9 if crit else 4, 7, .9)
-		fx.star(f.p - d * f.r * .6, Color.WHITE if not crit else Color("ffe070"), 1.0 if not crit else 1.7, .7 + f.r * .5)
+		fx.hit(f.p - d * f.r * .5, d.angle() + randf_range(-.25, .25), Color.WHITE if not crit else Color("ffe070"), (.8 if not crit else 1.25) * (1.3 if f.boss else 1.0), .6 + f.r * .5)
 		if crit: kick(d * .25, .03)
-		if crit or randf() < .3: fx.splat(f.p + d * randf_range(.5, 1.6), Color(jam(f), .5), randf_range(.7, 1.1))
+		if crit or randf() < .3: fx.splat(f.p + d * randf_range(.5, 1.6), Color(jam(f).lerp(Color("fff0e0"), .5), .3), randf_range(.7, 1.0))
 		sfx.play("crit" if crit else "hit", randf_range(.9, 1.1))
 	if not f.boss:
 		f.push += d * float(o.get("push", 2.0)) / (1.0 + f.r * (1.5 if f.elite else .6))
@@ -448,7 +491,7 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 			var who := f.get_instance_id() # 그사이 죽어 사라질 수 있다
 			for i in 3: later(.05 + i * .05, func(): if is_instance_id_valid(who): hero.arrow((instance_from_id(who).p - hero.p).normalized().rotated((i - 1) * .2), .5, {"pierce": 1, "sec": true}))
 		if crit and hero.fx("critboom"):
-			fx.disc(f.p, 2.6, Color("ff7aa0"), .3)
+			fx.disc(f.p, 2.6, Color("b8f0ff"), .3)
 			fx.candy(f.p, 8, 7)
 			strike(f.p, 2.6, .8, {"sec": true, "mute": true})
 	if hero.fx("execute") and not f.boss and not f.elite and f.hp > 0 and f.hp < f.top * .25:
@@ -486,7 +529,7 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 	calm(f, own)
 	v.run.kills += 1
 	var c := jam(f)
-	for i in (8 if f.boss else 1): fx.splat(f.p + Vector2.from_angle(randf() * TAU) * randf() * f.r * (2.5 if f.boss else .6), Color(c, .6), randf_range(1.0, 1.6) * (1.5 if f.elite else 1.0))
+	for i in (8 if f.boss else 1): fx.splat(f.p + Vector2.from_angle(randf() * TAU) * randf() * f.r * (2.5 if f.boss else .6), Color(c.lerp(Color("fff0e0"), .5), .38), randf_range(1.0, 1.4) * (1.5 if f.elite else 1.0))
 	drop_body(f)
 	fx.burst(f.p, c, 40 if f.boss else 26 if f.elite else 12, 12 if f.boss else 8, .8, 3)
 	fx.candy(f.p, 60 if f.boss else 20 if f.elite else 5, 10)
@@ -555,6 +598,7 @@ func tick_bodies(dt: float) -> void:
 		o.rot += dt * 13 * (1 if o.v.x > 0 else -1)
 		if o.t > .5:
 			fx.puff(o.p, Color.WHITE, 4, .5)
+			fx.ring(o.p, 1.3, Color(1, 1, 1, .8), .2)
 			bodies.erase(o)
 
 func magic(dt: float) -> void: # 별똥별과 블랙홀
@@ -585,6 +629,7 @@ func fall() -> void:
 	slowmo = 1.2
 	live = false
 	sfx.play("fall")
+	falling.emit()
 	later(1.0, func(): died.emit())
 
 # ---------- 전리품 ----------
@@ -784,7 +829,15 @@ func step(dt: float) -> void:
 				fx.candy(hero.p, 30, 12)
 				if v.run.kind == "horde": put({"it": v.drop("chest")}, hero.p, 3)
 				later(.9, func(): cleared.emit())
+	hot = false
+	for o in zones: if (o.dmg > 0 or o.get("w", 0.0) > 1) and o.t < .8 and inside(o, hero.p, hero.r): hot = true
 	if thing: visit()
+	if into > 0: # 문에서 걸어 들어온다
+		into -= dt
+		if into > .15:
+			for w in hero.want: hero.want[w] = 0.0 # 앞 화면을 넘기던 단추가 대시로 새지 않게
+		pad.move = Vector2(0, -1)
+		pad.hold = false
 	if out > 0: # 문 안으로 걸어 들어간다
 		out -= dt
 		pad.move = Vector2(0, -1)
@@ -808,13 +861,15 @@ func land(o: Dictionary) -> void:
 	elif o.has("boom"):
 		sfx.play("slam")
 		fx.jolt(.22)
-	var c := Color(1, .45, .2, .7)
+	var c := Color(1, .2, .35, .85)
 	if o.dmg > 0:
 		if o.has("line"): fx.lane(q, o.dir, o.line, o.w, c)
 		elif o.has("arc"): fx.slash(q, o.dir.angle(), o.r, Color("ff9a8a"), .2)
 		elif not o.has("in"):
 			fx.disc(q, o.r, c)
+			fx.ring(q, o.r * 1.1, Color(1, .95, .95, .9), .22)
 			fx.burst(q, DUST[v.run.act], 10, 7, .1)
+			fx.puff(q, Color(DUST[v.run.act], .8), 5, o.r * .7)
 		else: fx.ring(q, o.r, c, .35)
 		if inside(o, hero.p, hero.r):
 			hero.harm(o.dmg, q)
@@ -858,7 +913,7 @@ func visit() -> void: # 상인·상자·샘에 다가감
 
 func follow(dt: float) -> void:
 	var to := hero.p
-	for f in foes: if f.boss: to = hero.p.lerp(f.p, .3)
+	for f in foes: if f.boss: to = hero.p.lerp(f.p, .3 if f.born <= 0 else .75) # 보스가 나타날 때는 보스를 비춘다
 	var room := (half + Vector2(2, 2.5) - get_viewport().get_visible_rect().size / kl / Art.U / 2).max(Vector2.ZERO)
 	if home: to = Vector2(to.x, to.y * .35 - 3.4)
 	to = to.clamp(-room, room)
@@ -876,9 +931,16 @@ func draw_ground() -> void:
 		ground.draw_texture(Ui.art("town"), -h)
 		for d in decor: Art.put(ground, d[0], d[1] * Art.U)
 		return
-	for d in decor: if d[1].y < -half.y - 1 or absf(d[1].x) > half.x + 1: Art.put(ground, d[0], d[1] * Art.U)
+	for d in decor: if d[1].y < -half.y - 1 or absf(d[1].x) > half.x + 1:
+		if not d[0].begins_with("dec"): Art.put(ground, "shade", d[1] * Art.U + Vector2(4, 0), Vector2.ONE * 1.6, 0, Color(.15, .05, .25, .25))
+		Art.put(ground, d[0], d[1] * Art.U)
 	ground.draw_rect(Rect2(-h - Vector2(6, 6), h * 2 + Vector2(12, 14)), Color("4a2036"))
 	ground.draw_texture_rect(fl, Rect2(-h, h * 2), true)
+	for o in paint:
+		var q: Vector2 = o[1] * Art.U
+		var r: Array = Atlas.AT[o[0]]
+		if o[0].begins_with("patch"): q = q.clamp(-h + Vector2(r[4], r[5]), h - Vector2(r[2] - r[4], r[3] - r[5])) # 방 밖으로 삐져나가지 않게
+		Art.put(ground, o[0], q, Vector2.ONE, 0, Color(1, 1, 1, .8 if o[0].begins_with("step") else 1.0))
 	for s in [-1, 1]: # 옆과 앞의 크림 테두리
 		ground.draw_set_transform(Vector2(s * (h.x + 3), 0), PI / 2 * s)
 		tile(edge, -h.y - 6, h.y + 6, -20)
@@ -887,6 +949,10 @@ func draw_ground() -> void:
 	ground.draw_set_transform(Vector2(0, -h.y - 3))
 	tile(edge, -h.x - 23, h.x + 23, -20)
 	ground.draw_set_transform(Vector2.ZERO)
+	var x := -h.x + 38
+	while x < h.x: # 뒷담의 깃발과 등불
+		if absf(x) > 130: Art.put(ground, "wall%d" % act, Vector2(x, -h.y + 1))
+		x += 76
 	for d in decor: if d[1].y >= -half.y - 1 and absf(d[1].x) <= half.x + 1: Art.put(ground, d[0], d[1] * Art.U)
 	ground.draw_rect(Rect2(-h - Vector2(0, -6), Vector2(h.x * 2, 7)), Color(.2, .05, .2, .16)) # 벽 그림자
 func tile(t: Texture2D, a: float, b: float, y: float) -> void:
@@ -913,24 +979,81 @@ func shape(o: Dictionary, z: float) -> PackedVector2Array: # 예고 모양
 	return v2
 
 func draw_under() -> void:
-	for o in zones:
-		var c := Color("ff2a4a") if o.dmg > 0 else Color("ffd040")
-		if o.has("in"):
-			var w: float = (o.r - o.in) * Art.U
-			under.draw_arc(o.p * Art.U, o.in * Art.U + w / 2, 0, TAU, 48, Color(c, .22 + .35 * o.u), w)
-			for r in [o.r, o.in]: under.draw_arc(o.p * Art.U, r * Art.U, 0, TAU, 48, Color(1, .95, .95, .9), 1)
-			continue
-		var s := shape(o, 1)
-		under.draw_colored_polygon(s, Color(c, .28))
-		if o.u > .03: under.draw_colored_polygon(shape(o, o.u), Color(c, .38))
-		s.append(s[0])
-		under.draw_polyline(s, Color(1, .95, .95, .55 + .4 * o.u), 1)
+	if not fx.few and not home: # 구름 그림자가 천천히 지나간다
+		for i in 3: Art.put(under, "cloud", Vector2(fmod(clock * 9 + i * 310, 930) - 465, (i - 1) * 150 + sin(i * 4.0) * 40), Vector2(1.5, 1.4), 0, Color(.2, .1, .35, .07))
 	for o in drops:
 		if o.has("it") and o.it.r >= 1: Art.put(under, "glow", o.at * Art.U, Vector2(1, .6) * (.5 + .13 * o.it.r), 0, Color(D.tint(o.it), .55))
 	for o in holes:
 		Art.put(under, "hole", o[0] * Art.U, Vector2.ONE * minf(1.6, o[1] * 6) * (1 + .06 * sin(clock * 20)), -clock * 5)
 	for o in falls: under.draw_circle(o[0] * Art.U, 34 * (1 - o[1] / .5), Color(1, .8, .3, .35))
-	if hero and not hero.dead and not home: under.draw_arc(hero.p * Art.U, 10, 0, TAU, 24, Color(1, 1, 1, .5), 1) # 어디 있는지 늘 보이게
+	if hero and not hero.dead and not home: # 발밑의 고리: 위험하면 붉게 뛰고, 점은 남은 대시
+		var q := hero.p * Art.U
+		var beat := .5 + .5 * sin(clock * 26)
+		under.draw_arc(q, 11, 0, TAU, 24, Color(INK_, .55), 3)
+		under.draw_arc(q, 11 + (beat * 2 if hot else 0.0), 0, TAU, 24, Color(1, .95, .4, 1) if hot else Color(1, 1, 1, .85), 2 if hot else 1)
+
+const INK_ := Color("4a2036")
+func rush(o: Dictionary) -> bool: return o.dmg <= 0 # 몸이나 탄이 지나갈 길
+func order() -> Array: # 급한 것이 위로
+	var l := zones.duplicate()
+	l.sort_custom(func(x, y): return x.t > y.t)
+	return l
+func heat(o: Dictionary) -> float: return clampf(1.0 - o.t / .9, 0, 1)
+func draw_danger() -> void:
+	for o in order():
+		if o.has("line") and o.w < 1: continue
+		var h := heat(o)
+		var lo := Color(1, .32 + .14 * h, h) # 셰이더와 약속한 색
+		var hi := Color(1, .54 + .22 * h, h)
+		if o.t < .09: # 터지기 직전에 하얗게 번쩍인다
+			lo = Color(1, 1, h)
+			hi = lo
+		if o.has("in"):
+			var w: float = (o.r - o.in) * Art.U
+			danger.draw_arc(o.p * Art.U, o.in * Art.U + w / 2, 0, TAU, 56, lo, w)
+			if o.u > .03: danger.draw_arc(o.p * Art.U, o.in * Art.U + w * o.u / 2, 0, TAU, 56, hi, w * o.u)
+			continue
+		danger.draw_colored_polygon(shape(o, 1), lo)
+		if o.u > .03 and not rush(o): danger.draw_colored_polygon(shape(o, o.u), hi)
+func draw_edges() -> void:
+	for o in order():
+		var h := heat(o)
+		var q: Vector2 = o.p * Art.U
+		if o.has("line") and o.w < 1: # 겨누는 선: 짧은 점선이 뻗어 나간다
+			for i in 7:
+				var u := fmod(i / 7.0 + clock * 1.6, 1.0)
+				edges.draw_line(q + o.dir * (14 + u * 96), q + o.dir * (21 + u * 96), Color(1, .12, .3, (1 - u) * (.4 + .6 * h)), 3)
+			continue
+		if o.has("line") and rush(o): # 돌진: 달려올 방향으로 화살표가 흐른다
+			var n: Vector2 = o.dir.orthogonal() * o.w * Art.U * .28
+			var m := int(o.line / 2)
+			for i in m:
+				var u := fmod((i + clock * 5) / m, 1.0)
+				var e: Vector2 = q + o.dir * u * o.line * Art.U
+				edges.draw_polyline(PackedVector2Array([e - n - o.dir * 8, e, e + n - o.dir * 8]), Color(1, .95, .8, .9 * sin(u * PI)), 3)
+func draw_over() -> void:
+	if not fx.few: weather()
+	fx.draw(over)
+	for s in shots: # 적의 탄은 무엇에도 가리지 않는다
+		if not s.has("dmg"): continue
+		var q: Vector2 = s.p * Art.U - Vector2(0, 9)
+		var d: Vector2 = s.v.normalized()
+		for i in 3: over.draw_circle((q - d * (6 + i * 5)).round(), 4.0 - i, Color(1, .15, .4, .5 - i * .13))
+		Art.put(over, "glow", q, Vector2.ONE * .7, 0, Color(1, .2, .45, .55))
+		Art.put(over, s.mesh, q, Vector2.ONE * (1 + .1 * sin(clock * 18)) * (s.r / .32))
+	if hot and hero and not hero.dead: Art.put(over, "bang", hero.p * Art.U - Vector2(0, 50 + 2 * absf(sin(clock * 14))))
+	if hero and not hero.dead and not home: # 남은 대시
+		for i in hero.max_charges():
+			var q := (hero.p * Art.U + Vector2((i - (hero.max_charges() - 1) / 2.0) * 7, 9)).round()
+			over.draw_rect(Rect2(q - Vector2(3, 3), Vector2(6, 5)), INK_)
+			over.draw_rect(Rect2(q - Vector2(2, 2), Vector2(4, 3)), Color("8ae8ff") if i < hero.charges else Color("7a5a6a"))
+func weather() -> void: # 꽃잎, 눈, 재
+	var z := Vector2(vp.size)
+	for i in 34:
+		var s := .5 + fmod(i * .37, .5)
+		var fall_ := Vector2(sin(clock * .8 + i) * 10 + clock * (7 if act != 1 else 14) * s, clock * (13 if act == 0 else 26 if act == 1 else -16) * s)
+		var q := (Vector2(i * 97.3, i * 61.7) + fall_ - origin * (.9 + .2 * s)).posmodv(z) + origin
+		over.draw_rect(Rect2(q.round(), Vector2(2, 2) if i % 3 == 0 else Vector2.ONE), Color([Color("fffbe0"), Color.WHITE, Color("e8c090")][act], .35 + .35 * s))
 
 const SIGN := {"fight": "u_fight", "elite": "u_elite", "shop": "u_shop", "chest": "u_chest", "spring": "u_spring", "horde": "u_horde", "altar": "u_altar", "boss": "u_boss"}
 func draw_actors() -> void:
@@ -938,7 +1061,9 @@ func draw_actors() -> void:
 	if home: return draw_home()
 	if not hero: return
 	var l := [] # [발 높이, 그리기]
-	for o in rocks: if o[2]: l.append([o[0].y, func(): Art.put(c, o[2], o[0] * Art.U)])
+	for o in rocks: if o[2]: l.append([o[0].y, func():
+		Art.put(c, "shade", o[0] * Art.U + Vector2(3, 0), Vector2.ONE * (o[1] * 1.9), 0, Color(.2, .05, .25, .26))
+		Art.put(c, o[2], o[0] * Art.U)])
 	for o in pots: l.append([o[0].y, func(): Art.put(c, o[1], o[0] * Art.U)])
 	for g in gates: l.append([-half.y - .5, func():
 		var q: Vector2 = g[1] * Art.U
@@ -955,11 +1080,9 @@ func draw_actors() -> void:
 		elif o.has("gold"): Art.put(c, "coin", q - Vector2(0, 5 + o.h * Art.U), Vector2(absf(cos(o.t * 5)) * .85 + .15, 1))
 		else: Art.put(c, "mat", q - Vector2(0, 7 + o.h * Art.U))])
 	for o in bodies: l.append([o.p.y, func(): Art.put(c, o.id + "_8", (o.p - Vector2(0, o.h + .5)) * Art.U, Vector2(-o.z if o.flip else o.z, o.z) * (1 - o.t * .5), o.rot, Color(1, 1, 1, 1))])
-	for s in shots: l.append([s.p.y, func():
+	for s in shots: if not s.has("dmg"): l.append([s.p.y, func():
 		var q: Vector2 = s.p * Art.U - Vector2(0, 9)
-		var bad: bool = s.has("dmg")
-		if bad: Art.put(c, "shade", s.p * Art.U, Vector2.ONE * .45, 0, Color(.2, .05, .2, .3))
-		Art.put(c, s.mesh, q, Vector2.ONE * (1.0 + .12 * sin(clock * 18) if bad else 1.0) * (s.r / .35 if bad else 1.0), clock * 9 if s.mesh == "candy" else 0.0 if s.mesh == "soul" else s.v.angle())])
+		Art.put(c, s.mesh, q, Vector2.ONE, clock * 9 if s.mesh == "candy" else 0.0 if s.mesh == "soul" else s.v.angle())])
 	l.sort_custom(func(a, b): return a[0] < b[0])
 	for o in l: o[1].call()
 	for o in falls: Art.put(c, "meteor", o[0] * Art.U + Vector2(150, -300) * o[1], Vector2.ONE * 1.4)

@@ -47,6 +47,11 @@ var swing := 0.0
 var trail := 0.0
 var aura := 0.0
 var dead := false
+var hit_from := Vector2.ZERO # 맞은 방향
+var hit_t := 0.0
+var hit_m := 0.0
+var land := 0.0        # 대시가 끝나고 눌리는 시간
+var foot := 0.0
 
 func setup(ar: Arena) -> void:
 	a = ar
@@ -143,6 +148,7 @@ func tick(dt: float) -> void:
 	boost = maxf(0, boost - dt)
 	mad = maxf(0, mad - dt)
 	hurt_t = maxf(0, hurt_t - dt)
+	hit_t = maxf(0, hit_t - dt)
 	link -= dt
 	for i in 2: cd[i] = maxf(0, cd[i] - dt)
 	if charges < max_charges():
@@ -185,7 +191,7 @@ func tick(dt: float) -> void:
 		aura -= dt
 		if aura <= 0:
 			aura = .4
-			a.fx.ring(p, 3.2, Color(1, .45, .15, .7), .4)
+			a.fx.ring(p, 3.2, Color(1, .9, .5, .6), .4)
 			for i in 6: a.fx.burst(p + Vector2.from_angle(randf() * TAU) * 2.4, Color("ff8a3a"), 1, 3, .3, 2, .4, -.4)
 			a.strike(p, 3.2, .45, {"sec": true, "mute": true})
 	relics(dt)
@@ -209,7 +215,7 @@ func start_dash(mv: Vector2) -> void:
 		var g := p
 		a.fx.ring(g, 1.0, Color("c080ff"), .8)
 		a.later(.8, func():
-			a.fx.disc(g, 3.0, Color("ff90e0"), .35)
+			a.fx.disc(g, 3.0, Color("c8a8ff"), .3)
 			a.fx.candy(g, 25, 11)
 			a.fx.jolt(.3)
 			a.sfx.play("boom", 1.3)
@@ -235,7 +241,7 @@ func attack() -> void:
 	if link <= 0: step = 0
 	var h: Array = D.WEAPON[kind].hits[step]
 	face = aim(16.0 if kind == "bow" else 6.0)
-	begin("atk", h[0], h[1], rate(), .45 if kind == "bow" else .25)
+	begin("atk", h[0], h[1], rate(), .55 if kind == "bow" else .42)
 	act.step = step
 	slip = face * h[5] if kind == "bow" else face * reach(h[3])
 	step = (step + 1) % 3
@@ -295,6 +301,7 @@ func perform() -> void:
 				a.freeze(.045 + .035 * int(last) + (.03 if kind == "great" else 0.0))
 				a.fx.jolt((.42 if last else .12) * (1.5 if kind == "great" else 1.0))
 				a.kick(face * (.5 if last else .22) * (1.5 if kind == "great" else 1.0), .06 if last else .02)
+				a.sfx.play("punch", 1.0 + act.step * .08)
 				a.buzz(28 if last or kind == "great" else 12)
 				if last: a.sfx.play("thud")
 		"s1":
@@ -309,7 +316,7 @@ func perform() -> void:
 					a.sfx.play("swing", 1.2))
 			elif kind == "great":
 				var g := p + face * 2.6
-				a.fx.disc(g, 5, Color(1, .55, .2, .9), .4)
+				a.fx.disc(g, 5, Color(1, .86, .4, .8), .35)
 				a.fx.ring(g, 6, Color(1, .8, .5, .9), .45)
 				a.fx.candy(g, 40, 12)
 				a.fx.jolt(.8)
@@ -325,7 +332,7 @@ func perform() -> void:
 				dash = .2
 				dash_v = 42
 				safe = .4
-				a.fx.lane(p, face, 8.5, 2.2, Color("ffb0d0"), .3)
+				a.fx.lane(p, face, 8.5, 2.2, Color("c8f4ff"), .3)
 				if a.strike_line(p, face, 9, 1.8, 3.6, {"skill": true, "push": 4, "stun": .5}) > 0: a.freeze(.07)
 				a.fx.jolt(.4)
 			elif kind == "great":
@@ -335,7 +342,7 @@ func perform() -> void:
 				dash_v = p.distance_to(g) / .26
 				safe = .5
 				a.later(.26, func():
-					a.fx.disc(p, 4, Color(1, .4, .2, .9), .4)
+					a.fx.disc(p, 4, Color(1, .86, .4, .8), .35)
 					a.fx.candy(p, 30, 11)
 					a.fx.jolt(.7)
 					a.sfx.play("boom")
@@ -346,7 +353,7 @@ func perform() -> void:
 				for i in 10: a.later(.15 + i * .14, func():
 					var o := g + Vector2.from_angle(randf() * TAU) * randf() * 2.4
 					a.fx.candy(o, 5, 5)
-					a.fx.disc(o, 1.4, Color(1, .8, .4, .6))
+					a.fx.disc(o, 1.4, Color(.6, .9, 1, .5))
 					a.strike(g, 3.4, .75, {"skill": true, "slow": .6, "mute": i % 2 == 0}))
 		"ult":
 			ult = 0
@@ -356,7 +363,7 @@ func perform() -> void:
 			a.sfx.play("ult")
 			a.fx.jolt(.6)
 			for i in 9: a.later(i * .12, func():
-				a.fx.ring(p, 9.5, Color(1, .5 + .04 * i, .2, .9), .35)
+				a.fx.ring(p, 9.5, Color(1, .9, .45, .9), .35)
 				for k in 3: a.fx.slash(p + Vector2.from_angle(randf() * TAU) * randf_range(1, 6), randf() * TAU, randf_range(2, 3.4), [Color("ff90b8"), Color("ffe070"), Color("90e0ff")][k], .2, randf() < .5)
 				a.fx.candy(p + Vector2.from_angle(randf() * TAU) * 5, 5, 8)
 				a.fx.jolt(.35 if i < 8 else 1.0)
@@ -387,14 +394,18 @@ func harm(dmg: float, from: Vector2) -> void: # 적에게 맞음
 	if kind == "great" and act: dmg *= .7 # 대검은 휘두르는 동안 버틴다
 	dmg = maxf(1, dmg * randf_range(.92, 1.08))
 	hp -= dmg
-	safe = .45
+	safe = .6
 	hurt_t = .35
+	hit_from = (from - p).normalized()
+	hit_t = .5
+	hit_m = clampf(dmg / st.hp * 3, .35, 1)
 	if fx("fury"): mad = 4.0
 	slip = (p - from).normalized() * 9
 	a.fx.text(p, str(roundi(dmg)), Color("ff5a4a"), 50)
-	a.fx.burst(p, Color("ff6a8a"), 14, 6)
-	a.fx.jolt(.6)
-	a.freeze(.05)
+	a.fx.burst(p, Color("ffffff"), 12, 7)
+	a.fx.hit(p, (p - from).angle(), Color("ff5070"), 1.3)
+	a.fx.jolt(.45 + .35 * hit_m)
+	a.freeze(.08)
 	a.sfx.play("hurt")
 	a.buzz(60)
 	a.kick((p - from).normalized() * .7, -.03)
@@ -437,7 +448,7 @@ func finish() -> void: # 연타의 마지막 타격에 딸린 힘
 		for i in 4:
 			var g := o + d * (3.0 + i * 2.3)
 			a.later(.09 * i + .05, func():
-				a.fx.disc(g, 2.2, Color("ffb060"), .35)
+				a.fx.disc(g, 2.2, Color("fff0a0"), .3)
 				a.fx.candy(g, 15, 9)
 				a.fx.jolt(.3)
 				a.strike(g, 2.2, 2.2, {"sec": true, "push": 6}))
@@ -510,6 +521,13 @@ func pose(mv: Vector2, dt: float) -> void:
 	clock += dt
 	if absf(face.x) > .15: left = face.x < 0
 	for g in ghosts: g[1] -= dt
+	land = maxf(0, land - dt)
+	if dash > 0: land = .12
+	if moving and dash <= 0: # 달릴 때 발밑에 먼지
+		foot += dt
+		if foot > .22:
+			foot = 0
+			a.fx.add({"k": "puff", "p": p - mv * .3, "v": -mv * .8, "c": Color(1, 1, 1, .5), "t": .28})
 	ghosts = ghosts.filter(func(g): return g[1] > 0)
 	moving = mv.length() > .1 and act.is_empty()
 var moving := false
@@ -521,13 +539,13 @@ func frame() -> int:
 	if moving: return 2 + int(walk * .75) % 4
 	return int(clock * 2.4) % 2
 
-static func doll(c: CanvasItem, q: Vector2, i: int, flip: bool, hat_: String, coat_: Color, z := 1.0, col := Color.WHITE) -> void: # 몸, 옷, 머리, 모자를 겹친다
-	var s := Vector2(-z if flip else z, z)
+static func doll(c: CanvasItem, q: Vector2, i: int, flip: bool, hat_: String, coat_: Color, z := 1.0, col := Color.WHITE, sq := Vector2.ONE) -> void: # 몸, 옷, 머리, 모자를 겹친다
+	var s := Vector2(-z if flip else z, z) * sq
 	if hat_.begins_with("c_"): return Art.put(c, "%s_%d" % [hat_, i], q, s, 0, col)
 	Art.put(c, "hero_legs_%d" % i, q, s, 0, col)
 	Art.put(c, "hero_coat_%d" % i, q, s, 0, col * coat_)
 	Art.put(c, "hero_head_%d" % i, q, s, 0, col)
-	if hat_: Art.put(c, hat_, q + Vector2(0, HEAD[i]) * z, s, 0, col)
+	if hat_: Art.put(c, hat_, q + Vector2(0, HEAD[i]) * z * sq, s, 0, col)
 const HEAD := [-24, -23, -22, -26, -22, -26, -20, -28, -22] # 자세마다 모자가 얹히는 높이
 
 func hold() -> Array: # 무기의 [각도, 뒤집기, 손 자리]
@@ -556,7 +574,13 @@ func draw(c: CanvasItem) -> void:
 	var behind := face.y < -.35 and kind != "bow"
 	var g := Color(1.6, 1.6, 1.6) if evade > .16 else Color.WHITE
 	if behind: weapon(c, q, w)
-	doll(c, q, i, left, hat, coat, 1.0, g)
+	var z := Vector2.ONE
+	if dash > 0: z = Vector2(1.22, .84)
+	elif land > 0: z = Vector2(1 + land, 1 - land)
+	elif act: z = Vector2(.94, 1.06) if not act.done else Vector2(1.08, .94)
+	elif not moving: z.y = 1 + .02 * sin(clock * 5)
+	if hurt_t > .2: q.x += sin(clock * 80) * 2
+	doll(c, q, i, left, hat, coat, 1.0, g if hurt_t < .25 else Color(2.2, 1.2, 1.2), z)
 	if not behind: weapon(c, q, w)
 	if fx("barrier") and barrier <= 0: Art.put(c, "shield", q + Vector2(0, -14), Vector2.ONE * (1.05 + .04 * sin(clock * 5)))
 	if fx("pet"): Art.put(c, "r_bee", q + Vector2((-17 if not left else 17), -26 + sin(clock * 5) * 3), Vector2(.7 if not left else -.7, .7))

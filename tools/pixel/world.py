@@ -44,29 +44,25 @@ PROP = {
     'big0_0': (lambda s: lolly(s, K, W), 30, 60), 'big0_1': (lambda s: cotton(s, 'ffb0d8'), 44, 50), 'big0_2': (lambda s: lolly(s, Y, O, 26), 30, 52), 'rock0_0': (lambda s: gum(s, '7cd870'), 30, 26), 'rock0_1': (berry, 32, 36),
     'big1_0': (icetree, 34, 46), 'big1_1': (cane, 34, 46), 'big1_2': (lambda s: cotton(s, 'e0f4ff'), 44, 50), 'rock1_0': (icerock, 32, 24), 'rock1_1': (lambda s: gum(s, '80c8f8'), 30, 26),
     'big2_0': (vent, 36, 26), 'big2_1': (lambda s: cotton(s, '8a5038'), 44, 50), 'big2_2': (lambda s: lolly(s, O, '7c2a20', 28), 30, 52), 'rock2_0': (chocorock, 32, 24), 'rock2_1': (lambda s: gum(s, 'c86030'), 30, 26),
-    'dec0_0': (lambda s: tuft(s, '58c070'), 16, 14), 'dec0_1': (lambda s: flower(s, 'ffffff'), 14, 18), 'dec0_2': (lambda s: flower(s, 'ff80a8'), 14, 18), 'dec1_0': (lambda s: tuft(s, 'c8f0ff'), 16, 14), 'dec1_1': (lambda s: s.fill(s.star(0, -5, 5, 6, .4), 'ffffff', flat=True), 14, 14), 'dec1_2': (lambda s: flower(s, '90d8f8'), 14, 18),
-    'dec2_0': (lambda s: tuft(s, 'ff8a40'), 16, 14), 'dec2_1': (lambda s: s.fill(s.el(0, -3, 4, 2.6), 'a86844', gloss=True), 12, 10), 'dec2_2': (lambda s: flower(s, 'ffb040'), 14, 18),
+    'dec0_0': (lambda s: tuft(s, '58c070'), 16, 14), 'dec0_1': (lambda s: flower(s, 'ffffff'), 14, 18), 'dec0_2': (lambda s: flower(s, 'c8b0ff'), 14, 18), 'dec1_0': (lambda s: tuft(s, 'c8f0ff'), 16, 14), 'dec1_1': (lambda s: s.fill(s.star(0, -5, 5, 6, .4), 'ffffff', flat=True), 14, 14), 'dec1_2': (lambda s: flower(s, '90d8f8'), 14, 18),
+    'dec2_0': (lambda s: tuft(s, 'b8804c'), 16, 14), 'dec2_1': (lambda s: s.fill(s.el(0, -3, 4, 2.6), 'a86844', gloss=True), 12, 10), 'dec2_2': (lambda s: flower(s, 'e8c070'), 14, 18),
     'jar0': (lambda s: jar(s, K), 20, 22), 'jar1': (lambda s: jar(s, B), 20, 22), 'jar2': (lambda s: jar(s, O), 20, 22), 'box': (box, 24, 20), 'door': (door, 62, 64), 'shop': (shop, 64, 54), 'chest': (chest, 40, 36), 'chestopen': (lambda s: chest(s, True), 40, 36),
     'spring': (spring, 54, 44), 'springdry': (lambda s: spring(s, True), 54, 44), 'altar': (altar, 42, 46)}
 
 # ---------------- 탄과 반짝임 (가운데 원점) ----------------
-def orb(s, c): s.fill(s.el(0, 0, 5), c, gloss=True)
 def fx_(add):
     def mk(n, w, h, f, line=True): s = S(w, h, w / 2, h / 2); f(s); add(n, s.outline() if line else s)
-    mk('orb0', 14, 14, lambda s: orb(s, 'ff70a0')); mk('orb1', 14, 14, lambda s: orb(s, '60c8f8')); mk('orb2', 14, 14, lambda s: orb(s, 'ff7030')); mk('soul', 14, 14, lambda s: (s.fill(s.el(0, 0, 5), W), s.dot(-2, 0, INK, 1, 2), s.dot(2, 0, INK, 1, 2)))
-    mk('arrow', 20, 9, lambda s: (s.fill(s.line(2, (-8, 0), (5, 0)), W), s.fill(s.poly((3, -3.4), (9, 0), (3, 3.4)), R))); mk('candy', 14, 12, lambda s: (s.fill(s.poly((-2, 0), (-6, -4), (-6, 4)), Y), s.fill(s.poly((2, 0), (6, -4), (6, 4)), Y), s.fill(s.el(0, 0, 3.4), P, gloss=True)))
+    mk('soul', 14, 14, lambda s: (s.fill(s.el(0, 0, 5), W), s.dot(-2, 0, INK, 1, 2), s.dot(2, 0, INK, 1, 2)))
+    mk('candy', 14, 12, lambda s: (s.fill(s.poly((-2, 0), (-6, -4), (-6, 4)), Y), s.fill(s.poly((2, 0), (6, -4), (6, 4)), Y), s.fill(s.el(0, 0, 3.4), P, gloss=True)))
     mk('star', 16, 16, lambda s: s.fill(s.star(0, 0, 7), Y, gloss=True)); mk('meteor', 26, 26, lambda s: (s.fill(s.poly((2, -2), (-9, -11), (-4, 2)), O, flat=True), s.fill(s.star(3, 3, 9), Y, gloss=True)))
     mk('shield', 34, 34, lambda s: (s.fill(s.ring(0, 0, 15, 2), 'ffb0d0', flat=True), s.tone(s.el(0, 0, 13), 'ffffff', .3)), False)
     mk('wave', 22, 50, lambda s: (s.fill(s.el(-6, 0, 15, 23) & ~s.el(-13, 0, 16, 23), 'fff0b0', flat=True), s.fill(s.el(-7, 0, 14, 20) & ~s.el(-12, 0, 15, 21), 'ffffff', flat=True, edge=False)), False)
     mk('hole', 40, 40, lambda s: (s.fill(s.el(0, 0, 18, 9, -.4), P), s.fill(s.el(0, 0, 13), K), s.fill(s.el(0, 0, 11), '2a1030', gloss=True)))
-    mk('donutlet', 16, 16, lambda s: (s.fill(s.el(0, 0, 6.4) & ~s.el(0, 0, 2), K, gloss=True), s.dot(-3, 1, Y), s.dot(3, -2, B), s.dot(2, 4, 'ffffff')))
     mk('coin', 12, 12, lambda s: (s.fill(s.el(0, 0, 4.4), GOLD, gloss=True), s.dot(0, 0, 'c07010', 1, 4))); mk('mat', 12, 14, lambda s: s.fill(s.poly((0, -6), (4, -1), (2, 5), (-2, 5), (-4, -1)), M, gloss=True))
     for i, n in enumerate((9, 7, 5)): mk(f'puff{i}', 22, 22, lambda s: s.fill(s.el(0, 0, n), 'ffffff', flat=True), False)
     mk('spark', 9, 9, lambda s: s.fill(s.star(0, 0, 4.4, 4, .25), 'ffffff', flat=True), False); mk('dot', 4, 4, lambda s: s.fill(s.rect(-2, -2, 2, 2), 'ffffff', flat=True), False)
     mk('splat0', 30, 20, lambda s: s.fill(s.el(0, 0, 9, 5) | s.el(8, 3, 4, 2.6) | s.el(-9, -2, 3.6, 2.4) | s.el(3, -6, 3, 2), 'ffffff', flat=True), False); mk('splat1', 30, 20, lambda s: s.fill(s.el(-2, 1, 7, 4.4) | s.el(7, -3, 3.4, 2) | s.el(-10, 4, 2, 1.4) | s.el(11, 3, 1.6, 1.2), 'ffffff', flat=True), False)
     mk('shade', 24, 10, lambda s: s.fill(s.el(0, 0, 11, 4.4), 'ffffff', flat=True), False)
-    for k in range(3):  # 휘두른 자취 (오른쪽을 본다)
-        t = [13, 9, 4][k]; mk(f'slash{k}', 100, 100, lambda s: (s.fill(s.el(0, 0, 47) & ~s.el(-t, 0, 47) & (s.x > -10), 'ffffff', flat=True)), False)
     m = S(16, 64, 8, 64); yy = np.linspace(0, 1, 64)[:, None]; xx = 1 - abs(np.linspace(-1, 1, 16))[None]
     m.a[...] = 255; m.a[..., 3] = np.round((yy ** 1.2 * np.clip(xx * 1.4, 0, 1)) * 5) / 5 * 255; add('beam', m)
     g = S(48, 48, 24, 24); d = np.hypot(g.x, g.y) / 24; g.a[...] = 255; g.a[..., 3] = np.round(np.clip(1 - d, 0, 1) ** 1.5 * 5) / 5 * 255; add('glow', g)

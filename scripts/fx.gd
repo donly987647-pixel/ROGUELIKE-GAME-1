@@ -4,11 +4,12 @@ extends RefCounted
 const N := 460
 var bits := []     # [자리, 속도, 높이, 높이 속도, 색, 남은, 전체, 도트 크기, 중력]
 var glints := []   # 모양 있는 번쩍임 {k, p, t, all, c, ...}
-var texts := []    # [자리, 높이, 글, 색, 크기, 지난 시간]
+var texts := []    # [자리, 높이, 글, 색, 크기, 지난 시간, 누구, 합]
 var marks := []    # 바닥 얼룩 [자리, 색, 크기, 그림]
 var fresh := true  # 얼룩이 바뀌었다
 var shake := 0.0
 var can_shake := true
+var can_num := true # 피해 숫자
 var few := false   # 낮은 화질
 
 func wipe() -> void:
@@ -46,11 +47,24 @@ func puff(p: Vector2, c := Color.WHITE, n := 5, wide := .6) -> void:
 		var o := Vector2.from_angle(TAU * i / n + randf()) * wide
 		add({"k": "puff", "p": p + o * .4, "v": o * 3.0, "c": c, "t": randf_range(.25, .45)})
 func text(p: Vector2, t: String, c: Color, z := 42, h := 1.6) -> void:
-	texts.append([p + Vector2(randf_range(-.3, .3), 0), h, t, c, 24 if z >= 58 else 12, 0.0])
+	texts.append([p + Vector2(randf_range(-.3, .3), 0), h, t, c, 24 if z >= 58 else 12, 0.0, 0, 0.0])
 	if texts.size() > 40: texts.pop_front()
+func num(id: int, p: Vector2, x: float, crit: bool, c: Color, h: float) -> void: # 잇달아 맞은 피해는 숫자 하나에 더한다
+	if not can_num: return
+	for t in texts:
+		if t[6] != id or t[5] > .32: continue
+		t[7] += x
+		t[2] = big(t[7]) + ("!" if crit or t[2].ends_with("!") else "")
+		if crit: t[3] = c
+		t[0] = p
+		t[5] = 0.0
+		return
+	texts.append([p + Vector2(randf_range(-.25, .25), 0), h, big(x) + ("!" if crit else ""), c, 12, 0.0, id, x])
+	if texts.size() > 26: texts.pop_front()
+func hit(p: Vector2, a: float, c: Color, z := 1.0, h := .8) -> void: add({"k": "hit", "p": p, "h": h, "c": c, "z": z, "t": .16, "a": a})
 func splat(p: Vector2, c: Color, z := 1.0) -> void:
 	marks.append([p, c, z, "splat%d" % (randi() % 2)])
-	if marks.size() > 90: marks.pop_front()
+	if marks.size() > 45: marks.pop_front()
 	fresh = true
 
 func tick(dt: float) -> void:
@@ -95,12 +109,16 @@ func draw(c: CanvasItem) -> void:
 				c.draw_arc(p, g.r * Art.U * minf(1, .8 + u * .4), 0, TAU, 40, Color(1, 1, 1, k.a * (1 - u)), 2)
 			"slash":
 				var z: float = g.r * Art.U / 47.0
-				Art.put(c, "slash%d" % mini(2, int(u * 3)), p - Vector2(0, 8), Vector2(z, z * (-1 if g.f else 1)), g.a + (u - .5) * .7 * (-1 if g.f else 1), g.c)
+				var i := mini(3, int(u * 4))
+				var w: float = g.a + (u - .5) * .5 * (-1 if g.f else 1)
+				Art.put(c, "slash%d" % i, p - Vector2(0, 8), Vector2(z, z * (-1 if g.f else 1)), w, Color(g.c, g.c.a * .8))
+				Art.put(c, "slashin%d" % i, p - Vector2(0, 8), Vector2(z, z * (-1 if g.f else 1)), w, Color(1, 1, 1, g.c.a))
 			"lane":
 				var n: Vector2 = g.d.orthogonal() * g.w * Art.U * .5 * (1 - u)
 				c.draw_colored_polygon(PackedVector2Array([p - n, p + n, p + g.d * g.l * Art.U + n * .6 + Vector2(.1, .1), p + g.d * g.l * Art.U - n * .6]), k)
 			"bolt": zig(c, p - Vector2(0, 150), p, k, g.s)
 			"link": zig(c, p - Vector2(0, 10), g.b * Art.U - Vector2(0, 10), k, g.s, 1.0)
+			"hit": Art.put(c, "hit%d" % mini(2, int(u * 3)), p - Vector2(0, g.h * Art.U), Vector2.ONE * g.z, g.a, g.c)
 			"star": Art.put(c, "spark", p - Vector2(0, g.h * Art.U), Vector2.ONE * g.z * (1.6 + u * 2), g.a, g.c)
 			"puff": Art.put(c, "puff%d" % mini(2, int(u * 3)), p - Vector2(0, 6 + u * 8), Vector2.ONE * (.55 + .5 * u), 0, Color(k, k.a * .85))
 	for b in bits:
@@ -112,9 +130,13 @@ func draw_text(c: CanvasItem) -> void:
 		var z: int = t[4]
 		var p: Vector2 = (t[0] * Art.U - Vector2(100, t[1] * Art.U + 14 * (1 - pow(1 - minf(1, u * 1.6), 2)) - (4 if u < .08 else 0))).round()
 		var a := clampf((1 - u) * 3, 0, 1)
-		var f: Font = Ui.F11 if z == 12 else Ui.B11
+		var f: Font = Ui.F11 if z == 12 and not t[2].ends_with("!") else Ui.B11
+		var k := 1.0 + .7 * maxf(0, 1 - t[5] / .1) # 톡 튀어나온다
+		c.draw_set_transform(p + Vector2(100, 0), 0, Vector2(k, k))
+		p = Vector2(-100, 0)
 		c.draw_string_outline(f, p, t[2], HORIZONTAL_ALIGNMENT_CENTER, 200, z, 4, Color(.29, .1, .2, a))
 		c.draw_string(f, p, t[2], HORIZONTAL_ALIGNMENT_CENTER, 200, z, Color(t[3], a))
+	c.draw_set_transform(Vector2.ZERO)
 
 static func big(x: float) -> String:
 	if x >= 1e8: return "%.1f억" % (x / 1e8)

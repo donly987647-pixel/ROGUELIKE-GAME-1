@@ -20,6 +20,15 @@ func fake(n: int) -> void:
 	for i in n: m.v.own(Loot.roll("boss" if i % 4 == 0 else "elite", 2, i % 3, 60, 0, m.v.rng))
 func bag(n: int) -> void:
 	for i in n: m.v.take(m.v.drop("elite"))
+func crowd() -> void: # 예고가 겹겹이 쌓인 때
+	var a: Arena = m.arena
+	var p := a.hero.p
+	for i in 9: a.zone({"p": p + Vector2.from_angle(i * 2.4) * (1.0 + i * .75), "r": 2.1, "t": .25 + i * .13, "dmg": 1.0, "boom": true})
+	for i in 2: a.zone({"p": p + Vector2(-7 + i * 14, -3), "line": 9.5, "w": 1.8, "dir": Vector2(1 - i * 2, .4).normalized(), "t": .5 + i * .3, "dmg": 0.0})
+	a.zone({"p": p + Vector2(5, 4), "line": 12.0, "w": .3, "dir": Vector2(-1, -.4).normalized(), "t": .5, "dmg": 0.0})
+	a.zone({"p": p + Vector2(-4, 3), "r": 2.6, "arc": 1.7, "dir": Vector2(1, -.5).normalized(), "t": .3, "dmg": 1.0, "swing": true})
+	for o in a.zones: o.all = 1.1; o.u = clampf(1 - o.t / 1.1, 0, 1)
+	for i in 8: a.shot({"p": p + Vector2.from_angle(i * .8 + .3) * (3 + i * .4), "v": Vector2.from_angle(i * .8) * 7, "r": .3, "dmg": 1.0, "life": 1.4, "mesh": "orb0", "src": null})
 func go(act: int, room: int, kind: String) -> void:
 	m.v.run.act = act
 	m.v.run.room = room
@@ -67,7 +76,7 @@ func _process(_d: float) -> bool:
 			m.ui.suit = "king"; m.ui.wardrobe(); wait = 3
 		53: snap("wear"); m.ui.unlocked(["cat", "king"]); wait = 3
 		54:
-			snap("unlocked"); v.save.costume = "chef"; v.begin(2)
+			snap("unlocked"); v.save.costume = "chef"; v.begin(2); v.save.seen = true
 			for i in ["honey", "chili", "donut", "twins", "sugar", "sugar", "fondue"]: v.relic(i)
 			m.ui.pick = -1; m.ui.look = "twins"; m.ui.gear(m.resume); wait = 3; step = 29
 		30: snap("gear2"); step = 3; m.play(); a.hero.p = Vector2(0, 2); wait = 95
@@ -92,6 +101,14 @@ func _process(_d: float) -> bool:
 		22: snap("altar"); a.quality(true); m.resume(); go(0, 1, "fight"); wait = 90
 		23: snap("low"); m.resume(); m.ui.tab = "relic"; m.hold(func(): m.ui.codex(m.ui.paused)); wait = 5
 		24: snap("codex2"); m.ui.tab = "odds"; m.ui.codex(m.ui.paused); wait = 4
-		25: snap("odds"); quit(); return true
+		25: snap("odds"); v.save.seen = true; m.ui.clear(); go(0, 1, "fight"); wait = 80
+		26: crowd(); wait = 3
+		27: snap("busy0"); go(1, 1, "fight"); wait = 80
+		28: crowd(); wait = 3
+		29: snap("busy1"); step = 59; go(2, 1, "fight"); wait = 80
+		60: crowd(); wait = 3
+		61: snap("busy2"); a.hero.safe = 0; a.hero.harm(60, a.hero.p + Vector2(-3, 1)); wait = 4
+		62: snap("hurt"); go(2, 4, "boss"); m.hud.intro = 2.3; wait = 48
+		63: snap("intro"); quit(); return true
 	step += 1
 	return false

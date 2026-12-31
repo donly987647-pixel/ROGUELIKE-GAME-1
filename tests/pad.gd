@@ -25,9 +25,10 @@ func _initialize() -> void:
 var x0 := 0.0
 var late := 0
 var seen := false
+var hitx := false
 func _process(_d: float) -> bool:
 	n += 1
-	if n == 59 and (m.arena.home or m.arena.paused) and late < 600: # 막 소개를 A로 넘기고 방에 들어설 때까지
+	if n == 59 and (m.arena.home or m.arena.paused or m.arena.into > 0) and late < 600: # 막 소개를 A로 넘기고 방에 들어설 때까지
 		n = 58
 		late += 1
 		if m.ui.now == "voyage" and late % 20 == 0:
@@ -35,6 +36,7 @@ func _process(_d: float) -> bool:
 			hit(JOY_BUTTON_A)
 			hit(JOY_BUTTON_A, false)
 	var who := root.gui_get_focus_owner()
+	if n > 110 and n < 126 and m.arena.hero.act.get("id", "") == "atk": hitx = true # 타격 멈춤과 겹치면 몇 프레임 늦게 나간다
 	match n:
 		10: m.arena.hero.p = Vector2(0, 1.5); tilt(JOY_AXIS_LEFT_Y, -1.0)
 		45: tilt(JOY_AXIS_LEFT_Y, 0.0); ok(m.arena.spot == "gate", "마을에서 스틱으로 던전 문까지 걷는다")
@@ -44,20 +46,22 @@ func _process(_d: float) -> bool:
 		54: hit(JOY_BUTTON_DPAD_DOWN); hit(JOY_BUTTON_DPAD_DOWN, false)
 		55: ok(who != null and m.ui.now == "gear", "가방에서도 움직인다"); hit(JOY_BUTTON_B); hit(JOY_BUTTON_B, false)
 		57: hit(JOY_BUTTON_X); hit(JOY_BUTTON_X, false)
-		58: hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
+		58: if late == 0: # 기다리는 동안 거듭 누르지 않게
+			hit(JOY_BUTTON_A)
+			hit(JOY_BUTTON_A, false)
 		60: ok(not m.arena.home and not m.arena.paused and seen, "막 소개를 넘기고 판이 시작된다"); x0 = m.arena.hero.p.x; tilt(JOY_AXIS_LEFT_X, 1.0)
 		80: ok(m.arena.hero.p.x > x0 + .5, "스틱으로 이동"); hit(JOY_BUTTON_A)
 		82: ok(m.arena.hero.dash > 0, "A로 대시"); hit(JOY_BUTTON_A, false); tilt(JOY_AXIS_LEFT_X, 0.0)
 		110: hit(JOY_BUTTON_X)
-		114: ok(m.arena.hero.act.get("id", "") == "atk", "X로 공격"); hit(JOY_BUTTON_X, false)
+		126: ok(hitx, "X로 공격"); hit(JOY_BUTTON_X, false)
 		170: hit(JOY_BUTTON_Y)
-		173: ok(m.arena.hero.cd[0] > 0, "Y로 기술"); hit(JOY_BUTTON_Y, false); hit(JOY_BUTTON_START)
-		180: ok(m.arena.paused and m.ui.now == "paused" and who, "START로 멈춤"); hit(JOY_BUTTON_START, false); hit(JOY_BUTTON_B)
-		186: ok(not m.arena.paused, "B로 계속"); hit(JOY_BUTTON_B, false); m.reward("room", m.resume)
-		192: hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
-		196: ok(m.ui.now == "relics" and m.v.run.relics.is_empty(), "유물은 잠깐 눌리지 않는다")
-		260: hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
-		270:
+		195: ok(m.arena.hero.cd[0] > 0, "Y로 기술"); hit(JOY_BUTTON_Y, false); hit(JOY_BUTTON_START)
+		202: ok(m.arena.paused and m.ui.now == "paused" and who, "START로 멈춤"); hit(JOY_BUTTON_START, false); hit(JOY_BUTTON_B)
+		208: ok(not m.arena.paused, "B로 계속"); hit(JOY_BUTTON_B, false); m.reward("room", m.resume)
+		214: hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
+		218: ok(m.ui.now == "relics" and m.v.run.relics.is_empty(), "유물은 잠깐 눌리지 않는다")
+		282: hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
+		292:
 			ok(m.v.run.relics.size() == 1, "그 뒤에는 골라진다")
 			print("결과: ", "모두 통과" if bad == 0 else "실패 %d" % bad)
 			quit(bad)

@@ -89,8 +89,7 @@ func fast() -> float: return a.rate * (1.4 if "swift" in elite else 1.0) * (1.25
 func ang() -> float: return atan2(face.x, face.y)
 
 func tick(dt: float) -> void:
-	if flash > 0:
-		flash -= dt
+	flash -= dt
 	if born > 0:
 		born -= dt
 		pose(dt)
@@ -169,7 +168,7 @@ func think(k: float) -> void:
 			if a.blocked(p + go * 1.5, r): step = step.rotated(side * 1.1)
 			move(step, k)
 			walk += step.length() * 2.6
-			if cool <= 0 and not a.hero.dead and (kind not in ["melee", "swarm"] or a.token(self)): start(l, n)
+			if cool <= 0 and not a.hero.dead and a.token(self): start(l, n)
 		"wind":
 			t -= k * fast()
 			swing = 1.0
@@ -415,7 +414,7 @@ func dragon4() -> void: # (화나면) 붕괴하는 고리
 	busy = 2.9 / fast()
 
 # ---------- 모습 ----------
-func struck() -> void: flash = .1
+func struck() -> void: if not boss or flash < -.12: flash = .1 if not boss else .07 # 보스는 잇달아 맞아도 모습이 보인다
 func chill() -> void:
 	frozen = 1.4
 	a.calm(self)
@@ -451,10 +450,12 @@ func draw(c: CanvasItem) -> void:
 		Art.put(c, "shade", q, Vector2.ONE * r * 1.7, 0, Color(.2, .05, .2, .28))
 		var s := maxf(0, flash) * 2.2
 		z *= Vector2(1 + s, 1 - s * .8) # 맞으면 눌렸다 펴진다
+		if flash > 0: q += last_d * 3 + Vector2(sin(clock * 90 + Time.get_ticks_msec() * .09) * 2, 0) # 맞은 쪽으로 밀리며 떤다
 		if mode == "wind" or swing > 0: q.x += sin(clock * 60) * .9 # 때리기 전에 부르르 떤다
 	if elite: c.draw_arc(q, r * 21, 0, TAU, 32, Color(1, .8, .2, .8), 2)
 	if frozen > 0: col = Color(.55, .85, 1.5)
-	elif flash > 0: col = Color(3.5, 3.5, 3.5)
+	elif flash > 0: col = Color(3.5, 3.5, 3.5) if not boss else Color(1.45, 1.35, 1.35)
+	elif mode == "wind" and int(clock * 16) % 2 == 0: col = Color(1.4, 1.05, 1.0) # 곧 때린다
 	elif burn > 0 and int(clock * 12) % 3 == 0: col = Color(1.5, .9, .7)
 	elif raged: col = Color(1.12, .92, .9)
 	if left: z.x = -z.x

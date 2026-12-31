@@ -46,9 +46,8 @@ func _draw() -> void:
 		draw_string(f, Vector2(8, 24), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("ffe070"))
 	if it.lock: Art.fit(self, "u_lock", Vector2(size.x - 16, 17), 24)
 	if on:
-		var w := Rect2(4, size.y - 24, 42, 20)
-		draw_rect(w, Color("4a2036"))
-		draw_string(Ui.F9, Vector2(4, size.y - 8), "착용", HORIZONTAL_ALIGNMENT_CENTER, 42, 20, Color("a8f0a0"))
+		draw_rect(Rect2(3, size.y - 25, size.x - 6, 22), Color("2a9440"))
+		draw_string(Ui.F9, Vector2(0, size.y - 7), "착용", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
 	elif up: Art.fit(self, "u_up", Vector2(16, size.y - 15), 24)
 	if unsafe:
 		draw_colored_polygon(PackedVector2Array([Vector2(size.x - 28, size.y - 3), Vector2(size.x - 3, size.y - 28), Vector2(size.x - 3, size.y - 3)]), Color("4a2036"))

@@ -21,6 +21,7 @@ func _ready() -> void:
 	add_child(l)
 	hud.a = arena
 	hud.v = v
+	hud.ui = ui
 	hud.touch = DisplayServer.is_touchscreen_available()
 	hud.visible = false
 	l.add_child(hud)
@@ -39,6 +40,12 @@ func _ready() -> void:
 	arena.got.connect(func(it): hud.toast(it, v.better(it, v.kit(), Vault.power(v.stats()))))
 	arena.jackpot.connect(hud.wow)
 	arena.cleared.connect(on_clear)
+	arena.falling.connect(func(): if not bot:
+		var t := create_tween() # 쓰러지면 주인공만 남기고 어두워진다
+		t.tween_interval(.25)
+		t.tween_callback(func():
+			shade(0, .72, .7)
+			veil.material.set_shader_parameter("paint", Color("3a1c34"))))
 	arena.died.connect(on_died)
 	arena.boss_down.connect(on_boss)
 	arena.merchant.connect(func(): hold(ui.shop))
@@ -73,17 +80,22 @@ func options() -> void:
 	sfx.on = o.sound
 	sfx.tune = o.music
 	arena.fx.can_shake = o.shake
+	arena.fx.can_num = o.get("num", true)
 	arena.quality(o.low)
 	if sfx.now: sfx.song(sfx.now)
 
 func lift() -> void: # 장막이 걷힌다
-	shade(1, 0, .6)
+	shade(1, 0, .7)
 func drop(s: float) -> void: shade(0, 1, s) # 장막이 내려온다
 func shade(x: float, y: float, s: float) -> void:
 	if fade: fade.kill()
 	veil.material.set_shader_parameter("wide", get_viewport().get_visible_rect().size.aspect())
 	veil.material.set_shader_parameter("k", x)
-	fade = create_tween()
+	var mid := Vector2(.5, .5) # 구멍은 주인공에게서 닫히고 주인공에게서 열린다
+	if hud.visible and arena.hero: mid = (arena.to_screen(arena.hero.p, .8) / get_viewport().get_visible_rect().size).clamp(Vector2(.1, .1), Vector2(.9, .9))
+	veil.material.set_shader_parameter("mid", mid)
+	veil.material.set_shader_parameter("paint", Color("ffa8c4") if not v.run else [Color("ffa8c4"), Color("8ccdf2"), Color("a8603c")][v.run.act])
+	fade = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if x > y else Tween.EASE_IN)
 	fade.tween_method(func(k): veil.material.set_shader_parameter("k", k), x, y, s)
 func pass_by(f: Callable) -> void: # 장막을 내리고, 바꾸고, 걷는다
 	if bot: return f.call()
@@ -132,15 +144,18 @@ func play() -> void:
 	hud.release()
 	hud.blag = 1
 	arena.start()
+	arena.frame()
+	if not bot: arena.into = .34
 	arena.paused = false
 	sfx.song("boss" if v.run.kind == "boss" and v.run.phase != "camp" else D.ACT[v.run.act].song)
 	lift()
 	if v.run.phase == "camp":
 		arena.paused = true
 		ui.secured({"gold": v.run.wong, "mats": 0, "items": v.run.won.map(func(i): return v.seek(i)).filter(func(i): return not i.is_empty()), "melted": 0}, v.run.act, false)
-	elif v.run.kind == "boss": hud.say(D.ACT[v.run.act].bn, "쓰러뜨리면 이 막의 전리품이 확정된다")
+	elif v.run.kind == "boss": hud.intro = 2.3
 	elif v.run.kind == "horde": hud.say("간식 소굴", "끝없이 몰려온다! 모두 쓸어버려라")
 	elif v.run.room == 0 and not fresh: hud.say("%d막  %s" % [v.run.act + 1, D.ACT[v.run.act].n], "난이도 %d" % v.run.tier)
+	hud.card = 0.0 if v.run.kind != "boss" and v.run.phase != "camp" else 9.0
 	fresh = false
 
 func hold(f: Callable) -> void:
@@ -193,6 +208,7 @@ func on_died() -> void:
 	var sum := {"tier": v.run.tier, "act": v.run.act, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong}
 	v.count("falls")
 	ui.fallen(v.lose(), sum)
+	if not bot: shade(.72, 0, .5)
 
 func on_act(id: String, arg) -> void:
 	match id:
