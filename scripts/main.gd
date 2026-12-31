@@ -39,7 +39,7 @@ func _ready() -> void:
 	hud.bag.connect(open_bag)
 	hud.map.connect(func(): hold(ui.guide))
 	hud.visit.connect(visit)
-	arena.got.connect(func(it): hud.toast(it, v.better(it, v.kit(), Vault.power(v.stats()))))
+	arena.got.connect(got)
 	arena.jackpot.connect(hud.wow)
 	arena.cleared.connect(on_clear)
 	arena.falling.connect(func(): if not bot:
@@ -70,6 +70,14 @@ func _ready() -> void:
 	if bot: town()
 	else: opening()
 
+func got(it: Dictionary) -> void: # 장비를 주웠거나 샀다. 더 강하면 바로 입는다
+	var n := v.wear(it)
+	if n:
+		arena.hero.rearm()
+		arena.pet.set_up()
+		arena.fx.text(arena.hero.p, "장비 교체 ▲%s" % Ui.num(n), Color("9cf0a0"), 30, 3.4)
+		sfx.play("rare", 1.4)
+	hud.toast(it, n == 0 and v.better(it, v.kit(), Vault.power(v.stats())), "", n)
 func opening() -> void: # 첫 화면
 	ui.clear()
 	arena.town()
@@ -156,6 +164,7 @@ func enter(id: String) -> void:
 			ui.ranch()
 		"dojo": ui.dojo()
 		"board": ui.board()
+		"sell": ui.shop(resume)
 		_: ui.gear(resume, id)
 
 func play() -> void:
@@ -394,7 +403,7 @@ func on_act(id: String, arg) -> void:
 		"wear":
 			arena.hero.refresh()
 			arena.pet.set_up()
-		"bought": hud.toast(arg, false)
+		"bought": got(arg)
 		"offer":
 			resume()
 			arena.offer()

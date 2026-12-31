@@ -5,7 +5,7 @@ var it := {}
 var on := false      # 착용 중
 var unsafe := false  # 미확정
 var sel := false
-var up := false      # 지금 것보다 강하다
+var gain := 0        # 바꿔 입으면 오르는 전투력
 var slot := ""
 
 static func make(i: Dictionary, z: float, s := "") -> Cell:
@@ -48,7 +48,9 @@ func _draw() -> void:
 	if on:
 		draw_rect(Rect2(3, size.y - 25, size.x - 6, 22), Color("2a9440"))
 		draw_string(Ui.F9, Vector2(0, size.y - 7), "착용", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
-	elif up: Art.fit(self, "u_up", Vector2(16, size.y - 15), 24)
+	elif gain: # 초록 띠에 오르는 만큼
+		draw_rect(Rect2(3, size.y - 25, size.x - 6, 22), Color("1c5a2c"))
+		draw_string(Ui.F9, Vector2(0, size.y - 7), "▲" + (str(gain) if gain < 10000 else Stall.short(gain)), HORIZONTAL_ALIGNMENT_CENTER, size.x - (18 if unsafe else 0), 20, Color("9cf8a4"))
 	if unsafe:
 		draw_colored_polygon(PackedVector2Array([Vector2(size.x - 28, size.y - 3), Vector2(size.x - 3, size.y - 28), Vector2(size.x - 3, size.y - 3)]), Color("4a2036"))
 		draw_colored_polygon(PackedVector2Array([Vector2(size.x - 21, size.y - 5), Vector2(size.x - 5, size.y - 21), Vector2(size.x - 5, size.y - 5)]), Color("ff7a3c"))

@@ -30,6 +30,8 @@ func stage(id: String, foes: Array, crit := 0) -> void: # 이 장비만 끼고 �
 		it.aff = []
 		v.own(it)
 		v.save.equip[it.slot] = it.id
+	v.save.opt.wear = false # 주운 장비가 시험을 흐리지 않게
+	Toys.force = ["none"]
 	v.begin(1)
 	m.play()
 	a = m.arena
@@ -178,7 +180,7 @@ func base() -> void:
 		ok(m.ui.now != "" and a.paused, "바로 가기: %s" % Arena.PLACES[id].n)
 	m.hud.touch = false; m.hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	m.ui.gear(m.resume, "bag")
-	for k in ["smith", "sell", "stash", "bag"]:
+	for k in ["me", "smith", "sell", "stash", "bag"]:
 		m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == m.ui.JOB[k])[0].pressed.get_connections()[0].callable.call(); ok(m.ui.job == k and m.ui.now == "gear", "장비 창에서 %s(으)로 바로" % m.ui.JOB[k])
 	m.ui.clear()
 	a.set_process(false)

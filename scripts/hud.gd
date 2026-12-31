@@ -37,8 +37,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func gift(id: String) -> void: toasts.push_front([D.RELIC[id].n, D.RCOL[D.RELIC[id].r], 4.0, "r_" + id])
-func toast(it: Dictionary, up: bool, junk := "") -> void:
-	toasts.push_front([it.n + (" ▲" if up else " → " + junk if junk else ""), D.tint(it), 4.0, Icon.of(it)])
+func toast(it: Dictionary, up: bool, junk := "", gain := 0) -> void: # gain: 자동으로 입어 오른 전투력
+	toasts.push_front([it.n + (" ▲" if up else " → " + junk if junk else ""), D.tint(it), 4.0 if not gain else 5.0, Icon.of(it), gain])
 	if toasts.size() > 5: toasts.pop_back()
 func say(t: String, s: String) -> void: banner = [t, s, 2.4]
 func wow(it: Dictionary) -> void: jack = [it, 2.0]
@@ -331,6 +331,7 @@ func _draw() -> void:
 		if touch: skills(h)
 		return
 	var tip_ := tip_text()
+	if not tip_ and a.hint[1] > 0: tip_ = a.hint[0]
 	if tip_ and not banner and not jack:
 		var w := Ui.F11.get_string_size(tip_, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 60
 		speak(tip_, size.y * .7 if not touch and not tall else 196.0 if not tall else 300.0, w)
@@ -350,9 +351,10 @@ func _draw() -> void:
 	var n := [0, 0, 0, 0, 0, 0, 0]
 	for it in run.bag: n[it.r] += 1
 	var at := 0
+	if some: txt(r.position + Vector2(16, 70), "장비 %d" % run.bag.size(), 20, Color("ffb890"))
 	for i in 7:
 		if not n[i]: continue
-		var q := r.position + Vector2(22 + at * 39, 62)
+		var q := r.position + Vector2(98 + at * minf(39, 186.0 / (7 - n.count(0))), 62)
 		at += 1
 		draw_rect(Rect2(q - Vector2(8, 8), Vector2(16, 16)), INK)
 		draw_rect(Rect2(q - Vector2(5, 5), Vector2(10, 10)), D.RCOL[i] if n[i] else Color(D.RCOL[i], .3))
@@ -367,6 +369,11 @@ func _draw() -> void:
 		var k := clampf(t[2], 0, 1)
 		var q := Vector2(16, (size.y - 24 if not touch else size.y * .52) - i * 42)
 		var w := Ui.F9.get_string_size(t[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 58
+		if t.size() > 4 and t[4]: # 입은 것은 초록 꼬리표를 단다
+			var g := "착용 ▲%s" % Ui.num(t[4])
+			var gw := Ui.F9.get_string_size(g, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 20
+			draw_rect(Rect2(q + Vector2(w, -28), Vector2(gw, 38)), Color(Color("1f8038"), .92 * k))
+			draw_string(Ui.F9, q + Vector2(w + 10, -1), g, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, k))
 		draw_rect(Rect2(q + Vector2(0, -28), Vector2(w, 38)), Color(INK, .8 * k))
 		draw_rect(Rect2(q + Vector2(0, -28), Vector2(5, 38)), Color(t[1], k))
 		pic(t[3], q + Vector2(27, -9), 30, Color(1, 1, 1, k))

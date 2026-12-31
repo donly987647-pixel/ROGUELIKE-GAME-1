@@ -67,6 +67,11 @@ func setup(ar: Arena) -> void:
 	ult = a.v.run.ult
 	charges = max_charges()
 
+func rearm() -> void: # 싸우다 갈아입어도 휘두르던 것은 끊기지 않는다
+	var o := act
+	var k := kind
+	refresh()
+	if k == kind: act = o
 func refresh() -> void: # 장비·축복이 바뀔 때마다
 	st = a.v.stats()
 	hp = minf(a.v.run.hp, st.hp) if not a.home else st.hp
@@ -153,6 +158,7 @@ func tick(dt: float) -> void:
 	boost = maxf(0, boost - dt)
 	mad = maxf(0, mad - dt)
 	jam = maxf(0, jam - dt)
+	sip = minf(st.hp * D.SIP[1], sip + st.hp * D.SIP[0] * dt)
 	parry = maxf(0, parry - dt)
 	hurt_t = maxf(0, hurt_t - dt)
 	hit_t = maxf(0, hit_t - dt)
@@ -163,6 +169,20 @@ func tick(dt: float) -> void:
 		if refill >= .9:
 			refill = 0
 			charges += 1
+	if hop: # 젤리 발판에서 튀어 오른 동안
+		hop.t += dt / .5
+		p = hop.a.lerp(hop.b, minf(1, hop.t))
+		safe = maxf(safe, .12)
+		if hop.t >= 1:
+			hop = {}
+			safe = maxf(safe, .35)
+			land = .2
+			a.fx.disc(p, 3.0, Color("a8ffd4"), .3)
+			a.fx.puff(p, Color.WHITE, 8, 1.4)
+			a.fx.jolt(.45)
+			a.sfx.play("slam", 1.2)
+			a.strike(p, 3.0, 2.4, {"sec": true, "push": 9, "stun": 1.0})
+		return pose(Vector2.ZERO, dt)
 	var mv: Vector2 = a.pad.move.limit_length(1)
 	if want.dash > 0 and charges > 0 and dash <= 0: start_dash(mv)
 	if act.get("id", "") == "atk" and act.done and mv.length() > .3 and not a.pad.hold and want.atk <= 0: # 때린 뒤에는 바로 움직일 수 있다
@@ -205,6 +225,17 @@ func tick(dt: float) -> void:
 	if a.out <= 0: p = a.fit(p, r)
 	pose(mv, dt)
 
+var hop := {}          # 튀어 오르는 중 {a 떠난 자리, b 내릴 자리, t}
+func leap(d: Vector2) -> void:
+	act = {}
+	dash = 0
+	face = d
+	var to := p + d * 8.0
+	for k in 12: # 벽에 막히면 가까이 내린다. 연못은 넘는다
+		to = p + d * (8.0 - k * .5)
+		if a.plan.deep(to) > .6 and not a.blocked(to, r): break
+	hop = {"a": p, "b": a.fit(to, r), "t": 0.0}
+func up() -> float: return sin(minf(1, hop.t) * PI) * 40 if hop else 0.0
 func start_dash(mv: Vector2) -> void:
 	want.dash = 0
 	charges -= 1
@@ -311,7 +342,7 @@ func perform() -> void:
 			a.fx.slash(p, face.angle(), h[3] * 1.05, c, .24 if kind == "great" else .17 if kind == "sword" else .13, s < 0)
 			var n := a.strike(p, h[3], h[2], {"arc": h[4], "dir": face, "push": w.push * (1.8 if last else 1.0), "main": true})
 			if kind == "dual": # 다른 손이 곧바로 따라 벤다
-				if jam > 0 and n > 0: heal(st.hp * .008)
+				if jam > 0 and n > 0: feed(st.hp * .004)
 				var d := face
 				a.later(.06, func():
 					a.fx.slash(p, d.angle(), h[3] * 1.05, Color("ff8ab0") if jam > 0 else c, .13, s > 0)
@@ -406,6 +437,12 @@ func charge(n: float) -> void:
 		a.sfx.play("relic", 1.3)
 	ult = minf(100, ult + n)
 
+var sip := INF         # 처치 회복으로 지금 되찾을 수 있는 양
+func feed(n: float) -> void: # 처치하거나 베어서 되찾는 생명력. 떼를 쓸어도 한꺼번에 차오르지 않는다
+	if sip == INF: sip = st.hp * D.SIP[1]
+	n = minf(n, sip)
+	sip -= n
+	heal(n)
 func heal(n: float) -> void:
 	if dead or n <= 0: return
 	hp = minf(st.hp, hp + n * a.heal_mul)
@@ -506,7 +543,7 @@ var moving := false
 
 func frame() -> int:
 	if dead or hurt_t > .15: return 8
-	if dash > 0: return 3
+	if dash > 0 or hop: return 3
 	if act: return 7 if act.done else 6
 	if moving: return 2 + int(walk * .75) % 4
 	return 9 if fmod(clock, 2.9) < .13 else int(clock * 2.4) % 2 # 이따금 눈을 깜빡인다
@@ -540,6 +577,7 @@ func draw(c: CanvasItem) -> void:
 	var i := frame()
 	for g in ghosts: doll(c, g[0] * Art.U, 3, left, hat, coat, 1.0, Color(.7, .85, 1, g[1] * 1.6))
 	Art.put(c, "shade", q, Vector2.ONE, 0, Color(.2, .05, .2, .28))
+	q.y -= up()
 	if a.home: return doll(c, q, i, left, hat, coat) # 마을에서는 무기를 넣어 둔다
 	if dead: 
 		doll(c, q, 8, left, hat, coat)
@@ -565,7 +603,7 @@ func draw(c: CanvasItem) -> void:
 	if fx("orbit"): for k in 3: Art.put(c, "donutlet", q + donut(k) * Art.U + Vector2(0, -7), Vector2.ONE, spin * 2)
 func top(c: CanvasItem) -> void: # 효과 위에 한 번 더 그려 어디서나 보이게 한다
 	if dead or hurt_t > 0 and int(hurt_t * 30) % 2 == 0: return
-	var q := p * Art.U
+	var q := p * Art.U - Vector2(0, up())
 	var i := frame()
 	for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]: doll(c, q + d, i, left, hat, Color.WHITE, 1.0, Color(12, 12, 12, .75), drawn)
 	doll(c, q, i, left, hat, coat, 1.0, Color.WHITE, drawn)

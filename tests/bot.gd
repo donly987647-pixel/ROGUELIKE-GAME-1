@@ -103,7 +103,13 @@ func _process(_dt: float) -> bool:
 		var l := ui.find_children("*", "Button", true, false).filter(func(b): return not b.has_meta("again"))
 		l[randi() % l.size()].pressed.emit()
 	elif ui.now == "shop":
-		for i in 5: if v.run.shop[i] and v.run.shop[i].r >= 2 and v.price(v.run.shop[i]) <= v.run.gold: v.buy(i)
+		for i in 5: if v.run.shop[i] and v.run.shop[i].r >= 2 and v.price(v.run.shop[i]) <= v.run.gold:
+			var it: Dictionary = v.run.shop[i]
+			if v.buy(i): m.got(it)
+		for i in v.run.wares.size(): if v.ware_cost(v.run.wares[i]) <= v.run.gold:
+			var o := v.buy_ware(i)
+			if o.has("it"): m.got(o.it)
+			m.arena.hero.refresh()
 		m.on_act("close", null)
 	elif ui.now == "event":
 		var l := range(D.EVENT[v.run.event].o.size()).filter(func(i): return v.can(D.EVENT[v.run.event].o[i]))

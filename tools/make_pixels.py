@@ -5,13 +5,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pix
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import numpy as np
 from PIL import Image
-import cast, icons, world, more, town, land, second, third, fourth, fifth, sixth
+import cast, icons, world, more, town, land, second, third, fourth, fifth, sixth, seventh
 from lib import S
 got = {}
 def add(n, s):  # 빈 가장자리를 잘라 낸다
     a = np.clip(s.a, 0, 255).astype('uint8'); ys, xs = np.nonzero(a[..., 3]); y0, x0 = ys.min(), xs.min()
     got[n] = (a[y0:ys.max() + 1, x0:xs.max() + 1], s.ox - x0, s.oy - y0)
-cast.sheets(add); sixth.sheets(add); icons.icons(add); world.fx_(add); land.land(add); second.extra(add); third.extra(add); fourth.extra(add); fifth.extra(add)
+cast.sheets(add); sixth.sheets(add); icons.icons(add); world.fx_(add); land.land(add); second.extra(add); third.extra(add); fourth.extra(add); fifth.extra(add); seventh.extra(add)
 for n, (f, w, h) in {**world.PROP, **town.PROP}.items(): s = S(w, h); f(s); add(n, s.outline())
 os.makedirs('art', exist_ok=True)
 W = 1024; x = y = mh = 0; at = {}
