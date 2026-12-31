@@ -50,11 +50,33 @@ func buttons() -> Dictionary: # 이름 → [가운데, 반지름]
 	var c := Vector2(s.x / 2, size.y - 50)
 	if a.home: return {}
 	return {"atk": [c + Vector2(-152, 0), 34.0], "dash": [c + Vector2(-76, 0), 34.0], "s1": [c, 34.0], "s2": [c + Vector2(76, 0), 34.0], "ult": [c + Vector2(152, 0), 34.0]}
-func corner() -> Dictionary: # 오른쪽 위 단추: 멈춤, 가방, 마을에서는 지도까지
+func corner() -> Dictionary: # 오른쪽 위 단추: 멈춤, 가방
 	var z := 66.0 if touch else 56.0
 	var o := {}
-	for k in ["pause", "bag"] + (["map"] if a.home else []): o[k] = Rect2(size.x - (o.size() + 1) * (z + 10) - 4, 14, z, z)
+	for k in ["pause", "bag"]: o[k] = Rect2(size.x - (o.size() + 1) * (z + 10) - 4, 14, z, z)
 	return o
+
+func dock() -> Dictionary: # 마을의 바로 가기 줄: 건물 이름 → 자리. 넓으면 맨 윗줄 가운데, 좁으면 그 아랫줄
+	var o := {}
+	if not a.home: return o
+	var left := 444.0
+	var right: float = corner().bag.position.x - 10
+	var y := 14.0
+	if right - left < 640:
+		left = 6
+		right = size.x - 6
+		y = 114
+	var w := minf(76, (right - left) / Arena.PLACES.size())
+	var x := (left + right - w * Arena.PLACES.size()) / 2
+	for id in Arena.PLACES: o[id] = Rect2(x + o.size() * w + 2, y, w - 4, 84)
+	return o
+signal visit(id: String)
+func hop(p: Vector2) -> bool: # 바로 가기를 눌렀다
+	for id in dock(): if dock()[id].has_point(p):
+		get_viewport().set_input_as_handled()
+		visit.emit(id)
+		return true
+	return false
 
 func _input(e: InputEvent) -> void:
 	if not visible or a.paused: return
@@ -69,6 +91,7 @@ func _input(e: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 					emit_signal(k)
 					return
+			if hop(p): return
 			var k := under(p, 34)
 			if k:
 				held[e.index] = k
@@ -94,6 +117,7 @@ func _input(e: InputEvent) -> void:
 			press(k)
 	elif e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION:
 		touch = false
+		if e.button_index == MOUSE_BUTTON_LEFT and hop(t * (e.position as Vector2)): return
 		for k in corner():
 			if corner()[k].has_point(t * (e.position as Vector2)):
 				get_viewport().set_input_as_handled()
@@ -397,12 +421,14 @@ func speak(t: String, y: float, w: float) -> void: # 말풍선. 좁으면 두 �
 
 func town(h: Hero) -> void: # 마을에서 보이는 것
 	var cx := size.x / 2
+	var bars := dock()
+	var low: float = bars.gate.end.y + 46
 	for id in Arena.PLACES: # 건물 이름표
 		var o: Dictionary = Arena.PLACES[id]
 		var p := a.to_screen(o.p, o.h + .5)
-		if p.x < -90 or p.x > size.x + 90: continue
+		if p.x < -90 or p.x > size.x + 90 or a.to_screen(o.p, 0).y < low + 20: continue
 		var on: bool = a.spot == id
-		p.y = maxf(p.y, 144)
+		p.y = maxf(p.y, low)
 		var w := Ui.B11.get_string_size(o.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 32
 		draw_rect(Rect2(p.x - w / 2, p.y - 32, w, 40), Color("ff5a8a") if on or id == "gate" else Color(INK, .85))
 		if v.badge(id): # 배울 수 있는 레시피가 있다
@@ -422,12 +448,27 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 	for k in corner():
 		plate("btn", corner()[k])
 		pic("u_" + k, corner()[k].get_center() - Vector2(0, 2), 36)
+	var mouse := get_local_mouse_position()
+	for id in bars: # 바로 가기 줄
+		var r: Rect2 = bars[id]
+		var o: Dictionary = Arena.PLACES[id]
+		var on: bool = not touch and r.has_point(mouse)
+		draw_rect(r, INK)
+		draw_rect(r.grow(-3), Color("ff5a8a") if id == "gate" else Color("ffe9a8") if on or a.spot == id else CREAM)
+		draw_rect(Rect2(r.position + Vector2(3, r.size.y - 9), Vector2(r.size.x - 6, 6)), Color("d83a6c") if id == "gate" else Color("e8c8a0"))
+		pic(o.i, r.position + Vector2(r.size.x / 2, 30), 40)
+		draw_string(Ui.F9, r.position + Vector2(0, 70), o.s, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 20, Color.WHITE if id == "gate" else INK)
+		if v.badge(id):
+			var b := Vector2(r.end.x - 8, r.position.y + 8 + sin(a.clock * 5) * 2)
+			draw_circle(b, 13, INK)
+			draw_circle(b, 10, Color("ffd23f"))
+			draw_string(Ui.F9, b + Vector2(-20, 7), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 20, INK)
 	if touch: skills(h)
 	if v.save.kills == 0 and a.spot != "gate": # 처음이면 던전 쪽을 가리킨다
-		var p := a.to_screen(Arena.PLACES.gate.p, 10.4) + Vector2(0, sin(a.clock * 5) * 8)
-		p = p.clamp(Vector2(40, 170), size - Vector2(40, 40))
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-26, -30), p + Vector2(26, -30), p + Vector2(0, 8)]), INK)
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-17, -25), p + Vector2(17, -25), p]), Color("ffe070"))
+		var p: Vector2
+		p = Vector2(bars.gate.get_center().x, bars.gate.end.y + 12 + absf(sin(a.clock * 4)) * 10) # 바로 가기의 던전 단추를 가리킨다
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-26, 34), p + Vector2(26, 34), p + Vector2(0, -6)]), INK)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-17, 28), p + Vector2(17, 28), p + Vector2(0, 2)]), Color("ffe070"))
 	var t := ""
 	if a.spot:
 		var o: Dictionary = Arena.PLACES[a.spot]
@@ -441,8 +482,8 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 			draw_rect(r.grow(4), INK)
 			draw_rect(r, CREAM)
 			draw_string(Ui.F9, r.position + Vector2(0, 24), s, HORIZONTAL_ALIGNMENT_CENTER, w, 20, INK)
-	elif v.save.kills == 0: t = "화면 왼쪽을 끌어 움직이고, 건물을 톡 누르면 들어갑니다" if touch else "왼쪽 스틱으로 움직이고 X로 들어갑니다" if a.pad.joy else "WASD로 움직이거나 건물을 클릭하세요"
-	if t: speak(t, size.y * (.66 if tall else .64 if touch else .84), Ui.F11.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 60)
+	elif v.save.kills == 0: t = "위쪽 단추를 누르면 어디든 바로 갑니다" if touch else "Y를 누르면 어디든 바로 갑니다" if a.pad.joy else "위쪽 단추를 누르면 어디든 바로 갑니다"
+	if t: speak(t, size.y * (.74 if tall else .64 if touch else .86), Ui.F11.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 60)
 
 func wow_draw() -> void: # 전설 이상이 나온 순간: 번쩍, 돌아가는 햇살, 아이템 그림과 이름
 	var it: Dictionary = jack[0]

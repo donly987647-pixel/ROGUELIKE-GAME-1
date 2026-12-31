@@ -180,8 +180,8 @@ func _process(_d: float) -> bool:
 		202: snap("title2"); m.town(); a.hero.p = Vector2(0, 6); wait = 25
 		203: snap("plaza"); a.hero.p = Vector2(-13, 3); wait = 25
 		204: snap("west"); a.hero.p = Vector2(14, 6); wait = 25
-		205: snap("east"); a.hero.p = Vector2(3, -7.6); wait = 25
-		206: snap("hill"); a.hero.p = Vector2(3, 10.6); wait = 25
+		205: snap("east"); a.hero.p = Vector2(0, -4.9); wait = 25
+		206: snap("hill"); a.hero.p = Vector2(0, 14); wait = 25
 		207: snap("pond"); fake(40); v.save.gold = 45210; v.save.mats = 238; v.best_set(); m.ui.pick = -1; m.ui.gear(m.resume); wait = 4
 		208: snap("bag"); m.ui.pick = v.save.items[7].id; m.ui.gear(m.resume); wait = 4
 		209: snap("bag2"); m.ui.gear(m.resume, "smith"); wait = 4

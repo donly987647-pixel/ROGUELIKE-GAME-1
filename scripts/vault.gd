@@ -494,6 +494,8 @@ func better(it: Dictionary, k: Dictionary, now: int) -> bool: # 바꿔 끼면 �
 
 func all() -> Array: return (run.bag + save.items) if run else save.items
 
+func stronger() -> bool: # 가장 강하게 입으면 지금보다 나아지는가
+	return power(stats({}, climb(kit().duplicate()))) > power(stats())
 func best_set() -> int: # 가장 강한 조합으로 갈아입고 바꾼 개수를 준다. 세트를 맞춘 경우도 견준다
 	var now := kit()
 	var top := climb(now.duplicate())
@@ -792,6 +794,7 @@ func badge(id: String) -> bool: # 마을 건물에 볼일이 생겼다
 		"dojo": return D.SKILL.keys().any(func(k): return not knows(k) and save.note >= D.SKILL[k].cost)
 		"board": return finished()
 		"pet": return save.egg > 0
+		"sell": return save.items.size() >= pocket() - 5 # 가방이 거의 찼다
 	return false
 
 # ---------- 의뢰 게시판 ----------

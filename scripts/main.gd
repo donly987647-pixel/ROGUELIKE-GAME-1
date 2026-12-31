@@ -38,6 +38,7 @@ func _ready() -> void:
 	hud.pause.connect(func(): hold(ui.paused))
 	hud.bag.connect(open_bag)
 	hud.map.connect(func(): hold(ui.guide))
+	hud.visit.connect(visit)
 	arena.got.connect(func(it): hud.toast(it, v.better(it, v.kit(), Vault.power(v.stats()))))
 	arena.jackpot.connect(hud.wow)
 	arena.cleared.connect(on_clear)
@@ -309,7 +310,7 @@ func on_died() -> void:
 	arena.paused = true
 	hud.visible = false
 	v.run.note += D.NOTE_FALL
-	var sum := {"tier": v.run.tier, "act": v.run.act, "land": D.land(v.run), "secret": v.run.secret, "where": D.where(v.run), "deep": v.run.deep, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "note": v.run.note}
+	var sum := {"tier": v.run.tier, "act": v.run.act, "land": D.land(v.run), "secret": v.run.secret, "where": D.where(v.run), "deep": v.run.deep, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "note": v.run.note, "by": arena.hero.last, "base": v.run.base}
 	v.count("falls")
 	ui.fallen(v.lose(), sum)
 	if not bot: shade(.72, 0, .5)
@@ -341,6 +342,10 @@ func on_act(id: String, arg) -> void:
 			enter(arg)
 		"resume": pass_by(play)
 		"arrive": pass_by(play)
+		"retry": # 쓰러진 난이도에 곧바로 다시
+			v.begin(arg[0], arg[1])
+			fresh = true
+			travel(-1)
 		"quit":
 			v.lose()
 			town()
@@ -441,6 +446,7 @@ func joy(b: int) -> void:
 		if b == JOY_BUTTON_B or arena.home and b == JOY_BUTTON_BACK or (b in [JOY_BUTTON_START, JOY_BUTTON_BACK] and ui.now in ["paused", "gear"]): ui.cancel()
 	elif b == JOY_BUTTON_START: hold(ui.paused)
 	elif b == JOY_BUTTON_BACK: open_bag()
+	elif arena.home and b == JOY_BUTTON_Y: hold(ui.guide)
 	elif JOY.has(b): hud.press(JOY[b])
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton and e.pressed: joy(e.button_index)
@@ -462,6 +468,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if k in [KEY_J, KEY_K, KEY_L, KEY_I]: arena.pad.mouse = false # 자판만 쓰면 자동 조준
 	if arena.home and k in [KEY_ENTER, KEY_KP_ENTER, KEY_F]: return arena.use()
+	if arena.home and k >= KEY_0 and k <= KEY_9: return visit(Arena.PLACES.keys()[(k - KEY_0 + 9) % 10]) # 숫자로 바로 가기
 	if KEYS.has(k):
 		hud.touch = false
 		hud.press(KEYS[k])

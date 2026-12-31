@@ -168,6 +168,18 @@ func base() -> void:
 		var q := a.fit(Vector2(randf_range(-22, 22), randf_range(-12, 12)), h.r)
 		for w_ in a.walls: if w_.grow(h.r - .02).has_point(q): stuck = true
 	ok(not stuck, "건물 속으로 들어가지 않는다")
+	for z in [Vector2(1280, 720), Vector2(720, 1280), Vector2(1600, 720)]: # 바로 가기 줄은 화면 안에서 서로 겹치지 않는다
+		m.hud.set_anchors_preset(Control.PRESET_TOP_LEFT); m.hud.size = z; m.hud.touch = true
+		var l: Array = m.hud.dock().values() + m.hud.corner().values() + [Rect2(14, 14, 420, 92)]
+		ok(l.size() == 13 and range(l.size()).all(func(i): return Rect2(Vector2.ZERO, z).encloses(l[i]) and range(i).all(func(j): return not l[i].intersects(l[j]))), "바로 가기 줄 %s" % z)
+	for id in Arena.PLACES:
+		m.ui.clear(); a.paused = false; m.hud.hop(m.hud.dock()[id].get_center())
+		ok(m.ui.now != "" and a.paused, "바로 가기: %s" % Arena.PLACES[id].n)
+	m.hud.touch = false; m.hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	m.ui.gear(m.resume, "bag")
+	for k in ["smith", "sell", "stash", "bag"]:
+		m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == m.ui.JOB[k])[0].pressed.get_connections()[0].callable.call(); ok(m.ui.job == k and m.ui.now == "gear", "장비 창에서 %s(으)로 바로" % m.ui.JOB[k])
+	m.ui.clear()
 	a.set_process(false)
 	print("전투 규칙")
 	stage("earthrend", [F]); h.want.s1 = .2; run(.05); h.want.dash = .2; run(.05); ok(h.cd[0] == 0 and lost() == 0, "나가기 전에 대시로 끊은 기술은 돌려받음")
@@ -328,5 +340,13 @@ func rooms() -> void:
 	m.v.save.cook = {"lunch": 1, "taste": 2}; stage("", []); m.v.save.cook = {}
 	ok(m.ui.now == "relics" and m.v.run.again == 2, "모험 도시락: 출발하며 유물을 고른다"); m.on_act("again", null); ok(m.ui.now == "relics" and m.v.run.again == 1, "유물 다시 뽑기"); m.on_act("relic", "honey"); ok(m.ui.now == "" and m.v.run.relics.has("honey"), "고르면 이어진다")
 	stage("", []); m.v.save.opt.melt = 2; m.v.save.opt.weak = true; var junk := Loot.plain("weapon", 0, 1, m.v.rng, m.v.at("weapon").get("kind", "sword")); junk.base = {"atk": 1}; junk.aff = []; m.v.save.equip.weapon = m.v.save.items[0].id; m.v.run.worn.weapon = m.v.save.items[0].id; a.put({"it": junk}, h.p, 1); a.sweep(); ok(m.v.run.bag.is_empty() and m.v.run.gold > 0, "자동 정리: 주우면 골드"); m.v.save.opt.melt = -1; m.v.save.opt.weak = false
-	stage("", []); var n0: int = m.v.save.note; h.harm(1e6, F); var st: Dictionary = m.v.run; a.fx.wipe(); for i in 90: if m.ui.now != "fallen": a.step(1 / 60.0)
+	stage("", []); m.v.save.items.clear(); m.v.run.worn = {}; m.v.save.items = []; var best := Loot.plain("armor", 3, 9, m.v.rng); m.v.own(best)
+	m.ui.secured({"gold": 1, "mats": 1, "note": 1, "items": [best], "melted": 0, "boss": "cake"}, 0, false)
+	var wb: Array = m.ui.find_children("*", "Button", true, false).filter(func(b): return "바로 입기" in b.text)
+	for c in wb[0].pressed.get_connections(): c.callable.call()
+	ok(wb[0].disabled and m.v.at("armor").id == best.id and not m.v.stronger(), "보스를 잡은 화면에서 바로 입기"); m.ui.clear()
+	stage("", []); var n0: int = m.v.save.note; h.harm(1e6, F, "딸기 젤리", "몸통 박치기"); var st: Dictionary = m.v.run; a.fx.wipe(); for i in 90: if m.ui.now != "fallen": a.step(1 / 60.0)
+	ok(m.ui.find_children("*", "Label", true, false).any(func(l): return "쓰러졌습니다" in l.text.replace("\u2060", "")) == (h.last[1] != ""), "쓰러진 까닭 표시")
+	var rt: Array = m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "바로 다시 도전"); ok(rt.size() == 1, "다시 도전 단추")
 	ok(m.ui.now == "fallen" and m.v.run.is_empty() and m.v.save.note >= n0 + D.NOTE_FALL, "사망 정산 화면, 첫 방에서 져도 조각이 남는다")
+	m.bot = true; m.on_act("retry", [2, false]); ok(m.v.run.tier == 2 and m.ui.now == "", "바로 다시 도전")

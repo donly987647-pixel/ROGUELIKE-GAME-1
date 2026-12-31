@@ -140,9 +140,9 @@ func stroll(dt: float) -> void: # 마을에서는 걷고 구르기만 한다
 			trail = .03
 			ghosts.append([p, .28])
 	else:
-		p += mv * 7.4 * dt
+		p += mv * 10.5 * dt
 		if mv.length() > .1: face = mv.normalized()
-		walk += mv.length() * dt * 13
+		walk += mv.length() * dt * 16
 	p = a.fit(p, r)
 	pose(mv, dt)
 
@@ -338,7 +338,8 @@ func arrow(d: Vector2, m: float, o: Dictionary) -> void:
 	s.merge(o, true)
 	a.shot(s)
 
-func harm(dmg: float, from: Vector2) -> void: # 적에게 맞음
+var last := ["", "", 0]  # 마지막에 맞은 것: 누가, 어떻게, 얼마나
+func harm(dmg: float, from: Vector2, by := "", how := "") -> void: # 적에게 맞음
 	if dead: return
 	if parry > 0: # 막았다! 두 배로 돌려준다
 		parry = 0
@@ -363,6 +364,7 @@ func harm(dmg: float, from: Vector2) -> void: # 적에게 맞음
 	if kind in ["great", "sword"] and act: dmg *= .7 # 검과 대검은 휘두르는 동안 버틴다
 	dmg = maxf(1, dmg * randf_range(.92, 1.08))
 	hp -= dmg
+	last = [by, how, roundi(dmg)]
 	safe = .6
 	hurt_t = .35
 	hit_from = (from - p).normalized()

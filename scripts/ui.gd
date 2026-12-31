@@ -1108,7 +1108,18 @@ func gear(from: Callable, job_ := "bag") -> void:
 	var m := screen("gear")
 	var all := col(m, 10)
 	var head := row(all, 14)
-	title(head, JOB[job] if not v.run else "장비", 36)
+	if v.run: title(head, "장비", 36)
+	else: # 장비 가게끼리는 닫지 않고 바로 옮겨 다닌다
+		var tabs := head if not tall else row(all, 8)
+		for k in JOB:
+			var b := button(tabs, JOB[k], func():
+				note = ""
+				only = ""
+				job = k
+				redo(), k == job, false, 22)
+			b.custom_minimum_size = Vector2(120, 54)
+			if tall: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if tall: title(head, "장비", 36)
 	gap(head)
 	money(panel(head, 12, "card"), v.save.gold, v.save.mats)
 	if v.run: label(panel(head, 12, "card"), "미확정 +%s" % num(v.run.gold), 24, Color("d8601c"))
@@ -2096,6 +2107,17 @@ func secured(got: Dictionary, a: int, up: bool) -> void: # 막 보스 처치: �
 	else: label(c, "이제 쓰러져도 잃지 않습니다. 다음 막에서 얻는 것만 걸립니다.", 24, CREAM, HORIZONTAL_ALIGNMENT_CENTER, true).add_theme_constant_override("outline_size", 10)
 	c.get_child(-1).add_theme_color_override("font_outline_color", INK)
 	extras(c, got)
+	if v.run and v.stronger(): # 새로 얻은 것이 더 강하면 여기서 바로 입는다
+		var w2 := button(c, "더 강한 장비가 있습니다! 바로 입기", func(): pass, false, false, 24)
+		w2.custom_minimum_size = Vector2(440, 60)
+		w2.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		w2.pressed.connect(func():
+			var was := Vault.power(v.stats())
+			v.best_set()
+			act.emit("wear", null)
+			sfx.play("rare")
+			w2.disabled = true
+			w2.text = "갈아입었습니다! 전투력 %s → %s" % [num(was), num(Vault.power(v.stats()))])
 	var b: BoxContainer = row(c, 16) if not tall else col(c, 12)
 	b.alignment = BoxContainer.ALIGNMENT_CENTER
 	if a == 2 and v.moonlit():
@@ -2231,13 +2253,14 @@ func fallen(lost: Dictionary, sum: Dictionary) -> void: # 사망 정산
 	again = func(): fallen(lost, sum)
 	var c := center("fallen", 820, .2)
 	vista(sum.land, .3).modulate = Color(.62, .5, .66)
-	title(c, "배탈이 났어요...", 60, Color("7a5ad0"), HORIZONTAL_ALIGNMENT_CENTER)
+	title(c, "배탈이 났어요...", 60 if tall else 48, Color("7a5ad0"), HORIZONTAL_ALIGNMENT_CENTER)
 	label(c, "%s · %s · 처치 %d · %d분 %02d초" % ["끝없는 탑" if sum.deep else "난이도 %d" % sum.tier, sum.where, sum.kills, int(sum.time) / 60, int(sum.time) % 60], 21, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	if sum.by[1]: label(c, "%s%s에 %s 피해를 입고 쓰러졌습니다" % [sum.by[0] + "의 " if sum.by[0] else "", sum.by[1], num(sum.by[2])], 22, Color("c8601c"), HORIZONTAL_ALIGNMENT_CENTER, true)
 	label(c, "잃은 것 (%s 미확정)" % sum.where, 22, BAD, HORIZONTAL_ALIGNMENT_CENTER)
 	var r := row(c)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
 	money(r, lost.gold, lost.mats)
-	if lost.items: items_row(c, lost.items, 54, 12)
+	if lost.items: items_row(c, lost.items, 54 if tall else 46, 12)
 	label(c, "지킨 것 (앞서 확정)", 22, GOOD, HORIZONTAL_ALIGNMENT_CENTER)
 	var won: Array = sum.won.map(func(i): return v.seek(i)).filter(func(i): return not i.is_empty())
 	if won or sum.wong:
@@ -2245,7 +2268,7 @@ func fallen(lost: Dictionary, sum: Dictionary) -> void: # 사망 정산
 		q.alignment = BoxContainer.ALIGNMENT_CENTER
 		q.add_child(Icon.make("u_gold", 34, Color.WHITE))
 		label(q, num(sum.wong), 24, GOLD)
-		if won: items_row(c, won, 54, 12)
+		if won: items_row(c, won, 54 if tall else 46, 12)
 	else: label(c, "이번 판에는 확정한 전리품이 없습니다. 원래 장비는 그대로입니다.", 20, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	var np := panel(c, 14, "card", Color("fff0c8"))
 	var nr := row(np, 12)
@@ -2254,7 +2277,11 @@ func fallen(lost: Dictionary, sum: Dictionary) -> void: # 사망 정산
 	var nt := col(nr, 2)
 	label(nt, "레시피 조각 +%d" % sum.note, 24, Color("c8601c"))
 	label(nt, "비밀 주방에서 배울 수 있는 것이 있습니다!" if D.COOK.keys().any(v.ready) else "져도 남습니다. 모두 %s개" % num(v.save.note), 20, GOOD if D.COOK.keys().any(v.ready) else DIM)
-	button(c, "마을로", func(): act.emit("home", null), true)
+	var br := row(c, 14)
+	for o in [["마을로", "home", null, false], ["바로 다시 도전", "retry", [sum.base, sum.deep > 0], true]]:
+		var b := button(br, o[0], func(): act.emit(o[1], o[2]), o[3], false, 24)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 62 if tall else 54
 	guard()
 
 func paused() -> void:

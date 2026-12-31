@@ -207,3 +207,16 @@ def scene(k, props):  # 3 구름섬, 4 달빛 주방
         s.fill(s.rect(-5, 214, 490, 280), '3a387e', flat=True); [s.tone(s.rect(X, 214, X + 20, 280), '4a489a', .8) for X in range(0, 480, 40)]; s.fill(s.rect(-5, 210, 490, 217), '8c88e0')
         for X, n in ((70, 'rig_starlamp'), (420, 'rig_starlamp')): put(n, X, 262)
     return s
+
+# ---------------- 마을 바로 가기 그림 ----------------
+def q_gate(s): s.fill(s.el(0, -2, 9, 9) | s.rect(-9, -2, 9, 10), 'ffe0ec', gloss=True); s.fill(s.el(0, -1, 6, 6) | s.rect(-6, -1, 6, 10), '7a3ad0', flat=True); s.fill(s.el(0, 1, 3.4), 'e8b0ff', flat=True, edge=False)
+def q_stash(s): s.fill(s.rect(-10, -2, 10, 9, 2), CARA, gloss=True); s.fill(s.el(0, -2, 10, 7) & ~s.rect(-20, -2, 20, 20), 'f0b860', gloss=True); s.fill(s.rect(-10, -3, 10, 0), '7a4430'); s.fill(s.rect(-2.4, -4, 2.4, 3, 1), GOLD, gloss=True)
+def q_codex(s): s.fill(s.poly((0, -6), (-10, -8), (-10, 7), (0, 9)), '4aa8b8', gloss=True); s.fill(s.poly((0, -6), (10, -8), (10, 7), (0, 9)), '4aa8b8'); s.fill(s.poly((0, -5), (-8, -7), (-8, 5), (0, 7)), 'fffaf0', edge=False); s.fill(s.poly((0, -5), (8, -7), (8, 5), (0, 7)), 'fff0dc', edge=False); [s.fill(s.rect(k * 4 - 2, y, k * 4 + 2, y + 1), 'c0a898', flat=True, edge=False) for k in (-1, 1) for y in (-3, 0, 3)]
+def q_dojo(s): s.fill(s.el(0, 0, 10), 'ffffff', gloss=True); s.fill(s.el(0, 0, 7.4), '5ab8f0', flat=True, edge=False); s.fill(s.el(0, 0, 4.8), 'ffffff', flat=True, edge=False); s.fill(s.el(0, 0, 2.4), STAR, flat=True, edge=False); s.fill(s.line(2, (1, -1), (9, -9)), CARA)
+def q_cook(s): s.fill(s.rect(-8, -1, 8, 9, 3), '8a94b8', gloss=True); s.fill(s.rect(-10, -4, 10, 0, 1), 'c0c8e0', gloss=True); s.fill(s.el(0, -6, 2.4), GOLD); [s.fill(s.el(k * 10.4, 3, 1.8), 'c0c8e0') for k in (-1, 1)]; s.fill(s.heart(0, 4, 3), 'ff7aa0', flat=True)
+def q_wear(s): s.fill(s.poly((-4, -8), (4, -8), (10, -3), (7, 1), (5, 0), (6, 9), (-6, 9), (-5, 0), (-7, 1), (-10, -3)), 'b88af0', gloss=True); s.fill(s.poly((-3, -8), (3, -8), (0, -4)), 'ffffff', flat=True); s.fill(s.star(0, 3, 3), STAR, flat=True)
+def q_pet(s): s.fill(s.el(0, 4, 6.6, 5.4), 'e89a58', gloss=True); [s.fill(s.el(x, y, 2.6, 3.2), 'e89a58') for x, y in ((-8, -1), (-3.2, -6), (3.2, -6), (8, -1))]
+old_ = extra
+def extra(add):
+    old_(add)
+    for n in ('gate', 'stash', 'codex', 'dojo', 'cook', 'wear', 'pet'): s = S(26, 26, 13, 13); globals()['q_' + n](s); add('q_' + n, s.outline())

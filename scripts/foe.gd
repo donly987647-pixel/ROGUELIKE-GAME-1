@@ -249,7 +249,7 @@ func think(k: float) -> void:
 				if bit and p.distance_to(a.hero.p) > r + 2.4: bit = false
 			if not bit and p.distance_to(a.hero.p) < r + 1.0:
 				bit = true
-				a.hero.harm(dmg, p)
+				a.hero.harm(dmg, p, a.who({"src": self}), "몸통 박치기")
 				leech()
 			if t <= 0:
 				rest(.7 if kind != "roll" else 1.5)
@@ -447,7 +447,7 @@ func think_boss(k: float) -> void:
 		move(dash_v * k, k)
 		if not bit and p.distance_to(a.hero.p) < r + 1.0:
 			bit = true
-			a.hero.harm(dmg, p)
+			a.hero.harm(dmg, p, a.who({"src": self}), "몸통 박치기")
 		if t <= 0: mode = "move"
 		return
 	if under > 0: # 땅속에서 따라온다
