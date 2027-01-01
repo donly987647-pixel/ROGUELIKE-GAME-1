@@ -195,6 +195,11 @@ func base() -> void:
 	ok(m.ui.taste == "butter" and not eat_.disabled and not m.v.run.relics.has("butter"), "누르면 살펴보기만 한다")
 	ok(m.ui.find_children("*", "Label", true, false).any(func(l): return l.text == Ui.whole("이 유물로 완성!")), "완성될 시너지를 알려 준다")
 	m.v.leave()
+	m.v.begin(1); m.v.relic("honey"); m.v.relic("milk"); m.play(); m.ui.clear(); m.hud.a.paused = false; m.hud.a.home = false
+	ok(m.hud.shelf().size() == 2 and m.hud.pick_relic(m.hud.shelf()["milk"].get_center()) and m.ui.now == "peek" and m.hud.a.paused, "싸우다가 유물을 누르면 멈추고 쪽지가 뜬다")
+	m.on_act("peek", m.hud.shelf()["honey"].get_center()); ok(m.ui.now == "peek" and m.ui.note_ != null, "다른 유물을 누르면 쪽지가 바뀐다")
+	m.on_act("peek", Vector2(900, 500)); ok(m.ui.now == "" and not m.hud.a.paused, "빈 곳을 누르면 이어서 싸운다")
+	m.v.leave(); m.hud.a.home = true
 	ok(Arena.BEAM.size() == D.RAR.size(), "모든 등급에 빛기둥")
 	var u: Ui = m.ui
 	var tap := func(w: String): u.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with(w) and not b.disabled and not b.is_queued_for_deletion())[0].pressed.get_connections().map(func(c): return c.callable)[0].call()

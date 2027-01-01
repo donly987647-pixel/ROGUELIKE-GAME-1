@@ -4,6 +4,7 @@ extends Control
 signal map
 signal pause
 signal bag
+signal relic(id: String)
 var a: Arena
 var v: Vault
 var touch := false
@@ -90,6 +91,21 @@ func minimap() -> void: # 방의 생김새와 적, 문의 자리
 	for f in a.foes: if f.born <= 0: dot.call(f.p, 14 if f.boss else 8 if f.elite else 4, Color("ffe070") if f == a.thief else Color("ffb030") if f.elite and not f.boss else Color("ff4060"))
 	dot.call(a.hero.p, 8, Color("58e070") if fmod(a.clock, .8) < .6 else Color.WHITE)
 
+func shelf() -> Dictionary: # 가진 유물 → 자리
+	var o := {}
+	var q := Vector2(14, 166 if tall else 92) # 세로에서는 막 이름이 한 줄을 더 쓴다
+	if v.run and not a.home: for id in v.run.relics:
+		o[id] = Rect2(q, Vector2(52, 52))
+		q.x += 56
+		if q.x > 340: q = Vector2(14, q.y + 56)
+	return o
+func pick_relic(p: Vector2) -> bool:
+	for id in shelf(): if shelf()[id].grow(2).has_point(p):
+		get_viewport().set_input_as_handled()
+		relic.emit(id)
+		return true
+	return false
+
 func dock() -> Dictionary: # 마을의 바로 가기 줄: 건물 이름 → 자리. 넓으면 맨 윗줄 가운데, 좁으면 그 아랫줄
 	var o := {}
 	if not a.home: return o
@@ -125,7 +141,7 @@ func _input(e: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 					emit_signal(k)
 					return
-			if hop(p): return
+			if hop(p) or pick_relic(p): return
 			var k := under(p, 34)
 			if k:
 				held[e.index] = k
@@ -151,7 +167,7 @@ func _input(e: InputEvent) -> void:
 			press(k)
 	elif e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION:
 		touch = false
-		if e.button_index == MOUSE_BUTTON_LEFT and hop(t * (e.position as Vector2)): return
+		if e.button_index == MOUSE_BUTTON_LEFT and (hop(t * (e.position as Vector2)) or pick_relic(t * (e.position as Vector2))): return
 		for k in corner():
 			if corner()[k].has_point(t * (e.position as Vector2)):
 				get_viewport().set_input_as_handled()
@@ -313,25 +329,18 @@ func _draw() -> void:
 	txt(Vector2(80, 70), "궁극기 준비!" if full else "궁극기 %d%%" % int(h.ult), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 226)
 	draw_set_transform(Vector2.ZERO)
 	# 가진 유물
-	var x := 14.0
 	if not run.get("deep", 0) and not run.secret and (run.moon or run.good): # 달빛 조각
 		for i in D.MOON:
 			var pop: float = 1.0 + .5 * sin(minf(1, bump.get("moon", 0.0)) * PI) * int(i == run.moon)
 			var lit: bool = i < run.moon
 			pic("moonbit", Vector2(332 + i * 30, 64) if not tall else Vector2(32 + i * 30, 112), 30 * pop, Color.WHITE if lit else Color(.75, .7, 1, .75) if i == run.moon and run.good else Color(.2, .12, .3, .5))
-	var low := 74.0 if tall else 0.0 # 세로에서는 막 이름이 한 줄을 더 쓴다
-	var by := 92.0 + low
-	for b in run.relics:
-		var z := 52.0
+	var own := shelf()
+	for b in own:
 		var pop: float = 1.0 + .5 * sin(minf(1, bump.get(b, 0.0)) * PI)
-		var r := Rect2(x, by, z, z).grow((pop - 1) * 20)
+		var r: Rect2 = own[b].grow((pop - 1) * 20)
 		Cell.frame(self, r, D.RCOL[D.RELIC[b].r], D.RELIC[b].r)
 		pic("r_" + b, r.get_center(), 48 * pop)
-		if run.relics[b] > 1: txt(Vector2(x + 34, by + 50), str(int(run.relics[b])), 20, Color("ffe070"))
-		x += z + 4
-		if x > 340:
-			x = 14
-			by += z + 4
+		if run.relics[b] > 1: txt(own[b].position + Vector2(34, 50), str(int(run.relics[b])), 20, Color("ffe070"))
 	if boss:
 		draw_set_transform(Vector2(0, 78 if tall else 0))
 		var w := minf(620, size.x - (780 if not tall else 100))

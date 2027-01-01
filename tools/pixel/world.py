@@ -103,7 +103,7 @@ def skins():
     return {'panel': frame('', 32, 32, 'fff4e6', 'f0a0b8', r=6, top='ffffff', dots='ff7aa0'), 'card': frame('', 24, 24, 'fffaf0', 'e8b888', r=5, top='ffffff'), 'dark': frame('', 24, 24, '5a3048', '8a4a68', r=5), 'tip': frame('', 20, 20, '4a2440', 'ffb0c8', r=5),
             'slot': frame('', 20, 20, 'f4dcc8', 'd8a888', r=4), 'glasscard': frame('', 32, 32, 'fff8ee', 'ffffff', r=6),
             'btn': button('ffd8a0', 'd89048', 'fff0d0'), 'btn_h': button('ffe6b8', 'e8a050', 'ffffff'), 'btn_p': button('f0c080', 'd89048', 'ffe0b0', True), 'btn_x': button('d8c8c4', 'b0a09c', 'e8dcd8'),
-            'red': button('ff6a88', 'c83058', 'ffb0c0'), 'red_h': button('ff86a0', 'd84068', 'ffd0dc'), 'red_p': button('e85070', 'c83058', 'ff90a8', True), 'bar': frame('', 20, 12, '5a2a44', 'fff0e0', r=4)}
+            'red': button('ff6a88', 'c83058', 'ffb0c0'), 'red_h': button('ff86a0', 'd84068', 'ffd0dc'), 'red_p': button('e85070', 'c83058', 'ff90a8', True), 'sun': button('ffae3c', 'd0701c', 'ffe08a'), 'sun_h': button('ffc05c', 'dc8028', 'ffecb0'), 'sun_p': button('f09a2c', 'd0701c', 'ffc868', True), 'bar': frame('', 20, 12, '5a2a44', 'fff0e0', r=4)}
 
 # ---------------- 풍경 480x270 ----------------
 def scene(k, props):  # 0~2 막

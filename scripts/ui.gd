@@ -693,7 +693,7 @@ func intro() -> void:
 	again = intro
 	var m := screen("intro", 0)
 	var t := TextureRect.new()
-	t.texture = art("title_tall" if tall else "title")
+	t.texture = art("title" + ("_" + mood if mood else "") + ("_tall" if tall else ""))
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -720,6 +720,9 @@ func intro() -> void:
 	var add := func(x: String, f: Callable, main: bool, off: bool, z: int, w: float) -> Button:
 		var o := button(to, x, f, main, off, z)
 		o.custom_minimum_size = Vector2(w if tall else w * .72, 72)
+		if main and mood and not off: # 첫 화면의 큰 단추는 분홍 대신 귤빛
+			for k in ["normal", "hover", "pressed"]: o.add_theme_stylebox_override(k, skin("sun" + {"normal": "", "hover": "_h", "pressed": "_p"}[k], 14))
+			o.add_theme_color_override("font_outline_color", Color("8a4010"))
 		o.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		return o
 	var has_: bool = v.had
@@ -733,9 +736,57 @@ func intro() -> void:
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
 	button(r, "설정", func(): options(intro)).custom_minimum_size = Vector2(194, 54 if tall else 72)
 	if v.has_old(): button(r, "이전 기록", func(): ask("보관해 둔 이전 기록으로 바꿀까요? 지금 기록은 대신 보관됩니다.", "바꾸기", func(): act.emit("swap", null), intro)).custom_minimum_size = Vector2(194, 54 if tall else 72)
+# 첫 화면의 모습: 그림, 제목 테두리, 제목 그늘, 바깥 테두리, 작은 제목, 그 테두리. 무리는 [이름, 가운데에서 x, y, 크기, 왼쪽 보기]
+const LOOKS := {
+	"day": {"rim": "2a9cc4", "low": "c4ecf8", "ink": "1c4a68", "sub": "fff0a0", "cast": [
+		["p_cat", -252, -8, 4, 0], ["jelly", -178, 4, 4, 0], ["p_hamster", -106, 20, 4, 0], ["cookie", 108, 18, 4, 1], ["p_chick", 182, 2, 4, 1], ["cone", 250, -10, 4, 1]]},
+	"night": {"rim": "4a62c4", "low": "ccd6ff", "ink": "141c44", "sub": "ffe27a", "cast": [
+		["p_penguin", -210, 0, 4, 0], ["mallow", -128, 22, 4, 0], ["p_fox", 198, 24, 4, 1], ["jelly", 284, -2, 4, 1]]},
+	"pudding": {"rim": "c87428", "low": "ffdc8c", "ink": "6a3a20", "sub": "fff6d8", "cast": [
+		["p_duck", -262, 4, 4, 0], ["jelly", -318, 18, 4, 0], ["cookie", 258, 6, 4, 1], ["p_hamster", 316, 18, 4, 1]]}}
+var mood := ""
+func crowd(c: Control, t: float) -> void: # 둘러앉은 용사와 친구들
+	var z := c.size
+	var m := z.x / 2
+	var y := z.y - 208 if not tall else 816.0
+	var w := Hero.dress(v)
+	var blink := int(t * 2.2) % 2
+	var put := func(o: Array, i: int) -> void:
+		var x: float = o[1] * (.94 if tall else 1.0)
+		var hop := maxf(0, sin(t * 3.2 + i * 1.7)) * 14
+		var s: float = o[3]
+		Art.put(c, "shade", Vector2(m + x, y + o[2]), Vector2(s, s) * .9, 0, Color(.1, .1, .25, .25))
+		Art.put(c, "%s_%d" % [o[0], int(t * 4 + i) % 2], Vector2(m + x, y + o[2] - hop), Vector2(-s if o[4] else s, s))
+	var l: Dictionary = LOOKS[mood]
+	for i in l.cast.size(): put.call(l.cast[i], i)
+	if mood == "day":
+		Art.put(c, "shade", Vector2(m, y + 6), Vector2(5, 5), 0, Color(.1, .2, .1, .25))
+		Hero.doll(c, Vector2(m, y + 6), blink, false, w, 5.0)
+		for i in 5: # 나비
+			var q := Vector2(m + sin(t * .5 + i * 1.9) * z.x * .42, y - 90 - i * 26 + sin(t * 1.7 + i) * 26)
+			var f := 3.0 + absf(sin(t * 9 + i)) * 7
+			for k in [-1, 1]: c.draw_rect(Rect2(q.x + (0 if k > 0 else -f), q.y, f, 9), [Color("ffffff"), Color("ffe070"), Color("b8a0f0")][i % 3])
+			c.draw_rect(Rect2(q.x - 1.5, q.y - 1, 3, 12), Color("4a3a50"))
+	elif mood == "night":
+		for i in 9: # 모닥불
+			var u := fmod(t * 1.3 + i * .111, 1.0)
+			var r := (1 - u) * 21
+			c.draw_rect(Rect2(m + snappedf(sin(i * 2.4 + t * 2) * 17 * (1 - u * .6) - r / 2, 2), snappedf(y - 16 - u * 62 - r / 2, 2), r, r), Color("ff7a30").lerp(Color("ffe060"), 1 - absf(u - .35) * 1.4))
+		for i in 12: # 불티
+			var u := fmod(t * .22 + i * .083, 1.0)
+			c.draw_rect(Rect2(m + sin(i * 3.1 + t) * 60 * u, y - 60 - u * 230, 4, 4), Color(1, .8, .4, 1 - u))
+		Art.put(c, "shade", Vector2(m - 2 + 84, y + 26), Vector2(5, 5), 0, Color(.05, .05, .2, .3))
+		Hero.doll(c, Vector2(m + 82, y + 26), blink, true, w, 5.0)
+	else:
+		var top := 344.0 if not tall else 636.0
+		Art.put(c, "shade", Vector2(m, top + 2), Vector2(4, 4), 0, Color(.3, .1, 0, .3))
+		Hero.doll(c, Vector2(m, top - maxf(0, sin(t * 3)) * 12), blink, false, w, 4.0 if tall else 3.0)
 func stage(c: Control, t: float) -> void: # 첫 화면의 움직이는 것들: 떨어지는 설탕, 쫓고 쫓기는 무리, 통통 튀는 제목
 	var z := c.size
-	for i in 40:
+	var l: Dictionary = LOOKS.get(mood, {"rim": "ff4a7a", "low": "ffc0d4", "ink": "4a2036", "sub": "ffe680"})
+	if mood: crowd(c, t)
+	for i in 40 if mood != "night" and mood != "day" else 0:
+		if mood and i % 5 == 0: continue
 		var u := fmod(t * (.05 + .02 * (i % 4)) + i * .173, 1.0)
 		var p := Vector2(fmod(i * 97.0 + sin(t + i) * 24, z.x), u * (z.y + 40) - 20)
 		c.draw_set_transform(p, t * (1 + i % 3) + i)
@@ -744,18 +795,20 @@ func stage(c: Control, t: float) -> void: # 첫 화면의 움직이는 것들: �
 	var y := z.y - (26 if not tall else 120)
 	var x := fmod(t * 120, z.x + 760) - 120 # 쫓기는 간식 떼와 쫓아가는 꼬마 파티시에
 	var foes := ["jelly", "cookie", "mallow", "donut", "cone"]
-	for i in foes.size():
+	for i in foes.size() if not mood else 0:
 		var hop := absf(sin(t * 7 + i * 1.3)) * 22
 		Art.put(c, "shade", Vector2(x - i * 74, y), Vector2(2.6, 2.6), 0, Color(.2, .05, .2, .3))
 		Art.put(c, "%s_%d" % [foes[i], int(t * 6 + i) % 2], Vector2(x - i * 74, y - hop), Vector2(3, 3))
 	var w := Hero.dress(v)
-	Art.put(c, "shade", Vector2(x - 500, y), Vector2(3, 3), 0, Color(.2, .05, .2, .3))
-	Hero.doll(c, Vector2(x - 500, y), 2 + int(t * 9) % 4, false, w, 3.0, Color.WHITE)
+	if not mood:
+		Art.put(c, "shade", Vector2(x - 500, y), Vector2(3, 3), 0, Color(.2, .05, .2, .3))
+		Hero.doll(c, Vector2(x - 500, y), 2 + int(t * 9) % 4, false, w, 3.0, Color.WHITE)
 	var big := 108 if not tall else 144
+	var high := 190 if mood else 270
 	for i in 2 if tall else 1:
 		var line_: String = ["줍줍", "용사"][i] if tall else "줍줍용사"
 		var wide := BIG.get_string_size(line_, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
-		var q := Vector2((z.x - wide) / 2, (120 if not tall else 270) + i * (big + 6))
+		var q := Vector2((z.x - wide) / 2, (120 if not tall else high) + i * (big + 6))
 		for pass_ in 3: # 테두리를 먼저 모두 깔고 글씨를 얹는다
 			var at := q
 			for j in line_.length():
@@ -763,16 +816,16 @@ func stage(c: Control, t: float) -> void: # 첫 화면의 움직이는 것들: �
 				var u := clampf(t * 2.4 - (i * 5 + j) * .16, 0, 1)
 				var o := at + Vector2(0, -170 * (1 - u) * (1 - u) - absf(sin(u * PI * 2)) * 24 * (1 - u) + sin(t * 2 + j + i) * 4)
 				if u > 0:
-					if pass_ == 0: c.draw_string_outline(BIG, o + Vector2(0, 8), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 34, INK)
-					elif pass_ == 1: c.draw_string_outline(BIG, o, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 20, Color("ff4a7a"))
+					if pass_ == 0: c.draw_string_outline(BIG, o + Vector2(0, 8), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 34, Color(l.ink))
+					elif pass_ == 1: c.draw_string_outline(BIG, o, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 20, Color(l.rim))
 					else:
-						c.draw_string(BIG, o + Vector2(0, 6), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("ffc0d4"))
+						c.draw_string(BIG, o + Vector2(0, 6), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(l.low))
 						c.draw_string(BIG, o, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("fffaf0"))
 				at.x += BIG.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	var k := clampf(t * 2 - 1.6, 0, 1)
-	var sub := Vector2(0, (178 if not tall else 270 + big + 76) + 12 * (1 - k))
-	c.draw_string_outline(BIG, sub, "디저트 왕국에서 무한파밍", HORIZONTAL_ALIGNMENT_CENTER, z.x, 36, 12, Color(INK, k))
-	c.draw_string(BIG, sub, "디저트 왕국에서 무한파밍", HORIZONTAL_ALIGNMENT_CENTER, z.x, 36, Color(1, .9, .5, k))
+	var sub := Vector2(0, (178 if not tall else high + big + 76) + 12 * (1 - k))
+	c.draw_string_outline(BIG, sub, "디저트 왕국에서 무한파밍", HORIZONTAL_ALIGNMENT_CENTER, z.x, 36, 12, Color(Color(l.ink), k))
+	c.draw_string(BIG, sub, "디저트 왕국에서 무한파밍", HORIZONTAL_ALIGNMENT_CENTER, z.x, 36, Color(Color(l.sub), k))
 
 # ---------- 비밀 주방 ----------
 static func dish(id: String, n: int) -> String: # n단계일 때의 설명
@@ -1583,13 +1636,68 @@ func synergy(to: Node, id: String) -> void: # 이 유물의 시너지: 무엇과
 		var on: bool = k in v.combos()
 		label(t, o.n, 20, ROSE, HORIZONTAL_ALIGNMENT_LEFT, true)
 		label(t, "발동 중" if on else "이 유물로 완성!" if has else "%s 필요" % D.RELIC[m].n, 20, JADE if on or has else DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
-		var d := rich(t, o.d, 20, TXT, false)
-		var seen := {"mate": false}
+		rich(t, o.d, 20, TXT, false)
 		relic_cell(two, id, 44, 1).mouse_filter = Control.MOUSE_FILTER_IGNORE
-		relic_cell(two, m, 44, 1, func():
-			seen.mate = not seen.mate
-			sfx.play("tap")
-			d.text = paint("%s 유물 %s: %s" % [D.RAR[D.RELIC[m].r], D.RELIC[m].n, D.RELIC[m].d] if seen.mate else o.d)).tooltip_text = D.RELIC[m].n
+		peeker(two, m, 44)
+
+# ---------- 유물 쪽지: 그림을 누르면 곁에 작게 뜨고, 아무 데나 누르면 닫힌다 ----------
+var note_: PanelContainer
+var note_of: Control       # 쪽지를 띄운 그림
+var note_t := 0            # 방금 닫힌 때
+func peeker(to: Node, id: String, z: float) -> Button:
+	var b := relic_cell(to, id, z, 1)
+	b.mouse_filter = Control.MOUSE_FILTER_STOP # 카드까지 함께 눌리지 않게
+	b.pressed.connect(func():
+		if note_of == b and Time.get_ticks_msec() - note_t < 400: return # 같은 그림을 다시 누르면 닫기만 한다
+		note_of = b
+		sfx.play("tap")
+		peek(id, b.get_global_rect()), CONNECT_DEFERRED)
+	return b
+func peek(id: String, at: Rect2) -> void:
+	drop_note()
+	var o: Dictionary = D.RELIC[id]
+	var p := panel(self, 14)
+	note_ = p
+	p.z_index = 5
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var c := col(p, 6)
+	var h := row(c, 10)
+	h.add_child(Icon.make("r_" + id, 48, Color.WHITE, Color(D.RCOL[o.r], .5)))
+	var t := col(h, 2)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label(t, o.n, 20, D.RCOL[o.r].darkened(.12), HORIZONTAL_ALIGNMENT_LEFT, true).add_theme_font_override("font", B11)
+	var n := int(v.run.relics.get(id, 0)) if v.run else 0
+	label(t, "%s 유물 · %s" % [D.RAR[o.r], "%d/%d개 있음" % [n, o.m] if n else "아직 없음"], 20, DIM)
+	rich(c, o.d, 20, TXT, false)
+	if now == "peek": for k in D.pairs(id): # 싸우는 중에는 시너지가 켜졌는지도 짧게
+		var on: bool = k in v.combos()
+		rule(c)
+		label(c, "시너지 %s · %s" % [D.COMBO[k].n, "발동 중" if on else "%s 필요" % D.RELIC[mate(k, id)].n], 20, JADE if on else DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
+		if on: rich(c, D.COMBO[k].d, 20, TXT, false)
+	var seat := func(): # 그림 아래에, 자리가 없으면 위에
+		p.size = Vector2(330, 0)
+		var y := at.end.y + 8
+		if y + p.size.y > size.y - 8: y = at.position.y - p.size.y - 8
+		p.position = Vector2(clampf(at.get_center().x - 165, 8, size.x - 338), maxf(y, 8))
+	p.custom_minimum_size.x = 330
+	p.minimum_size_changed.connect(seat, CONNECT_DEFERRED)
+	seat.call_deferred()
+func drop_note() -> void:
+	if is_instance_valid(note_): note_.queue_free()
+	note_ = null
+func _input(e: InputEvent) -> void:
+	if note_ and now != "peek" and e.is_pressed() and (e is InputEventMouseButton or e is InputEventScreenTouch or e is InputEventKey or e is InputEventJoypadButton):
+		drop_note()
+		note_t = Time.get_ticks_msec()
+func peek_run(id: String, at: Rect2) -> void: # 싸우다가 가진 유물을 눌렀다. 잠깐 멈추고 쪽지를 띄운다
+	again = func(): act.emit("close", null)
+	screen("peek", .35)
+	var g := Control.new()
+	g.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var born := Time.get_ticks_msec()
+	g.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and Time.get_ticks_msec() - born > 120: act.emit("peek", e.position)) # 연 손가락이 바로 닫지 않게
+	add_child(g)
+	peek(id, at)
 
 func stat_text(k: String, n) -> String: return "%s +%s%s" % [D.STAT[k][0], num(n), "%" if D.STAT[k][1] else ""]
 
@@ -1978,7 +2086,7 @@ func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드�
 			sy.alignment = BoxContainer.ALIGNMENT_CENTER
 			sy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			label(sy, "시너지 짝", 20, DIM)
-			for k in D.pairs(id): relic_cell(sy, mate(k, id), 40, 1).mouse_filter = Control.MOUSE_FILTER_IGNORE
+			for k in D.pairs(id): peeker(sy, mate(k, id), 44)
 		hold.draw.connect(func():
 			if st.open and o.r >= 3: Hud.rays(hold, b.size / 2, 330 + 40 * o.r, Color(tone, .55), st.t * .6, 8 + o.r)
 			if st.back > 0:
@@ -2268,7 +2376,7 @@ func ending() -> void: # 3막 완주: 노을 진 왕국의 잔치와 이번 모�
 	var o: Dictionary = v.feast
 	var m := screen("ending", 0)
 	var t := TextureRect.new()
-	t.texture = art("title_tall" if tall else "title")
+	t.texture = art("title" + ("_" + mood if mood else "") + ("_tall" if tall else ""))
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

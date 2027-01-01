@@ -39,6 +39,7 @@ func _ready() -> void:
 	ui.act.connect(on_act)
 	hud.pause.connect(func(): hold(ui.paused))
 	hud.bag.connect(open_bag)
+	hud.relic.connect(func(id): hold(func(): ui.peek_run(id, hud.shelf()[id])))
 	hud.map.connect(func(): hold(ui.guide))
 	hud.visit.connect(visit)
 	arena.got.connect(got)
@@ -342,6 +343,9 @@ func on_act(id: String, arg) -> void:
 			fresh = true
 			travel(-1)
 		"enter": pass_by(town)
+		"peek": # 유물 쪽지가 떠 있을 때 다른 곳을 눌렀다
+			for k in hud.shelf(): if hud.shelf()[k].grow(2).has_point(arg): return ui.peek_run(k, hud.shelf()[k])
+			resume()
 		"fresh":
 			v.fresh()
 			ui.tier = v.save.last
@@ -486,7 +490,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			var l := ui.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("card"))
 			if k - KEY_1 < l.size() and not l[k - KEY_1].disabled: l[k - KEY_1].pressed.emit()
 		elif arena.home and k in [KEY_ESCAPE, KEY_TAB]: ui.cancel()
-		elif k in [KEY_ESCAPE, KEY_TAB] and hud.visible and ui.now in ["paused", "gear", "shop", "altar", "event"]: resume()
+		elif k in [KEY_ESCAPE, KEY_TAB] and hud.visible and ui.now in ["paused", "gear", "shop", "altar", "event", "peek"]: resume()
 		return
 	if k in [KEY_J, KEY_K, KEY_L, KEY_I]: arena.pad.mouse = false # 자판만 쓰면 자동 조준
 	if arena.home and k in [KEY_ENTER, KEY_KP_ENTER, KEY_F]: return arena.use()

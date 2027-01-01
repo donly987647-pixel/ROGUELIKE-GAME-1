@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pix
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import numpy as np
 from PIL import Image
-import cast, icons, world, more, town, land, second, third, fourth, fifth, sixth, seventh, eighth, ninth, lib
+import cast, icons, world, more, town, land, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, lib
 from lib import S
 from scipy.ndimage import binary_dilation
 got = {}
@@ -59,4 +59,5 @@ for i, n in enumerate(('scene0', 'scene1', 'scene2')): out(n, world.scene(i, got
 [out('stage_' + n, f()) for n, f in fourth.STAGE.items()]
 for i in (3, 4): out(f'scene{i}', fifth.scene(i, got))
 out('town', town.ground()); out('title', third.title(640, 360, got)); out('title_tall', third.title(360, 640, got))
+for n, f in tenth.LOOK.items(): out('title_' + n, f(640, 360, got)); out(f'title_{n}_tall', f(360, 640, got))  # 첫 화면 시안
 print(len(got), '장', sheet.shape)
