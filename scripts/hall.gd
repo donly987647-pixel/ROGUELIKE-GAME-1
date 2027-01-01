@@ -343,7 +343,7 @@ static func batch(u: Ui, s: Node, t: String, l: Array, b: String) -> void: # 장
 static func common(u: Ui, s: Node) -> void:
 	var v := u.v
 	u.title(s, "어디서 얼마나 나오나", 29)
-	u.table(s, [["작은 적 (장비 %d%%)" % roundi(D.MOB_DROP * 100), "mob"], ["정예", "elite"], ["보물 상자", "chest"], ["마법 솥", "altar"], ["막 보스 (3개)", "boss"], ["상점", "shop"]].map(func(o): return [o[0], Loot.odds(o[1], u.tier, v.stats().luck, 0 if o[1] == "shop" else v.save.pity)]))
+	u.table(s, [["작은 적 (장비 %d%%)" % roundi(D.MOB_DROP * 100), "mob"], ["정예", "elite"], ["보물 상자", "chest"], ["마법 솥 (살짝)", "altar"], ["마법 솥 (푹)", "altar2"], ["마법 솥 (바닥까지)", "altar3"], ["막 보스 (3개)", "boss"], ["상점", "shop"]].map(func(o): return [o[0], Loot.odds(o[1], u.tier, v.stats().luck, 0 if o[1] == "shop" else v.save.pity)]))
 	var of := func(src: String): return D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == src)
 	batch(u, s, "태초: 누구도 본 적 없는 것", of.call("origin"), "")
 	batch(u, s, "고대: 전설보다 오래된 것", of.call("ancient"), "")

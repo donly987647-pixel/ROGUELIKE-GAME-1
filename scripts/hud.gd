@@ -381,7 +381,7 @@ func _draw() -> void:
 	elif banner:
 		var k := clampf(minf(banner[2] * 3, (2.4 - banner[2]) * 5), 0, 1)
 		var y := size.y * .27 # 싸움을 가리지 않게 위쪽
-		var w := maxf(Ui.B11.get_string_size(banner[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 60).x, Ui.F11.get_string_size(banner[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x) + 120
+		var w := maxf(Ui.BIG.get_string_size(banner[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 60).x, Ui.F11.get_string_size(banner[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x) + 120
 		draw_rect(Rect2(cx - w / 2, y - 66 + (1 - k) * 60, w, 124 * k), Color(INK, .82))
 		for s in [-1, 1]: draw_rect(Rect2(cx - w / 2, y - 4 + s * 62 * k - (0 if s > 0 else 6), w, 6), Color("ff8ab0", k))
 		if k > .7:
@@ -407,7 +407,7 @@ func room_card() -> void: # 방에 들어서면 어떤 방인지 잠깐 보여 �
 	var e := 1 - pow(1 - k, 3)
 	var y := size.y * (.2 if not tall else .23)
 	var n: String = D.ROOM_KO[v.run.kind]
-	var w := Ui.B11.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x + 130
+	var w := Ui.BIG.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x + 130
 	var r := Rect2(size.x / 2 - w / 2 * e, y - 34, w * e, 66)
 	draw_rect(r, Color(INK, .88 * k))
 	for i in 2: draw_rect(Rect2(r.position + Vector2(0, i * 61), Vector2(r.size.x, 5)), Color(1, .54, .69, k))

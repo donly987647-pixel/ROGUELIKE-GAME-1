@@ -12,7 +12,9 @@ var fade: Tween
 var fresh := false     # 막 소개를 막 보고 왔다
 
 func _ready() -> void:
+	if not file: file = Porter.desk()
 	v = Vault.new(file)
+	if Porter.online(): v.live = Porter.sync
 	add_child(sfx)
 	arena.v = v
 	arena.sfx = sfx
@@ -85,6 +87,7 @@ func opening() -> void: # 첫 화면
 	hud.visible = false
 	sfx.song("town")
 	ui.intro()
+	Porter.title(true)
 	lift()
 
 func turn() -> void: # 화면을 돌리면 글자 크기는 그대로 두고 배치만 바꾼다
@@ -121,6 +124,7 @@ func shade(x: float, y: float, s: float) -> void:
 	fade.tween_method(func(k): veil.material.set_shader_parameter("k", k), x, y, s)
 func pass_by(f: Callable) -> void: # 장막을 내리고, 바꾸고, 걷는다
 	if bot: return f.call()
+	Porter.title(false)
 	drop(.4)
 	ui.guard()
 	fade.tween_callback(f)
@@ -408,7 +412,10 @@ func on_act(id: String, arg) -> void:
 		"bought": got(arg)
 		"offer":
 			resume()
-			arena.offer()
+			arena.offer(arg)
+			v.run.xp = int(v.run.get("xp", 0)) + D.XP.room * 4 # 싸운 만큼은 배운다
+			if v.train(D.PET_ROOM): arena.grow()
+			arena.later(.8, func(): reward(D.POT[arg].relic, resume))
 		"close": resume()
 		"opt": options()
 

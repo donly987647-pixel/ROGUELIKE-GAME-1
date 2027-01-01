@@ -343,8 +343,8 @@ func over() -> void: # 맨 위: 날아가는 물건, 금화, 뽑기 연출
 	Cell.frame(top, Rect2(m - Vector2(z, z) / 2, Vector2(z, z)), col, popped.r)
 	Art.fit(top, Icon.of(popped), m, 120 if z < 146 else z * .8)
 	for l in [[popped.n, 128, 36, col.lightened(.25)], ["%s %s" % [D.rank(popped), D.KIND_KO[popped.kind] if popped.slot == "weapon" else D.SLOT_KO[popped.slot]], 170, 24, Color("fff6ea")], ["눌러서 받기", 230, 24, Color(1, .95, .85, .5 + .5 * absf(sin(clock * 3)))]]:
-		top.draw_string_outline(Ui.B11, Vector2(0, m.y + l[1]), l[0], HORIZONTAL_ALIGNMENT_CENTER, size.x, l[2], 10, INK)
-		top.draw_string(Ui.B11, Vector2(0, m.y + l[1]), l[0], HORIZONTAL_ALIGNMENT_CENTER, size.x, l[2], l[3])
+		top.draw_string_outline(Ui.BIG, Vector2(0, m.y + l[1]), l[0], HORIZONTAL_ALIGNMENT_CENTER, size.x, l[2], 10, INK)
+		top.draw_string(Ui.BIG, Vector2(0, m.y + l[1]), l[0], HORIZONTAL_ALIGNMENT_CENTER, size.x, l[2], l[3])
 
 func _draw() -> void: # 천막 안: 줄무늬 천, 마루, 주인, 진열장
 	var s := size

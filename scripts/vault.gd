@@ -104,6 +104,22 @@ func write() -> void: # save.run은 마지막 checkpoint 그대로다
 		if FileAccess.file_exists(path + ".bak"): a.remove(path + ".bak")
 		a.rename(path, path + ".bak")
 	a.rename(path + ".tmp", path)
+	if live: live.call(self)
+var live := Callable() # 쓸 때마다 부른다: 서버에도 맡긴다
+
+func brief() -> Dictionary: # 마스터가 명단에서 볼 요약
+	var s := stats()
+	var gear := []
+	for k in D.SLOTS:
+		var it := at(k)
+		if it: gear.append({"slot": D.SLOT_KO[k], "n": it.n, "r": it.r, "rank": D.rank(it), "plus": it.plus, "lv": it.ilv})
+	var now := [["난이도", save.tier], ["레벨", save.level], ["전투력", power(s)], ["골드", save.gold], ["재료", save.mats], ["레시피 조각", save.note], ["칭호", D.COSTUME[save.costume].n],
+		["모험", "%s %d번째 방 (난이도 %d)" % [D.where(save.run), int(save.run.get("room", 0)) + 1, save.run.get("tier", 1)] if save.run else "마을에서 쉬는 중"]]
+	var all: Array = save.items + save.stash
+	return {"lv": save.level, "tier": save.tier, "power": power(s), "now": now, "gear": gear,
+		"stats": ["atk", "hp", "armor", "crit", "critd", "aspd", "skill", "luck"].map(func(k): return [D.STAT[k][0], "%s%s" % [roundi(s[k]), "%" if D.STAT[k][1] else ""]]),
+		"log": [["모험", save.runs], ["3막 완주", save.wins], ["처치", save.kills], ["잡은 보스", D.BOSS.keys().reduce(func(a, b): return a + beat(b), 0)], ["모은 장비", save.codex.size()], ["만난 유물", save.relics.size()], ["가진 장비", all.size()], ["신화 이상", all.filter(func(i): return i.r >= 5).size()]],
+		"pets": save.pets.keys().map(func(p): return "%s %d단계" % [D.PET[p].n, pet_level(p)])}
 
 # ---------- 저장 옮기기 ----------
 const MARK := "DESSERT1"

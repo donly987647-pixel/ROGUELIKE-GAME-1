@@ -116,7 +116,7 @@ func _process(_dt: float) -> bool:
 		var l := range(D.EVENT[v.run.event].o.size()).filter(func(i): return v.can(D.EVENT[v.run.event].o[i]))
 		if l and v.run.hp > v.stats().hp * .4: m.on_act("choose", l[randi() % l.size()])
 		else: m.on_act("close", null)
-	elif ui.now == "altar": m.on_act("offer" if v.run.hp > v.stats().hp * .75 else "close", null)
+	elif ui.now == "altar": m.on_act("offer" if v.run.hp > v.stats().hp * .4 else "close", 1 if v.run.hp > v.stats().hp * .8 else 0)
 	elif ui.now == "secured":
 		print("   %s 확정: 보관 %d개 골드 %d | %.0f초" % [D.where(v.run) if v.run else "3막", v.save.items.size(), v.save.gold, clock])
 		if v.moonlit(): m.on_act("moon", null)

@@ -33,7 +33,8 @@ const CREAM := Color("fff6ea")
 static var F9: Font = load("res://fonts/Galmuri9.ttf")
 static var F11: Font = load("res://fonts/Galmuri11.ttf")
 static var B11: Font = load("res://fonts/Galmuri11-Bold.ttf")
-static func face(z: int) -> Font: return F9 if z <= 20 else F11 if z <= 24 else B11
+static var BIG: Font = load("res://fonts/BagelFatOne.ttf") # 제목처럼 큰 글씨
+static func face(z: int) -> Font: return F9 if z <= 20 else F11 if z <= 24 else BIG
 static func snap(z: int) -> int: return 20 if z <= 21 else 24 if z <= 28 else 36 if z <= 42 else 48 if z <= 54 else roundi(z / 12.0) * 12
 
 static var arts := {}
@@ -153,12 +154,22 @@ func rich(to: Node, t: String, z := 24, c := TXT, mid := true) -> RichTextLabel:
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	to.add_child(l)
 	return l
-func title(to: Node, t: String, z := 40, c := ROSE, al := HORIZONTAL_ALIGNMENT_LEFT) -> Label: # 흰 테를 두른 큰 글씨
+func title(to: Node, t: String, z := 40, c := ROSE, al := HORIZONTAL_ALIGNMENT_LEFT) -> Label: # 큰 글씨. 화면 제목은 짙은 테를 두르고, 안의 작은 제목은 색만
 	var l := label(to, t, maxi(z, 29), c, al)
-	l.add_theme_font_override("font", B11)
-	l.add_theme_color_override("font_outline_color", CREAM)
-	l.add_theme_constant_override("outline_size", 14)
+	z = maxi(roundi(z * 1.12), 32)
+	l.add_theme_font_override("font", BIG)
+	l.add_theme_font_size_override("font_size", z)
+	if z >= 36: sticker(l, c, z)
 	return l
+static func sticker(l: Control, c: Color, z: int) -> void: # 스티커처럼: 밝은 속, 짙은 테, 아래로 도톰하게
+	var w := clampi(roundi(z * .17), 6, 14)
+	l.add_theme_color_override("font_color", Color.from_hsv(c.h, minf(c.s, .46), 1.0) if c.s > .1 else Color.WHITE)
+	l.add_theme_color_override("font_outline_color", INK)
+	l.add_theme_constant_override("outline_size", w)
+	l.add_theme_color_override("font_shadow_color", INK)
+	l.add_theme_constant_override("shadow_outline_size", w)
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", maxi(3, z / 12))
 func col(to: Node, gap := 10) -> VBoxContainer:
 	var b := VBoxContainer.new()
 	b.add_theme_constant_override("separation", gap)
@@ -189,8 +200,8 @@ func button(to: Node, t: String, f: Callable, main := false, off := false, z := 
 	b.disabled = off
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, 56)
-	b.add_theme_font_override("font", face(z) if not main else B11)
-	b.add_theme_font_size_override("font_size", z if not main else maxi(z, 24))
+	b.add_theme_font_override("font", face(z) if not main else BIG)
+	b.add_theme_font_size_override("font_size", z if not main else maxi(roundi(z * 1.15), 28))
 	var k := "red" if main else "btn"
 	b.add_theme_stylebox_override("normal", skin(k, 14))
 	b.add_theme_stylebox_override("hover", skin(k + "_h", 14))
@@ -198,7 +209,7 @@ func button(to: Node, t: String, f: Callable, main := false, off := false, z := 
 	b.add_theme_stylebox_override("disabled", skin("btn_x", 14))
 	for x in ["font_color", "font_hover_color", "font_pressed_color"]: b.add_theme_color_override(x, Color.WHITE if main else TXT)
 	b.add_theme_color_override("font_disabled_color", Color("a08c94"))
-	if main:
+	if main and not off:
 		b.add_theme_color_override("font_outline_color", Color("8c1440"))
 		b.add_theme_constant_override("outline_size", 8)
 	b.set_meta("main", main)
@@ -740,7 +751,7 @@ func stage(c: Control, t: float) -> void: # 첫 화면의 움직이는 것들: �
 	var big := 108 if not tall else 144
 	for i in 2 if tall else 1:
 		var line_: String = ["줍줍", "용사"][i] if tall else "줍줍용사"
-		var wide := B11.get_string_size(line_, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+		var wide := BIG.get_string_size(line_, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 		var q := Vector2((z.x - wide) / 2, (120 if not tall else 270) + i * (big + 6))
 		for pass_ in 3: # 테두리를 먼저 모두 깔고 글씨를 얹는다
 			var at := q
@@ -749,16 +760,16 @@ func stage(c: Control, t: float) -> void: # 첫 화면의 움직이는 것들: �
 				var u := clampf(t * 2.4 - (i * 5 + j) * .16, 0, 1)
 				var o := at + Vector2(0, -170 * (1 - u) * (1 - u) - absf(sin(u * PI * 2)) * 24 * (1 - u) + sin(t * 2 + j + i) * 4)
 				if u > 0:
-					if pass_ == 0: c.draw_string_outline(B11, o + Vector2(0, 8), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 40, INK)
-					elif pass_ == 1: c.draw_string_outline(B11, o, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 24, Color("ff4a7a"))
+					if pass_ == 0: c.draw_string_outline(BIG, o + Vector2(0, 8), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 40, INK)
+					elif pass_ == 1: c.draw_string_outline(BIG, o, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 24, Color("ff4a7a"))
 					else:
-						c.draw_string(B11, o + Vector2(0, 6), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("ffc0d4"))
-						c.draw_string(B11, o, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("fffaf0"))
-				at.x += B11.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+						c.draw_string(BIG, o + Vector2(0, 6), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("ffc0d4"))
+						c.draw_string(BIG, o, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("fffaf0"))
+				at.x += BIG.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	var k := clampf(t * 2 - 1.6, 0, 1)
 	var sub := Vector2(0, (178 if not tall else 270 + big + 76) + 12 * (1 - k))
-	c.draw_string_outline(B11, sub, "디저트 왕국에서 무한파밍", HORIZONTAL_ALIGNMENT_CENTER, z.x, 36, 20, Color(INK, k))
-	c.draw_string(B11, sub, "디저트 왕국에서 무한파밍", HORIZONTAL_ALIGNMENT_CENTER, z.x, 36, Color(1, .9, .5, k))
+	c.draw_string_outline(BIG, sub, "디저트 왕국에서 무한파밍", HORIZONTAL_ALIGNMENT_CENTER, z.x, 36, 20, Color(INK, k))
+	c.draw_string(BIG, sub, "디저트 왕국에서 무한파밍", HORIZONTAL_ALIGNMENT_CENTER, z.x, 36, Color(1, .9, .5, k))
 
 # ---------- 비밀 주방 ----------
 static func dish(id: String, n: int) -> String: # n단계일 때의 설명
@@ -1821,11 +1832,11 @@ func codex_odds(s: Node) -> void:
 	title(s, "펫", 36)
 	rich(s, "보스가 알을 떨어뜨릴 확률은 지금 %d%%입니다. 알에서는 %s가 태어납니다." % [mini(100, roundi(D.EGG + D.EGG_UP * v.save.egg_pity)) if v.save.pets or v.save.egg else 100, ", ".join(range(D.PET_KO.size()).map(func(i): return "%s %s" % [D.PET_KO[i], pct(D.PET_ODDS[i])]))], 20, TXT, false)
 	title(s, "장비 (난이도 %d)" % t, 36)
-	table(s, [["작은 적 (장비 %d%%)" % roundi(D.MOB_DROP * 100), "mob"], ["정예", "elite"], ["보물 상자 · 소굴", "chest"], ["마법 솥", "altar"], ["막 보스 (3개)", "boss"], ["상점", "shop"]].map(func(o): return [o[0], Loot.odds(o[1], t, luck, 0 if o[1] == "shop" else pt)]))
+	table(s, [["작은 적 (장비 %d%%)" % roundi(D.MOB_DROP * 100), "mob"], ["정예", "elite"], ["보물 상자 · 소굴", "chest"], ["마법 솥 (살짝)", "altar"], ["마법 솥 (푹)", "altar2"], ["마법 솥 (바닥까지)", "altar3"], ["막 보스 (3개)", "boss"], ["상점", "shop"]].map(func(o): return [o[0], Loot.odds(o[1], t, luck, 0 if o[1] == "shop" else pt)]))
 	rich(s, "지금 행운 %d%%와 불운 보정 +%.1f%%가 들어간 값입니다.\n전설 이상이 안 나올 때마다 전설 확률이 0.1%%씩 오르고, 나오면 처음으로 돌아갑니다. 최대 5%%." % [luck, minf(D.PITY_MAX, pt * D.PITY_STEP)], 20, TXT, false)
 
 # ---------- 판 안 ----------
-func odds_row(to: Node, o: Array) -> void: # 등급 확률 한 줄
+func odds_row(to: Node, o: Array, from := 0) -> void: # 등급 확률 한 줄. from 등급부터
 	var p := panel(to, 14, "tip")
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var r: Container = row(p, 22) if not tall else flow(p, 16)
@@ -1833,7 +1844,7 @@ func odds_row(to: Node, o: Array) -> void: # 등급 확률 한 줄
 	for i in o.size():
 		if tall and o[i] <= 0: continue
 		var q := row(r, 6)
-		label(q, D.RAR[i], 20, D.RCOL[i].lightened(.35))
+		label(q, D.RAR[i + from], 20, D.RCOL[i + from].lightened(.35))
 		label(q, pct(o[i]), 20, CREAM)
 
 func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드가 하나씩 뒤집힌다
@@ -1943,14 +1954,16 @@ func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드�
 func altar() -> void:
 	again = altar
 	var c := center("altar", 640)
-	title(c, "수상한 마법 솥", 48, Color("9a48e0"), HORIZONTAL_ALIGNMENT_CENTER)
-	var ok: bool = v.run.hp > v.stats().hp * (D.ALTAR_HP + .02)
-	rich(c, "생명력 %d%%를 넣고 저으면 레어 이상의 장비 1개가 나옵니다." % [D.ALTAR_HP * 100])
-	odds_row(c, Loot.odds("altar", v.run.tier, v.stats().luck, v.run.pity))
-	if not ok: label(c, "생명력이 모자랍니다", 20, BAD, HORIZONTAL_ALIGNMENT_CENTER)
-	var r := row(c)
-	button(r, "지나간다", func(): act.emit("close", null)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button(r, "휘휘 젓는다", func(): act.emit("offer", null), true, not ok).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title(c, "수상한 마법 솥", 48 if tall else 36, Color("9a48e0"), HORIZONTAL_ALIGNMENT_CENTER)
+	rich(c, "싸우지 않고 생명력을 넣습니다. 오래 저을수록 좋은 것이 나옵니다. 지금 생명력 %d%%" % roundi(100.0 * v.run.hp / v.stats().hp), 20)
+	for i in D.POT.size():
+		var o: Dictionary = D.POT[i]
+		var ok: bool = v.run.hp > v.stats().hp * (o.hp + .02)
+		var b := col(c, 6)
+		button(b, "%s   생명력 -%d%%" % [o.n, roundi(o.hp * 100)] if ok else "%s   생명력이 모자랍니다" % o.n, func(): act.emit("offer", i), true, not ok)
+		rich(b, o.d, 20)
+		odds_row(b, Loot.odds(o.item, v.run.tier, v.stats().luck, v.run.pity).slice(2), 2)
+	button(c, "지나간다", func(): act.emit("close", null))
 	guard()
 
 func shop(from := Callable()) -> void: # 던전의 떠돌이 가게와 마을 상점

@@ -1226,11 +1226,11 @@ func land(o: Dictionary) -> void:
 			hero.harm(o.dmg, q, who(o), "붉은 바닥 공격")
 			if is_instance_valid(o.get("src")): o.src.leech()
 
-func offer() -> void: # 제단에 생명력을 바친다
+func offer(i: int) -> void: # 솥에 생명력을 넣고 젓는다
 	thing_used = true
-	hero.hp -= hero.st.hp * D.ALTAR_HP
+	hero.hp -= hero.st.hp * D.POT[i].hp
 	v.run.hp = hero.hp
-	put({"it": v.drop("altar")}, Vector2(0, .5), 3)
+	put({"it": v.drop(D.POT[i].item)}, Vector2(0, .5), 3)
 	fx.burst(hero.p, Color("c080ff"), 40, 9)
 	fx.candy(Vector2(0, -.5), 30, 9)
 	fx.jolt(.7)

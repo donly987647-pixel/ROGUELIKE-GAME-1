@@ -37,6 +37,7 @@ const GROW := 1.09 # 아이템 레벨 1당
 const DROP := {
 	"mob": [58.0, 30.0, 11.0, .85, .13, .0179, .0019, .0002], "elite": [0.0, 52.0, 38.0, 8.0, 1.7, .265, .031, .004], "chest": [0.0, 38.0, 47.0, 12.0, 2.5, .44, .053, .007],
 	"boss": [0.0, 0.0, 66.0, 25.0, 7.0, 1.75, .22, .03], "shop": [15.0, 42.0, 36.0, 5.8, 1.0, .18, .018, .002], "altar": [0.0, 0.0, 76.0, 18.0, 5.0, .88, .106, .014],
+	"altar2": [0.0, 0.0, 0.0, 84.0, 13.6, 2.19, .19, .02], "altar3": [0.0, 0.0, 0.0, 63.9, 31.0, 4.6, .44, .06],
 }
 # 유물 등급표 (%). room 보통 방, elite 정예·소굴, boss 막 보스
 const RELIC_DROP := {"room": [45.0, 28.0, 16.0, 7.0, 3.0, .95, .045, .005], "elite": [0.0, 46.0, 32.0, 13.5, 6.0, 2.35, .13, .02], "boss": [0.0, 0.0, 56.0, 26.0, 13.0, 4.6, .35, .05]}
@@ -501,7 +502,10 @@ const ACT_HP := [1.3, 2.9, 5.6]
 const ACT_DMG := [1.9, 3.3, 5.0]
 const MOB_DMG := 1.25     # 떼로 나오는 적의 피해 보정
 const HORDE_HP := .7     # 소굴의 적은 약하고 많다
-const ALTAR_HP := .35    # 솥에 바치는 생명력
+const POT := [ # 마법 솥: 오래 저을수록 많이 잃고 크게 얻는다. 생명력, 장비 추첨, 유물 추첨
+	{"n": "살짝 젓는다", "hp": .15, "item": "altar", "relic": "room", "d": "레어 이상 장비 1개 + 유물"},
+	{"n": "푹 끓인다", "hp": .35, "item": "altar2", "relic": "elite", "d": "전설 이상 장비 1개 + 좋은 유물"},
+	{"n": "바닥까지 졸인다", "hp": .55, "item": "altar3", "relic": "boss", "d": "전설 이상 장비 1개, 유니크가 잘 나온다 + 보스급 유물"}]
 const TIER_HP := 1.75
 const TIER_DMG := 1.55
 const TIER_RULE := {2: "정예가 더 자주 나온다", 3: "적의 공격이 빨라진다", 4: "보스가 더 일찍 화를 낸다", 5: "회복량이 절반이 된다", 6: "정예의 특성이 하나 늘어난다",
@@ -511,7 +515,7 @@ const GRAZE := 1.3       # 아슬아슬하게 피하면 줄어드는 스킬 재�
 const ROOMS := 4         # 막마다 보스 앞의 방 수
 const ROOM_KO := {"fight": "전투", "elite": "정예", "shop": "상점", "chest": "보물", "spring": "샘", "horde": "소굴", "altar": "마법 솥", "boss": "보스",
 	"hold": "버티기", "thief": "황금 도둑", "trap": "함정", "event": "수상한 만남"}
-const ROOM_GIFT := {"fight": "유물", "elite": "좋은 유물 + 장비", "shop": "장비 구매", "chest": "장비 + 골드", "spring": "생명력 회복", "horde": "적 떼 · 좋은 유물", "altar": "위험한 거래", "boss": "전리품 확정",
+const ROOM_GIFT := {"fight": "유물", "elite": "좋은 유물 + 장비", "shop": "장비 구매", "chest": "장비 + 골드", "spring": "생명력 회복", "horde": "적 떼 · 좋은 유물", "altar": "생명력으로 전설 장비 + 유물", "boss": "전리품 확정",
 	"hold": "%d초 버티면 좋은 유물" % HOLD, "thief": "잡으면 골드 + 장비", "trap": "굴러오는 사탕 · 장비", "event": "선택에 따라 달라진다"}
 const ROOM_W := {"fight": 30, "elite": 22, "shop": 12, "chest": 7, "spring": 6, "horde": 13, "altar": 6, "hold": 13, "thief": 12, "trap": 13, "event": 14}
 const FIGHTS := ["fight", "elite", "horde", "boss", "hold", "thief", "trap"] # 싸우는 방
@@ -520,7 +524,7 @@ const HOLD := 25          # 버티기 시간(초)
 const THIEF := 22         # 도둑이 달아나기까지
 
 # 비밀 레시피: 방을 깰 때마다 조각이 모이고, 져도 남는다
-const NOTE := {"fight": 2, "elite": 3, "horde": 4, "hold": 4, "thief": 3, "trap": 3, "event": 1, "altar": 1, "chest": 1, "spring": 1, "shop": 1, "boss": 10} # 막마다 +1, 보스는 +5
+const NOTE := {"fight": 2, "elite": 3, "horde": 4, "hold": 4, "thief": 3, "trap": 3, "event": 1, "altar": 3, "chest": 1, "spring": 1, "shop": 1, "boss": 10} # 막마다 +1, 보스는 +5
 # 이름, 설명(%d는 단계만큼 곱한 수), 단계마다 드는 조각, 단계마다 오르는 것
 const NOTE_FALL := 2     # 쓰러져도 이만큼은 받는다
 const COOK := {

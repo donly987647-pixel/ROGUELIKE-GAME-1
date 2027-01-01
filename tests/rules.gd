@@ -28,7 +28,7 @@ func _init() -> void:
 		var good := true
 		for i in 8: good = good and absf(c[i] / 1000.0 - D.DROP[src][i]) < .5
 		ok(good, "%s %s" % [src, c.map(func(x): return x / 1000.0)])
-	for a in [["mob", 9, 300.0, 999], ["boss", 99, 300.0, 999], ["elite", 1, 0.0, 30]]:
+	for a in [["mob", 9, 300.0, 999], ["boss", 99, 300.0, 999], ["elite", 1, 0.0, 30], ["altar2", 9, 300.0, 999], ["altar3", 1, 0.0, 0]]:
 		var o := Loot.odds(a[0], a[1], a[2], a[3])
 		ok(absf(o.reduce(func(x, y): return x + y) - 100) < .001 and o.min() >= 0, "합계 100: %s" % [o])
 	var high := func(p: int) -> float: return Loot.odds("mob", 1, 0, p).slice(3).reduce(func(x, y): return x + y)
