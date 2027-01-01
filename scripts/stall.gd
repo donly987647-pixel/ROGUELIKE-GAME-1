@@ -271,7 +271,7 @@ func purchase() -> void:
 		if w.is_empty(): return
 		match w.k:
 			"box": popped = w.it
-			"relic": cheer("%s 획득!" % D.RELIC[w.id].n + (" 조합 %s 완성!" % D.COMBO[w.woke[0]].n if w.woke else ""), D.RCOL[D.RELIC[w.id].r].darkened(.15))
+			"relic": cheer("%s 획득!" % D.RELIC[w.id].n + (" 시너지 %s 완성!" % D.COMBO[w.woke[0]].n if w.woke else ""), D.RCOL[D.RELIC[w.id].r].darkened(.15))
 			"snack": cheer("냠냠! 생명력을 채웠습니다", Ui.GOOD)
 			"mats": cheer("재료 10개를 얻었습니다", Ui.JADE)
 			"egg": cheer("알을 얻었습니다. 펫 목장에서 깨워 주세요", Ui.JADE)

@@ -277,7 +277,7 @@ func choose(i: int) -> void: # 수상한 만남에서 고른 것
 func awake(l: Array) -> void: # 유물 조합이 깨어났다
 	if l.is_empty(): return
 	for k in l: for id in D.COMBO[k].r: hud.bump[id] = 1.0
-	hud.say("유물 조합  %s" % D.COMBO[l[0]].n, D.COMBO[l[0]].d)
+	hud.say("유물 시너지  %s" % D.COMBO[l[0]].n, D.COMBO[l[0]].d)
 	sfx.play("legend", 1.2)
 	if arena.hero:
 		arena.fx.ring(arena.hero.p, 6, Color("ff90c8"), .6)
@@ -292,6 +292,7 @@ func reward(src: String, then: Callable) -> void: # 유물 상자를 연다
 	arena.paused = true
 	hud.release()
 	sfx.play("chest")
+	ui.taste = ""
 	ui.relics(l, src)
 
 func on_boss() -> void:
@@ -400,6 +401,7 @@ func on_act(id: String, arg) -> void:
 			v.run.again -= 1
 			sfx.play("chest")
 			ui.now = ""
+			ui.taste = ""
 			ui.relics(v.relic_choices(chest), chest)
 		"choose": choose(arg)
 		"moved": # 저장을 바꿨다
@@ -478,8 +480,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey) or not e.pressed or e.echo: return
 	var k: int = e.physical_keycode
 	if arena.paused:
-		if ui.now == "relics" and not ui.shut and k >= KEY_1 and k <= KEY_4:
-			var l := ui.find_children("*", "Button", true, false)
+		if ui.now == "relics" and not ui.shut and k in [KEY_ENTER, KEY_KP_ENTER]:
+			if ui.taste: ui.act.emit("relic", ui.taste)
+		elif ui.now == "relics" and not ui.shut and k >= KEY_1 and k <= KEY_4:
+			var l := ui.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("card"))
 			if k - KEY_1 < l.size() and not l[k - KEY_1].disabled: l[k - KEY_1].pressed.emit()
 		elif arena.home and k in [KEY_ESCAPE, KEY_TAB]: ui.cancel()
 		elif k in [KEY_ESCAPE, KEY_TAB] and hud.visible and ui.now in ["paused", "gear", "shop", "altar", "event"]: resume()

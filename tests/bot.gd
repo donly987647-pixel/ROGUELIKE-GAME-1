@@ -101,8 +101,9 @@ func _process(_dt: float) -> bool:
 		m.on_act("climb" if "tower" in OS.get_cmdline_user_args() else "begin", tier)
 		if "sky" in OS.get_cmdline_user_args(): v.run.moon = 3
 	elif ui.now == "relics":
-		var l := ui.find_children("*", "Button", true, false).filter(func(b): return not b.has_meta("again"))
-		l[randi() % l.size()].pressed.emit()
+		var l := ui.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("card"))
+		if ui.taste: m.on_act("relic", ui.taste)
+		else: l[randi() % l.size()].pressed.emit()
 	elif ui.now == "shop":
 		for i in 5: if v.run.shop[i] and v.run.shop[i].r >= 2 and v.price(v.run.shop[i]) <= v.run.gold:
 			var it: Dictionary = v.run.shop[i]

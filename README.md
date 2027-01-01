@@ -60,7 +60,7 @@
 - `scripts/ui.gd` 메뉴와 도감, `hall.gd` 명예의 전당과 전리품 표, `help.gd` 길잡이, `stall.gd` 상점, `hud.gd` 계기판과 터치, `main.gd` 전체 흐름, `sfx.gd` 소리 합성, `porter.gd` 저장 코드 내보내기·들여오기(글상자는 `web/shell.html`)
 - `music/`는 `python3 tools/make_music.py`로 다시 만든다
 - 계정: `web/server.sql`(Supabase의 `jjys` 스키마와 `jjys_*` 함수), `web/server.json`(주소와 공개 키), `web/account.js`(로그인 화면, 저장 보내기, 용사 명단). 검사는 `tests/server.sql`. Vercel은 `vercel.json` → `tools/vercel.sh`
-- 작은 글씨는 갈무리(도트가 맞도록 10과 12의 배수 크기로만), 큰 글씨는 베이글 팻 원(`Ui.BIG`)이다. 새 글자를 쓰면 `tools/shrink_fonts.py <갈무리 폴더> <베이글 ttf>`를 다시 돌린다
+- 작은 글씨는 갈무리(도트가 맞도록 10과 12의 배수 크기로만), 큰 글씨는 주아(`Ui.BIG`)이다. 새 글자를 쓰면 `tools/shrink_fonts.py <갈무리 폴더> <주아 ttf>`를 다시 돌린다
 
 ## 실행과 검사
 ```

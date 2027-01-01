@@ -124,7 +124,9 @@ func _ready() -> void:
 	vp.disable_3d = true
 	vp.gui_disable_input = true
 	glass.texture = vp.get_texture()
-	glass.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	glass.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	glass.material = ShaderMaterial.new()
+	glass.material.shader = load("res://shaders/glass.gdshader")
 	glass.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var add := CanvasItemMaterial.new()
@@ -150,11 +152,15 @@ func _ready() -> void:
 		vp.add_child(o[0])
 		o[0].draw.connect(o[1])
 
-func frame() -> void: # 화면 크기에 맞는 정수 배율과 카메라
+const BEAM := [0, 26, 48, 110, 150, 200, 280, 360] # 등급마다 떨어진 장비의 빛기둥 높이
+const FAR := .86        # 싸울 때는 마을보다 조금 멀리서 본다
+func frame() -> void: # 화면 크기에 맞는 배율과 카메라
 	var win := Vector2(get_window().size)
 	var view := get_viewport().get_visible_rect().size
 	var px := win.y / view.y # 화면 1칸의 실제 픽셀
 	var k := maxf(1, maxf(roundf(win.y / 345.0), ceilf(win.x / 900)) if win.x > win.y else maxf(roundf(win.x / 285.0), ceilf(win.y / 900)))
+	if not home: k = maxf(1, k * FAR)
+	glass.material.set_shader_parameter("k", k)
 	kl = k / px
 	var z := Vector2i((view / kl).ceil()) + Vector2i(2, 2)
 	if vp.size != z: vp.size = z
@@ -1446,7 +1452,7 @@ func draw_shine() -> void: # 전리품 빛기둥
 	for o in drops:
 		if not o.has("it") or o.it.r < 1 or o.t < .2: continue
 		var r: int = o.it.r
-		var h: float = [0, 26, 48, 110, 150, 200, 280][r] * minf(1, (o.t - .2) * 4)
+		var h: float = BEAM[r] * minf(1, (o.t - .2) * 4)
 		var w: float = 5 + r * 2 + sin(clock * 6) * 1.5
 		var k: Color = D.tint(o.it)
 		var q: Vector2 = o.at * Art.U

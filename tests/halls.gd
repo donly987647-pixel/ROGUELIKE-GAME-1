@@ -53,6 +53,21 @@ func go() -> void:
 	ui.pick = v.save.items.filter(func(i): return i.r == 7)[0].id
 	ui.redo()
 	await snap("bag2")
+	ui.pick = -1
+	ui.gear(m.resume, "smith")
+	await snap("smith")
+	ui.pick = v.save.items.filter(func(i): return not v.safe(i) and i.slot == "armor")[0].id
+	v.at("armor").plus = 8
+	ui.redo()
+	await snap("smith2")
+	for i in v.save.items.filter(func(i): return not v.safe(i)).slice(0, 9): v.store(i.id)
+	ui.pick = -1
+	ui.gear(m.resume, "stash")
+	await snap("stash")
+	ui.pick = v.save.stash[0].id
+	ui.redo()
+	await snap("stash2")
+	ui.side = "bag"
 	Help.show(ui, "bag", ui.redo)
 	await snap("help")
 	Help.show(ui, "town", ui.redo)

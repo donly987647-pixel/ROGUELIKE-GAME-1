@@ -56,6 +56,40 @@ func corner() -> Dictionary: # 오른쪽 위 단추: 멈춤, 가방
 	for k in ["pause", "bag"]: o[k] = Rect2(size.x - (o.size() + 1) * (z + 10) - 4, 14, z, z)
 	return o
 
+func purse() -> Rect2: # 맨 윗줄: 이번 모험에서 번 것
+	var w := 204.0 if tall else 244.0
+	return Rect2(corner().bag.position.x - w - 8, 14, w, 64)
+var map_of: Plan            # 지금 그려 둔 방
+var chart: ImageTexture
+var map_r := Rect2()
+func minimap() -> void: # 방의 생김새와 적, 문의 자리
+	var z := 4.0 if tall or touch else 5.0 # 바닥 한 칸의 크기
+	var h: Vector2 = a.plan.half + Vector2(1, 1)
+	if map_of != a.plan: # 방마다 한 번만 그려 둔다
+		map_of = a.plan
+		var m := Image.create(ceili(h.x * 4), ceili(h.y * 4), false, Image.FORMAT_RGBA8)
+		for y in m.get_height(): for x in m.get_width():
+			var q := Vector2(x + .5, y + .5) / 2 - h
+			var d := a.plan.ground(q)
+			if d > -.5: m.set_pixel(x, y, Color("fff6ea") if d < .3 else Color("7cc4f0") if a.plan.pits and a.plan.deep(q) < 0 else Color("b8a48c"))
+		chart = ImageTexture.create_from_image(m)
+	var top: float = 152 if tall else corner().bag.end.y + 10
+	map_r = Rect2(size.x - 14 - h.x * 2 * z - 12, top, h.x * 2 * z + 12, h.y * 2 * z + 12)
+	var veil := 1.0 # 문이나 주인공이 뒤에 있으면 옅어진다
+	for q in a.gates.map(func(g): return g[1]) + [a.hero.p]: if map_r.grow(44).has_point(a.to_screen(q, .5)): veil = .35
+	draw_style_box(Ui.skin("dark", 0, Color(1, 1, 1, .8 * veil)), map_r)
+	var c := map_r.get_center()
+	draw_texture_rect(chart, Rect2(c - h * z, h * 2 * z), false, Color(1, 1, 1, .85 * veil))
+	var dot := func(p: Vector2, s: float, col: Color):
+		p = (c + p.clamp(-h, h) * z).round()
+		draw_rect(Rect2(p - Vector2(s, s) / 2 - Vector2(2, 2), Vector2(s + 4, s + 4)), Color(INK, veil))
+		draw_rect(Rect2(p - Vector2(s, s) / 2, Vector2(s, s)), Color(col, maxf(veil, .6)))
+	if a.thing and not a.thing_used: dot.call(Vector2(0, -1.5), 8, Color("c080ff"))
+	for o in a.drops: if o.get("it") and o.it.r >= 3: dot.call(o.p, 6, D.RCOL[o.it.r])
+	for g in a.gates: dot.call(g[1], 10, Color("ffe070"))
+	for f in a.foes: if f.born <= 0: dot.call(f.p, 14 if f.boss else 8 if f.elite else 4, Color("ffe070") if f == a.thief else Color("ffb030") if f.elite and not f.boss else Color("ff4060"))
+	dot.call(a.hero.p, 8, Color("58e070") if fmod(a.clock, .8) < .6 else Color.WHITE)
+
 func dock() -> Dictionary: # 마을의 바로 가기 줄: 건물 이름 → 자리. 넓으면 맨 윗줄 가운데, 좁으면 그 아랫줄
 	var o := {}
 	if not a.home: return o
@@ -210,7 +244,7 @@ func _process(dt: float) -> void:
 
 func txt(p: Vector2, t: String, z: int, c := Color.WHITE, al := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
 	var f := Ui.face(z)
-	draw_string_outline(f, p, t, al, w, z, 8 if z < 30 else 14, Color(INK, c.a))
+	draw_string_outline(f, p, t, al, w, z, 8 if z < 30 else 11, Color(INK, c.a))
 	draw_string(f, p, t, al, w, z, c)
 func pic(n: String, p: Vector2, z: float, c := Color.WHITE) -> void: Art.fit(self, n, p, z, c)
 func plate(n: String, r: Rect2) -> void: draw_style_box(Ui.skin(n), r)
@@ -284,7 +318,7 @@ func _draw() -> void:
 		for i in D.MOON:
 			var pop: float = 1.0 + .5 * sin(minf(1, bump.get("moon", 0.0)) * PI) * int(i == run.moon)
 			var lit: bool = i < run.moon
-			pic("moonbit", Vector2(332 + i * 30, 64), 30 * pop, Color.WHITE if lit else Color(.75, .7, 1, .75) if i == run.moon and run.good else Color(.2, .12, .3, .5))
+			pic("moonbit", Vector2(332 + i * 30, 64) if not tall else Vector2(32 + i * 30, 112), 30 * pop, Color.WHITE if lit else Color(.75, .7, 1, .75) if i == run.moon and run.good else Color(.2, .12, .3, .5))
 	var low := 74.0 if tall else 0.0 # 세로에서는 막 이름이 한 줄을 더 쓴다
 	var by := 92.0 + low
 	for b in run.relics:
@@ -300,7 +334,8 @@ func _draw() -> void:
 			by += z + 4
 	if boss:
 		draw_set_transform(Vector2(0, 78 if tall else 0))
-		var w := minf(620, size.x - (760 if not tall else 100))
+		var w := minf(620, size.x - (780 if not tall else 100))
+		if not tall: cx = minf(cx, purse().position.x - w / 2 - 12)
 		blag = maxf(boss.hp / boss.top, lerpf(blag, boss.hp / boss.top, .05))
 		gauge(Rect2(cx - w / 2, 12, w, 32), boss.hp / boss.top, blag, Color("c060f0") if not boss.raged else Color("ff4a3a"))
 		pic("u_boss", Vector2(cx - w / 2, 27), 48)
@@ -320,10 +355,11 @@ func _draw() -> void:
 				draw_rect(Rect2(p - Vector2(z, z), Vector2(z, z) * 2), Color("ff5a8a") if i == run.room else Color("ffe070") if i < run.room else Color("b890a0"))
 		if a.timer > 0 and a.live: # 버티기와 도둑의 남은 시간
 			var hold: bool = run.kind == "hold"
-			var gp := Vector2(cx - 150, 82) if not tall else Vector2(size.x - 306, 176) # 세로에서는 미확정 칸 아래
+			var gp := Vector2(cx - 150, 82) if not tall else Vector2(size.x - 306, map_r.end.y + 12) # 세로에서는 미니맵 아래
 			gauge(Rect2(gp, Vector2(292, 30)), a.timer / a.timer_all, 0, Color("7ad86a") if hold else Color("ffc030"))
 			pic(Arena.SIGN[run.kind], gp + Vector2(0, 14), 42)
 			txt(gp + Vector2(0, 23), "%s %d초" % ["버티기" if hold else "도망까지", ceili(a.timer)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 292)
+	cx = size.x / 2
 	draw_set_transform(Vector2.ZERO)
 	if intro > 0:
 		boss_card()
@@ -333,31 +369,28 @@ func _draw() -> void:
 	if not tip_ and a.hint[1] > 0: tip_ = a.hint[0]
 	if tip_ and not banner and not jack:
 		var w := Ui.F11.get_string_size(tip_, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 60
-		speak(tip_, size.y * .7 if not touch and not tall else 196.0 if not tall else 300.0, w)
+		speak(tip_, size.y * .7 if not touch and not tall else 196.0 if not tall else 350.0, w)
 	if card < 1.7 and not banner: room_card()
 	# 미확정 전리품
 	if run.gold != gold_was:
 		if run.gold > gold_was: gold_pop = 1
 		gold_was = run.gold
-	var some: bool = not run.bag.is_empty()
-	var r := Rect2(size.x - 306, (78 if not touch else 90) + low, 292, 92 if some else 56)
+	var r := purse()
 	draw_style_box(Ui.skin("dark", 0, Color(1, 1, 1, .85)), r)
-	txt(r.position + Vector2(16, 36), "미확정", 20, Color("ffb890"))
-	pic("u_gold", r.position + Vector2(98, 28), 24 + gold_pop * 12)
-	txt(r.position + Vector2(113, 36), Ui.num(run.gold), 20, Color("ffe070"))
-	pic("u_mats", r.position + Vector2(200, 28), 24)
-	txt(r.position + Vector2(214, 36), str(int(run.mats)), 20, Color("a0f0dc"))
+	txt(r.position + Vector2(12, 27), "미확정", 20, Color("ffb890"))
+	pic("u_gold", r.position + Vector2(86, 20), 24 + gold_pop * 12)
+	txt(r.position + Vector2(101, 27), Ui.num(run.gold), 20, Color("ffe070"))
+	pic("u_mats", r.position + Vector2(24, 46), 24)
+	txt(r.position + Vector2(38, 53), str(int(run.mats)), 20, Color("a0f0dc"))
 	var n := [0, 0, 0, 0, 0, 0, 0, 0]
 	for it in run.bag: n[it.r] += 1
-	var at := 0
-	if some: txt(r.position + Vector2(16, 70), "장비 %d" % run.bag.size(), 20, Color("ffb890"))
-	for i in 8:
-		if not n[i]: continue
-		var q := r.position + Vector2(98 + at * minf(39, 186.0 / (8 - n.count(0))), 62)
-		at += 1
+	var show := range(7, -1, -1).filter(func(i): return n[i]).slice(0, 3 if tall else 4) # 주운 장비는 귀한 등급부터
+	for i in show.size():
+		var q := r.position + Vector2(90 + i * 38, 46)
 		draw_rect(Rect2(q - Vector2(8, 8), Vector2(16, 16)), INK)
-		draw_rect(Rect2(q - Vector2(5, 5), Vector2(10, 10)), D.RCOL[i] if n[i] else Color(D.RCOL[i], .3))
-		txt(q + Vector2(10, 8), str(n[i]), 20, Color.WHITE if n[i] else Color(1, 1, 1, .4))
+		draw_rect(Rect2(q - Vector2(5, 5), Vector2(10, 10)), D.RCOL[show[i]])
+		txt(q + Vector2(10, 7), str(n[show[i]]), 20, Color.WHITE)
+	minimap()
 	for k in corner():
 		plate("btn", corner()[k])
 		pic("u_" + k, corner()[k].get_center() - Vector2(0, 2), 36)

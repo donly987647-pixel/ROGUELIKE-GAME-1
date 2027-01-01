@@ -1,5 +1,0 @@
-Copyright 2022 The Bagel Fat Authors (https://github.com/JAMO-TYPEFACE/BagelFat)
-
-This Font Software is licensed under the SIL Open Font License, Version 1.1.
-The full license text is the same as in OFL-Galmuri.txt and at https://openfontlicense.org
-BagelFatOne.ttf here is a subset (fewer glyphs) of the original.

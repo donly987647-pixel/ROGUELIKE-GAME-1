@@ -68,8 +68,9 @@ func _process(_d: float) -> bool:
 		214: hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
 		218: ok(m.ui.now == "relics" and m.v.run.relics.is_empty(), "유물은 잠깐 눌리지 않는다")
 		282: hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
-		292:
-			ok(m.v.run.relics.size() == 1, "그 뒤에는 골라진다")
+		286: ok(m.ui.taste != "" and m.v.run.relics.is_empty(), "한 번 누르면 살펴보기만 한다"); hit(JOY_BUTTON_A); hit(JOY_BUTTON_A, false)
+		296:
+			ok(m.v.run.relics.size() == 1, "먹기를 눌러야 골라진다")
 			print("결과: ", "모두 통과" if bad == 0 else "실패 %d" % bad)
 			quit(bad)
 	return false
