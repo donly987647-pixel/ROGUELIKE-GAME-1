@@ -14,13 +14,16 @@ const LAST := 6.0  # 보스와 마무리
 const IN := .6     # 용사가 달려 들어오는 시간
 static func total() -> float: return IN + LEN * (ACT.size() - 1) + LAST
 
+static func road(z: Vector2, tall: bool) -> float: # 화면을 꽉 채운 배경 그림에서 길이 놓인 높이 (web/shell.html의 로딩 화면도 같은 셈)
+	return z.y / 2 + (176 * maxf(z.x / 720, z.y / 1280) if tall else 152 * maxf(z.x / 1280, z.y / 720))
+
 static func draw(c: Control, t: float, tall: bool) -> void:
 	var g := fmod(t, total())
 	var n := clampi(int((g - IN) / LEN), 0, ACT.size() - 1) if g > IN else 0
 	var u := g - IN - n * LEN # 이 적과 마주한 지 몇 초
 	var boss := n == ACT.size() - 1
 	var left := total() - g
-	var y := 816.0 if tall else c.size.y - 208
+	var y := road(c.size, tall)
 	var hx := 204.0 if tall else 420.0
 	var fx := 530.0 if tall else 850.0
 	var mid := (hx + fx) / 2 + (0.0 if tall else -10.0)

@@ -812,6 +812,13 @@ func intro() -> void:
 func stage(c: Control, t: float) -> void: # 첫 화면의 움직이는 것들: 줍고 강해지는 용사와 통통 튀는 제목
 	var z := c.size
 	Opening.draw(c, t, tall)
+	for i in 14: # 제목 뒤의 햇살
+		var a := i * TAU / 14 + t * .12
+		var m := Vector2(z.x / 2, 96 if not tall else 260)
+		c.draw_polygon(PackedVector2Array([m, m + Vector2.from_angle(a - .12) * 620, m + Vector2.from_angle(a + .12) * 620]), PackedColorArray([Color(1, 1, .9, .55), Color(1, 1, .9, 0), Color(1, 1, .9, 0)]))
+	logo(c, t + (3 if OS.has_feature("web") else 0), tall) # 웹에서는 로딩 화면의 제목이 그대로 이어진다
+static func logo(c: Control, t: float, tall: bool) -> void: # 로딩 화면도 이 그림을 쓴다 (tools/loading.gd)
+	var z := c.size
 	# 제목: 글자 넷이 전리품처럼 떨어져 튄다. 글자마다 등급 빛깔이 있고, 왕관과 검과 금화가 걸려 있다
 	var big := 148 if not tall else 190
 	var rows: Array = ["줍줍용사"] if not tall else ["줍줍", "용사"]
@@ -821,10 +828,6 @@ func stage(c: Control, t: float) -> void: # 첫 화면의 움직이는 것들: �
 		var step := big * .98
 		var x0: float = z.x / 2 - step * rows[i].length() / 2
 		for j in rows[i].length(): spots.append([rows[i][j], Vector2(x0 + step * (j + .5), (160 if not tall else 226) + i * big * 1.2)])
-	for i in 14: # 제목 뒤의 햇살
-		var a := i * TAU / 14 + t * .12
-		var m := Vector2(z.x / 2, 96 if not tall else 260)
-		c.draw_polygon(PackedVector2Array([m, m + Vector2.from_angle(a - .12) * 620, m + Vector2.from_angle(a + .12) * 620]), PackedColorArray([Color(1, 1, .9, .55), Color(1, 1, .9, 0), Color(1, 1, .9, 0)]))
 	for pass_ in 4: # 테두리를 먼저 모두 깔고 글씨를 얹는다
 		for j in spots.size():
 			var u := clampf(t * 2.2 - j * .2, 0, 1)
