@@ -69,6 +69,7 @@ func _process(_d: float) -> bool:
 	if part in ["", "base"]: base()
 	if part in ["", "new"]: fresh()
 	if part in ["", "boss"]: bosses([0, 1, 2])
+	for i in 5: if part == "boss%d" % i: bosses([i])
 	if part in ["", "sky"]: bosses([D.SKY, D.NIGHT])
 	if part in ["", "pet"]: pets()
 	if part in ["", "room"]: rooms()
@@ -180,7 +181,7 @@ func base() -> void:
 		ok(m.ui.now != "" and a.paused, "바로 가기: %s" % Arena.PLACES[id].n)
 	m.hud.touch = false; m.hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	m.ui.gear(m.resume, "bag")
-	for k in ["me", "smith", "sell", "stash", "bag"]:
+	for k in ["me", "smith", "stash", "bag"]:
 		m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == m.ui.JOB[k])[0].pressed.get_connections()[0].callable.call(); ok(m.ui.job == k and m.ui.now == "gear", "장비 창에서 %s(으)로 바로" % m.ui.JOB[k])
 	m.ui.clear()
 	a.set_process(false)
@@ -259,7 +260,7 @@ func pets() -> void:
 	m.v.save.pet = ""
 func bosses(lands: Array) -> void:
 	print("새 보스")
-	for i in lands: for j in (2 if i < D.NIGHT else 1):
+	for i in lands: for j in D.ACT[i].boss.size():
 		var id: String = D.ACT[i].boss[j]
 		stage("", []); m.v.run.act = mini(i, 2); m.v.run.land = [i, i, i] if i < D.NIGHT else [0, 1, 2]; m.v.run.secret = i == D.NIGHT; m.v.run.boss = [j, j, j]; m.v.run.kind = "boss"; m.play(); a = m.arena; a.set_process(false); h = a.hero; m.ui.clear(); a.paused = false
 		for x in 240: h.hp = h.st.hp; h.safe = 1; if not a.foes.any(func(f): return f.boss and not f.gone()): a.step(1 / 60.0)
@@ -282,11 +283,11 @@ func bosses(lands: Array) -> void:
 		b.stun = 0; b.busy = 0; for x in 60 * 27: h.hp = h.st.hp; h.safe = 1; a.paused = false; a.step(1 / 60.0)
 		ok(not b.dead and a.rigs.list.any(func(o): return o[1] <= 0), "   쓴 장치는 다시 선다")
 		for k_ in (5 if i < D.NIGHT else 6):
-			b.under = 0; b.plan.clear(); b.busy = 0; b.call("%s%d" % [id, k_]); for x in 200: h.hp = h.st.hp; h.safe = 1; a.step(1 / 60.0)
+			b.under = 0; b.plan.clear(); b.busy = 0; (b.brawl if b.brawl else b).call("%s%d" % [id, k_]); for x in 200: h.hp = h.st.hp; h.safe = 1; a.step(1 / 60.0)
 		b.under = 0; a.hurt(b, 1e9, {"sec": true}); for x in 240: a.paused = false; if m.ui.now == "": a.step(1 / 60.0)
 		ok(m.ui.now == "secured", "   쓰러뜨리면 전리품을 가져간다")
 	m.ui.clear(); a.paused = false
-	stage("", []); a.pools.append([h.p, 2.0, 3.0, 9.0]); h.safe = 0; a.step(1 / 60.0); ok(h.hp < h.st.hp, "치즈 웅덩이를 밟으면 뜨겁다"); run(3.2); ok(a.pools.is_empty(), "웅덩이는 식는다")
+	stage("", []); a.pools.append([h.p, 2.0, 3.0, 9.0]); h.safe = 0; a.step(1 / 60.0); ok(h.hp < h.st.hp, "치즈 웅덩이를 밟으면 뜨겁다"); h.hp = 1e5; run(3.2); ok(a.pools.is_empty(), "웅덩이는 식는다")
 func rooms() -> void:
 	var F := Vector2(0, 2.4)
 	print("특별한 방")

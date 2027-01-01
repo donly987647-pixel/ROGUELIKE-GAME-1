@@ -1265,7 +1265,7 @@ func visit() -> void: # 상인·상자·샘에 다가감
 
 func follow(dt: float) -> void:
 	var to := hero.p
-	for f in foes: if f.boss: to = hero.p.lerp(f.p, .3 if f.born <= 0 else .75) # 보스가 나타날 때는 보스를 비춘다
+	for f in foes: if f.boss: to = hero.p.lerp(f.p - Vector2(0, 1.2), lerpf(.3, .5, smoothstep(5, 9, absf(f.p.y - hero.p.y))) if f.born <= 0 else .75) # 보스가 나타날 때는 보스를 비춘다
 	var room := (half + (Vector2(0, 1) if home else Vector2(2, 2.5)) - get_viewport().get_visible_rect().size / kl / Art.U / 2).max(Vector2.ZERO)
 	if home: to.y -= 2.0
 	to = to.clamp(-room, room)
@@ -1285,8 +1285,8 @@ func draw_ground() -> void:
 		if not d[0].begins_with("dec"): Art.put(ground, "shade", d[1] * Art.U + Vector2(4, 0), Vector2.ONE * 1.6, 0, Color(.15, .05, .25, .25))
 		Art.put(ground, d[0], d[1] * Art.U)
 	ground.draw_texture(slab.get_texture(), -Vector2(slab.size) / 2)
-	for o in paint: Art.put(ground, o[0], o[1] * Art.U, Vector2.ONE, 0, Color(1, 1, 1, .8 if o[0].begins_with("step") else 1.0))
-	for d in decor: Art.put(ground, d[0], d[1] * Art.U)
+	for o in paint: Art.put(ground, o[0], o[1] * Art.U, Vector2.ONE, 0, Color(1, 1, 1, .6 if o[0].begins_with("step") else 1.0))
+	for d in decor: Art.put(ground, d[0], d[1] * Art.U, Vector2.ONE, 0, Color(1, 1, 1, .62 if d[0].begins_with("dec") else 1.0)) # 풀꽃은 흐리게: 적보다 눈에 띄면 안 된다
 
 func shape(o: Dictionary, z: float) -> PackedVector2Array: # 예고 모양
 	var p: Vector2 = o.p * Art.U

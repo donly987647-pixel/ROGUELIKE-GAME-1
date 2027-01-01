@@ -450,7 +450,7 @@ const ACT := [
 	{"n": "민트 빙수 설원", "foes": ["pop", "cone", "macaron", "waffle", "mochi", "boba"], "small": ["pop", "cone"], "boss": ["sundae", "gelato", "snowman", "penguin", "yeti", "harp"], "song": "snow", "say": "한 입 먹으면 머리가 띵, 두 입 먹으면 꽁꽁. 이곳 주인은 녹는 걸 싫어한다"},
 	{"n": "초코 용암 화산", "foes": ["choco", "popping", "espresso", "brownie", "wisp", "fount"], "small": ["choco", "popping"], "boss": ["dragon", "fondue", "golem", "pepper", "train", "kraken"], "song": "volcano", "say": "모든 초콜릿이 끓어오르는 곳. 공기까지 카카오 99%다"},
 	{"n": "별사탕 구름섬", "foes": ["starlet", "bunny", "floaty", "thunder", "comet", "lamb"], "small": ["starlet", "bunny"], "boss": ["moon", "whale", "eclair", "clown", "genie", "ballet"], "song": "sky", "say": "솜사탕 구름 위에 별사탕이 쏟아진다. 발밑은 폭신하지만 떨어지면 끝이다"},
-	{"n": "달빛 주방", "foes": ["starlet", "comet", "floaty", "thunder", "wisp", "bunny"], "small": ["starlet", "choco"], "boss": ["night", "night"], "song": "night", "say": "모두가 잠든 밤, 아무도 모르는 주방에 불이 켜졌다. 초대장은 달빛 조각 셋"},
+	{"n": "달빛 주방", "foes": ["starlet", "comet", "floaty", "thunder", "wisp", "bunny"], "small": ["starlet", "choco"], "boss": ["night"], "song": "night", "say": "모두가 잠든 밤, 아무도 모르는 주방에 불이 켜졌다. 초대장은 달빛 조각 셋"},
 ]
 const BOSS := {"cake": [2000, 19, 3.4, 1.5], "sundae": [2700, 18, 4.2, 1.35], "dragon": [4100, 23, 3.2, 1.7],
 	"mole": [1900, 18, 3.8, 1.5], "gelato": [2350, 17, 3.6, 1.2], "fondue": [3900, 21, 2.6, 1.8],
@@ -494,7 +494,8 @@ static func land(run: Dictionary, a := -1) -> int: # 그 막이 어느 지역인
 static func here(run: Dictionary, a := -1) -> Dictionary: return ACT[land(run, a)]
 static func boss(run: Dictionary, a := -1) -> String: # 이번 판에서 그 막을 지키는 보스
 	var i: int = run.act if a < 0 else a
-	return here(run, a).boss[run.get("boss", [0, 0, 0])[i]]
+	var l: Array = here(run, a).boss
+	return l[int(run.get("boss", [0, 0, 0])[i]) % l.size()] # 달빛 주방에는 하나뿐이다
 const ELITE := {"swift": "신속", "volatile": "폭발", "shield": "보호막", "vampire": "흡혈", "storm": "번개"}
 const ACT_HP := [1.3, 2.9, 5.6]
 const ACT_DMG := [1.9, 3.3, 5.0]

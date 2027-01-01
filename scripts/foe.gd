@@ -926,7 +926,7 @@ func draw(c: CanvasItem) -> void:
 		col.a = clampf((1 - u) * 3, 0, 1)
 		Art.put(c, "shade", q, Vector2.ONE * r * 1.7 * (1 - u * .6), 0, Color(.2, .05, .2, .3))
 	else:
-		Art.put(c, "shade", q, Vector2.ONE * r * 1.7, 0, Color(.2, .05, .2, .28))
+		Art.put(c, "shade", q, Vector2.ONE * r * 2.0, 0, Color(.16, .03, .2, .46))
 		var s := maxf(0, flash) * 2.2
 		z *= Vector2(1 + s, 1 - s * .8) # 맞으면 눌렸다 펴진다
 		if flash > 0: q += last_d * 3 + Vector2(sin(clock * 90 + Time.get_ticks_msec() * .09) * 2, 0) # 맞은 쪽으로 밀리며 떤다

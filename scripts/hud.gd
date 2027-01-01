@@ -302,9 +302,9 @@ func _draw() -> void:
 		draw_set_transform(Vector2(0, 78 if tall else 0))
 		var w := minf(620, size.x - (760 if not tall else 100))
 		blag = maxf(boss.hp / boss.top, lerpf(blag, boss.hp / boss.top, .05))
-		gauge(Rect2(cx - w / 2, 44, w, 32), boss.hp / boss.top, blag, Color("c060f0") if not boss.raged else Color("ff4a3a"))
-		pic("u_boss", Vector2(cx - w / 2, 58), 48)
-		txt(Vector2(cx - w / 2, 36), D.BOSS_KO[D.boss(run)], 24, Color("ffe070"), HORIZONTAL_ALIGNMENT_CENTER, w)
+		gauge(Rect2(cx - w / 2, 12, w, 32), boss.hp / boss.top, blag, Color("c060f0") if not boss.raged else Color("ff4a3a"))
+		pic("u_boss", Vector2(cx - w / 2, 27), 48)
+		txt(Vector2(cx - w / 2, 36), D.BOSS_KO[D.boss(run)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, w)
 	else: # 막과 방
 		draw_set_transform(Vector2(0, 78 if tall else 0))
 		txt(Vector2(cx - 300, 36), "%s %s" % [D.where(run), D.here(run).n], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 600)

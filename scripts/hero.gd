@@ -604,7 +604,7 @@ func draw(c: CanvasItem) -> void:
 	var q := p * Art.U
 	var i := frame()
 	for g in ghosts: doll(c, g[0] * Art.U, 3, left, look, 1.0, Color(.7, .85, 1, g[1] * 1.6), Vector2.ONE, false)
-	Art.put(c, "shade", q, Vector2.ONE, 0, Color(.2, .05, .2, .28))
+	Art.put(c, "shade", q, Vector2.ONE * 1.15, 0, Color(.16, .03, .2, .46))
 	q.y -= up()
 	if a.home: return doll(c, q, i, left, look) # 마을에서는 무기를 넣어 둔다
 	if dead: 
@@ -645,6 +645,6 @@ func weapon(c: CanvasItem, q: Vector2, w: Array) -> void:
 	Art.put(c, look.arm, q + w[2], Vector2(1, -1 if w[1] else 1), w[0])
 func draw_clone(c: CanvasItem, o: Array) -> void:
 	var q: Vector2 = o[0] * Art.U
-	Art.put(c, "shade", q, Vector2.ONE, 0, Color(.2, .05, .2, .25))
+	Art.put(c, "shade", q, Vector2.ONE * 1.15, 0, Color(.16, .03, .2, .46))
 	doll(c, q, 7 if o[2] > .25 else int(clock * 4) % 2, o[3].x < 0, look, 1.0, Color(1.0, .74, .46, minf(1, o[1] * 2) * .9))
 	Art.put(c, look.arm, q + Vector2(-6 if o[3].x < 0 else 6, -8), Vector2(1, -1 if o[3].x < 0 else 1), o[3].angle() + (o[2] - .3) * 6, Color(1, .8, .6))

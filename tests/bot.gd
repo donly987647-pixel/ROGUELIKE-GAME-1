@@ -68,6 +68,7 @@ func town() -> void:
 			var it := v.find(id)
 			if it and it.plus < (10 if v.save.tier > 2 else 5) and v.enhance(id) >= 0: any = true
 		if not any: break
+	while v.points() > 0: v.drill(D.TRAIN.keys()[randi() % D.TRAIN.size()], 1)
 	v.salvage_all(0)
 	v.sell_all(3)
 	for k in 40: # 싼 레시피부터 배운다
@@ -90,7 +91,7 @@ func _process(_dt: float) -> bool:
 			return true
 		left -= 1
 		town()
-		print("판 %d | 난이도 %d 전투력 %d 골드 %d 재료 %d 장비 %d 레시피 %d단계" % [runs - left, v.save.tier if up else tier, Vault.power(v.stats()), v.save.gold, v.save.mats, v.save.items.size(), v.save.cook.values().reduce(func(x, y): return x + y, 0)])
+		print("판 %d | 난이도 %d 전투력 %d 골드 %d 재료 %d 장비 %d 레시피 %d단계 레벨 %d" % [runs - left, v.save.tier if up else tier, Vault.power(v.stats()), v.save.gold, v.save.mats, v.save.items.size(), v.save.cook.values().reduce(func(x, y): return x + y, 0), v.save.level])
 		v.save.tier = maxi(v.save.tier, tier)
 		if up: tier = v.save.tier
 		if "sky" in OS.get_cmdline_user_args(): # 구름섬과 숨은 막까지 가 본다

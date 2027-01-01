@@ -73,15 +73,15 @@ func _process(_d: float) -> bool:
 			m.ui.gear(m.resume); wait = 3
 		3:
 			snap("gear"); step = 49; m.ui.gear(m.resume, "smith"); wait = 3
-		50: snap("smith"); v.sell(v.save.items[3].id); v.sell(v.save.items[5].id); m.ui.pick = v.save.items[6].id; m.ui.gear(m.resume, "sell"); wait = 3
+		50: snap("smith"); v.sell(v.save.items[3].id); v.sell(v.save.items[5].id); m.ui.pick = v.save.items[6].id; m.ui.gear(m.resume, "bag"); wait = 3
 		51:
-			snap("sell")
+			snap("bag")
 			for i in 20: v.store(v.save.items[i].id)
 			m.ui.pick = v.save.stash[2].id; m.ui.gear(m.resume, "stash"); wait = 3
 		52:
 			snap("stash")
 			for i in ["berry", "cat", "king", "wizard"]: v.save.costumes[i] = 1
-			m.ui.suit = "king"; m.ui.wardrobe(); wait = 3
+			Hall.open(m.ui); wait = 3
 		53: snap("wear"); m.ui.unlocked(["cat", "king"]); wait = 3
 		54:
 			snap("unlocked"); v.save.costume = "chef"; v.begin(2); v.save.seen = true
@@ -163,7 +163,7 @@ func _process(_d: float) -> bool:
 		516: snap("hatch"); wait = 40
 		517: snap("hatched"); m.ui.tab = "pet"; m.ui.codex(m.resume); wait = 4
 		518: snap("codex"); m.ui.guide(); wait = 4
-		519: snap("guide"); m.ui.suit = "night"; m.ui.wardrobe(); wait = 4
+		519: snap("guide"); Hall.open(m.ui); wait = 4
 		520: snap("wear"); quit(); return true
 		300: v.begin(1); v.save.seen = true; go(0, 2, "horde"); wait = 130
 		301: snap("nest0"); go(2, 2, "horde"); wait = 170
@@ -185,8 +185,8 @@ func _process(_d: float) -> bool:
 		207: snap("pond"); fake(40); v.save.gold = 45210; v.save.mats = 238; v.best_set(); m.ui.pick = -1; m.ui.gear(m.resume); wait = 4
 		208: snap("bag"); m.ui.pick = v.save.items[7].id; m.ui.gear(m.resume); wait = 4
 		209: snap("bag2"); m.ui.gear(m.resume, "smith"); wait = 4
-		210: snap("smith"); m.ui.gear(m.resume, "sell"); wait = 4
-		211: snap("sell"); for i in 8: v.store(v.save.items[-1].id)
+		210: snap("smith"); m.ui.gear(m.resume, "bag"); wait = 4
+		211: snap("bag"); for i in 8: v.store(v.save.items[-1].id)
 		212: m.ui.gear(m.resume, "stash"); wait = 4
 		213: snap("stash"); v.save.quest = []; v.board(); v.save.quest[0].at -= 999; v.save.stamps = 3; m.ui.board(); wait = 4
 		214: snap("board"); v.save.stamps = 4; m.ui.prize = v.claim(0); m.ui.board(); wait = 4
@@ -223,8 +223,8 @@ func _process(_d: float) -> bool:
 		412: luck(70, 100); m.ui.strike(v.at("weapon")); wait = 8
 		413: snap("fail"); m.ui.clear(); v.at("weapon").plus = 12; m.ui.gear(m.resume, "smith"); wait = 40
 		414: luck(98, 100); m.ui.strike(v.at("weapon")); wait = 34
-		415: snap("broken"); m.ui.pick = -1; m.ui.gear(m.resume, "sell"); wait = 30
-		416: snap("sell"); m.ui.clear(); v.begin(1); bag(14); v.run.act = 2; v.run.time = 731.0; v.run.kills = 412; m.ui.pick = v.run.bag[3].id; m.ui.gear(m.resume, "bag"); wait = 4
+		415: snap("broken"); m.ui.pick = -1; m.ui.gear(m.resume, "bag"); wait = 30
+		416: snap("bag"); m.ui.clear(); v.begin(1); bag(14); v.run.act = 2; v.run.time = 731.0; v.run.kills = 412; m.ui.pick = v.run.bag[3].id; m.ui.gear(m.resume, "bag"); wait = 4
 		417: snap("runbag"); m.ui.pick = -1; m.ui.clear(); v.run.phase = "boss"; m.on_boss(); wait = 95
 		418: snap("secured"); m.ui.ending(); wait = 45
 		419: snap("ending"); m.on_act("home", null); m.ui.clear(); wait = 60

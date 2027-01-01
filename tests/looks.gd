@@ -50,8 +50,8 @@ func go() -> void:
 	await snap("bag2")
 	ui.gear(m.resume, "me")
 	await snap("me")
-	ui.gear(m.resume, "sell")
-	await snap("sell")
+	ui.gear(m.resume, "bag")
+	await snap("bag")
 	v.begin(2)
 	v.run.act = 1
 	v.run.kind = "shop"
