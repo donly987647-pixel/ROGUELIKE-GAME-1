@@ -143,7 +143,17 @@ def door():  # 방의 문: 쇠테를 두른 아치
 def put(add, n, s): add(n, s)
 def pool():  # 바닥에 번지는 불빛: 계단처럼 끊어지는 네 겹
     s = S(50, 50, 25, 25); d = np.hypot(s.x, s.y) / 24.5; s.a[..., :3] = 255; s.a[..., 3] = np.select([d < .34, d < .56, d < .78, d < 1], [255, 176, 104, 48], 0); return s
+def frost(w, h):  # 몸을 가둔 얼음: 각진 덩어리와 삐죽한 결정
+    s = mk(w * 2 + 12, h + 14)
+    for x, t, q in ((-w * .72, h * .62, .34), (w * .74, h * .7, .32), (-w * .3, h * .92, .46), (w * .3, h, .48)): k = w * q; s.m(s.poly((x - k, 0), (x - k * .9, -t * .7), (x - k * .1, -t), (x + k * .9, -t * .62), (x + k, 0)), '9cdcfc'); s.tint(s.poly((x - k * .5, -2), (x - k * .6, -t * .66), (x - k * .1, -t * .9), (x - k * .05, -2)), 'ffffff', .55)
+    s.m(s.poly((-w, 0), (-w * .8, -h * .2), (-w * .3, -h * .1), (w * .2, -h * .24), (w * .7, -h * .12), (w, 0)), 'd8f6ff'); return s.rim()
+def steam(k):  # 연기 한 송이: 부풀다 흩어진다
+    s = mk(28, 28); z = (3, 4.4, 5.6, 6)[k]; s.m(s.el(-z * .5, -z, z * .8, z * .7) | s.el(z * .5, -z * 1.1, z * .8, z * .8) | s.el(0, -z * 1.6, z * .8, z * .7), 'f0e8f0', .3)
+    if k == 3: y, x = np.mgrid[0:s.a.shape[0], 0:s.a.shape[1]]; s.a[(x // 2 * 7 + y // 2 * 5) % 4 < 2, 3] = 0
+    return s
 def sheets(add):
+    for k in range(4): add(f'steam{k}', steam(k))
+    add('frost0', frost(15, 26)); add('frost1', frost(25, 44))
     add('pool', pool()); R = {'big0_0': tree('5c9c4c', None, 'e84058'), 'big0_1': tree('e07c9c', 'f0a0b4'), 'big0_2': tree('c8a83c', 'e0c458'), 'rock0_0': rock('7c7888', '', 12, '5c9450'), 'rock0_1': bush('4c8c4c', 'ff8cac'),
          'big1_0': pine('3c6c80', 'e8f4ff'), 'big1_1': spire('5ca0d8', '9cdcfc'), 'big1_2': pillar('7c8cb0', 'f0f8ff'), 'rock1_0': rock('6c7ca4', '', 12, 'ecf6ff'), 'rock1_1': spire('5ca0d8', '9cdcfc'),
          'big2_0': snag('4c3440', 'ff8a3c'), 'big2_1': spire('3c2838', '5c3c48'), 'big2_2': pillar('6c4850', '8c5c58', False, 'ff8a3c'), 'rock2_0': rock('5c3c44', '', 13, 'e0582c'), 'rock2_1': pillar('6c4850', '8c5c58', True),

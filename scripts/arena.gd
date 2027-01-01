@@ -107,6 +107,8 @@ var under := Node2D.new()
 var alarm := Node2D.new()      # 적의 공격 예고 한 겹
 var ovp := SubViewport.new()  # 예고만 따로 그리는 화면
 var danger := Node2D.new()
+var low := Node2D.new()   # 땅에 퍼지는 효과
+var high := Node2D.new()  # 몸 위의 효과
 var edges := Node2D.new() # 겨누는 선과 돌진 화살표
 var mood := ColorRect.new()
 var actors := Node2D.new()
@@ -140,6 +142,9 @@ func _ready() -> void:
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	shine.material = add
+	low.material = ShaderMaterial.new()
+	low.material.shader = load("res://shaders/blast.gdshader")
+	high.material = low.material
 	slab.transparent_bg = true
 	slab.disable_3d = true
 	slab.gui_disable_input = true
@@ -156,7 +161,7 @@ func _ready() -> void:
 	vp.add_child(ovp)
 	ovp.add_child(danger)
 	danger.draw.connect(draw_danger)
-	for o in [[ground, draw_ground], [stains, func(): fx.draw_marks(stains)], [under, draw_under], [alarm, func(): alarm.draw_texture_rect(ovp.get_texture(), Rect2(origin.floor(), Vector2(ovp.size)), false)], [edges, draw_edges], [actors, draw_actors], [shine, draw_shine], [over, draw_over], [words, func(): fx.draw_text(words, hero.p if hero and not home else Vector2.INF, origin.y + 130 / kl)]]:
+	for o in [[ground, draw_ground], [stains, func(): fx.draw_marks(stains)], [under, draw_under], [low, draw_low], [alarm, func(): alarm.draw_texture_rect(ovp.get_texture(), Rect2(origin.floor(), Vector2(ovp.size)), false)], [edges, draw_edges], [actors, draw_actors], [shine, draw_shine], [high, draw_high], [over, draw_over], [words, func(): fx.draw_text(words, hero.p if hero and not home else Vector2.INF, origin.y + 130 / kl)]]:
 		vp.add_child(o[0])
 		o[0].draw.connect(o[1])
 
@@ -185,7 +190,7 @@ func frame() -> void: # 화면 크기에 맞는 배율과 카메라
 		ovp.canvas_transform = vp.canvas_transform
 		alarm.material.set_shader_parameter("from", whole)
 	ovp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if alarm.visible else SubViewport.UPDATE_DISABLED
-	for n in [under, alarm, danger, edges, actors, shine, over, words]: n.queue_redraw()
+	for n in [under, low, alarm, danger, edges, actors, shine, high, over, words]: n.queue_redraw()
 	if fx.fresh:
 		stains.queue_redraw()
 		fx.fresh = false
@@ -1016,7 +1021,7 @@ func shatter(f: Foe) -> void: # 쓰러지며 남기는 것
 func drop_body(f: Foe) -> void: # 맞은 쪽으로 빙글빙글 날아가다 펑
 	if f.boss or f.kind == "nest": return
 	var d := f.last_d if f.last_d.length() > .1 else -f.face
-	bodies.append({"id": f.id, "p": f.p, "v": d * 9.0 / (.6 + f.r), "h": .2, "vh": 6.0, "t": 0.0, "rot": 0.0, "flip": f.left, "z": f.big})
+	bodies.append({"id": f.id, "p": f.p, "v": d * 9.0 / (.6 + f.r), "h": .2, "vh": 6.0, "t": 0.0, "rot": 0.0, "flip": f.left, "z": f.big, "c": jam(f)})
 	if bodies.size() > 24: bodies.pop_front()
 func tick_bodies(dt: float) -> void:
 	for o in bodies.duplicate():
@@ -1026,8 +1031,8 @@ func tick_bodies(dt: float) -> void:
 		o.p = fit(o.p + o.v * dt, .4)
 		o.rot += dt * 13 * (1 if o.v.x > 0 else -1)
 		if o.t > .5:
-			fx.puff(o.p, Color.WHITE, 4, .5)
-			fx.ring(o.p, 1.3, Color(1, 1, 1, .8), .2)
+			fx.pop(o.p, .9 + o.z * .5, o.c, .3, .4)
+			fx.burst(o.p, o.c, 6, 6, .5, 2, .45)
 			bodies.erase(o)
 
 func magic(dt: float) -> void: # 별똥별과 블랙홀
@@ -1534,25 +1539,12 @@ func draw_under() -> void:
 	toys.floor_(under)
 	for o in drops:
 		if o.has("it") and o.it.r >= 1: Art.put(under, "glow", o.at * Art.U, Vector2(1, .6) * (.5 + .13 * o.it.r), 0, Color(D.tint(o.it), .55))
-	for o in goo: under.draw_circle(o[0] * Art.U, o[1] * Art.U * minf(1, .5 + o[2]) + 2, Color(Color(o[3]).darkened(.35), .8 * minf(1, o[2])))
-	for o in goo:
-		under.draw_circle(o[0] * Art.U, o[1] * Art.U * minf(1, .5 + o[2]), Color(o[3], minf(1, o[2])))
-		under.draw_circle(o[0] * Art.U - Vector2(3, 3), o[1] * Art.U * .3, Color(1, 1, 1, .55 * minf(1, o[2])))
 	for o in gusts: if is_instance_valid(o[0]): # 바람결
 		for i in 18:
 			var u := fmod(clock * 1.5 + i * .31, 1.0)
 			if o[2] < 0: u = 1 - u
 			var w := Vector2.from_angle(i * 2.4)
 			under.draw_line((o[0].p + w * o[1] * u) * Art.U, (o[0].p + w * (o[1] * u + .9)) * Art.U, Color(1, 1, 1, .75 * sin(u * PI)), 2)
-	for o in pools:
-		var g := minf(1, o[2] * 2.0)
-		var z: float = o[1] * Art.U * (.7 + .3 * g)
-		under.draw_circle(o[0] * Art.U, z + 2, Color(1, .12, .2, .95 * g))
-		under.draw_circle(o[0] * Art.U, z, Color(1, .5, .12, .9 * g))
-		under.draw_circle(o[0] * Art.U - Vector2(0, 2), z * .78, Color(1, .74, .2, .9 * g))
-		for i in 5: # 보글보글
-			var u := fmod(clock * .9 + i * .37, 1.0)
-			under.draw_circle(o[0] * Art.U + Vector2.from_angle(i * 2.4 + o[0].x) * z * (.25 + .1 * i), 1 + 4 * u, Color(1, .93, .5, (1 - u) * g))
 	for o in holes:
 		Art.put(under, "hole", o[0] * Art.U, Vector2.ONE * minf(1.6, o[1] * 6) * (1 + .06 * sin(clock * 20)), -clock * 5)
 	for o in falls: under.draw_circle(o[0] * Art.U, 34 * (1 - o[1] / .5), Color(1, .8, .3, .35))
@@ -1562,6 +1554,26 @@ func draw_under() -> void:
 		under.draw_arc(q, 11, 0, TAU, 24, Color(INK_, .55), 3)
 		under.draw_arc(q, 11 + (beat * 2 if hot else 0.0), 0, TAU, 24, Color(1, .95, .4, 1) if hot else Color(1, 1, 1, .85), 2 if hot else 1)
 
+func draw_low() -> void: # 웅덩이, 정예의 발밑, 충격파
+	for k in 2: for o in goo: Fx.round_(low, o[0] * Art.U, o[1] * Art.U + 2, Fx.GOO_IN if k else Fx.GOO, minf(1, o[2] * 1.4), int(absf(o[0].x * 3 + o[0].y * 5)), Color(Color(o[3]).lerp(Color("b4987c"), .38), .95))
+	for o in pools: Fx.round_(low, o[0] * Art.U, o[1] * Art.U + 3, Fx.POOL, minf(1, o[2] * 1.6), int(absf(o[0].x * 3 + o[0].y * 5)), Color.WHITE)
+	for f in foes: if f.elite and not f.gone(): Fx.round_(low, f.p * Art.U, f.r * 25, Fx.ELITE, 0, 0, Color("ffcc40"), .72)
+	fx.draw_low(low)
+const TAIL := {"arrow": Color("ffe9a8"), "bigarrow": Color("ffd860"), "dagger": Color("bfeaff"), "magic": Color("ff9ade"), "magic2": Color("ffb0e8"), "candy": Color("ffb0c8"), "soul": Color("b8f0ff"), "roller": Color("d8a0ff"), "wave": Color("ffc0d8")}
+func draw_high() -> void: # 꼬리, 보호막, 칼 궤적과 타격
+	for s in shots:
+		if s.has("roll"): continue
+		var k: Color = Color("ff2c64") if s.has("dmg") else TAIL.get(s.mesh, Color("fff0c0"))
+		var d: Vector2 = s.v.normalized()
+		var w: float = (5.0 * (s.r / .32) if s.has("dmg") else clampf(s.r * 9, 3, 11))
+		var l := minf(s.v.length() * 1.5, 34) * (.62 if s.has("dmg") else 1.0) * .5 + w * .5
+		Fx.quad(high, s.p * Art.U - Vector2(0, 9) - d * l, d * l, d.orthogonal() * w, Fx.TAIL, 0, int(s.r * 10), Color(k, .8))
+	for f in foes:
+		if f.gone(): continue
+		var q: Vector2 = f.p * Art.U - Vector2(0, f.r * 14)
+		if f.turn_t > 0: Fx.round_(high, q, f.r * (30 + 2 * sin(clock * 14)), Fx.BUBBLE, 0, 0, Color("ffe070"))
+		elif f.shield > 0: Fx.round_(high, q, f.r * 25, Fx.BUBBLE, 0, 0, Color("8fe4ff"))
+	fx.draw_top(high)
 const INK_ := Color("1b1428")
 func rush(o: Dictionary) -> bool: return o.dmg <= 0 # 몸이나 탄이 지나갈 길
 func order() -> Array: # 급한 것이 위로
@@ -1608,8 +1620,6 @@ func draw_over() -> void:
 	for s in shots: # 적의 탄은 무엇에도 가리지 않는다
 		if not s.has("dmg") or s.has("roll"): continue
 		var q: Vector2 = s.p * Art.U - Vector2(0, 9)
-		var d: Vector2 = s.v.normalized()
-		for i in 3: over.draw_circle((q - d * (6 + i * 5)).round(), 4.0 - i, Color(1, .15, .4, .5 - i * .13))
 		Art.put(over, "glow", q, Vector2.ONE * .7, 0, Color(1, .2, .45, .55))
 		Art.put(over, s.mesh, q, Vector2.ONE * (1 + .1 * sin(clock * 18)) * (s.r / .32))
 	if hot and hero and not hero.dead: Art.put(over, "bang", hero.p * Art.U - Vector2(0, 30 + 2 * absf(sin(clock * 14))))
@@ -1671,7 +1681,7 @@ func draw_actors() -> void:
 		elif o.has("stone"):
 			Art.put(c, "glow", q - Vector2(0, 7 + o.h * Art.U), Vector2.ONE * (.5 + .05 * sin(o.t * 5)), 0, Color(.4, .75, 1, .6))
 			Art.put(c, "stone", q - Vector2(0, 7 + o.h * Art.U))])
-	for o in bodies: l.append([o.p.y, func(): Art.put(c, o.id + "_8", (o.p - Vector2(0, o.h + .5)) * Art.U, Vector2(-o.z if o.flip else o.z, o.z) * (1 - o.t * .5), o.rot, Color(1, 1, 1, 1))])
+	for o in bodies: l.append([o.p.y, func(): Art.put(c, o.id + "_8", (o.p - Vector2(0, o.h + .5)) * Art.U, Vector2(-o.z if o.flip else o.z, o.z) * (1.15 - o.t * .5), o.rot, Color(4, 4, 4) if o.t < .07 or o.t > .44 else Color.WHITE)])
 	for s in shots: if s.has("roll"): l.append([s.p.y + .6, func():
 		Art.put(c, "shade", s.p * Art.U + Vector2(0, 9), Vector2.ONE * 2.1, 0, Color(.2, .05, .2, .3))
 		Art.put(c, s.mesh, s.p * Art.U - Vector2(0, 8), Vector2.ONE, clock * 8 * (-1 if s.v.x < 0 or s.v.y < 0 else 1))])
@@ -1704,6 +1714,7 @@ func gloom(c: CanvasItem) -> void: # 깜깜한 창고: 주인공 둘레만 환�
 		for s in [-3, 3]: c.draw_rect(Rect2(e + Vector2(s - 1, -1), Vector2(3, 3)), Color("ffd84a") if f.elite else Color("ff6a78"))
 
 func draw_shine() -> void: # 횃불의 불빛과 전리품 빛기둥
+	fx.draw_light(shine)
 	if not home:
 		for o in fires: # 일렁이는 빛 웅덩이
 			var u := 1.0 + .05 * sin(clock * 9 + o[0].x * 3) + .03 * sin(clock * 23 + o[0].x)
@@ -1781,10 +1792,10 @@ static func sparks(c: CanvasItem, area: Rect2, t: float, z: float, n := 4) -> vo
 			var d := Vector2.from_angle(j * TAU / 18 + w * .17) * r * (1.0 - w * .42) + Vector2(0, 22 * k * k * z)
 			c.draw_rect(Rect2(q + d - Vector2.ONE * 1.5 * z, Vector2.ONE * 3 * z * (1.2 - k)), Color(PEN[(s + w) % PEN.size()], 1 - k * k))
 func sky_life(c: CanvasItem) -> void: # 굴뚝 연기, 나비, 열기구
-	for o in [[Vector2(-6.2, -3.3), 0.0], [Vector2(17.2, -3.9), .5]]:
+	for o in [[Vector2(-7.15, -1.9), 0.0]]:
 		for i in 4:
 			var u := fmod(clock * .28 + i * .25 + o[1], 1.0)
-			c.draw_circle(o[0] * Art.U + Vector2(sin(u * 5 + i) * 5 + u * 9, -u * 34), 3 + u * 6, Color(1, .97, .94, .7 * (1 - u)))
+			Art.put(c, "steam%d" % int(u * 3.99), (o[0] * Art.U + Vector2(sin(u * 5 + i) * 5 + u * 9, -u * 34)).round(), Vector2.ONE, 0, Color(1, 1, 1, .9 - u * .5))
 	for i in 3:
 		var t := clock * .5 + i * 1.9
 		var q := Vector2([-13, 5, 13][i] + sin(t) * 3, [9, 9, 10][i] + cos(t * 1.3) * 1.4) * Art.U - Vector2(0, 14)

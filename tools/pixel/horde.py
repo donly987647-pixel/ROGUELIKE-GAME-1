@@ -1,8 +1,10 @@
-"""디저트 왕국의 병사들: 갑옷, 두건, 망토를 두른 작은 몬스터. 그림마다 9장: 0-1 서기, 2-5 걷기, 6 준비, 7 공격, 8 아픔"""
-import math
+"""디저트 왕국의 병사들: 갑옷, 두건, 망토를 두른 작은 몬스터. 그림마다 15장: 0-1 서기, 2-5 걷기, 6 준비, 7 공격, 8 아픔, 9-10 서기 사이, 11-12 걷기 사이, 13 준비 사이, 14 공격 뒤"""
+import math, multiprocessing
 from tiny import T, np, rgb, INK, mix
-DY = [0, 1, 0, -1, 0, -1, 1, 0, 0]
-STEP = [((0, 0), (0, 0)), ((0, 0), (0, 0)), ((-1, 0), (1, 1)), ((0, 0), (0, 1)), ((1, 1), (-1, 0)), ((0, 1), (0, 0)), ((-1, 0), (1, 0)), ((-1, 0), (2, 0)), ((0, 0), (1, 1))]
+from polish import light, rim
+DY = [0, 1, 0, -1, 0, -1, 1, 0, 0, 1, 0, -1, -1, 1, 0]
+AS = {9: 0, 10: 1, 11: 2, 12: 4, 13: 6, 14: 7}  # 사이 동작은 가까운 본 동작의 표정을 따른다
+STEP = [((0, 0), (0, 0)), ((0, 0), (0, 0)), ((-1, 0), (1, 1)), ((0, 0), (0, 1)), ((1, 1), (-1, 0)), ((0, 1), (0, 0)), ((-1, 0), (1, 0)), ((-1, 0), (2, 0)), ((0, 0), (1, 1)), ((0, 0), (0, 0)), ((0, 0), (0, 0)), ((-1, 0), (1, 2)), ((1, 2), (-1, 0)), ((0, 0), (1, 0)), ((-1, 0), (1, 0))]
 def size(rows, kx, ky):  # 글자판을 늘이고 줄인다
     r = rows.strip('\n').split('\n'); w = max(map(len, r)); r = [x.ljust(w, '.') for x in r]; W, H = max(1, round(w * kx)), max(1, round(len(r) * ky))
     return [''.join(r[int((j + .5) * len(r) / H)][int((i + .5) * w / W)] for i in range(W)) for j in range(H)]
@@ -24,25 +26,26 @@ def tool(s, kind, x, y, a, c, n=10):  # 손 (x, y)에서 a 쪽으로 뻗은 무�
 FOE = {}
 def foe(name, p, rows, feet=None, arm=None, wing=None, move='walk', up=0, tail=None, front=None, box=None, lean=2): FOE[name] = dict(p=pal(p), rows=rows, feet=feet, arm=arm, wing=wing, move=move, up=up, tail=tail, front=front, lean=lean)
 def draw(o, i):
-    p = o['p']; r = o['rows'].strip('\n').split('\n'); w, h = max(map(len, r)), len(r); z = T(w + 44, h + 44); z.eye = {6: '!', 7: '!', 8: 'x'}.get(i, 'o'); z.hot = p.get('O', 'ff5240'); y = 0; rows = o['rows']; f = o['feet']; dy = DY[i]; x = 0
+    t = i; i = AS.get(i, i)
+    p = o['p']; r = o['rows'].strip('\n').split('\n'); w, h = max(map(len, r)), len(r); z = T(w + 44, h + 44); z.eye = {6: '!', 7: '!', 8: 'x'}.get(i, 'o'); z.hot = p.get('O', 'ff5240'); y = 0; rows = o['rows']; f = o['feet']; dy = DY[t]; x = 0
     if o['move'] == 'blob':
-        kx, ky, y = [(1, 1, 0), (1.08, .92, 0), (1.14, .84, 0), (.92, 1.1, -3), (1.14, .84, 0), (.92, 1.1, -3), (1.2, .76, 0), (.94, 1.12, -2), (1.1, .9, 0)][i]; rows = size(rows, kx, ky); w, h = len(rows[0]), len(rows); dy = y
-    elif o['move'] == 'fly': dy = [0, -1, 0, -2, -1, 0, -2, 1, 1][i] - 4
-    elif o['move'] == 'still': dy = 0; rows = size(rows, [1, 1.04, 1, 1, 1, 1, 1.1, .94, 1.06][i], [1, .96, 1, 1, 1, 1, .88, 1.1, .94][i]); w, h = len(rows[0]), len(rows)
-    a = {6: -2.5, 7: -.15}.get(i, -1.25 + .12 * (i % 2)); leg = f[2] if f else 0
+        kx, ky, y = [(1, 1, 0), (1.08, .92, 0), (1.14, .84, 0), (.92, 1.1, -3), (1.14, .84, 0), (.92, 1.1, -3), (1.2, .76, 0), (.94, 1.12, -2), (1.1, .9, 0), (1.04, .96, 0), (1.04, .96, 0), (1.02, .96, -1), (1.02, .96, -1), (1.1, .88, 0), (1.06, .94, 0)][t]; rows = size(rows, kx, ky); w, h = len(rows[0]), len(rows); dy = y
+    elif o['move'] == 'fly': dy = [0, -1, 0, -2, -1, 0, -2, 1, 1, -1, 0, -1, -1, -1, 0][t] - 4
+    elif o['move'] == 'still': dy = 0; rows = size(rows, [1, 1.04, 1, 1, 1, 1, 1.1, .94, 1.06, 1.02, 1.02, 1, 1, 1.05, 1.04][t], [1, .96, 1, 1, 1, 1, .88, 1.1, .94, .98, .98, 1, 1, .94, .96][t]); w, h = len(rows[0]), len(rows)
+    a = {6: -2.5, 7: -.15, 13: -1.9, 14: .3}.get(t, -1.25 + .12 * (t % 2) + .06 * (t > 8)); leg = f[2] if f else 0
     if o['wing']:
         wp, wr, wx, wy = o['wing']; fl = i % 2 == 1 or i == 7
         z.put(-wx - max(map(len, wr.strip('\n').split('\n'))), -h + wy + dy + (3 if fl else 0), wr, {**p, **pal(wp)}, flipy=fl); z.put(wx, -h + wy + dy + (3 if fl else 0), wr, {**p, **pal(wp)}, flip=True, flipy=fl)
     if o['tail']: o['tail'](z, i, dy)
     if f:
         c, gap, n = f[:3]; fw = f[3] if len(f) > 3 else 3
-        for k, (q, u) in zip((-1, 1), STEP[i]): z.put((-gap - fw // 2 if k < 0 else gap - fw // 2) + q, -n - u, ['C' * fw] * n, {'C': c})
+        for k, (q, u) in zip((-1, 1), STEP[t]): z.put((-gap - fw // 2 if k < 0 else gap - fw // 2) + q, -n - u, ['C' * fw] * n, {'C': c})
     if o['arm'] and o['arm'].get('back'): hand(z, o['arm'], i, dy - leg, a)
     z.put(-(w // 2), -h - leg + dy, rows, p)
     if o['front']: o['front'](z, i, dy - leg)
     if o['arm'] and not o['arm'].get('back'): hand(z, o['arm'], i, dy - leg, a)
-    if i in (6, 7, 8) and o['lean']: z.lean({6: -o['lean'], 7: o['lean'], 8: -o['lean']}[i])
-    return z.rim()
+    if t in (6, 7, 8, 13, 14) and o['lean']: z.lean({6: -o['lean'], 7: o['lean'], 8: -o['lean'], 13: -o['lean'] / 2, 14: o['lean'] / 2}[t])
+    return rim(light(z))
 def hand(z, m, i, dy, a):
     x, y = m['at']; x += {6: -3, 7: 2}.get(i, 0); y += dy + {6: -2, 7: -1}.get(i, 0)
     if 'kind' in m: tool(z, m['kind'], x, y, m.get('turn', a) if m.get('fix') else a + m.get('add', 0), m['c'], m.get('n', 10))
@@ -872,6 +875,7 @@ BBBBBBKKKKKKKKKK..
 .......KKKKKKKk...
 .......KKKKKKKk...
 """, feet=('3a2c5c', 3, 3), lean=3)
-def sheets(add):
-    for n, o in FOE.items():
-        for i in range(9): add(f'{n}_{i}', draw(o, i))
+def one(k): s = draw(FOE[k[0]], k[1]); s.a = np.clip(s.a, 0, 255).astype('uint8'); return s
+def sheets(add):  # 코어를 나눠 그린다
+    l = [(n, i) for n in FOE for i in range(15)]
+    with multiprocessing.get_context('fork').Pool(4) as p: [add(f'{n}_{i}', s) for (n, i), s in zip(l, p.map(one, l, 8))]

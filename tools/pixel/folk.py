@@ -1,6 +1,7 @@
 """마을 사람들과 펫: 참고한 작은 도트 비율 그대로. 사람은 npc_<자리>_0~2 (서기, 숨, 눈 감기), 펫은 p_<이름>_0~1"""
 from tiny import T, np
 from horde import pal, tool, size
+from polish import light
 NPC = {}; PET = {}
 def npc(name, p, rows, feet, front=None, arm=None): NPC[name] = (pal(p), rows, feet, front, arm)
 def pet(name, p, rows, feet=None, wing=None): PET[name] = (pal(p), rows, feet, wing)
@@ -668,7 +669,7 @@ def draw(o, i):
     p, rows, f, wing = o; r = rows.strip('\n').split('\n'); w, h = max(map(len, r)), len(r); z = T(w + 20, h + 14); n = f[2] if f else 0; y = -h - n + (i if f else -3 + i * 2)
     if wing: wp, wr, wx, wy = wing; k = {**p, **pal(wp)}; q = max(map(len, wr.split('\n'))); z.put(-wx - q, y + wy + 2 * i, wr, k, flipy=i); z.put(wx, y + wy + 2 * i, wr, k, flip=True, flipy=i)
     if f: c, gap, n, fw = f; [z.put(k * gap - fw // 2 - (k > 0 and 0), -n, ['C' * fw] * n, {'C': c}) for k in (-1, 1)]
-    z.put(-(w // 2), y, rows, p); return z.rim()
+    z.put(-(w // 2), y, rows, p); return light(z).rim()
 def person(o, i):
     p, rows, f, front, arm = o; r = rows.strip('\n').split('\n'); w, h = max(map(len, r)), len(r); z = T(w + 34, h + 20); c, gap, n, fw = f; d = i == 1
     if i == 2:
@@ -679,7 +680,7 @@ def person(o, i):
         rows = '\n'.join(map(''.join, q))
     [z.put(k * gap - fw // 2, -n, ['C' * fw] * n, {'C': c}) for k in (-1, 1)]; z.put(-(w // 2), -h - n + d, rows, p)
     if arm: tool(z, arm[2], arm[0], arm[1] + d, arm[3], arm[4], arm[5])
-    return z.rim()
+    return light(z).rim()
 def sheets(add):
     for n, o in PET.items(): [add(f'p_{n}_{i}', draw(o, i)) for i in (0, 1)]
     for n, o in NPC.items(): [add(f'npc_{n}_{i}', person(o, i)) for i in (0, 1, 2)]

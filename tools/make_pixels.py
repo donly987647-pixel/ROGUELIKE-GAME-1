@@ -64,7 +64,7 @@ for n in [n for n in got if n.startswith(('w_', 'h_'))]:  # 무기와 모자의 
 for n in list(got):
     if n.startswith(('hat_', 'hero_back', 'patch', 'step', 'set', 'b_board', 'b_stash', 'npc_board')) or n in ('wall0', 'wall1', 'wall2', 'wall3', 'wall4', 'sheep0', 'sheep1', 'sheep2', 'sheep3'): del got[n]
 os.makedirs('art', exist_ok=True)
-W = 1024; x = y = mh = 0; at = {}
+W = 2048; x = y = mh = 0; at = {}
 for n in sorted(got, key=lambda n: -got[n][0].shape[0]):
     h, w = got[n][0].shape[:2]
     if x + w + 1 > W: x = 0; y += mh; mh = 0

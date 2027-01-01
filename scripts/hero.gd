@@ -90,6 +90,7 @@ func refresh() -> void: # 장비·축복이 바뀔 때마다
 	st = a.v.stats()
 	hp = minf(a.v.run.hp, st.hp) if not a.home else st.hp
 	kind = st.kind
+	a.fx.edge = {"great": Fx.HEAVY, "dual": Fx.THIN}.get(kind, Fx.SLASH)
 	own = a.v.moves(kind)
 	look = dress(a.v)
 	act = {}
@@ -647,9 +648,10 @@ var moving := false
 
 func frame() -> int:
 	if dead or hurt_t > .15: return 8
-	if dash > 0 or hop: return 3
-	if act: return 7 if act.done else 6
-	if moving: return 2 + int(walk * .75) % 4
+	if dash > 0: return 13
+	if hop: return 3
+	if act: return 6 if not act.done else 7 if act.t < act.at + .12 or act.dur > .6 else 12
+	if moving: return [2, 10, 3, 4, 11, 5][int(walk * 1.1) % 6]
 	return 9 if fmod(clock, 2.9) < .13 else int(clock * 2.4) % 2 # 이따금 눈을 깜빡인다
 
 static func doll(c: CanvasItem, q: Vector2, i: int, flip: bool, o: Dictionary, z := 1.0, col := Color.WHITE, sq := Vector2.ONE, rim := true, bust := false) -> void: # 테두리, 망토, 몸, 장비, 머리, 모자를 겹친다. bust: 작은 칸이라 날개와 둘레의 빛을 뺀다
@@ -714,7 +716,7 @@ static func armed(c: CanvasItem, q: Vector2, i: int, flip: bool, o: Dictionary, 
 	doll(c, q, i, flip, o, z, col, sq)
 	if o.kind != "great": put.call(hand, turn, false)
 const UNDER := ["vest", "suit"] # 셔츠를 먼저 그리고 그 위에 걸치는 옷
-const HEAD := [[0, -14], [0, -13], [0, -14], [0, -15], [0, -14], [0, -15], [-1, -13], [1, -14], [-1, -13], [0, -14]] # 자세마다 모자가 얹히는 자리
+const HEAD := [[0, -14], [0, -13], [0, -14], [0, -15], [0, -14], [0, -15], [-1, -13], [1, -14], [-1, -13], [0, -14], [0, -14], [0, -14], [1, -14], [2, -14]] # 자세마다 모자가 얹히는 자리
 
 func hold() -> Array: # 무기의 [각도, 뒤집기, 손 자리]
 	var side := -1.0 if left else 1.0
@@ -734,7 +736,7 @@ func hold() -> Array: # 무기의 [각도, 뒤집기, 손 자리]
 func draw(c: CanvasItem) -> void:
 	var q := p * Art.U
 	var i := frame()
-	for g in ghosts: doll(c, g[0] * Art.U, 3, left, look, 1.0, Color(.7, .85, 1, g[1] * 1.6), Vector2.ONE, false)
+	for g in ghosts: doll(c, g[0] * Art.U, 13, left, look, 1.0, Color(.7, .85, 1, g[1] * 1.6), Vector2.ONE, false)
 	Art.put(c, "shade", q + Vector2(0, 1), Vector2(.8, .9), 0, Color(.1, .04, .18, .5))
 	if not a.home and not dead: ring(c, q, look)
 	q.y -= up()

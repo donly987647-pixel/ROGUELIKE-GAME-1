@@ -4,6 +4,7 @@ import math
 import numpy as np
 from scipy.ndimage import binary_dilation
 from lib import S, INK, rgb, mix
+import polish
 
 CROSS = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], bool)
 def dark(c, k=.42): return mix(c, rgb('241644'), k)
@@ -38,8 +39,7 @@ class T(S):
                         if below != c and up == c: col = dark(col, .3)
                 if 0 <= X < s.w and 0 <= Y < s.h: s.a[Y, X] = [*col, 255]
         return s
-    def rim(s, col=INK):  # 상하좌우로만 두른 한 칸 테두리
-        on = s.a[..., 3] > 0; e = binary_dilation(on, CROSS) & ~on; s.a[e] = [*rgb(col), 255]; return s
+    def rim(s): return polish.rim(s)
     def bar(s, x0, y0, x1, y1, col, t=1):  # 한 칸 굵기의 막대
         n = max(abs(round(x1 - x0)), abs(round(y1 - y0)), 1)
         for k in range(n + 1):
@@ -77,7 +77,8 @@ cCSSESSSSESs
 POSE = [  # 몸 내림, 머리 내림, 머리 앞으로, 왼발 (앞, 위), 오른발 (앞, 위), 뒷손 내림, 앞손 (앞, 내림)
     (0, 0, 0, (0, 0), (0, 0), 0, (0, 0)), (0, 1, 0, (0, 0), (0, 0), 0, (0, 0)),
     (0, 0, 0, (-1, 0), (1, 1), 0, (-1, 0)), (-1, -1, 0, (0, 0), (0, 1), -1, (0, 0)), (0, 0, 0, (1, 1), (-1, 0), 0, (1, -1)), (-1, -1, 0, (0, 1), (0, 0), 0, (0, 0)),
-    (1, 1, -1, (-1, 0), (1, 0), 0, (-2, -1)), (0, 0, 1, (-2, 0), (2, 0), 1, (2, -1)), (0, 1, -1, (0, 0), (1, 1), -1, (1, -1)), (0, 0, 0, (0, 0), (0, 0), 0, (0, 0))]
+    (1, 1, -1, (-1, 0), (1, 0), 0, (-2, -1)), (0, 0, 1, (-2, 0), (2, 0), 1, (2, -1)), (0, 1, -1, (0, 0), (1, 1), -1, (1, -1)), (0, 0, 0, (0, 0), (0, 0), 0, (0, 0)),
+    (-1, 0, 0, (-1, 0), (1, 2), -1, (-1, 0)), (-1, 0, 0, (1, 2), (-1, 0), 0, (1, -1)), (1, 0, 1, (-1, 0), (2, 0), 1, (1, 1)), (0, 0, 2, (-3, 0), (1, 1), -1, (-2, 0))]  # 10-11 걷기 사이, 12 휘두른 뒤, 13 대시
 CUT = {
     'tunic': ('.AAAAAA.\nAAAAAAAA\nAAAAAAAA\n.AAAAAA.\n.AAAAAA.', '...AA...\n........\n........\n.AAAAAA.\n........'),
     'plate': ('.AAAAAA.\n.A1AAAA.\n.AAAaAA.\n.AAAAAA.\n.aAAAAa.', 'AAA..AAA\nAAa..AAa\n........\n.AAAAAA.\n.A.AA.A.'),
@@ -132,7 +133,7 @@ def ornament(name, i):
 ORN = ['or_' + k for k in [*TWIN, 'fist1', 'fist2', 'gem1', 'gem2', 'buckle', 'worn', 'tail', 'halo1', 'halo2']]
 def part(name, i):
     """용사의 부위 하나를 자세 i로. 먹 테두리는 따로 빚는다"""
-    s = T(48, 48); by, hy, hx, fl, fr, back, (ax, ay) = POSE[i]; sway = i in (1, 2, 5, 7)
+    s = T(48, 48); by, hy, hx, fl, fr, back, (ax, ay) = POSE[i]; sway = i in (1, 2, 5, 7, 11, 13)
     s.eye = {6: '!', 8: 'x'}.get(i, 'o'); top = -7 + by
     if name == 'legs': s.put(-4 + fl[0], -2 - fl[1], 'AAA\nAAA', G); s.put(1 + fr[0], -2 - fr[1], 'AAA\nAAA', G)
     elif name == 'legs_b': s.put(-4 + fl[0], -3 - fl[1], 'AAA', G); s.put(1 + fr[0], -3 - fr[1], 'AAA', G)
@@ -169,10 +170,10 @@ def line(s):  # 부위를 둘러싼 흰 한 칸. 먹이나 금빛으로 물들�
 PARTS = ['legs', 'hand', 'scarf', 'head', 'cap', 'mantle', 'capelet', 'belt', 'buckle', 'legs_b', 'hand_b'] + [f'cape_{k}_{l}' for k in CAPE for l in 'ab'] + ['emb_' + k for k in EMB] + [f'{c}_{l}' for c in CUT for l in 'ab']
 EDGED = {'legs', 'hand', 'scarf', 'head', 'cap', 'mantle', 'capelet', 'cape_flow_a', 'cape_long_a', 'cape_wing_a', *(c + l for c in CUT for l in ('_a', '_b'))}
 def hero(add):
-    for i in range(10):
+    for i in range(len(POSE)):
         for p in PARTS:
-            s = part(p, i); add(f'hero_{p}_{i}', s)
+            s = part(p, i) if p.startswith(('emb_', 'buckle')) else polish.light(part(p, i), .8); add(f'hero_{p}_{i}', s)
             if p in EDGED: add(f'hero_{p}_o_{i}', line(s))
         for p in ORN:
-            s = ornament(p, i); add(f'hero_{p}_{i}', s)
+            s = ornament(p, i) if p.endswith(('_t', 'worn')) else polish.light(ornament(p, i), .8); add(f'hero_{p}_{i}', s)
             if not p.endswith(('_t', 'worn')) and 'halo' not in p and 'gem' not in p: add(f'hero_{p}_o_{i}', line(s))

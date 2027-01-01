@@ -1,23 +1,28 @@
 """보스: 작은 병사들보다 서너 배 큰 몸집. 덩어리마다 거친 네 단계 그늘과 먹 선, 어둠 속에서 빛나는 눈"""
-import math
+import copy, math, multiprocessing
 from scipy.ndimage import distance_transform_edt as edt, uniform_filter, binary_dilation
 from tiny import T, CROSS, np, rgb, INK, mix, dark
 from horde import pal, tool
+from polish import rim, calm
 _n = np.random.default_rng(5); ROUGH = np.repeat(np.repeat(_n.random((90, 90)), 2, 0), 2, 1)
-def tones(c): c = rgb(c); return [mix(c, rgb('180e30'), .66), mix(c, rgb('281848'), .36), c, mix(c, rgb('ffe8b4'), .32), mix(c, rgb('fff6dc'), .62)]
+def tones(c):  # 어두울수록 남보라로, 밝을수록 노란빛으로 기우는 여섯 단계. 첫째는 그늘 끝에 되비치는 서늘한 빛
+    c = rgb(c); return [mix(c, rgb('3c2a78'), .5), mix(c, rgb('1e1040'), .6), mix(c, rgb('34186a'), .32), c, mix(c, rgb('ffe6a0'), .34), mix(c, rgb('fffbe4'), .68)]
+AS = {9: 0, 10: 1, 11: 2, 12: 4, 13: 6, 14: 7}
 class B(T):
     def __init__(s, w, h, i):
-        super().__init__(w, h); s.i = i; s.d = [0, 1, 0, -2, 0, -2, 3, -1, 1][i]; s.r = [0, .12, .1, -.1, -.1, .1, -1, 1, .5][i]; s.eye = {6: '!', 7: '!', 8: 'x'}.get(i, 'o')
-        s.leg = [((0, 0), (0, 0)), ((0, 0), (0, 0)), ((-2, 0), (1, 3)), ((0, 0), (0, 1)), ((1, 3), (-2, 0)), ((0, 1), (0, 0)), ((-2, 0), (2, 0)), ((-3, 0), (4, 0)), ((0, 0), (1, 2))][i]; s.wide = i in (6, 7)
+        j = i; i = AS.get(i, i)  # 9부터는 사이 동작: 가까운 본 동작의 표정을 따른다
+        super().__init__(w, h); s.i = i; s.d = [0, 1, 0, -2, 0, -2, 3, -1, 1, 1, 0, -1, -1, 1, 0][j]; s.r = [0, .12, .1, -.1, -.1, .1, -1, 1, .5, .05, .08, 0, 0, -.5, .72][j]; s.eye = {6: '!', 7: '!', 8: 'x'}.get(i, 'o')
+        s.leg = [((0, 0), (0, 0)), ((0, 0), (0, 0)), ((-2, 0), (1, 3)), ((0, 0), (0, 1)), ((1, 3), (-2, 0)), ((0, 1), (0, 0)), ((-2, 0), (2, 0)), ((-3, 0), (4, 0)), ((0, 0), (1, 2)), ((0, 0), (0, 0)), ((0, 0), (0, 0)), ((-1, 0), (1, 2)), ((1, 2), (-1, 0)), ((-1, 0), (1, 0)), ((-2, 0), (3, 0))][j]; s.wide = i in (6, 7)
     def m(s, k, c, rough=.0, ink=True, lift=0, flat=False):  # 덩어리 하나
         if not k.any(): return
         on = s.a[..., 3] > 0
         if ink: s.a[binary_dilation(k, CROSS) & ~k & on] = [*rgb(INK), 255]
         t = np.array(tones(c))
-        if flat: q = np.full(k.shape, 2 + lift)
+        if flat: q = np.full(k.shape, 3 + lift)
         else:
             d = edt(np.pad(k, 3)); z = max(2., min(d.max(), 15)); d = np.minimum(d, z); g = np.sqrt(np.clip(1 - (1 - d / z) ** 2, 0, 1)) * z; g = uniform_filter(g, 3); gy, gx = np.gradient(g)
-            l = ((.6 * gx + .8 * gy + .5) / np.sqrt(gx ** 2 + gy ** 2 + 1))[3:-3, 3:-3] + (ROUGH[:k.shape[0], :k.shape[1]] - .5) * rough; q = np.clip(np.digitize(l, [-.12, .3, .78, 1.02]) + lift, 0, 4)
+            l = ((.6 * gx + .8 * gy + .5) / np.sqrt(gx ** 2 + gy ** 2 + 1))[3:-3, 3:-3] + (ROUGH[:k.shape[0], :k.shape[1]] - .5) * min(rough, .8) * .55; q = np.clip(np.digitize(l, [-.16, .26, .8, 1.04]) + 1 + lift, 1, 5); q = calm(np.where(k, q, -1), 2, 6)
+            deep = d[3:-3, 3:-3]; q[(q == 1) & (deep <= 1.5) & (d.max() > 5)] = 0  # 그늘진 가장자리의 되비침
         s.a[k, :3] = t[q[k]]; s.a[k, 3] = 255
     def paint(s, k, c): k = k & (s.a[..., 3] > 0); s.a[k, :3] = rgb(c)
     def tint(s, k, c, v=.5): k = k & (s.a[..., 3] > 0); s.a[k, :3] = s.a[k, :3] * (1 - v) + rgb(c) * v; return k
@@ -268,10 +273,15 @@ def ballet(s, d, r):
     k = s.el(0, -31 + d, 31, 8 + t); s.m(k, 'ffe4f0', .8); s.m(s.el(0, -35 + d, 24, 6), 'ff9cc0', .5); s.m(s.poly((-8, -56 + d), (8, -56 + d), (6, -36 + d), (-6, -36 + d)), 'c83c74'); s.paint(s.rect(0, -55 + d, 0, -37 + d), 'ffd24a'); [s.paint(s.rect(x, y + d, x + 1, y + d), 'ffd24a') for x in (-4, 3) for y in (-50, -44)]
     for q in (-1, 1): x, y = s.limb(q * 8, -54 + d, math.pi / 2 - q * (2.2 + r * .7 - t * .1), 21, 4.6, 3.8, 'ffe0d8'); s.m(s.el(x, y, 2.8), 'ffe0d8'); s.m(s.el(q * 8, -54 + d, 3.6, 3), 'ffd24a')
     s.m(s.rect(-2, -60 + d, 2, -55 + d), 'e8b0a8'); s.m(s.el(0, -69 + d, 11, 11), 'fff0ec'); s.m(s.poly((-12, -66 + d), (-11, -79 + d), (0, -83 + d), (11, -79 + d), (12, -66 + d), (6, -75 + d), (-4, -76 + d)), '6c3450'); s.m(s.el(0, -85 + d, 6, 5), '6c3450'); s.m(s.rect(-7, -83 + d, 7, -80 + d, 1), 'ffd24a'); s.eyes2(0, -69 + d, 3, 4, 5, '3c68c8', .3); [s.paint(s.el(q * 7, -63 + d, 2, 1.5), 'ff8cac') for q in (-1, 1)]; s.bar(-1, -62 + d, 1, -62 + d, 'c83c5c'); s.bar(-5, -62 + d, -5, -59 + d, 'a87c84'); s.bar(5, -62 + d, 5, -59 + d, 'a87c84')
+LEAN = {6: -4, 7: 4, 8: -3, 13: -2, 14: 2}
 def draw(o, i):
     g, w, h = o; s = B(w, h, i); g(s, s.d, s.r)
-    if i in (6, 7, 8): s.lean({6: -4, 7: 4, 8: -3}[i])
-    return s.rim()
-def sheets(add):
-    for n, o in BIG.items():
-        for i in range(9): add(f'{n}_{i}', draw(o, i))
+    if i in LEAN: s.lean(LEAN[i])
+    return rim(s)
+def one(k): s = draw(BIG[k[0]], k[1]); s.a = np.clip(s.a, 0, 255).astype('uint8'); return s
+def sheets(add):  # 코어를 나눠 그린다
+    l = [(n, i) for n in BIG for i in range(15)]
+    with multiprocessing.get_context('fork').Pool(4) as p: R = dict(zip(l, p.map(one, l, 8)))
+    for (n, i), s in R.items():
+        add(f'{n}_{i}', s)
+        if n == 'gelato': t = copy.deepcopy(s); t.a[..., :3] = (t.a[..., :3] * .55 + np.array([200, 244, 255]) * .45).astype('uint8'); add(f'fake_{i}', t)  # 거울에 비친 허상은 물빛

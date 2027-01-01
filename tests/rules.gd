@@ -618,5 +618,8 @@ func _init() -> void:
 	ok(v.replace(d_) and v.save.gold == 777 and Vault.new(F).save.gold == 777 and v.undo() and v.save.gold == 5 and v.undo() and v.save.gold == 777, "바꾼 뒤 되돌리고, 다시 바꾼다")
 	DirAccess.remove_absolute(F + ".old")
 	fresh()
+	var lost := []
+	for id in D.FOE: for i in 15: if id != "nest" and not Atlas.AT.has("%s_%d" % [id, i]): lost.append("%s_%d" % [id, i])
+	ok(not lost, "몬스터와 보스마다 움직임 그림 열다섯 장이 다 있다 %s" % [lost.slice(0, 5)])
 	print("결과: ", "모두 통과" if bad == 0 else "실패 %d" % bad)
 	quit(bad)

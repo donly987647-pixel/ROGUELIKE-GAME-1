@@ -935,10 +935,18 @@ var left := false
 
 func frame() -> int:
 	if stun > 0 or flash > .04 and not boss: return 8
-	if mode == "dash" or hop > 0: return 7
-	if mode == "wind" or swing > 0: return 6
-	if pace > .6: return 2 + int(walk * .9 if not boss else clock * 6) % 4
-	return int(clock * 2.6) % 2
+	var k := "hit" if mode == "dash" or hop > 0 else "wind" if mode == "wind" or swing > 0 else "after" if stage == "hit" or stage == "after" and clock - stage_t < .16 else ""
+	if k != stage:
+		stage = k
+		stage_t = clock
+	match k: # 웅크리기 → 힘 모으기 → 내지르기 → 거두기
+		"hit": return 7
+		"wind": return 13 if clock - stage_t < .1 else 6
+		"after": return 14
+	if pace > .6: return [2, 11, 3, 4, 12, 5][int(walk * 1.35 if not boss else clock * 9) % 6]
+	return [0, 9, 1, 10][int(clock * (5.2 if not boss else 4.4)) % 4]
+var stage := ""
+var stage_t := 0.0
 
 func draw(c: CanvasItem) -> void:
 	var q := p * Art.U
@@ -962,7 +970,6 @@ func draw(c: CanvasItem) -> void:
 	if kind == "nest":
 		z *= Vector2(1.0 + .04 * sin(clock * 5) + (.1 if hop > 0 else 0.0), 1.0 - .04 * sin(clock * 5))
 		return Art.put(c, "nest%d%s" % [mini(a.place, 3), "_x" if hp < top * .5 else ""], q - Vector2(0, up), z, 0, col if flash <= 0 else Color(2, 2, 2))
-	if elite: c.draw_arc(q, r * 21, 0, TAU, 32, Color(1, .8, .2, .8), 2)
 	if frozen > 0: col = Color(.55, .85, 1.5)
 	elif flash > 0: col = Color(3.5, 3.5, 3.5) if not boss else Color(1.45, 1.35, 1.35)
 	elif mode == "wind" and int(clock * 16) % 2 == 0: col = Color(1.4, 1.05, 1.0) # 곧 때린다
@@ -979,15 +986,9 @@ func draw(c: CanvasItem) -> void:
 			Art.put(c, ("churrob_0" if id == "churro" else "churrokb_0"), g - Vector2(0, absf(sin(clock * 9 - i)) * 2), Vector2.ONE * s, 0, col)
 	if left: z.x = -z.x
 	Art.put(c, "%s_%d" % [id, frame() if frozen <= 0 else 8], q - Vector2(0, up), z, 0, col)
-	if frozen > 0:
-		var w := r * 26
-		c.draw_rect(Rect2(q - Vector2(w / 2, w * 1.1), Vector2(w, w * 1.15)), Color(.7, .93, 1, .45))
-		c.draw_rect(Rect2(q - Vector2(w / 2, w * 1.1), Vector2(w, w * 1.15)), Color(1, 1, 1, .8), false, 1)
-	if turn_t > 0: # 껍질이 깨지기 전까지는 통하지 않는다
-		for i in 3: c.draw_arc(q - Vector2(0, r * 14), r * (26 + i * 5) + sin(clock * 14 + i) * 2, 0, TAU, 32, Color(1, .88, .4, .9 - i * .25), 3)
-	elif raged and boss and frozen <= 0: # 김이 모락모락
+	if frozen > 0: Art.put(c, "frost%d" % int(r > .8), q + Vector2(0, 3), Vector2.ONE * r * (2.0 if r <= .8 else 1.15), 0, Color(1, 1, 1, .8)) # 얼음에 갇힌다
+	if turn_t <= 0 and raged and boss and frozen <= 0: # 김이 모락모락
 		for i in 3:
 			var w := fmod(clock * .9 + i / 3.0, 1.0)
-			c.draw_circle(q + Vector2(sin(i * 2.4 + clock) * r * 14, -r * (26 + w * 22)), 2 + w * 5, Color(1, 1, 1, .5 * (1 - w)))
-	if shield > 0: c.draw_arc(q - Vector2(0, r * 14), r * 24, 0, TAU, 28, Color(.6, .9, 1, .9), 2)
+			Art.put(c, "steam%d" % int(w * 3.99), (q + Vector2(sin(i * 2.4 + clock) * r * 14, -r * (26 + w * 22))).round(), Vector2.ONE, 0, Color(1, 1, 1, .85 - w * .4))
 	if stun > .3: for k in 2: Art.put(c, "star", q + Vector2(cos(clock * 6 + k * PI) * 9, -r * 36 + sin(clock * 6 + k * PI) * 3), Vector2.ONE * .5)

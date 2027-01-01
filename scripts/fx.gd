@@ -11,6 +11,7 @@ var shake := 0.0
 var can_shake := true
 var can_num := true # 피해 숫자
 var few := false   # 낮은 화질
+var edge := 2      # 칼 궤적의 생김새: 2 보통, 3 묵직하게(대검), 4 가늘게(쌍단검)
 
 func wipe() -> void:
 	bits.clear()
@@ -31,10 +32,11 @@ func candy(p: Vector2, n := 20, v := 9.0) -> void: # 알록달록 사탕 조각
 	for c in [Color("ff5a7a"), Color("ffd24a"), Color("5ac8fa"), Color("8be06a"), Color("c080ff")]: burst(p, c, ceili(n / 5.0), v, .8, 2, .8)
 func add(o: Dictionary) -> void:
 	o.all = o.t
+	if not o.has("s"): o.s = randi() % 8
 	glints.append(o)
 func ring(p: Vector2, r: float, c: Color, life := .35) -> void: add({"k": "ring", "p": p, "r": r, "c": c, "t": life})
 func disc(p: Vector2, r: float, c: Color, life := .3) -> void: add({"k": "disc", "p": p, "r": r, "c": c, "t": life})
-func slash(p: Vector2, a: float, r: float, c: Color, life := .18, flip := false) -> void: add({"k": "slash", "p": p, "a": a, "r": r, "c": c, "t": life, "f": flip})
+func slash(p: Vector2, a: float, r: float, c: Color, life := .18, flip := false) -> void: add({"k": "slash", "p": p, "a": a, "r": r, "c": c, "t": life, "f": flip, "e": edge})
 func lane(p: Vector2, d: Vector2, l: float, w: float, c: Color, life := .25) -> void: add({"k": "lane", "p": p, "d": d, "l": l, "w": w, "c": c, "t": life})
 func bolt(p: Vector2, c := Color("ffe850"), r := 2.4) -> void:
 	add({"k": "bolt", "p": p, "c": c, "t": .28, "s": randi() % 99})
@@ -69,6 +71,7 @@ func coin(p: Vector2, n: int) -> void: # 잇달아 주운 골드는 숫자 하�
 		t[5] = 0.0
 		return
 	texts.append([p, 2.9, "+%sG" % Ui.num(n), Color("ffd84a"), 12, 0.0, -7, float(n)])
+func pop(p: Vector2, r: float, c: Color, life := .3, h := .5) -> void: add({"k": "pop", "p": p, "r": r, "c": c, "t": life, "h": h}) # 몸 높이에서 터지는 것
 func hit(p: Vector2, a: float, c: Color, z := 1.0, h := .8) -> void: add({"k": "hit", "p": p, "h": h, "c": c, "z": z, "t": .16, "a": a})
 func splat(p: Vector2, c: Color, z := 1.0) -> void:
 	marks.append([p, c, z, "splat%d" % (randi() % 2)])
@@ -105,43 +108,68 @@ func zig(c: CanvasItem, a: Vector2, b: Vector2, k: Color, s: int, w := 2.0) -> v
 	v.append(b)
 	c.draw_polyline(v, Color(k, k.a), w + 2)
 	c.draw_polyline(v, Color(1, 1, 1, k.a), w)
+# ---------- 셰이더로 그리는 것 (shaders/blast.gdshader) ----------
+enum {RING, DISC, SLASH, HEAVY, THIN, LANE, HIT, PUFF, GOO, POOL, ELITE, BUBBLE, TAIL, PILLAR, GOO_IN}
+static func quad(c: CanvasItem, o: Vector2, x: Vector2, y: Vector2, kind: int, t: float, s: int, col: Color) -> void: # o 가운데, x와 y는 반지름이 되는 두 축
+	var u := Vector2(int(clampf(t, 0, 1) * 63) * 2 + .004, (kind + 16 * (s % 8)) * 2 + .004)
+	c.draw_polygon(PackedVector2Array([o - x - y, o + x - y, o + x + y, o - x + y]), PackedColorArray([col]), PackedVector2Array([u, u + Vector2(.992, 0), u + Vector2(.992, .992), u + Vector2(0, .992)]))
+static func round_(c: CanvasItem, o: Vector2, r: float, kind: int, t: float, s: int, col: Color, flat := 1.0) -> void: quad(c, o.round(), Vector2(r, 0), Vector2(0, r * flat), kind, t, s, col)
+func draw_low(c: CanvasItem) -> void: # 땅에 퍼지는 것은 몸보다 아래에
+	for g in glints:
+		if g.k != "ring" and g.k != "disc": continue
+		round_(c, g.p * Art.U, g.r * Art.U, RING if g.k == "ring" else DISC, 1.0 - g.t / g.all, g.s, Color(g.c, minf(1, g.c.a * 1.1)))
+func draw_top(c: CanvasItem) -> void:
+	for g in glints:
+		var u: float = 1.0 - g.t / g.all
+		var p: Vector2 = g.p * Art.U
+		match g.k:
+			"slash":
+				var x: Vector2 = Vector2.from_angle(g.a) * g.r * Art.U
+				quad(c, (p - Vector2(0, 8)).round(), x, x.orthogonal() * (1 if g.f else -1), g.e, u, g.s, Color(g.c, minf(1, g.c.a)))
+			"lane":
+				var x: Vector2 = g.d * g.l * Art.U * .5
+				quad(c, p + x, x, g.d.orthogonal() * g.w * Art.U * .62, LANE, u, g.s, g.c)
+			"hit":
+				var x: Vector2 = Vector2.from_angle(g.a) * 18 * g.z
+				quad(c, (p - Vector2(0, g.h * Art.U)).round(), x, x.orthogonal(), HIT, u, g.s, g.c)
+			"puff": round_(c, p - Vector2(0, 6 + u * 8), 11 * g.get("z", 1.0), PUFF, u, g.s, g.c)
+			"pop": round_(c, p - Vector2(0, g.h * Art.U), g.r * Art.U, DISC, u, g.s, g.c)
+			"pillar": quad(c, p - Vector2(0, 72), Vector2(26, 0), Vector2(0, 76), PILLAR, u, g.s, g.c)
+func draw_light(c: CanvasItem) -> void: # 터지는 것은 둘레를 물들인다
+	if few: return
+	var n := 0
+	for g in glints:
+		if g.k not in ["disc", "pop", "bolt", "pillar"] or n > 7: continue
+		n += 1
+		var u: float = 1.0 - g.t / g.all
+		Art.put(c, "pool", g.p * Art.U - Vector2(0, 6), Vector2(1.1, .9) * (2.0 + g.get("r", 3.0) * .85), 0, Color(g.c, .3 * g.c.a * (1 - u) * (1 - u)))
 func draw(c: CanvasItem) -> void:
 	for g in glints:
 		var u: float = 1.0 - g.t / g.all
 		var p: Vector2 = g.p * Art.U
 		var k := Color(g.c, g.c.a * minf(1, (1 - u) * 2))
 		match g.k:
-			"ring": c.draw_arc(p, maxf(1, g.r * Art.U * (1 - pow(1 - u, 3))), 0, TAU, 40, k, 1 + 4 * (1 - u))
-			"pillar": # 발밑에서 솟는 빛기둥과 떠오르는 별
-				var w := 30.0 * minf(1, u * 8) * (1 - u * u)
-				for i in 3: c.draw_rect(Rect2(p - Vector2(w * (1 - i * .3), 150), Vector2(w * 2 * (1 - i * .3), 154)), Color(g.c.lerp(Color.WHITE, i * .4), (.3 + i * .14) * (1 - u * u)))
+			"pillar": # 빛기둥을 따라 떠오르는 별
 				for i in 8:
 					var q := p + Vector2(sin(i * 2.4) * 24, 4 - fmod(u * 1.3 + i * .13, 1.0) * 96).round()
 					c.draw_rect(Rect2(q - Vector2(1, 3), Vector2(2, 6)), Color(1, 1, .8, 1 - u))
 					c.draw_rect(Rect2(q - Vector2(3, 1), Vector2(6, 2)), Color(1, 1, .8, 1 - u))
-			"disc":
-				c.draw_circle(p, g.r * Art.U * minf(1, .7 + u), Color(k, k.a * .55 * (1 - u)))
-				c.draw_arc(p, g.r * Art.U * minf(1, .8 + u * .4), 0, TAU, 40, Color(1, 1, 1, k.a * (1 - u)), 2)
-			"slash":
-				var z: float = g.r * Art.U / 47.0
-				var i := mini(3, int(u * 4))
-				var w: float = g.a + (u - .5) * .5 * (-1 if g.f else 1)
-				Art.put(c, "slash%d" % i, p - Vector2(0, 8), Vector2(z, z * (-1 if g.f else 1)), w, Color(g.c, g.c.a * .5))
-				Art.put(c, "slashin%d" % i, p - Vector2(0, 8), Vector2(z, z * (-1 if g.f else 1)), w, Color(1, 1, 1, g.c.a * .75))
-			"lane":
-				var n: Vector2 = g.d.orthogonal() * g.w * Art.U * .5 * (1 - u)
-				c.draw_colored_polygon(PackedVector2Array([p - n, p + n, p + g.d * g.l * Art.U + n * .6 + Vector2(.1, .1), p + g.d * g.l * Art.U - n * .6]), k)
 			"fall": # 하늘에서 떨어지는 것
 				Art.put(c, "shade", p, Vector2.ONE * (1 + u * 3) * (1.6 if g.n == "bigcake" else .5), 0, Color(.2, .05, .2, .3 * u))
 				Art.put(c, g.n, p + Vector2(110, -330) * (1 - u) * (1 - u) * (Vector2(0, 1) if g.n == "bigcake" else Vector2.ONE), Vector2.ONE, 0 if g.n == "bigcake" else u * 9, Color.WHITE)
 			"bolt": zig(c, p - Vector2(0, 150), p, k, g.s)
 			"link": zig(c, p - Vector2(0, 10), g.b * Art.U - Vector2(0, 10), k, g.s, 1.0)
-			"hit": Art.put(c, "hit%d" % mini(2, int(u * 3)), p - Vector2(0, g.h * Art.U), Vector2.ONE * g.z, g.a, g.c)
 			"star": Art.put(c, "spark", p - Vector2(0, g.h * Art.U), Vector2.ONE * g.z * (1.6 + u * 2), g.a, g.c)
-			"puff": Art.put(c, "puff%d" % mini(2, int(u * 3)), p - Vector2(0, 6 + u * 8), Vector2.ONE * (.55 + .5 * u), 0, Color(k, k.a * .85))
 	for b in bits:
 		var q: Vector2 = (b[0] * Art.U - Vector2(0, b[2] * Art.U)).round()
-		c.draw_rect(Rect2(q, Vector2.ONE * (b[7] if b[5] > b[6] * .35 else 1)), b[4])
+		var z: int = b[7] if b[5] > b[6] * .35 else 1
+		if not few and b[1].length_squared() + b[3] * b[3] > 12: # 빠른 조각은 꼬리를 끈다
+			var w: Vector2 = (q - (b[1] * Art.U - Vector2(0, b[3] * Art.U)) * .022).round()
+			c.draw_line(w + Vector2.ONE * z * .5, q + Vector2.ONE * z * .5, Color(b[4], .45), maxf(1, z - 1))
+		c.draw_rect(Rect2(q, Vector2.ONE * z), b[4])
+		if z > 2: # 오른쪽 아래의 그늘
+			c.draw_rect(Rect2(q + Vector2(0, z - 1), Vector2(z, 1)), Color(b[4].darkened(.35), b[4].a))
+			c.draw_rect(Rect2(q, Vector2.ONE), Color(1, 1, 1, b[4].a))
 func draw_text(c: CanvasItem, me := Vector2.INF, roof := -INF) -> void: # roof: 이보다 위는 체력 막대에 가린다. me: 글자가 가리지 않을 주인공의 자리
 	for t in texts:
 		var u: float = t[5] / .75
@@ -154,7 +182,7 @@ func draw_text(c: CanvasItem, me := Vector2.INF, roof := -INF) -> void: # roof: 
 			else: p.y -= o.y + 40 # 말은 머리 위로
 		if not t[6]: p.y = maxf(p.y, roof)
 		var f: Font = Ui.F11 if z == 12 and not t[2].ends_with("!") else Ui.B11
-		var k := 1.0 + .7 * maxf(0, 1 - t[5] / .1) # 톡 튀어나온다
+		var k := 1.0 + .4 * maxf(0, 1 - t[5] / .1) # 톡 튀어나온다
 		c.draw_set_transform(p + Vector2(100, 0), 0, Vector2(k, k))
 		p = Vector2(-100, 0)
 		c.draw_string_outline(f, p, t[2], HORIZONTAL_ALIGNMENT_CENTER, 200, z, 4, Color(.29, .1, .2, a))
