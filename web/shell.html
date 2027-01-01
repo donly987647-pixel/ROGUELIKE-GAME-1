@@ -34,7 +34,7 @@ canvas{display:block;outline:0;touch-action:none;image-rendering:pixelated}
 #load.boot #pos,#load.boot #bar i{transition-duration:7s;transition-timing-function:cubic-bezier(.1,.6,.3,1)}
 #load.out{opacity:0;pointer-events:none}#load.out #pos{transition:transform .45s ease-in}#load.bad #hero i{animation:none}
 @keyframes run{to{transform:translateX(-100%)}}@keyframes bob{to{transform:translateY(-22%)}}@keyframes pop{0%{opacity:0;transform:scale(.5)}15%{opacity:1;transform:scale(1.2)}30%,75%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-14px)}}
-@media(orientation:portrait){#load{background-image:url(/*IMG:web/load/room_tall.png*/)}#logo{width:calc(720px*var(--k));aspect-ratio:720/340;background-image:url(/*IMG:web/load/logo_tall.png*/)}#foot{bottom:16%;gap:12px}}
+@media(orientation:portrait){#load{background-image:url(/*IMG:web/load/room_tall.png*/)}#logo{width:calc(720px*var(--k));top:calc(32px*var(--k));aspect-ratio:720/340;background-image:url(/*IMG:web/load/logo_tall.png*/)}#foot{bottom:16%;gap:12px}}
 #box{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:#1f1830cc;padding:12px;touch-action:auto}
 #box>div{box-sizing:border-box;width:min(560px,100%);background:#f9f0de;border:4px solid #1f1830;border-radius:14px;padding:18px;color:#43304a;font-family:inherit;display:grid;gap:12px}
 #box h2{margin:0;color:#a8323c;font:400 26px/1.3 Head,sans-serif;text-align:center}#box p{margin:0;font-size:15px;line-height:1.5;word-break:keep-all}
@@ -73,6 +73,17 @@ button:focus-visible{outline:3px solid #2a68e0;outline-offset:2px}
 #roll .back{display:none;margin-bottom:10px}
 @media(max-width:800px){#roll .left{flex:1}#roll .side{display:none}#roll .deep .left{display:none}#roll .deep .side{display:block}#roll .back{display:block}#roll dl{grid-template-columns:max-content 1fr}}
 /*END*/
+/* 게임 안의 창과 같은 어두운 색 */
+#load::before{z-index:-1}
+#gate form,#box>div,#chip{background:#432a3e;color:#fff4e0;border-color:#1a1226;border-radius:4px;box-shadow:inset 0 0 0 3px #6c4a62}
+#gate input,#roll input,#roll select,#sv{background:#241628;color:#fff4e0;border-color:#1a1226;border-radius:3px}#gate input::placeholder,#roll input::placeholder{color:#9a8098}#gate input:focus,#roll input:focus{border-color:#ffc850}
+#gate .tabs button,#chip button,#box button,#roll button{background:#5e4460;color:#fff4e0;border-color:#1a1226;border-radius:3px}#gate .tabs .on{background:#ffc850;color:#2a1a2c}
+#gate .main,#box button.main{background:#e08c2c;color:#fff;border-color:#1a1226;border-radius:3px}
+/* 이름표는 오른쪽 위에 작게: 왼쪽은 내 정보 창, 가운데는 제목 자리 */
+#chip{left:auto;right:10px;top:max(8px,env(safe-area-inset-top));gap:6px;padding:4px 5px 4px 10px;font-size:13px;border-width:2px;box-shadow:none}#chip button{min-height:30px;font-size:12px;padding:0 8px}
+@media(max-height:480px){#chip{flex-wrap:wrap;justify-content:center;max-width:138px;padding:4px 5px}#chip b{flex-basis:100%;text-align:center}}
+#say{color:#ff8a96}#hint{color:#c8b0c4}
+#roll{background:#2a1b2e;color:#fff4e0}#roll header,#roll .side{background:#432a3e;border-color:#1a1226;border-radius:0}#roll h2,#roll h3,#box h2{color:#ffc850}#roll dt,#roll li i,#roll li span{color:#c8b0c4}#roll .rows span,#roll .rows i{color:#c8b0c4}#roll .rows .on{background:#8a5a2c}
 </style>
 </head>
 <body>

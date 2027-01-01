@@ -870,7 +870,8 @@ func intro() -> void:
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
 	button(r, "설정", func(): options(intro)).custom_minimum_size = Vector2(194, 54 if tall else 72)
 	if v.has_old(): button(r, "이전 기록", func(): ask("보관해 둔 이전 기록으로 바꿀까요? 지금 기록은 대신 보관됩니다.", "바꾸기", func(): act.emit("swap", null), intro)).custom_minimum_size = Vector2(194, 54 if tall else 72)
-	if tall: for o in r.get_children(): # 나란한 단추가 화면보다 넓어지지 않게 나눠 갖는다
+	if tall and r.get_child_count() == 1: r.get_child(0).custom_minimum_size.x = 400
+	elif tall: for o in r.get_children(): # 나란한 단추가 화면보다 넓어지지 않게 나눠 갖는다
 		o.custom_minimum_size = Vector2(0, 66)
 		o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		o.add_theme_font_size_override("font_size", 28)
@@ -963,7 +964,7 @@ static func logo(c: Control, t: float, tall: bool, off := 0.0) -> void: # 로딩
 	for i in rows.size():
 		var step := big * .98
 		var x0: float = mid - step * rows[i].length() / 2
-		for j in rows[i].length(): spots.append([rows[i][j], Vector2(x0 + step * (j + .5), (158 if not tall else 214) + i * big * 1.2)])
+		for j in rows[i].length(): spots.append([rows[i][j], Vector2(x0 + step * (j + .5), (158 if not tall else 246) + i * big * 1.2)])
 	for pass_ in 4: # 테두리를 먼저 모두 깔고 글씨를 얹는다
 		for j in spots.size():
 			var u := clampf(t * 2.2 - j * .2, 0, 1)
@@ -994,7 +995,7 @@ static func logo(c: Control, t: float, tall: bool, off := 0.0) -> void: # 로딩
 	var say := "디저트 왕국에서 무한파밍"
 	var sz := 28 if not tall else 34
 	var half := (BIG.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x / 2 + 30) * k
-	var y := 206.0 if not tall else 284.0
+	var y := 206.0 if not tall else 316.0
 	for e in [-1, 1]:
 		c.draw_colored_polygon(PackedVector2Array([Vector2(mid + e * (half - 14), y - 16), Vector2(mid + e * (half + 38), y - 16), Vector2(mid + e * (half + 22), y + 7), Vector2(mid + e * (half + 38), y + 30), Vector2(mid + e * (half - 14), y + 30)]), Color("ff9a50"))
 	c.draw_rect(Rect2(mid - half - 4, y - 27, half * 2 + 8, 54), INK)
