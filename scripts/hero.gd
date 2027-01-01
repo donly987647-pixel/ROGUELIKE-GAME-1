@@ -97,13 +97,27 @@ func refresh() -> void: # 장비·축복이 바뀔 때마다
 
 static func dress(v: Vault) -> Dictionary: # 지금 찬 장비가 그대로 겉모습이 된다
 	var o := {}
-	for s in D.SLOTS: if v.at(s): o[s] = D.page(v.at(s))
-	return outfit(o)
-static func outfit(o: Dictionary) -> Dictionary: # {부위: 그림 이름} → 그릴 모양과 빛깔
+	var g := {}
+	for s in D.SLOTS: if v.at(s):
+		o[s] = D.page(v.at(s))
+		g[s] = [v.at(s).r, D.q(v.at(s))]
+	return outfit(o, g)
+# 등급은 모양을, 랭크는 재질을 바꾼다. 등급마다 [어깨, 치마, 날개], 투구 장식, 장화 장식
+const DECK := [["", "", ""], ["", "skirt1", ""], ["pad1", "", ""], ["pad2", "skirt1", ""], ["pad3", "skirt1", ""], ["pad3", "skirt2", ""], ["pad4", "skirt2", ""], ["pad4", "skirt2", "wing1"], ["pad4", "skirt2", "wing2"]]
+const CREST := [[], ["horn0"], ["horn1"], ["horn1"], ["horn2"], ["horn3"], ["horn2", "halo1"], ["horn3", "halo1"], ["horn3", "halo2"]]
+const RIM := ["1c1228", "1c1228", "1c1228", "1c1228", "44598c", "a9c4e8", "d08a18", "ffe060"] # 옷 랭크마다의 몸 테두리: 먹, 강철, 은, 금, 빛나는 금
+const METAL := ["6e5a50", "8a7264", "b0764c", "c89a78", "a8b8cc", "e4f0ff", "ffc83c", "fff0a0"] # F 녹, E 헌 쇠, D 구리, C 놋쇠, B 강철, A 은, S 금, SS 흰 금
+static func worn(c: Color, q: int) -> Color: # 랭크가 낮으면 바래고 높으면 선명하다
+	if q < 3: return c.lerp(Color("75685f"), .17 * (3 - q)).darkened(.05 * (3 - q))
+	return Color.from_hsv(c.h, minf(1, c.s * (1 + .06 * (q - 3))), minf(1, c.v * (1 + .03 * (q - 3))), c.a)
+static func outfit(o: Dictionary, g := {}) -> Dictionary: # {부위: 그림 이름}, {부위: [등급, 랭크]} → 그릴 모양과 빛깔
+	for s in o: if s not in g: g[s] = [D.UNIQ[o[s]].r if D.UNIQ.has(o[s]) else 0, 3] # 도감처럼 등급을 모르는 곳
 	var b: Array = Atlas.WEAR.get(o.get("armor", ""), ["tunic", "4a9cf0", "ffd860", "", "button"])
 	var two := func(s: String, c: String) -> Array: # 바탕과 단
 		var l: Array = Atlas.WEAR.get(o.get(s, ""), [c])
-		return [Color(l[0]), Color(l[1]) if l.size() > 1 else Color(l[0]).darkened(.25)]
+		var main := Color(l[0])
+		var trim := Color(l[1]) if l.size() > 1 else main.darkened(.25)
+		return [worn(main, g[s][1]), edge(rank(trim, g[s][0]), g[s][1])] if s in g else [main, trim]
 	var boot: Array = two.call("boot", "9a5c38")
 	var hand: Array = two.call("glove", "ffe3c8")
 	var belt: Array = two.call("belt", "") if o.get("belt", "") else []
@@ -113,8 +127,39 @@ static func outfit(o: Dictionary) -> Dictionary: # {부위: 그림 이름} → �
 		cape = [l[0], Color(l[1]), Color(l[2])]
 	elif b[3]: cape = ["flow", Color(b[3]), Color(b[3]).darkened(.2)]
 	var arm: String = o.get("weapon", "sword0")
-	return {"hat": o.get("helm", ""), "cut": b[0], "main": Color(b[1]), "trim": Color(b[2]), "badge": b[4], "cape": cape, "belt": belt,
-		"boot": boot, "hand": hand, "scarf": two.call("neck", "f04a5c")[0], "arm": "w_" + arm, "kind": kind_of(arm)}
+	var l_ := {"hat": o.get("helm", ""), "cut": b[0], "main": Color(b[1]), "trim": Color(b[2]), "badge": b[4], "cape": cape, "belt": belt,
+		"boot": boot, "hand": hand, "scarf": two.call("neck", "f04a5c").reduce(func(x, y): return x.lerp(y, .3)), "arm": "w_" + arm, "kind": kind_of(arm), "rear": [], "fore": [], "crest": [], "orb": [], "shine": 0, "glow": Color(0, 0, 0, 0), "steel": Color.WHITE, "tone": Color.WHITE, "aura": -1, "rim": Color(RIM[0]), "brim": Color(RIM[0])}
+	if g.has("armor"):
+		var r: int = g.armor[0]
+		var q: int = g.armor[1]
+		l_.rim = Color(RIM[q])
+		l_.main = worn(l_.main, q)
+		l_.trim = edge(rank(l_.trim, r), q)
+		var hue: Color = D.RCOL[r].lightened(.12)
+		for n in DECK[r].slice(0, 2): if n: l_.fore.append_array([["or_" + n, worn(hue if n.begins_with("pad") else l_.main.darkened(.18), q)], ["or_%s_t" % n, Color(METAL[q])]])
+		if DECK[r][2]: l_.rear = ["or_" + DECK[r][2], D.RCOL[r].lightened(.35)]
+		if q < 2: l_.fore.append(["or_worn", l_.main.darkened(.35)])
+		if r >= 4: l_.aura = r
+	if g.has("helm"):
+		l_.tone = worn(Color.WHITE, g.helm[1])
+		l_.brim = Color(RIM[g.helm[1]])
+		for n in CREST[g.helm[0]]: l_.crest.append(["or_" + n, Color("ffe890").lerp(D.RCOL[g.helm[0]], .25) if n.begins_with("halo") else worn(D.RCOL[g.helm[0]].lightened(.1), g.helm[1])])
+	if g.has("glove") and g.glove[0] >= 2: l_.fist = ["or_fist1" if g.glove[0] < 4 else "or_fist2", worn(hand[0].lerp(D.RCOL[g.glove[0]], .2), g.glove[1])]
+	if g.has("boot") and g.boot[0] >= 2: l_.spur = ["or_boot" + str(1 if g.boot[0] < 4 else 2 if g.boot[0] < 6 else 3), worn(boot[1].lerp(D.RCOL[g.boot[0]], .6), g.boot[1])]
+	if g.has("belt") and g.belt[0] >= 3: l_.clasp = ["or_buckle", D.RCOL[g.belt[0]].lerp(Color(METAL[g.belt[1]]), .35)]
+	if g.has("neck") and g.neck[0] >= 2: l_.gem = ["or_gem1" if g.neck[0] < 4 else "or_gem2", D.RCOL[g.neck[0]].lightened(.15)]
+	if g.has("cape") and g.cape[0] >= 3: l_.tail = ["or_tail", cape[1].lerp(D.RCOL[g.cape[0]], .5)]
+	if g.has("cape"): l_.cape = [cape[0], worn(cape[1], g.cape[1]), edge(rank(cape[2], g.cape[0]), g.cape[1])]
+	if g.has("ring") and g.ring[0] >= 2: for k in 1 + int(g.ring[0] >= 4) + int(g.ring[0] >= 6): l_.orb.append(D.RCOL[g.ring[0]].lightened(.2))
+	if g.has("weapon"):
+		l_.steel = worn(Color.WHITE, g.weapon[1]) if g.weapon[1] != 4 else Color(1.08, 1.1, 1.16)
+		if g.weapon[0] >= 1: l_.glow = Color(D.RCOL[g.weapon[0]], minf(1, .45 + .1 * g.weapon[0]))
+		l_.big = [1.0, 1.0, 1.0, 1.08, 1.15, 1.2, 1.26, 1.32, 1.38][g.weapon[0]]
+		l_.glint = maxi(0, g.weapon[1] - 4) # A부터 날이 번쩍인다
+	for s in g: l_.shine = maxi(l_.shine, g[s][1] - 5) if s != "weapon" else l_.shine # S부터 몸이 반짝인다
+	return l_
+static func rank(c: Color, r: int) -> Color: return c.lerp(D.RCOL[r], .4) if r else c # 단에 등급의 빛깔이 섞인다
+static func edge(c: Color, q: int) -> Color: return c.lerp(Color(METAL[q]), [.6, .45, .3, 0.0, .35, .5, .75, .85][q])
 static func kind_of(page: String) -> String: # 그림 이름으로 무기 종류를 안다
 	if D.UNIQ.has(page): return D.UNIQ[page].get("k", "sword")
 	for k in D.KINDS: if page.begins_with(k): return k
@@ -603,20 +648,52 @@ func frame() -> int:
 	if moving: return 2 + int(walk * .75) % 4
 	return 9 if fmod(clock, 2.9) < .13 else int(clock * 2.4) % 2 # 이따금 눈을 깜빡인다
 
-static func doll(c: CanvasItem, q: Vector2, i: int, flip: bool, o: Dictionary, z := 1.0, col := Color.WHITE, sq := Vector2.ONE, rim := true) -> void: # 테두리, 망토, 몸, 장비, 머리, 모자를 겹친다
+static func doll(c: CanvasItem, q: Vector2, i: int, flip: bool, o: Dictionary, z := 1.0, col := Color.WHITE, sq := Vector2.ONE, rim := true, bust := false) -> void: # 테두리, 망토, 몸, 장비, 머리, 모자를 겹친다. bust: 작은 칸이라 날개와 둘레의 빛을 뺀다
 	var s := Vector2(-z if flip else z, z) * sq
+	var now := Time.get_ticks_msec() / 1000.0
 	var under: bool = o.cut in UNDER
 	var l := [] # [부위, 빛깔] 뒤에 있는 것부터
+	if o.rear and not bust: l.append([o.rear[0] + ("a" if fmod(now, .7) < .35 else "b"), o.rear[1]])
+	if o.has("tail") and o.cape: l.append(o.tail)
 	if o.cape and o.cape[0] != "short": l.append_array([["cape_%s_a" % o.cape[0], o.cape[1]], ["cape_%s_b" % o.cape[0], o.cape[2]]])
-	l.append_array([["legs", o.boot[0]], ["legs_b", o.boot[1]], ["%s_%s" % [o.cut, "b" if under else "a"], o.trim if under else o.main], ["%s_%s" % [o.cut, "a" if under else "b"], o.main if under else o.trim], ["emb_" + o.badge, o.trim if not under else o.main]])
+	for e in o.crest: if "horn" in e[0]: l.append(e)
+	l.append_array([["legs", o.boot[0]], ["legs_b", o.boot[1]]])
+	if o.has("spur"): l.append(o.spur)
+	l.append_array([["%s_%s" % [o.cut, "b" if under else "a"], o.trim if under else o.main], ["%s_%s" % [o.cut, "a" if under else "b"], o.main if under else o.trim], ["emb_" + o.badge, o.trim if not under else o.main]])
 	if o.belt: l.append_array([["belt", o.belt[0]], ["buckle", o.belt[1]]])
+	if o.has("clasp"): l.append(o.clasp)
 	l.append_array([["hand", o.hand[0]], ["hand_b", o.hand[1]]])
+	if o.has("fist"): l.append(o.fist)
 	if o.cape and o.cape[0] == "short": l.append_array([["capelet", o.cape[1]]])
 	elif o.cape and o.cape[0] != "wing": l.append(["mantle", o.cape[1]])
-	l.append_array([["scarf", o.scarf], ["cap" if o.hat else "head", Color.WHITE]])
-	if rim: for e in l: if Art.has("hero_%s_o_%d" % [e[0], i]): Art.put(c, "hero_%s_o_%d" % [e[0], i], q, s, 0, col) # 먹 테두리는 몸 전체의 둘레에만 남는다
+	l.append_array(o.fore)
+	l.append(["scarf", o.scarf])
+	if o.has("gem"): l.append(o.gem)
+	l.append(["cap" if o.hat else "head", Color.WHITE])
+	if rim: for e in l: if Art.has("hero_%s_o_%d" % [e[0], i]): Art.put(c, "hero_%s_o_%d" % [e[0], i], q, s, 0, col * o.rim) # 테두리는 몸 전체의 둘레에만 남는다
+	if rim and o.hat and o.brim != Color(RIM[0]): Art.put(c, "l_h_" + o.hat, q + Vector2(HEAD[i][0] * (-1 if flip else 1), HEAD[i][1]) * z * sq, s, 0, col * o.brim)
 	for e in l: Art.put(c, "hero_%s_%d" % [e[0], i], q, s, 0, col * e[1])
-	if o.hat: Art.put(c, "h_" + o.hat, q + Vector2(HEAD[i][0] * (-1 if flip else 1), HEAD[i][1]) * z * sq, s, 0, col)
+	if o.hat: Art.put(c, "h_" + o.hat, q + Vector2(HEAD[i][0] * (-1 if flip else 1), HEAD[i][1]) * z * sq, s, 0, col * o.tone)
+	if not rim or bust: return
+	for e in o.crest: if "halo" in e[0]: Art.put(c, "hero_%s_%d" % [e[0], i], q + Vector2(0, roundf(sin(now * 2.4)) * z), s, 0, col * e[1])
+	for k in o.orb.size(): # 반지의 보석이 몸 둘레를 돈다
+		var a_: float = now * 2.2 + TAU * k / o.orb.size()
+		Art.put(c, "hero_or_gem1_0", q + Vector2(cos(a_) * 15, -3 + sin(a_) * 4) * z, Vector2.ONE * z, 0, col * o.orb[k])
+	for k in o.shine * 2: # 랭크 S, SS의 반짝임
+		var u := fmod(now * .8 + k * .37, 1.0)
+		var at := Vector2([-8, 7, -4, 9][k % 4], [-5, -14, -17, -3][k % 4])
+		Art.put(c, "star", q + at * z, Vector2.ONE * z * .32 * sin(u * PI), 0, Color(1, .96, .7, col.a))
+static func ring(c: CanvasItem, q: Vector2, o: Dictionary, z := 1.0) -> void: # 전설부터 발밑에 등급의 빛이 감돈다
+	if o.aura < 0: return
+	var k: Color = D.RCOL[o.aura] if o.aura < 8 else Color.from_hsv(fmod(Time.get_ticks_msec() / 2400.0, 1), .55, 1)
+	Art.put(c, "glow", q, Vector2(1.5, .7) * z * (1 + .06 * sin(Time.get_ticks_msec() * .004)), 0, Color(k, .3 + .05 * (o.aura - 4)))
+static func blade(c: CanvasItem, o: Dictionary, at: Vector2, s: Vector2, turn: float, col := Color.WHITE) -> void: # 무기: 등급은 크기와 둘레의 빛, 랭크는 날의 빛깔과 번쩍임
+	s *= o.get("big", 1.0)
+	if o.glow.a > 0: Art.put(c, "l_" + o.arm.substr(2), at, s, turn, Color(o.glow, o.glow.a * col.a * (.8 + .2 * sin(Time.get_ticks_msec() * .005))))
+	Art.put(c, o.arm, at, s, turn, col * o.steel)
+	if o.get("glint", 0) > 0:
+		var u := fmod(Time.get_ticks_msec() / (1800.0 - 350 * o.glint), 1.0)
+		if u < .5: Art.put(c, "star", at + Vector2.from_angle(turn) * lerpf(4, 22, u * 2) * absf(s.x), Vector2.ONE * absf(s.x) * .45 * sin(u * TAU), 0, Color(1, 1, 1, col.a) if o.glint < 2 else Color(1, .9, .5, col.a))
 # 쉬는 자세로 무기를 든 모습: 마을, 내 정보, 이야기. 대검은 어깨에 메고, 활은 옆에 들고, 쌍단검은 두 손에
 const GRIP := {"sword": [-.75, 5.0, -4.0, 1.0], "great": [-2.25, 4.0, -5.0, 1.0], "bow": [.15, 5.5, -5.0, 1.0], "wand": [-1.35, 5.0, -4.0, 1.0], "dual": [-.55, 5.0, -4.0, 1.0]}
 static func armed(c: CanvasItem, q: Vector2, i: int, flip: bool, o: Dictionary, z := 1.0, col := Color.WHITE, sq := Vector2.ONE) -> void:
@@ -626,7 +703,8 @@ static func armed(c: CanvasItem, q: Vector2, i: int, flip: bool, o: Dictionary, 
 	var hand := q + Vector2(g[1] * w, g[2] + (1 if i == 1 else 0)) * z * sq
 	var turn: float = g[0] + sway
 	if flip: turn = PI - turn
-	var put := func(at: Vector2, a: float, back: bool): Art.put(c, o.arm, at, Vector2(1, -1 if flip != back else 1) * z * g[3], a, col)
+	ring(c, q, o, z)
+	var put := func(at: Vector2, a: float, back: bool): blade(c, o, at, Vector2(1, -1 if flip != back else 1) * z * g[3], a, col)
 	if o.kind == "great": put.call(hand, turn, false) # 어깨 너머로 넘긴 날은 몸 뒤에
 	if o.kind == "dual": put.call(q + Vector2(-5 * w, g[2]) * z * sq, PI - turn, true)
 	doll(c, q, i, flip, o, z, col, sq)
@@ -654,6 +732,7 @@ func draw(c: CanvasItem) -> void:
 	var i := frame()
 	for g in ghosts: doll(c, g[0] * Art.U, 3, left, look, 1.0, Color(.7, .85, 1, g[1] * 1.6), Vector2.ONE, false)
 	Art.put(c, "shade", q + Vector2(0, 1), Vector2(.8, .9), 0, Color(.1, .04, .18, .5))
+	if not a.home and not dead: ring(c, q, look)
 	q.y -= up()
 	if a.home: return armed(c, q, i, left, look)
 	if dead: 
@@ -691,10 +770,10 @@ var drawn := Vector2.ONE
 func weapon(c: CanvasItem, q: Vector2, w: Array) -> void:
 	if kind == "dual": # 왼손의 단검은 거울처럼 움직인다
 		var b: float = 2 * face.angle() - w[0] if act else PI - w[0]
-		Art.put(c, look.arm, q + Vector2(-w[2].x, w[2].y) if not act else q + Vector2(-4 if not left else 4, -5) + face * 3, Vector2(1, 1 if w[1] else -1), b)
-	Art.put(c, look.arm, q + w[2], Vector2(1, -1 if w[1] else 1) * GRIP[kind][3], w[0])
+		blade(c, look, q + Vector2(-w[2].x, w[2].y) if not act else q + Vector2(-4 if not left else 4, -5) + face * 3, Vector2(1, 1 if w[1] else -1), b)
+	blade(c, look, q + w[2], Vector2(1, -1 if w[1] else 1) * GRIP[kind][3], w[0])
 func draw_clone(c: CanvasItem, o: Array) -> void:
 	var q: Vector2 = o[0] * Art.U
 	Art.put(c, "shade", q + Vector2(0, 1), Vector2(.8, .9), 0, Color(.1, .04, .18, .5))
 	doll(c, q, 7 if o[2] > .25 else int(clock * 4) % 2, o[3].x < 0, look, 1.0, Color(1.0, .74, .46, minf(1, o[1] * 2) * .9))
-	Art.put(c, look.arm, q + Vector2(-4 if o[3].x < 0 else 4, -5), Vector2(1, -1 if o[3].x < 0 else 1), o[3].angle() + (o[2] - .3) * 6, Color(1, .8, .6))
+	blade(c, look, q + Vector2(-4 if o[3].x < 0 else 4, -5), Vector2(1, -1 if o[3].x < 0 else 1), o[3].angle() + (o[2] - .3) * 6, Color(1, .8, .6))

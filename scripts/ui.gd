@@ -1491,8 +1491,20 @@ func body(lp: Node, st: Dictionary) -> void: # 몸에 걸친 자리와 능력치
 		label(c, {"atk": "공격", "hp": "생명", "crit": "치명", "armor": "방어", "aspd": "공속", "dps": "초당"}[k], 24, DIM)
 		gap(c)
 		label(c, num(dps(st)) if k == "dps" else num(roundi(st[k])) + ("%" if D.STAT[k][1] else ""), 24, Color("ff6478") if k == "dps" else Color(HUE[k]))
-	gap(q, false)
-	var bs: BoxContainer = row(q, 6) if tall else col(q, 6)
+	var me := Control.new() # 갈아입은 모습이 바로 보인다
+	me.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	me.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	me.custom_minimum_size.y = 74
+	q.add_child(me)
+	var w_ := Hero.dress(v)
+	me.draw.connect(func():
+		var c := Time.get_ticks_msec() / 1000.0
+		var k := clampf(floorf(me.size.y / 24), 2, 3)
+		Art.put(me, "shade", Vector2(me.size.x / 2, me.size.y - 6), Vector2(.8, .9) * k, 0, Color(.1, .04, .18, .5))
+		Hero.armed(me, Vector2(me.size.x / 2, me.size.y - 8), 9 if fmod(c, 2.9) < .13 else int(c * 2.4) % 2, false, w_, k))
+	get_tree().process_frame.connect(me.queue_redraw)
+	me.tree_exiting.connect(func(): get_tree().process_frame.disconnect(me.queue_redraw))
+	var bs: BoxContainer = row(q, 6) if tall else col(q, 4)
 	for b in [button(bs, "특수 효과 %d개" % effects(st).size(), func(): leaf(func(d):
 			title(d, "내 특수 효과", 30, ROSE, HORIZONTAL_ALIGNMENT_CENTER)
 			var s := scroll(d, d.get_parent())
@@ -1501,7 +1513,7 @@ func body(lp: Node, st: Dictionary) -> void: # 몸에 걸친 자리와 능력치
 			w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			powers(w, st))
 			, false, false, 20), button(bs, "가장 강하게 입기", fitting, false, false, 20)]:
-		b.custom_minimum_size.y = 50
+		b.custom_minimum_size.y = 50 if tall else 46
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		dress(b, b.get_meta("tone"), 6)
 
@@ -2388,7 +2400,7 @@ func codex_odds(s: Node) -> void:
 	title(s, "펫", 36)
 	rich(s, "보스가 알을 떨어뜨릴 확률은 지금 %d%%입니다. 알에서는 %s가 태어납니다." % [mini(100, roundi(D.EGG + D.EGG_UP * v.save.egg_pity)) if v.save.pets or v.save.egg else 100, ", ".join(range(D.RAR.size()).map(func(i): return "%s %s" % [D.RAR[i], pct(D.PET_ODDS[i])]))], 20, TXT, false)
 	title(s, "장비", 36)
-	table(s, [["작은 적 (장비 %d%%)" % roundi(D.MOB_DROP * 100), "mob"], ["정예 (장비 %d%%)" % roundi(D.ELITE_DROP * 100), "elite"], ["보물 상자 · 소굴", "chest"], ["마법 솥 (살짝)", "altar"], ["마법 솥 (푹)", "altar2"], ["마법 솥 (바닥까지)", "altar3"], ["막 보스 (3개)", "boss"], ["상점 진열장", "shop"], ["장비 뽑기", "pull"], ["반짝 장비 뽑기", "fine"]].map(func(o): return [o[0], Loot.odds(o[1], luck, 0 if o[1] in ["shop", "pull", "fine"] else pt)]))
+	table(s, [["작은 적 (장비 %d%%)" % roundi(D.MOB_DROP * 100), "mob"], ["정예 (장비 %d%%)" % roundi(D.ELITE_DROP * 100), "elite"], ["보물 상자 · 소굴", "chest"], ["마법 솥 (살짝)", "altar"], ["마법 솥 (푹)", "altar2"], ["마법 솥 (바닥까지)", "altar3"], ["막 보스 (3개)", "boss"], ["상점 진열장", "shop"], ["장비 뽑기", "pull"]].map(func(o): return [o[0], Loot.odds(o[1], luck, 0 if o[1] in ["shop", "pull"] else pt)]))
 	rich(s, "지금 행운 %d%%와 불운 보정 +%.2f%%가 들어간 값입니다.\n전설 이상이 안 나올 때마다 전설 확률이 %s%%씩 오르고, 나오면 처음으로 돌아갑니다. 최대 %d%%." % [luck, minf(D.PITY_MAX, pt * D.PITY_STEP), D.PITY_STEP, D.PITY_MAX], 20, TXT, false)
 
 # ---------- 판 안 ----------

@@ -4,7 +4,7 @@ extends SceneTree
 # 세기 = 내 공격 / 적 생명력, 버팀 = 내 튼튼함 / 적 공격력. 난이도 1을 처음 깰 때를 1로 놓는다
 var book := {}   # 난이도 묶음마다 [모험 수, {들고 난 골드}] 
 var was := 0
-const WALL := [.9, 1.8, 2.2, 2.4] # 봇으로 잰, 깨는 데 드는 세기 (tests/bot.gd)
+const WALL := [1.5, 1.2, 1.5, 1.5, 1.75] # 봇으로 잰, 깨는 데 드는 세기 (tests/bot.gd)
 var per := {}
 func log_(v: Vault, k: String) -> void: # 지난번 뒤로 늘거나 준 골드를 k로 적는다
 	var b: Array = book.get_or_add([1, 4, 8, 16, 32, 64, 999].filter(func(x): return x <= v.save.last)[-1], [0, {}])

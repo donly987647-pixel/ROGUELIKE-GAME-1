@@ -102,7 +102,7 @@ func minimap() -> void: # 방의 생김새와 적, 문의 자리
 			var d := a.plan.ground(q)
 			if d > -.5: m.set_pixel(x, y, Color("e8dce8") if d < .3 else Color("4c8cc0") if a.plan.pits and a.plan.deep(q) < 0 else Color("4c3c54"))
 		chart = ImageTexture.create_from_image(m)
-	var top: float = 152 if tall else corner().bag.end.y + 10
+	var top: float = 152 + TOP if tall else corner().bag.end.y + 10
 	map_r = Rect2(size.x - 14 - h.x * 2 * z - 12, top, h.x * 2 * z + 12, h.y * 2 * z + 12)
 	var veil := 1.0 # 문이나 주인공이 뒤에 있으면 옅어진다
 	for q in a.gates.map(func(g): return g[1]) + [a.hero.p]: if map_r.grow(44).has_point(a.to_screen(q, .5)): veil = .35
@@ -121,7 +121,7 @@ func minimap() -> void: # 방의 생김새와 적, 문의 자리
 
 func shelf() -> Dictionary: # 가진 유물 → 자리
 	var o := {}
-	var q := Vector2(14, 170 if tall else 106) # 세로에서는 막 이름이 한 줄을 더 쓴다
+	var q := Vector2(14, (170 if tall else 106) + TOP) # 세로에서는 막 이름이 한 줄을 더 쓴다
 	if v.run and not a.home: for id in v.run.relics:
 		o[id] = Rect2(q, Vector2(52, 52))
 		q.x += 56
@@ -308,6 +308,12 @@ func xp_bar(r: Rect2) -> void: # 파란 경험 막대와 레벨 딱지
 	var w := q.size.x * clampf(xp_show, 0, 1)
 	draw_rect(Rect2(q.position, Vector2(w, q.size.y)), Color("4aa8ff").lerp(Color.WHITE, maxf(xp_pop * .7, lv_pop)))
 	draw_rect(Rect2(q.position, Vector2(w, 3)), Color("b8e4ff"))
+const TOP := 34 # 맨 윗줄(레벨과 골드)의 높이
+func worth(p: Vector2) -> void: # 맨 왼쪽 위: 레벨, 그 오른쪽에 가진 골드
+	lv_tag(p)
+	var x := p.x + Notice.wide(Ui.F9, "Lv %d" % lv_show, 20) + 42
+	pic("u_gold", Vector2(x, p.y + 13), 30)
+	txt(Vector2(x + 22, p.y + 22), Ui.num(v.purse()), 24, Color("ffe070"))
 func lv_tag(p: Vector2) -> void: # p는 왼쪽 위
 	var t := "Lv %d" % lv_show
 	var w := Notice.wide(Ui.F9, t, 20) + 18
@@ -372,11 +378,14 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([e + n * 20, e + n.orthogonal() * 14 - n * 9, e - n.orthogonal() * 14 - n * 9]), INK)
 		draw_colored_polygon(PackedVector2Array([e + n * 13, e + n.orthogonal() * 8 - n * 5, e - n.orthogonal() * 8 - n * 5]), q[1])
 	# 얼굴, 생명력, 궁극기
-	if h.hit_t > .2 and a.fx.can_shake: draw_set_transform(Vector2(sin(a.clock * 90), cos(a.clock * 70)) * (h.hit_t - .2) * 26 * h.hit_m)
+	worth(Vector2(14, 14))
+	var down := Vector2(0, TOP) + (Vector2(sin(a.clock * 90), cos(a.clock * 70)) * (h.hit_t - .2) * 26 * h.hit_m if h.hit_t > .2 and a.fx.can_shake else Vector2.ZERO)
+	draw_set_transform(down)
 	draw_rect(Rect2(14, 14, 68, 68), INK)
 	draw_rect(Rect2(17, 17, 62, 62), Color("8c9cc0"))
 	draw_rect(Rect2(20, 20, 56, 56), Color("3a2636"))
-	Hero.doll(self, Vector2(48, 78), 8 if h.hurt_t > 0 or h.dead else 9 if fmod(a.clock, 2.9) < .13 else 0, false, h.look, 3.0)
+	Hero.doll(self, down + Vector2(48, 74), 8 if h.hurt_t > 0 or h.dead else 9 if fmod(a.clock, 2.9) < .13 else 0, false, h.look, 2.0, Color.WHITE, Vector2.ONE, true, true)
+	draw_set_transform(down) # 그림을 찍고 나면 풀린다
 	gauge(Rect2(80, 16, 272, 34), u, lag, Color("ff4f7a") if u >= .3 else Color("ff2a3a"))
 	pic("u_heart", Vector2(84, 33), 36)
 	txt(Vector2(80, 42), "%d / %d" % [mini(ceili(h.hp), roundi(h.st.hp)), roundi(h.st.hp)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 272)
@@ -384,14 +393,13 @@ func _draw() -> void:
 	gauge(Rect2(80, 50, 226, 26), h.ult / 100.0, 0, Color("ffb62e") if not full or fmod(a.clock, .4) < .2 else Color("fff09a"))
 	txt(Vector2(80, 72), "궁극기 준비!" if full else "궁극기 %d%%" % int(h.ult), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 226)
 	xp_bar(Rect2(80, 76, 226, 15))
-	lv_tag(Vector2(10, 72))
 	draw_set_transform(Vector2.ZERO)
 	# 가진 유물
 	if not run.get("deep", 0) and not run.secret and (run.moon or run.good): # 달빛 조각
 		for i in D.MOON:
 			var pop: float = 1.0 + .5 * sin(minf(1, bump.get("moon", 0.0)) * PI) * int(i == run.moon)
 			var lit: bool = i < run.moon
-			pic("moonbit", Vector2(332 + i * 30, 64) if not tall else Vector2(32 + i * 30, 112), 30 * pop, Color.WHITE if lit else Color(.75, .7, 1, .75) if i == run.moon and run.good else Color(.2, .12, .3, .5))
+			pic("moonbit", Vector2(332 + i * 30, 64 + TOP) if not tall else Vector2(32 + i * 30, 112 + TOP), 30 * pop, Color.WHITE if lit else Color(.75, .7, 1, .75) if i == run.moon and run.good else Color(.2, .12, .3, .5))
 	var own := shelf()
 	for b in own:
 		var pop: float = 1.0 + .5 * sin(minf(1, bump.get(b, 0.0)) * PI)
@@ -400,7 +408,7 @@ func _draw() -> void:
 		pic("r_" + b, r.get_center(), 48 * pop)
 		if run.relics[b] > 1: txt(own[b].position + Vector2(34, 50), str(int(run.relics[b])), 20, Color("ffe070"))
 	if boss:
-		draw_set_transform(Vector2(0, 78 if tall else 0))
+		draw_set_transform(Vector2(0, 78 + TOP if tall else 0))
 		var w := minf(620, size.x - (780 if not tall else 100))
 		if not tall: cx = minf(cx, purse().position.x - w / 2 - 12)
 		blag = maxf(boss.hp / boss.top, lerpf(blag, boss.hp / boss.top, .05))
@@ -408,7 +416,7 @@ func _draw() -> void:
 		pic("u_boss", Vector2(cx - w / 2, 27), 48)
 		txt(Vector2(cx - w / 2, 37), D.BOSS_KO[D.boss(run)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, w)
 	else: # 막과 방
-		draw_set_transform(Vector2(0, 78 if tall else 0))
+		draw_set_transform(Vector2(0, 78 + TOP if tall else 0))
 		txt(Vector2(cx - 300, 36), "%s %s" % [D.where(run), D.here(run).n], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 600)
 		var last := D.rooms(run)
 		draw_rect(Rect2(cx - last * 22, 57, last * 44, 8), INK)
@@ -435,7 +443,7 @@ func _draw() -> void:
 	var tip_ := tip_text()
 	if not tip_ and a.hint[1] > 0 and not a.gates: tip_ = a.hint[0] # 문이 열리면 문 이름표가 먼저다
 	if tip_ and not banner and not jack:
-		Notice.tip(self, tip_, 200.0 if not tall else 354.0)
+		Notice.tip(self, tip_, 200.0 if not tall else 388.0)
 	if card < 1.7 and not banner: room_card()
 	# 미확정 전리품
 	if run.gold != gold_was:
@@ -514,12 +522,9 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 	pic(D.COSTUME[v.save.costume].ic, tag.position + Vector2(24, 17), 26)
 	draw_string(Ui.F9, Vector2(tag.position.x + 42, Ui.base(tag, 20)), D.COSTUME[v.save.costume].n, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
 	draw_style_box(Ui.skin("dark", 0, Color(1, 1, 1, .88)), Rect2(14, 14, 420, 92))
-	pic("u_gold", Vector2(44, 42), 36)
-	txt(Vector2(68, 50), Ui.num(v.save.gold), 24, Color("ffe070"))
-	txt(Vector2(34, 86), "전투력 %s · 난이도 %d" % [Ui.num(v.force(h.st)), v.save.tier], 20, Color.WHITE)
-	lv_tag(Vector2(232, 28))
-	var lx := 232 + Notice.wide(Ui.F9, "Lv %d" % lv_show, 20) + 24
-	xp_bar(Rect2(lx, 33, 420 - lx, 17))
+	worth(Vector2(26, 24))
+	xp_bar(Rect2(26, 56, 396, 15))
+	txt(Vector2(28, 94), "전투력 %s · 난이도 %d" % [Ui.num(v.force(h.st)), v.save.tier], 20, Color.WHITE)
 	for k in corner():
 		plate("btn", corner()[k])
 		pic("u_" + k, corner()[k].get_center() - Vector2(0, 2), 36)

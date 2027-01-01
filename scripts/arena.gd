@@ -231,7 +231,7 @@ func start() -> void:
 	var name := D.boss(run) if kind == "boss" else Plan.pick(kind, run.room, hash([run.act, run.tier, v.save.runs, "plan"]))
 	plan = Plan.make(name, kind in ["shop", "chest", "spring", "altar", "event"], rng.randf() < .5 and kind != "boss")
 	half = plan.half
-	rate = 1.5 if run.tier >= 20 else 1.4 if run.tier >= 10 else 1.2 if run.tier >= 3 else 1.0
+	rate = D.RATE[3 if run.tier >= 20 else 2 if run.tier >= 10 else 1 if run.tier >= 3 else 0]
 	build(rng, kind)
 	if hero: hero.queue_free()
 	hero = Hero.new()
@@ -648,9 +648,9 @@ func token(f: Foe) -> bool: # 한꺼번에 공격할 수 있는 수를 묶어 �
 	if tight_ and f.kind not in ["melee", "swarm", "split", "bomb"]: return false
 	if f.kind not in Foe.NEAR: # 넓은 예고는 화면을 뒤덮지 않게 더 적게
 		for g in foes: if g != f and g.mode == "wind" and g.kind not in Foe.NEAR: n += 1
-		return n < 3 + int(v.run.act > 0) + int(v.run.tier >= 4)
+		return n < 3 + D.TOKEN + int(v.run.act > 0) + int(v.run.tier >= 4)
 	for g in foes: if g != f and g.mode == "wind" and g.kind in Foe.NEAR: n += 1
-	return n < 5 + v.run.act + int(v.run.tier >= 4) + 4 * int(v.run.kind == "horde")
+	return n < 5 + D.TOKEN + v.run.act + int(v.run.tier >= 4) + 4 * int(v.run.kind == "horde")
 
 func gaps() -> int: # 주인공 둘레의 24자리 가운데 곧 맞지 않을 자리의 수
 	var l := zones.filter(func(o): return o.dmg > 0 or o.get("w", 0.0) > 1)

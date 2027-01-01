@@ -28,6 +28,7 @@ func _init() -> void:
 		var good := true
 		for i in 9: good = good and absf(c[i] / 1000.0 - D.DROP[src][i]) < .5
 		ok(good, "%s %s" % [src, c.map(func(x): return x / 1000.0)])
+	for src in ["mob", "elite", "chest"]: ok(range(8).all(func(i): return D.DROP[src][i] > D.DROP[src][i + 1]), "%s: 낮은 등급일수록 자주 나온다" % src)
 	for a in [["mob", 9, 300.0, 999], ["boss", 99, 300.0, 999], ["elite", 1, 0.0, 30], ["altar2", 9, 300.0, 999], ["altar3", 1, 0.0, 0]]:
 		var o := Loot.odds(a[0], a[2], a[3])
 		ok(absf(o.reduce(func(x, y): return x + y) - 100) < .001 and o.min() >= 0, "합계 100: %s" % [o])
@@ -280,9 +281,22 @@ func _init() -> void:
 	ok(fine and shops == 300, "방 4개 뒤 보스, 상점 문은 막마다 나옴")
 	v.begin(1); v.secure()
 	ok(v.win() and v.save.tier == 2 and not v.win(), "3막 클리어 → 다음 난이도 한 번만 열림")
+	print("겉모습")
+	for s_ in D.SLOTS: # 장비마다, 등급마다, 랭크마다 그려지는 모습이 달라야 한다
+		if s_ == "ring": continue
+		var seen_ := {}
+		var twin_ := []
+		for id_ in D.UNIQ.keys().filter(func(k): return D.UNIQ[k].slot == s_):
+			var key_ := str(Hero.outfit({s_: id_}, {s_: [4, 3]}))
+			if seen_.has(key_): twin_.append([id_, seen_[key_]])
+			seen_[key_] = id_
+		ok(twin_.is_empty(), "%s: 이름이 다르면 모습도 다르다 %s" % [s_, twin_])
+		var by_ := {}
+		for r_ in 9: for q_ in 8: by_[str(Hero.outfit({s_: s_ + "0" if s_ != "weapon" else "sword0"}, {s_: [r_, q_]}))] = 1
+		ok(by_.size() == 72, "%s: 등급 9가지와 랭크 8가지가 모두 다르게 보인다 (%d)" % [s_, by_.size()])
 	print("레벨")
 	v = fresh(); v.begin(1); v.jot("fight"); v.jot("elite"); v.run.gold = 50; v.lose()
-	ok(v.save.level == 2 and v.save.xp == D.GAIN.fight + D.GAIN.elite - D.xp_need(1) and v.save.gold == 0, "져도 경험은 남고 골드는 잃는다")
+	ok(v.save.level == 1 and v.save.xp == D.GAIN.fight + D.GAIN.elite and v.save.gold == 0, "져도 경험은 남고 골드는 잃는다")
 	v.begin(1); v.jot("fight"); v.checkpoint(); v.jot("fight"); v.write(); w = Vault.new(F)
 	ok(w.run.xp == D.GAIN.fight and range(1, w.save.level).reduce(func(s, i): return s + D.xp_need(i), 0) + w.save.xp == D.GAIN.fight * 2 + D.GAIN.elite, "방 도중에 껐다 켜도 경험이 불어나지 않는다")
 	w.leave(); v = fresh(); v.begin(1); var bare_ := v.stats(); v.learn(D.xp_need(1) + 5)
@@ -309,7 +323,7 @@ func _init() -> void:
 	var far_ := Loot.unique("doom", rng, 7); far_.plus = 20
 	ok(v.value(far_) > 0 and Vault.fee(far_, 19) > 0 and Loot.odds("boss", 300.0).all(func(x): return x >= 0) and absf(Loot.odds("boss", 300.0).reduce(func(x, y): return x + y, 0.0) - 100) < .1, "숫자가 넘치지 않는다 (난이도 400의 값 %s)" % Ui.num(v.value(far_)))
 	print("전리품 천장")
-	for src in ["mob", "elite", "chest", "boss", "shop", "altar", "pull", "fine"]:
+	for src in ["mob", "elite", "chest", "boss", "shop", "altar", "pull"]:
 		var was_ := Loot.odds(src)
 		var good_ := true
 		for t_ in range(1, 120):
@@ -320,7 +334,7 @@ func _init() -> void:
 		ok(good_, "%s: 전설 이상은 %d%%까지, 행운이 늘어 나빠지는 것은 없다" % [src, D.cap(src)[0]])
 	print("골드의 들고 남")
 	var worst_ := 0.0
-	for k_ in ["gear", "fine"]: for lk in [0.0, 300.0, 900.0]: # 뽑아서 되파는 것으로는 어떤 행운으로도 벌지 못한다 (값을 30% 깎는 장비를 끼고도)
+	for k_ in ["gear"]: for lk in [0.0, 300.0, 900.0]: # 뽑아서 되파는 것으로는 어떤 행운으로도 벌지 못한다 (값을 30% 깎는 장비를 끼고도)
 		var got_ := 0.0
 		for i in 400: got_ += v.value(Loot.roll(D.GACHA[k_].src, rng.randi() % 3, lk, 0, rng))
 		worst_ = maxf(worst_, got_ / 400 / (D.GACHA[k_].cost * .7))
@@ -340,7 +354,7 @@ func _init() -> void:
 	ok(w.save.gold == 430 and not w.save.has("mats") and not w.save.has("ticket") and not w.save.has("quest") and not w.save.has("stamps"), "옛 저장의 재료와 뽑기권은 골드 %d이 되고 의뢰는 사라진다" % w.save.gold)
 	w.write(); var gold_: int = w.save.gold; w = Vault.new(F); ok(w.save.gold == gold_, "한 번만 바뀐다")
 	print("옛 저장의 조각")
-	v = fresh(); v.save.note = 10; v.save.cook = {"rice": 2}; v.save.market = {"shop": [], "sale": 0, "n": 0, "wares": [{"k": "box", "n": 1}]}; v.write()
+	v = fresh(); v.save.note = 120; v.save.cook = {"rice": 2}; v.save.market = {"shop": [], "sale": 0, "n": 0, "wares": [{"k": "box", "n": 1}]}; v.write()
 	w = Vault.new(F)
 	ok(w.save.level > 1 and not w.save.has("note") and not w.save.has("cook") and w.stand().wares.all(func(x): return D.WARE.has(x.k)), "배운 것과 남은 조각이 경험이 된다 (레벨 %d)" % w.save.level)
 	w.write(); ok(Vault.new(F).save.level == w.save.level, "두 번 바뀌지 않는다")
@@ -358,7 +372,7 @@ func _init() -> void:
 	v.leave(); ok(not v.barred(axe_), "마을에서는 자유롭다")
 	print("뽑기")
 	v = fresh(); v.save.gold = 100000000
-	for k_ in ["gear", "fine", "pet"]:
+	for k_ in ["gear", "pet"]:
 		var g_: Dictionary = D.GACHA[k_]; var low_ := 0; var dry := 0
 		for i in 30:
 			var left_ := v.pull_left(k_); var l_ := v.pull(k_, 10)

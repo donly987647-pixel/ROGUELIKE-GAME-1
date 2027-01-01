@@ -85,10 +85,51 @@ CUT = {
     'vest': ('.AA..AA.\nAAA..AAA\n.AA..AA.\n.AA..AA.\n.AA..AA.', '.AAAAAA.\nAAAAAAAA\nAAAAAAAA\n.AAAAAA.\n........'),
     'suit': ('.A....A.\n.A....A.\n.AAAAAA.\n.AAAAAA.\n.AAAAAA.', '.AAAAAA.\nAAAAAAAA\nAAAAAAAA\n.AAAAAA.\n........'),
     'fur': ('.AAAAAA.\nAAAAAAAA\nAAAAAAAA\nAAAAAAAA\n.AAAAAA.', 'AAAAAAAA\n.a.aa.a.\n........\n........\nAAAAAAAA')}
+CUT.update({  # 아이템마다 몸매가 다르게
+    'coat': ('.AA..AA.\nAAA..AAA\nAAA..AAA\nAAA..AAA\nAAA..AAA\nAAA..AAA', '...AA...\n...AA...\n...AA...\n...AA...\n........\n........'),
+    'scale': ('.AAAAAA.\n.AAAAAA.\n.AAAAAA.\n.AAAAAA.\n.AAAAAA.', 'AA.AA.AA\n..A..A..\n.A.AA.A.\n..A..A..\n.AAAAAA.'),
+    'puff': ('.AAAAAA.\nAAAAAAAAAA\nAAAAAAAAAA\nAAAAAAAAAA\nAAAAAAAA', '..A..A..\n...A..A...\nA..A..A..A\n..........\n.AAAAAA.'),
+    'frill': ('.AAAAAA.\n.AAAAAA.\n.AAAAAA.\nAAAAAAAAAA\nAAAAAAAAAAAA', '.A.AA.A.\n........\n.AAAAAA.\n..........\nA.AA.AA.AA.A')})
+REDYE = {'sunneck': ['ffc020', '5cc85a'], 'whistle': ['ff9a30', 'ffe070']}  # 다른 것과 똑같던 빛깔
+MID = ('robe', 'coat', 'puff', 'frill')
+RECUT = dict(mirror='scale', gravemail='coat', phoenix='scale', cookievest='puff', meltarmor='puff', a_armor='scale', star_armor='coat', candyvest='frill', cloud_armor='puff', hanbok='frill',
+    raincoat='coat', armor1b='frill', armor1c='coat', armor2b='scale', berry_armor='frill', balloonsuit='puff', taro_armor='coat', armor0c='coat')
 EMB = {'heart': 'X.X\nXXX\n.X.', 'star': '.X.\nXXX\nX.X', 'dots': 'X.X\n...\n.X.', 'stripe': 'XXXX\n....\nXXXX', 'button': 'X\n.\nX', 'cross': '.X.\nXXX\n.X.', 'bolt': '.XX\n.X.\nXX.', 'check': 'X.X\n.X.\nX.X', 'sash': 'X...\n.X..\n..X.'}
 CAPE = {'flow': ['..AAAAAA\n.AAAAAAA\n.AAAAAAa\nAAAAAAAa\nAAAAAAa.\nAAAAAaa.\n.AAAA...', '..AAAAAA\n.AAAAAAA\nAAAAAAAa\nAAAAAAa.\nAAAAAAa.\nAAAAa...\n.AA.....'],
     'long': ['..AAAAAAAA\n.AAAAAAAAA\n.AAAAAAAAA\nAAAAAAAAAA\nAAAAAAAAAA\nAAAAAAAAAa\nAAAAAAAAAa\nA.AAA.AAa.', '..AAAAAAAA\n.AAAAAAAAA\nAAAAAAAAAA\nAAAAAAAAAA\nAAAAAAAAAa\nAAAAAAAAAa\nAAAAAAAAa.\nAA.AAA.A..'],
     'wing': ['.AA........AA.\nAAAA......AAAA\nAAAAA....AAAAA\nAAAAAA..AAAAAA\n.AaAAA..AAAaA.\n..aAA....AAa..\n...a......a...', '..............\n.AAA......AAA.\nAAAAA....AAAAA\nAAAAAA..AAAAAA\nAAaAAA..AAAaAA\nA.aAA....AAa.A\n...a......a...']}
+# 등급이 오를 때마다 덧붙는 장식. 왼쪽 것을 찍고 오른쪽에 거울로 한 번 더 찍는다: [글자판, x, 위에서부터]
+TWIN = {
+    'pad1': ('.AAA\nAAAA', -7, 0), 'pad1_t': ('....\nA...', -7, 0),
+    'pad2': ('.AAA.\nAAAAA\nAAAAA\n.AA..', -9, -1), 'pad2_t': ('.....\n.....\nAAAAA', -9, -1),
+    'pad3': ('A....\nAA...\nAAAA.\nAAAAA\nAAAAA\n.AAA.', -9, -3), 'pad3_t': ('A....\n.....\n.....\n.....\nAAAAA', -9, -3),
+    'pad4': ('A......\nAA.A...\nAAAAA..\n.AAAAA.\nAAAAAAA\n.AAAAAA\nAAAAA..\n.AA....', -11, -5), 'pad4_t': ('A......\n...A...\n.......\n.......\nA......\n.AAAAA.\nA......', -11, -5),
+    'skirt1': ('.AA\nAAA', -5, 4), 'skirt1_t': ('...\nAAA', -5, 4),
+    'skirt2': ('.AAA\nAAAA\nAAA.\nA...', -7, 3), 'skirt2_t': ('....\n....\nAAA.\nA...', -7, 3),
+    'boot1': ('AAAA\n....\n....', -5, 4), 'boot2': ('A...\nAA..\nAAAA', -8, 3), 'boot3': ('A....\nAA...\nAAA..\nAAAAA\n.AAA.', -10, 1),
+    'horn0': ('AA\nAA', -8, -12), 'horn1': ('A..\nAA.\n.AA', -8, -15), 'horn2': ('A....\nAA...\nAAA..\n.AAA.\n..AAA\n...AA', -10, -15), 'horn3': ('..A....\n.AA....\nAA.....\nAAA....\nAAAA...\n.AAAAA.\n..AAAAA\n....AAA', -12, -17),
+    'wing1a': ('A.......\nAA......\nAAAA....\n.AAAAA..\nAAAAAAAA\n.AAAAAAA\n..AAAAAA\n.AAAAA..\n..AA....', -15, -9), 'wing1b': ('........\nA.......\nAAA.....\nAAAAAA..\nAAAAAAAA\n.AAAAAAA\nAAAAAAA.\n.AAA....\nAA......', -15, -8),
+    'wing2a': ('A...........\nAA..A.......\nAAA.AA......\n.AAAAAAA....\n.AAAAAAAAA..\nAAAAAAAAAAAA\n.AAAAAAAAAAA\n..AAAAAAAAAA\nAAAAAAAAAA..\n.AAAAAAAA...\n...AAAA.....\n..AAA.......\n.AA.........', -19, -14),
+    'wing2b': ('............\nA...........\nAA.AA.......\nAAAAAAAA....\n.AAAAAAAAA..\nAAAAAAAAAAAA\nAAAAAAAAAAAA\n.AAAAAAAAAAA\nAAAAAAAAAA..\nAAAAAAAA....\n..AAAAA.....\nAAAA........\nAA..........', -19, -13)}
+def twin(s, k, top, dx=0):
+    r, x, y = TWIN[k]; s.put(x + dx, top + y, r, G); w = max(map(len, r.split('\n'))); s.put(-x - w + dx, top + y, r, G, flip=True)
+def ornament(name, i):
+    s = T(48, 48); by, hy, hx, fl, fr, back, (ax, ay) = POSE[i]; top = -7 + by; k = name[3:]
+    if k.startswith('horn'): twin(s, k, top + hy, hx)
+    elif k in TWIN: twin(s, k, top)
+    elif k in ('fist1', 'fist2'):
+        r = {'fist1': 'AAA\nAAA\nAAA', 'fist2': 'A..\nAAAA\nAAAA\n.AAA'}[k]; w = 3 if k == 'fist1' else 4; s.put(-6 if w == 3 else -7, top + 2 + back, r, G); s.put(3 + ax, top + 2 + ay, r, G, flip=True)
+    elif k == 'gem1': s.put(-1, top + 1, 'AA\nAA', G)
+    elif k == 'gem2': s.put(-2, top, '.AA.\nA11A\nAAAA\n.AA.', G)
+    elif k == 'buckle': s.put(-2, top + 2, 'AAAA\nA11A\nAAAA', G)
+    elif k == 'worn': s.put(-3, top + 1, 'AA.\nA..\n....A\n...AA', {'A': 'ffffff'}, auto=False)
+    elif k == 'tail': s.put(-12, top + 3 - (i in (2, 5)), '....AA\n..AAAA\nAAAAA.\n.AAA..\nAA....', G)
+    elif k.startswith('halo'):
+        big = k == 'halo2'; y = top + hy - 21 - (i in (1, 3, 5))
+        s.put(-6 + hx, y, '...AAAAAA...\n.AA......AA.\nAA........AA\n.AA......AA.\n...AAAAAA...', G, auto=False)
+        if big: s.put(-7 + hx, y - 4, '......AA......\n..A...AA...A..\n..AA.AAAA.AA..\nA..AA.AA.AA..A', G, auto=False)
+    return s
+ORN = ['or_' + k for k in [*TWIN, 'fist1', 'fist2', 'gem1', 'gem2', 'buckle', 'worn', 'tail', 'halo1', 'halo2']]
 def part(name, i):
     """용사의 부위 하나를 자세 i로. 먹 테두리는 따로 빚는다"""
     s = T(48, 48); by, hy, hx, fl, fr, back, (ax, ay) = POSE[i]; sway = i in (1, 2, 5, 7)
@@ -119,13 +160,12 @@ def part(name, i):
         s.put(-7 if k == 'wing' else -8 if k == 'flow' else -8, top - (3 if k == 'wing' else 0), r, G)
     else:
         cut, lay = name.split('_'); r = CUT[cut][lay == 'b']; x = -4
-        if cut == 'robe' and i in (2, 4, 7): x -= 0
-        if cut == 'robe':
+        if cut in MID:
             for j, line in enumerate(r.split('\n')): s.put(-len(line) // 2, top + j, line, G, auto=False)
         else: s.put(x, top, r, G)
     return s
-def line(s):  # 부위를 둘러싼 먹 한 칸
-    on = s.a[..., 3] > 0; o = T(s.w, s.h); o.a[binary_dilation(on, CROSS)] = [*rgb(INK), 255]; return o
+def line(s):  # 부위를 둘러싼 흰 한 칸. 먹이나 금빛으로 물들여 쓴다
+    on = s.a[..., 3] > 0; o = T(s.w, s.h); o.a[binary_dilation(on, CROSS)] = 255; return o
 PARTS = ['legs', 'hand', 'scarf', 'head', 'cap', 'mantle', 'capelet', 'belt', 'buckle', 'legs_b', 'hand_b'] + [f'cape_{k}_{l}' for k in CAPE for l in 'ab'] + ['emb_' + k for k in EMB] + [f'{c}_{l}' for c in CUT for l in 'ab']
 EDGED = {'legs', 'hand', 'scarf', 'head', 'cap', 'mantle', 'capelet', 'cape_flow_a', 'cape_long_a', 'cape_wing_a', *(c + l for c in CUT for l in ('_a', '_b'))}
 def hero(add):
@@ -133,3 +173,6 @@ def hero(add):
         for p in PARTS:
             s = part(p, i); add(f'hero_{p}_{i}', s)
             if p in EDGED: add(f'hero_{p}_o_{i}', line(s))
+        for p in ORN:
+            s = ornament(p, i); add(f'hero_{p}_{i}', s)
+            if not p.endswith(('_t', 'worn')) and 'halo' not in p and 'gem' not in p: add(f'hero_{p}_o_{i}', line(s))

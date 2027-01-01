@@ -6,7 +6,7 @@ const SAY := ["오오, 이 떨림은?", "색이 또 바뀌면 숨 참아!", "오
 const SHOUT := ["", "", "좋아!", "영웅 등장!", "전설이다!!", "유니크!!", "신화 강림!!!", "고대의 부름!!!", "태초의 빛!!!!"]
 var ui: Ui
 var v: Vault
-var kind := "gear"     # gear fine pet relic, 그리고 연출만 빌리는 join(합성)
+var kind := "gear"     # gear pet relic, 그리고 연출만 빌리는 join(합성)
 var list := []         # 뽑은 것들
 var st := "idle"       # idle 고르는 중, charge 캡슐, card 하나 크게, grid 여러 개 펼치기, done 다 봤다
 var t := 0.0           # 이 상태가 된 지 몇 초
@@ -47,7 +47,7 @@ func _process(dt: float) -> void:
 	if is_instance_valid(front): front.queue_redraw()
 
 # ---------- 고르는 화면 ----------
-static func kinds(v: Vault) -> Array: return ["gear", "relic"] if v.run else ["gear", "fine", "pet"]
+static func kinds(v: Vault) -> Array: return ["gear", "relic"] if v.run else ["gear", "pet"]
 func build() -> void:
 	for c in get_children():
 		remove_child(c)
@@ -297,7 +297,7 @@ func _draw() -> void:
 	Art.put(self, "b_gacha", m + Vector2(sin(clock * 30) * 1.5 * float(fmod(clock, 3.2) > 2.8), 0), Vector2.ONE * 3.4)
 	for i in 5: # 둘레를 도는 상품들
 		var a := clock * .5 + i * TAU / 5
-		var id: String = {"gear": ["i_o_sword", "i_windblade", "i_popcornhat", "i_a_armor", "i_kingboot"], "fine": ["i_o_sword", "i_a_armor", "i_o_helm", "i_steamboot", "i_windblade"], "pet": ["p_dough_0", "p_cosmos_0", "p_sphinx_0", "p_cookiegolem_0", "egg0"], "relic": ["r_rainbowcake", "r_diamondsugar", "r_grail", "r_pudding", "r_orb"]}[kind][i]
+		var id: String = {"gear": ["i_o_sword", "i_windblade", "i_popcornhat", "i_a_armor", "i_kingboot"], "pet": ["p_dough_0", "p_cosmos_0", "p_sphinx_0", "p_cookiegolem_0", "egg0"], "relic": ["r_rainbowcake", "r_diamondsugar", "r_grail", "r_pudding", "r_orb"]}[kind][i]
 		if Art.has(id): Art.fit(self, id, m - Vector2(0, 250) + Vector2(cos(a) * 265, sin(a) * 120), 62 + 16 * sin(a))
 	var s: String = SAY[int(clock / 4) % SAY.size()]
 	var w := Ui.F11.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 44

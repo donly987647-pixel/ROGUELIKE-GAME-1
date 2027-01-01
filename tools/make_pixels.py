@@ -59,6 +59,8 @@ def worn(a):  # 모자 아이콘을 작은 머리에 맞춰 줄인다: 칸마다
 for n in [n for n in got if n.startswith('hat_')]: raw('h_' + n[4:], worn(got['i_' + n[4:]][0]))
 for m in (horde, lords, folk, realm): m.sheets(raw)
 tiny.hero(raw)
+for n in [n for n in got if n.startswith(('w_', 'h_'))]:  # 무기와 모자의 빛: 그림 바깥을 한 칸 두른 흰 테
+    a, ox, oy = got[n]; s = S(a.shape[1] + 4, a.shape[0] + 4, ox + 2, oy + 2); m = np.zeros(s.a.shape[:2], bool); m[2:-2, 2:-2] = a[..., 3] > 0; s.a[binary_dilation(m) & ~m] = (255, 255, 255, 255); raw('l_' + (n if n[0] == 'h' else n[2:]), s)
 for n in list(got):
     if n.startswith(('hat_', 'hero_back', 'patch', 'step', 'set', 'b_board', 'b_stash', 'npc_board')) or n in ('wall0', 'wall1', 'wall2', 'wall3', 'wall4', 'sheep0', 'sheep1', 'sheep2', 'sheep3'): del got[n]
 os.makedirs('art', exist_ok=True)
@@ -80,6 +82,8 @@ with open('scripts/atlas.gd', 'w') as f:
         if n in fourteenth.SHAPE: c = fourteenth.SHAPE[n]
         elif len(c) > 1 and ('armor' in n or n in ARMOR or n in sixth.CUT): c = [sixth.CUT.get(n, 'tunic'), c[0], c[1], sixth.CAPE.get(n, ''), sixth.BADGE.get(n) or list(sixth.EMB)[sum(map(ord, n)) % 9]]
         else: c = c[:2]
+        c = tiny.REDYE.get(n, c)
+        if n in tiny.RECUT: c = [tiny.RECUT[n], *c[1:]]
         f.write(f'\t"{n}": {c},\n'.replace("'", '"'))
     f.write('}\n')
 if os.environ.get('ATLAS'): sys.exit()  # 작은 그림만 다시 만들 때
