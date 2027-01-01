@@ -211,7 +211,7 @@ func base() -> void:
 	ok(got.plus == 1, "강화 창에서 두드린다"); fg.close.call(); fg.free(); u.redo()
 	tap.call("창고로"); ok(got in m.v.save.stash, "한 화면에서 창고로"); u.side = "stash"; u.pick = got.id; u.redo(); tap.call("꺼내기"); ok(got in m.v.save.items and u.side == "bag", "꺼내면 바로 손볼 수 있게 가방 쪽으로")
 	tap.call("팔기 "); ok(m.v.seek(got.id).is_empty() and m.v.save.gold > 90000, "한 화면에서 팔기")
-	got = put.call(); var mats: int = m.v.save.mats; tap.call("분해 "); ok(m.v.seek(got.id).is_empty() and m.v.save.mats > mats, "한 화면에서 분해")
+	got = put.call(); ok(not m.ui.find_children("*", "Button", true, false).any(func(b): return "분해" in b.text), "분해는 없다")
 	got = put.call(); tap.call("착용"); ok(m.v.save.equip.armor == got.id, "한 화면에서 입기"); m.v.save.equip.erase("armor"); m.v.save.items.erase(got); m.v.sold.clear()
 	m.ui.clear()
 	a.set_process(false)
@@ -390,7 +390,7 @@ func rooms() -> void:
 	a.foes.clear(); a.waves.clear(); a.shots.clear(); a.zones.clear(); a.shot({"p": h.p, "v": Vector2(.01, 0), "r": 1.0, "dmg": 9.0, "life": 1.0, "mesh": "roll0", "roll": true}); h.safe = 0; h.hp = h.st.hp; a.step(1 / 60.0); ok(h.hp < h.st.hp and a.shots.size() == 1, "사탕에 치이면 다치고 사탕은 계속 구른다")
 	for k in D.EVENT:
 		for i in D.EVENT[k].o.size():
-			room.call("event", k); m.v.run.gold = 200; m.v.run.mats = 5; m.v.relic("sugar"); h.refresh(); h.p = Vector2(0, .5)
+			room.call("event", k); m.v.run.gold = 200; m.v.relic("sugar"); h.refresh(); h.p = Vector2(0, .5)
 			for j in 20: if m.ui.now == "": a.step(1 / 60.0)
 			var open: bool = m.ui.now == "event"
 			m.on_act("choose", i)
@@ -405,7 +405,7 @@ func rooms() -> void:
 	ok(m.ui.now == "relics" and m.v.run.again == 2, "모험 도시락: 출발하며 유물을 고른다"); m.on_act("again", null); ok(m.ui.now == "relics" and m.v.run.again == 1, "유물 다시 뽑기"); m.on_act("relic", "honey"); ok(m.ui.now == "" and m.v.run.relics.has("honey"), "고르면 이어진다")
 	stage("", []); m.v.save.opt.melt = 2; m.v.save.opt.weak = true; var junk := Loot.plain("weapon", 0, 1, m.v.rng, m.v.at("weapon").get("kind", "sword")); junk.base = {"atk": 1}; junk.aff = []; m.v.save.equip.weapon = m.v.save.items[0].id; m.v.run.worn.weapon = m.v.save.items[0].id; a.put({"it": junk}, h.p, 1); a.sweep(); ok(m.v.run.bag.is_empty() and m.v.run.gold > 0, "자동 정리: 주우면 골드"); m.v.save.opt.melt = -1; m.v.save.opt.weak = false
 	stage("", []); m.v.save.items.clear(); m.v.run.worn = {}; m.v.save.items = []; var best := Loot.plain("armor", 3, 9, m.v.rng); m.v.own(best)
-	m.ui.secured({"gold": 1, "mats": 1, "xp": 1, "items": [best], "melted": 0, "boss": "cake"}, 0, false)
+	m.ui.secured({"gold": 1, "xp": 1, "items": [best], "melted": 0, "boss": "cake"}, 0, false)
 	var wb: Array = m.ui.find_children("*", "Button", true, false).filter(func(b): return "바로 입기" in b.text)
 	for c in wb[0].pressed.get_connections(): c.callable.call()
 	ok(wb[0].disabled and m.v.at("armor").id == best.id and not m.v.stronger(), "보스를 잡은 화면에서 바로 입기"); m.ui.clear()

@@ -65,7 +65,7 @@ func _process(_d: float) -> bool:
 			snap("codex")
 			fake(46)
 			v.own(Loot.unique("o_glove", 5, v.rng)); v.own(Loot.unique("o_armor", 5, v.rng))
-			v.save.gold = 45210; v.save.mats = 238
+			v.save.gold = 45210;
 			for i in ["choco_helm", "choco_armor", "choco_glove"]: v.own(Loot.unique(i, 9, v.rng)); v.equip(v.save.items[-1].id)
 			for s in D.SLOTS.slice(0, 5): # 반지·목걸이는 비워 더 강한 것 표시를 본다
 				for it in v.save.items: if it.slot == s and it.r >= 2 and v.force(v.stats(it)) > v.force(v.stats()): v.equip(it.id)
@@ -98,7 +98,7 @@ func _process(_d: float) -> bool:
 		11: snap("boss3"); go(0, 3, "shop"); wait = 60
 		12: snap("shoproom"); m.hold(m.ui.shop); wait = 4
 		13: snap("shop"); m.resume(); m.ui.bot = false; m.ui.relics(["sugar", "pudding", "hole"], "elite"); wait = 75
-		14: snap("relics"); m.ui.bot = true; v.run.gold = 1240; v.run.mats = 9; bag(9); m.arena.paused = false; m.on_boss(); wait = 95
+		14: snap("relics"); m.ui.bot = true; v.run.gold = 1240; bag(9); m.arena.paused = false; m.on_boss(); wait = 95
 		15: snap("secured"); Run.next_act(v); v.run.gold = 300; bag(4); m.arena.paused = true; m.hud.visible = false; m.ui.voyage(1, 0); wait = 105
 		16: snap("voyage"); m.on_act("arrive", null); m.hud.touch = true; wait = 130
 		17: snap("touch"); m.on_died(); wait = 5
@@ -123,7 +123,7 @@ func _process(_d: float) -> bool:
 		66: snap("hold"); go(1, 1, "thief"); wait = 110
 		67: snap("thief"); go(2, 1, "trap"); wait = 72
 		68: snap("trap"); v.run.event = "twins"; m.hold(m.ui.event); wait = 5
-		69: snap("event2"); m.resume(); v.lose(); m.town(); m.ui.clear(); a.paused = false; v.save.ticket = 12; a.hero.p = a.door("gacha"); wait = 20
+		69: snap("event2"); m.resume(); v.lose(); m.town(); m.ui.clear(); a.paused = false; a.hero.p = a.door("gacha"); wait = 20
 		70: snap("town4"); m.ui.gacha(); wait = 4
 		71: snap("gacha"); m.ui.tidy(m.resume); wait = 4
 		72: snap("tidy"); m.ui.move(m.resume, "읽을 수 없는 코드입니다. 처음부터 끝까지 모두 복사했는지 확인해 주세요.", Ui.BAD); wait = 4
@@ -182,7 +182,7 @@ func _process(_d: float) -> bool:
 		204: snap("west"); a.hero.p = Vector2(14, 6); wait = 25
 		205: snap("east"); a.hero.p = Vector2(0, -4.9); wait = 25
 		206: snap("hill"); a.hero.p = Vector2(0, 14); wait = 25
-		207: snap("pond"); fake(40); v.save.gold = 45210; v.save.mats = 238; v.best_set(); m.ui.pick = -1; m.ui.gear(m.resume); wait = 4
+		207: snap("pond"); fake(40); v.save.gold = 45210; v.best_set(); m.ui.pick = -1; m.ui.gear(m.resume); wait = 4
 		208: snap("bag"); m.ui.pick = v.save.items[7].id; m.ui.gear(m.resume); wait = 4
 		209: snap("bag2"); m.ui.gear(m.resume, "smith"); wait = 4
 		210: snap("smith"); m.ui.gear(m.resume, "bag"); wait = 4
@@ -208,7 +208,7 @@ func _process(_d: float) -> bool:
 		230: snap("floor"); Run.next_act(v); m.ui.voyage(v.run.act, v.run.act - 1); wait = 80
 		231: snap("floor2"); m.ui.clear(); m.play(); m.on_died(); wait = 10
 		232: snap("fell"); quit(); return true
-		400: fake(110); v.save.gold = 1234567; v.save.mats = 800; v.best_set(); m.ui.gear(m.resume, "bag"); wait = 4
+		400: fake(110); v.save.gold = 1234567; v.best_set(); m.ui.gear(m.resume, "bag"); wait = 4
 		401: snap("bag"); m.ui.pick = v.save.items.filter(func(i): return not v.safe(i))[2].id; m.ui.gear(m.resume, "bag"); wait = 4
 		402: snap("bagpick"); m.ui.pick = -1; m.ui.redo(); m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "~레어")[0].pressed.emit(); wait = 4
 		403: snap("bulk"); m.ui.tidy(m.resume); wait = 4

@@ -13,7 +13,7 @@ var beats := 0         # 몇 번 두드렸나
 var bits := []         # [자리, 속도, 색, 남은 시간, 크기]
 var quake := 0.0
 var flash := 0.0
-var lost := 0          # 부서지고 건진 재료
+var lost := 0          # 부서지고 건진 골드
 var was := 0           # 두드리기 전 단계
 var sure := {}         # 파괴 위험을 알고 두드리기로 한 단계
 var front: Control
@@ -115,7 +115,7 @@ func sheet() -> void: # 오른쪽(세로는 아래): 지금과 다음, 확률, �
 	ui.gap(c, false)
 	var pc := v.plus_cost(it)
 	var held: bool = not luck and v.risky(it) and it.lock
-	ui.button(c, "골드가 모자랍니다" if not v.can_pay(pc) else "잠금을 풀어야 합니다" if held else "강화!  %s 골드" % Ui.num(pc[0]), hit, true, not v.can_pay(pc) or held or st != "idle", 32).custom_minimum_size.y = 74
+	ui.button(c, "골드가 모자랍니다" if v.save.gold < pc else "잠금을 풀어야 합니다" if held else "강화!  %s 골드" % Ui.num(pc), hit, true, v.save.gold < pc or held or st != "idle", 32).custom_minimum_size.y = 74
 	ui.button(c, "빠르게 두드리기: %s" % ("켬" if quick() else "끔"), func():
 		v.save.opt.quickf = not quick()
 		v.write()
@@ -169,7 +169,7 @@ func broken() -> void:
 	c.size = Vector2(minf(520, size.x - 40), 200)
 	c.position = Vector2((size.x - c.size.x) / 2, size.y / 2 + 120)
 	c.modulate.a = 0
-	ui.label(c, "%s +%d은 부서졌습니다…\n조각에서 재료 %d개를 건졌습니다" % [it.n, was, lost], 24, Color("fff0e0"), HORIZONTAL_ALIGNMENT_CENTER, true)
+	ui.label(c, "%s +%d은 부서졌습니다…\n%s 골드를 건졌습니다" % [it.n, was, Ui.num(lost)], 24, Color("fff0e0"), HORIZONTAL_ALIGNMENT_CENTER, true)
 	ui.button(c, "닫기", func(): close.call(), true)
 	c.create_tween().tween_property(c, "modulate:a", 1.0, .4).set_delay(.9)
 

@@ -40,6 +40,7 @@ func _initialize() -> void:
 	m.bot = true
 	m.file = "user://test_bot%s%s.json" % [a[1] if a.size() > 1 else "1", file]
 	for e in ["", ".bak"]: if FileAccess.file_exists(m.file + e): DirAccess.remove_absolute(m.file + e)
+	for t in a: if t.begins_with("save="): DirAccess.copy_absolute("user://" + t.substr(5), m.file) # tests/farm.gd가 남긴 용사로 시작한다
 	root.add_child(m)
 
 func best() -> void: # 전투력이 오르는 장비를 낀다
@@ -70,10 +71,8 @@ func town() -> void:
 			if it and it.plus < (10 if v.save.tier > 2 else 5) and v.enhance(id) >= 0: any = true
 		if not any: break
 	while v.points() > 0: v.drill(D.TRAIN.keys()[randi() % D.TRAIN.size()], 1)
-	v.salvage_all(0)
 	v.sell_all(3)
 	v.hatch_all()
-	while v.save.ticket > 9 and v.space() > 10: v.pull("gear", 10, true)
 	best()
 
 func _process(_dt: float) -> bool:
@@ -90,9 +89,11 @@ func _process(_dt: float) -> bool:
 			return true
 		left -= 1
 		town()
-		print("판 %d | 난이도 %d 전투력 %d 골드 %d 재료 %d 장비 %d 뽑기권 %d 레벨 %d" % [runs - left, v.save.tier if up else tier, Vault.power(v.stats()), v.save.gold, v.save.mats, v.save.items.size(), v.save.ticket, v.save.level])
+		print("판 %d | 난이도 %d 전투력 %d 골드 %d 장비 %d 레벨 %d" % [runs - left, v.save.tier if up else tier, Vault.power(v.stats()), v.save.gold, v.save.items.size(), v.save.level])
 		v.save.tier = maxi(v.save.tier, tier)
 		if up: tier = v.save.tier
+		var w := Vault.might(v.stats())
+		print("   공격 %.2f 버팀 %.2f" % [w[0] / D.foe_hp(tier, 2) / 7.2, w[1] / D.foe_dmg(tier, 2) / 52.0]) # 3막의 적과 견준 세기 (tests/farm.gd와 같은 잣대)
 		if "sky" in OS.get_cmdline_user_args(): # 구름섬과 숨은 막까지 가 본다
 			v.save.wins = maxi(1, v.save.wins)
 			v.save.n.erase("sky")

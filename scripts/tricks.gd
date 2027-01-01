@@ -140,6 +140,7 @@ func bee(k: float) -> void: # 둘레를 빙빙 돌다 침을 세우고 꽂힌다
 	f.walk += k * 9
 	if l < 6.5 and ready(): aim(7, .9, .55)
 func bee_go() -> void: launch(f.face, 19, 7)
+var w_ := 0.0
 func sprout(k: float) -> void: # 땅속에서는 맞지 않는다. 나와서 네 갈래로 씨를 뱉고 다시 숨는다
 	if f.under > 0:
 		f.under -= k
@@ -155,15 +156,15 @@ func sprout(k: float) -> void: # 땅속에서는 맞지 않는다. 나와서 네
 	t_ -= k
 	f.turn(n)
 	if ready():
-		c_ += 1
-		for i in 4: f.warn({"p": f.p, "line": 6.0, "w": .3, "dir": Vector2.from_angle(TAU * i / 4 + PI / 4 * (c_ % 2)), "t": t(.7), "dmg": 0.0})
+		w_ = n.angle() # 한 줄기는 나를 겨눈다
+		for i in 4: f.warn({"p": f.p, "line": 6.0, "w": .3, "dir": Vector2.from_angle(w_ + TAU * i / 4), "t": t(.7), "dmg": 0.0})
 		return f.wind(.7)
 	if t_ <= 0:
 		f.under = 1.5
 		d_ = a.fit(a.hero.p + Vector2.from_angle(randf() * TAU) * randf_range(3.5, 6), f.r)
 		a.fx.puff(f.p, Color("e8c8a0"), 5, .8)
 func sprout_go() -> void:
-	for i in 4: shoot(f.p, Vector2.from_angle(TAU * i / 4 + PI / 4 * (c_ % 2)) * 8)
+	for i in 4: shoot(f.p, Vector2.from_angle(w_ + TAU * i / 4) * 8)
 	a.sfx.play("cast", 1.4)
 	t_ = .5
 func snail(k: float) -> void: # 지나간 자리에 크림을 남긴다. 반쯤 맞으면 껍질에 숨어 굴러다닌다

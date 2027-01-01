@@ -218,7 +218,7 @@ func start() -> void:
 	var name := D.boss(run) if kind == "boss" else Plan.pick(kind, run.room, hash([run.act, run.tier, v.save.runs, "plan"]))
 	plan = Plan.make(name, kind in ["shop", "chest", "spring", "altar", "event"], rng.randf() < .5 and kind != "boss")
 	half = plan.half
-	rate = 1.4 if run.tier >= 10 else 1.2 if run.tier >= 3 else 1.0
+	rate = 1.5 if run.tier >= 20 else 1.4 if run.tier >= 10 else 1.2 if run.tier >= 3 else 1.0
 	sky = 3.0
 	heal_mul = .5 if run.tier >= 5 else 1.0
 	build(rng, kind)
@@ -388,7 +388,7 @@ func town() -> void:
 # 가게가 두 줄로 나란히 서고, 줄마다 앞으로 곧은 길이 지난다. 왼쪽은 장비, 오른쪽은 준비, 아래는 쉬는 공원. 순서는 바로 가기 줄의 순서다
 const PLACES := {
 	"gate": {"p": Vector2(0, -6.6), "w": 4.7, "h": 8.6, "n": "디저트 던전", "s": "던전", "i": "q_gate", "d": "모험을 떠난다", "who": "", "say": ["보라색 문 너머가 던전이에요"]},
-	"smith": {"p": Vector2(-8.5, 3.1), "w": 3.1, "h": 6.4, "n": "대장간", "s": "강화", "i": "u_hammer", "d": "강화 · 옵션 · 분해", "who": "brownie", "say": ["단단하게 구워 줄게!", "+10까지는 안 부서져", "그 위로는 각오해야 해!", "분해한 재료로 옵션을 바꿔"]},
+	"smith": {"p": Vector2(-8.5, 3.1), "w": 3.1, "h": 6.4, "n": "대장간", "s": "강화", "i": "u_hammer", "d": "강화 · 옵션 · 팔기", "who": "brownie", "say": ["단단하게 구워 줄게!", "+10까지는 안 부서져", "그 위로는 각오해야 해!", "분해한 재료로 옵션을 바꿔"]},
 	"sell": {"p": Vector2(-8.5, -6.6), "w": 3.1, "h": 5.8, "n": "상점", "s": "상점", "i": "u_shop", "d": "장비와 물건 사기", "who": "lamb", "say": ["새 물건 들어왔어!", "필요 없는 장비는 내가 살게", "뽑기 한번 해 볼래?"]},
 	"stash": {"p": Vector2(-15.6, -6.6), "w": 2.9, "h": 6.1, "n": "창고", "s": "창고", "i": "q_stash", "d": "장비 보관", "who": "waffle", "say": ["내가 지키면 안전해", "칸은 골드로 넓힐 수 있어"]},
 	"codex": {"p": Vector2(-15.6, 3.1), "w": 3.1, "h": 6.0, "n": "도감관", "s": "도감", "i": "q_codex", "d": "수집 기록과 확률표", "who": "espresso", "say": ["쉿, 도서관이에요", "아직 못 본 건 ???로 남아요"]},
@@ -942,8 +942,7 @@ func grow() -> void: # 펫의 단계가 올랐다
 func spill(f: Foe) -> void:
 	var g: float = D.grow(D.lv(v.run)) * (1.0 + hero.st.gold / 100.0)
 	if f.boss:
-		for i in 14: put({"gold": roundi(randf_range(9, 15) * g)}, f.p, 6)
-		put({"mats": 4 + v.run.act * 2 + v.run.tier}, f.p, 4)
+		for i in 18: put({"gold": roundi(randf_range(10, 16) * g)}, f.p, 6)
 		for i in 3: put({"it": v.drop("boss")}, f.p, 5)
 	elif f.id == "thief":
 		for i in 12: put({"gold": roundi(randf_range(7, 12) * g)}, f.p, 4)
@@ -954,8 +953,7 @@ func spill(f: Foe) -> void:
 		thief = null
 		timer = 0
 	elif f.elite:
-		for i in 5: put({"gold": roundi(randf_range(5, 9) * g)}, f.p, 4)
-		put({"mats": randi_range(1, 2)}, f.p, 3)
+		for i in 7: put({"gold": roundi(randf_range(6, 10) * g)}, f.p, 4)
 		put({"it": v.drop("elite")}, f.p, 3)
 	else:
 		if randf() < .44: put({"gold": roundi(randf_range(3, 7) * g)}, f.p, 2.5)
@@ -1002,14 +1000,11 @@ func gather(o: Dictionary) -> void:
 		fx.text(hero.p, "냠!", Color("ff9aa4"), 36, 2.4)
 		fx.burst(hero.p, Color("ff8fa0"), 14, 6)
 		sfx.play("heal")
-	elif o.has("mats"):
-		v.run.mats += o.mats
-		sfx.play("coin", .7)
 	else:
 		var n := v.mince(o.it)
 		if n: # 자동 정리
 			sfx.play("coin", .7)
-			junked.emit(o.it, ("골드 %s" if v.save.opt.cash else "재료 %s") % Ui.num(n))
+			junked.emit(o.it, "골드 %s" % Ui.num(n))
 		else:
 			v.take(o.it)
 			sfx.play("pick")

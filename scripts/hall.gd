@@ -16,7 +16,7 @@ static func open(u: Ui) -> void:
 	var head := u.row(all, 12)
 	u.title(head, "명예의 전당", 36)
 	u.gap(head)
-	if not u.tall: u.money(u.panel(head, 12, "card"), v.save.gold, v.save.mats)
+	if not u.tall: u.money(u.panel(head, 12, "card"), v.save.gold)
 	u.helper(head, "wear")
 	u.button(head, "닫기", func(): u.act.emit("close", null)).custom_minimum_size.x = 110
 	var tabs := u.row(all, 8)
@@ -123,10 +123,7 @@ static func plain(to: Node, z: Vector2) -> Button: # 직접 그리는 단추
 static func levels(u: Ui, all: Node, keep: int) -> void:
 	var v := u.v
 	bar(u, all)
-	var r: BoxContainer = u.col(all, 10) if u.tall else u.row(all, 12)
-	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# 왼쪽: 점수 나누기
-	var p := u.panel(r, 14)
+	var p := u.panel(all, 14)
 	for k in ["size_flags_horizontal", "size_flags_vertical"]: p.set(k, Control.SIZE_EXPAND_FILL)
 	var s := u.col(p, 6)
 	var hd := u.row(s, 8)
@@ -137,8 +134,9 @@ static func levels(u: Ui, all: Node, keep: int) -> void:
 			v.forget()
 			u.act.emit("wear", null)
 			u.dojo(), u.dojo), false, v.save.train.is_empty(), 20).custom_minimum_size.y = 44
+	u.rich(s, "레벨이 오를 때마다 공격력 +%s%%, 최대 생명력 +%s%%, 점수 1점. 레벨에는 끝이 없습니다. 지금까지 공격력 +%s%%, 최대 생명력 +%s%%" % [tidy(D.GROWN.atkp), tidy(D.GROWN.hpp), tidy(D.GROWN.atkp * (v.save.level - 1)), tidy(D.GROWN.hpp * (v.save.level - 1))], 20, Ui.TXT, false)
 	var sc := u.scroll(s)
-	var q := u.col(sc, 6)
+	var q := u.shelf(sc, 1 if u.tall else 2)
 	q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for k in D.TRAIN:
 		var o: Dictionary = D.TRAIN[k]
@@ -158,32 +156,6 @@ static func levels(u: Ui, all: Node, keep: int) -> void:
 				u.act.emit("wear", null)
 				u.dojo(), i == 1, v.points() < 1)
 			b.custom_minimum_size = Vector2(68, 48)
-	# 오른쪽: 레벨로 열리는 것
-	var p2 := u.panel(r, 14)
-	for k in ["size_flags_horizontal", "size_flags_vertical"]: p2.set(k, Control.SIZE_EXPAND_FILL)
-	var s2 := u.col(p2, 6)
-	u.label(s2, "레벨 선물", 24, Ui.ROSE)
-	u.rich(s2, "레벨마다 공격력 +%s%%, 생명력 +%s%%, 점수 1점, 뽑기권 1장. 5레벨마다 뽑기권 3장 더!" % [D.GROWN.atkp, D.GROWN.hpp], 20, Ui.TXT, false)
-	var sc2 := u.scroll(s2)
-	sc2.name = "moves"
-	var g := u.col(sc2, 6)
-	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var at := 0
-	for o in D.STEP:
-		var got: bool = v.save.level >= o.lv
-		if got: at += 1
-		var c := u.panel(g, 6, "card", Color("fff4c0") if got else Color("e4d4d8"))
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		c.custom_minimum_size.y = 62
-		var w := u.row(c, 10)
-		w.add_child(Icon.make(o.ic, 40, Color.WHITE if got else Icon.DARK))
-		var t := u.col(w, 0)
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		t.alignment = BoxContainer.ALIGNMENT_CENTER
-		u.label(t, "레벨 %d  %s" % [o.lv, o.n], 20, Color("c87400") if got else Ui.DIM)
-		u.rich(t, o.d, 20, Ui.TXT if got else Ui.DIM, false)
-		if got: u.label(w, "얻음", 20, Ui.GOOD).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	sc2.set_deferred("scroll_vertical", keep if keep else maxi(0, at - 2) * 68) # 다음에 열릴 것이 보이게
 static func tidy(x: float) -> String: return str(roundi(x)) if absf(x - roundf(x)) < .05 else "%.1f" % x
 
 # ---------- 현상수배 ----------
@@ -192,6 +164,7 @@ static func face(c: CanvasItem, b: String, p: Vector2, z: float, col := Color.WH
 	Art.fit(c, b + "_0", p, 24.0 * z / maxf(r[2], r[3]), col)
 static func medal_row(c: CanvasItem, p: Vector2, n: int, z := 24.0) -> void:
 	for i in D.MEDAL.size(): Art.fit(c, "u_medal", p + Vector2(i * z * 1.05, 0), z, Color.WHITE.lerp(D.MEDAL_COL[i], .75) if i < n else Color(.3, .15, .25, .25))
+	if n > D.MEDAL.size(): c.draw_string(Ui.F9, p + Vector2(D.MEDAL.size() * z * 1.05 - 8, 7), "+%d" % (n - D.MEDAL.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Ui.ROSE)
 static func posters(u: Ui, all: Node, keep: int) -> void:
 	var v := u.v
 	var w := v.wanted()
@@ -214,7 +187,7 @@ static func posters(u: Ui, all: Node, keep: int) -> void:
 			face(o, b, Vector2(z.x / 2, 62), 92, Color.WHITE if n else Icon.DARK)
 			o.draw_string(Ui.F11, Vector2(4, 132), D.BOSS_KO[b] if n else "???", HORIZONTAL_ALIGNMENT_CENTER, z.x - 8, 24, Ui.ROSE if n else Ui.DIM)
 			medal_row(o, Vector2(z.x / 2 - 50, 152), v.medal(b))
-			var to := D.MEDAL.filter(func(x): return x > n)
+			var to := D.MEDAL.filter(func(x): return x > n) + [n + D.MEDAL_MORE - n % D.MEDAL_MORE]
 			o.draw_string(Ui.F9, Vector2(4, 184), "%d회 토벌%s" % [n, " · 다음 %d" % to[0] if to else ""], HORIZONTAL_ALIGNMENT_CENTER, z.x - 8, 20, Ui.DIM)
 			if b == w: Stall.tag(o, Vector2(46, 20), "수배!", Color("ffe070")))
 		o.pressed.connect(func():
@@ -231,7 +204,7 @@ static func rewards(u: Ui, all: Node) -> void:
 	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var s := u.col(u.scroll(p), 14)
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	u.rich(s, "도감에 새로 실릴 때마다 영원한 힘이 쌓입니다. 팔거나 분해해도 기록은 남습니다.", 20, Ui.TXT, false)
+	u.rich(s, "도감에 새로 실릴 때마다 영원한 힘이 쌓입니다. 팔아도 기록은 남습니다.", 20, Ui.TXT, false)
 	for k in D.SHELF:
 		var o: Dictionary = D.SHELF[k]
 		var h := v.shelf(k)

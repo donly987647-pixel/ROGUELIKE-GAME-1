@@ -14,9 +14,9 @@ func _init(file := "") -> void:
 	load_file()
 
 static func blank() -> Dictionary:
-	return {"v": VER, "gold": 0, "mats": 0, "items": [], "equip": {}, "tier": 1, "last": 1, "pity": 0, "codex": {}, "relics": {}, "next": 1, "run": {},
-		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": true, "melt": -1, "weak": false, "cash": true, "wear": true, "aim": "even"}, "seen": false,
-		"stash": [], "stash_up": 0, "costume": "chef", "costumes": {"chef": 1}, "n": {}, "ticket": 0, "pulls": {}, "pack": "", "skill": {}, "pair": {}, "combo": {}, "quest": [], "stamps": 0, "deep": {}, "bag_up": 0, "won": {}, "fest": 0,
+	return {"v": VER, "gold": 0, "items": [], "equip": {}, "tier": 1, "last": 1, "pity": 0, "codex": {}, "relics": {}, "next": 1, "run": {},
+		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": true, "melt": -1, "weak": false, "wear": true, "aim": "even"}, "seen": false,
+		"stash": [], "stash_up": 0, "costume": "chef", "costumes": {"chef": 1}, "n": {}, "pulls": {}, "pack": "", "skill": {}, "pair": {}, "combo": {}, "quest": [], "stamps": 0, "deep": {}, "bag_up": 0, "won": {}, "fest": 0,
 		"market": {}, "mild": 1, "xp": 0, "level": 1, "train": {}, "wanted": {}, "aim": "",
 		"egg": 0, "egg_pity": 0, "pet": "", "pets": {}, "skilled": {}, "rested": {}}
 
@@ -55,6 +55,7 @@ func load_file() -> void:
 			var it := Loot.plain("weapon", 0, D.ilv(save.tier, 0), rng, k)
 			keep(it)
 	else:
+		save.n.slow = 1
 		for k in ["wand", "dual"]: save.n["gift_" + k] = 1
 		for k in D.KINDS:
 			var it := Loot.plain("weapon", 0, 1, rng, k)
@@ -86,7 +87,19 @@ func reseat() -> void: # 등급이 늘기 전의 저장: 이름 있는 장비의
 			it.r = D.UNIQ[it.u].r
 			it.n = D.UNIQ[it.u].n
 		it.q = clampi(D.q(it), 0, D.QUAL.size() - 1)
-func retire() -> void: # 레시피 조각이 있던 때의 저장: 배운 것과 남은 조각을 모두 경험으로 바꿔 준다
+func retire() -> void: # 지금은 없는 것들을 바꿔 준다
+	var g := D.grow(D.ilv(save.tier, 1)) # 재료와 뽑기권이 있던 때의 저장: 그때 값만큼 골드로
+	save.gold += roundi((int(save.get("mats", 0)) * 9 + int(save.get("ticket", 0)) * 170) * g)
+	if run: run.gold += roundi(int(run.get("mats", 0)) * 9 * g)
+	for o in [save, run, save.run]: for k in ["mats", "ticket"]: o.erase(k)
+	if not save.n.get("slow", 0): # 난이도 10 너머가 완만해지기 전의 장비를 같은 잣대로
+		save.n.slow = 1
+		for it in save.items + save.stash + (run.bag if run else []) + (save.run.bag if save.run else []):
+			if it.ilv <= D.KNEE: continue
+			var x := D.grow(it.ilv) / pow(D.GROW, it.ilv - 1)
+			for k in it.base: it.base[k] = maxi(1, roundi(it.base[k] * x))
+			for a in it.aff: if not D.STAT[a[0]][1]: a[1] = maxi(1, roundi(a[1] * x))
+	# 레시피 조각이 있던 때의 저장: 배운 것과 남은 조각을 모두 경험으로
 	for q in save.quest: if q is Dictionary and q.has("note") and not q.has("xp"): q.xp = int(q.note) * 6
 	if not save.market.get("wares", []).all(func(w): return D.WARE.has(w.k)): save.market = {}
 	if run: run.wares = run.get("wares", []).filter(func(w): return w.k == "relic" or D.WARE.has(w.k))
@@ -131,7 +144,7 @@ func brief() -> Dictionary: # 마스터가 명단에서 볼 요약
 	for k in D.SLOTS:
 		var it := at(k)
 		if it: gear.append({"slot": D.SLOT_KO[k], "n": it.n, "r": it.r, "rank": D.quality(it) + " " + D.rank(it), "plus": it.plus, "lv": it.ilv})
-	var now := [["난이도", save.tier], ["레벨", save.level], ["전투력", power(s)], ["골드", save.gold], ["재료", save.mats], ["뽑기권", save.ticket], ["칭호", D.COSTUME[save.costume].n],
+	var now := [["난이도", save.tier], ["레벨", save.level], ["전투력", power(s)], ["골드", save.gold], ["칭호", D.COSTUME[save.costume].n],
 		["모험", "%s %d번째 방 (난이도 %d)" % [D.where(save.run), int(save.run.get("room", 0)) + 1, save.run.get("tier", 1)] if save.run else "마을에서 쉬는 중"]]
 	var all: Array = save.items + save.stash
 	return {"lv": save.level, "tier": save.tier, "power": power(s), "now": now, "gear": gear,
@@ -216,8 +229,8 @@ func begin(tier: int, tower := false) -> void:
 	save.last = tier
 	save.runs += 1
 	save.fest = 0
-	run = {"tier": tier, "act": 0, "room": 0, "kind": "fight", "phase": "room", "gold": 0, "mats": 0, "bag": [], "worn": save.equip.duplicate(), "relics": {}, "hp": 0.0, "ult": 0.0,
-		"pity": save.pity, "shop": [], "shops": 0, "once": {}, "revived": false, "kills": 0, "time": 0.0, "won": [], "wong": 0, "arm": at("weapon").get("kind", ""), "met": [], "event": "", "mod": {}, "again": perk("again"), "lunch": perk("lunch"), "boss": [0, 0, 0], "deep": int(tower), "base": tier,
+	run = {"tier": tier, "act": 0, "room": 0, "kind": "fight", "phase": "room", "gold": 0, "bag": [], "worn": save.equip.duplicate(), "relics": {}, "hp": 0.0, "ult": 0.0,
+		"pity": save.pity, "shop": [], "shops": 0, "once": {}, "revived": false, "kills": 0, "time": 0.0, "won": [], "wong": 0, "arm": at("weapon").get("kind", ""), "met": [], "event": "", "mod": {}, "again": D.AGAIN, "lunch": lunch(), "boss": [0, 0, 0], "deep": int(tower), "base": tier,
 		"land": [0, 1, 2], "moon": 0, "good": 0, "secret": false, "done": false, "wares": [], "sale": -1, "xp": 0, "trophy": 0, "rested": rested(at("weapon").get("kind", "")), "mast": 0, "banked": 0}
 	route()
 	if save.pack: # 유물 도시락
@@ -274,17 +287,14 @@ func study_up() -> int: # 이번 판에서 쌓은 경험을 내 것으로. 오�
 	if k: save.skilled[k] = int(save.skilled.get(k, 0)) + int(run.get("mast", 0))
 	run.mast = 0
 	return grow(n)
-func grow(n: int) -> int: # 경험을 얻는다. 레벨마다 뽑기권이 따라온다
+func grow(n: int) -> int: # 경험을 얻는다. 레벨에는 끝이 없다
 	save.xp += n
 	var was: int = save.level
 	while save.xp >= D.xp_need(save.level):
 		save.xp -= D.xp_need(save.level)
 		save.level += 1
-		save.ticket += D.tickets(save.level)
 	return save.level - was
-func perk(k: String) -> int: # 레벨로 열린 것: 도시락은 가장 좋은 것, 나머지는 더한 만큼
-	var l := D.STEP.filter(func(o): return o.has(k) and save.level >= o.lv).map(func(o): return o[k])
-	return 0 if l.is_empty() else l.max() if k == "lunch" else l.size()
+func lunch() -> int: return 0 if save.kills == 0 else 2 if save.wins else 1 # 출발할 때 고르는 유물: 한 번 완주하면 좋은 것
 func jot(kind: String) -> int: # 방을 깨고 얻은 경험. 판이 끝날 때 내 것이 되고, 져도 잃지 않는다
 	var n := roundi((D.GAIN[kind] + run.act * 2) * (1 + .25 * (run.tier - 1)))
 	run.xp = int(run.get("xp", 0)) + n
@@ -314,7 +324,7 @@ func forget() -> bool: # 모두 거두어 다시 나눈다
 	return true
 
 # ---------- 모은 만큼 강해진다 ----------
-func medal(b: String) -> int: return D.MEDAL.filter(func(n): return beat(b) >= n).size()
+func medal(b: String) -> int: return D.MEDAL.filter(func(n): return beat(b) >= n).size() + maxi(0, beat(b) - D.MEDAL[-1]) / D.MEDAL_MORE
 func medals() -> int: return D.BOSS.keys().reduce(func(a, b): return a + medal(b), 0)
 func shelf(k: String) -> Array: # [모은 가짓수, 전체]
 	match k:
@@ -349,21 +359,18 @@ func seen(it: Dictionary) -> void:
 	if it.r >= 4: count("legends")
 	save.codex[D.page(it)] = int(save.codex.get(D.page(it), 0)) + 1
 
-# 자동 정리: 줍자마자 골드나 재료로 바꿀 장비인가. 전설부터와 지금보다 강한 것은 언제나 남긴다
+# 자동 정리: 줍자마자 골드로 바꿀 장비인가. 전설부터와 지금보다 강한 것은 언제나 남긴다
 func junk(it: Dictionary) -> bool:
 	var o: Dictionary = save.opt
 	if it.r >= 4 or (it.r > o.melt and not o.weak): return false
 	if better(it, kit(), force(stats())): return false
 	if it.r <= o.melt: return true
 	return it.slot != "weapon" or it.kind == at("weapon").get("kind", "") # 약한 것만 정리할 때 다른 종류의 무기는 견줄 수 없으니 남긴다
-func mince(it: Dictionary) -> int: # 정리해서 얻은 골드나 재료. 정리할 것이 아니면 0
+func mince(it: Dictionary) -> int: # 정리해서 얻은 골드. 정리할 것이 아니면 0
 	if not junk(it): return 0
 	seen(it)
-	if save.opt.cash:
-		run.gold += value(it)
-		return value(it)
-	run.mats += D.MATS[it.r]
-	return D.MATS[it.r]
+	run.gold += value(it)
+	return value(it)
 
 # ---------- 기술 ----------
 static func book(kind: String) -> Array: return D.SKILL.keys().filter(func(k): return D.SKILL[k].k == kind)
@@ -390,15 +397,11 @@ func fits(k: String) -> bool: # 치를 것이 있는 만남만 나온다
 	return true
 func can(o: Array) -> bool:
 	var c: Dictionary = o[2]
-	return (not c.has("gold") or run.gold >= 2) and (not c.has("hp") or run.hp > stats().hp * (c.hp + .02)) and (not c.has("mats") or run.mats + save.mats >= c.mats) and (not c.has("swap") or low_relic() != "")
+	return (not c.has("gold") or run.gold >= 2) and (not c.has("hp") or run.hp > stats().hp * (c.hp + .02)) and (not c.has("swap") or low_relic() != "")
 func cost(o: Array) -> void:
 	var c: Dictionary = o[2]
 	if c.has("gold"): run.gold -= int(run.gold * c.gold)
 	if c.has("hp"): run.hp -= stats().hp * c.hp
-	if c.has("mats"):
-		var a := mini(run.mats, c.mats)
-		run.mats -= a
-		save.mats -= c.mats - a
 func low_relic(keep_ := "") -> String: # 바꿀 수 있는 가장 낮은 등급의 유물
 	var l: Array = run.relics.keys().filter(func(k): return k != keep_ and up_relics(k).size() > 0)
 	l.sort_custom(func(a, b): return D.RELIC[a].r < D.RELIC[b].r)
@@ -420,21 +423,19 @@ func bless(m: Dictionary) -> void: # 이번 판 동안의 변화
 
 # 막 보스 처치: 미확정분이 모두 내 것이 된다. 얻은 내역을 돌려준다
 func secure() -> Dictionary:
-	var got := {"gold": run.gold, "mats": run.mats, "items": run.bag.duplicate(), "melted": 0}
+	var got := {"gold": run.gold, "items": run.bag.duplicate(), "melted": 0}
 	save.gold += run.gold
-	save.mats += run.mats
 	save.items.append_array(run.bag)
 	save.equip = run.worn.duplicate()
 	save.pity = run.pity
 	run.won.append_array(run.bag.map(func(i): return i.id))
 	run.wong += run.gold
 	run.gold = 0
-	run.mats = 0
 	run.bag = []
 	if not run.get("secret", false):
 		count("boss%d" % run.act)
 		if D.land(run) == D.SKY: count("sky")
-		if run.get("good", 0) and not run.get("deep", 0): # 달빛이 어린 막의 보스는 조각을 품고 있다
+		if run.get("good", 0) and not run.get("deep", 0): # 달빛이 어린 막의 보스를 잡으면 숨은 문이 조금 열린다
 			run.moon += 1
 			run.good = 0
 			got.moon = run.moon
@@ -477,7 +478,7 @@ func settle() -> Dictionary: # 가방이 넘치면 낮은 등급부터 창고로
 
 # 죽음·포기: 이번 막의 미확정분만 잃는다
 func lose() -> Dictionary:
-	var lost := {"gold": run.gold, "mats": run.mats, "items": run.bag.duplicate()}
+	var lost := {"gold": run.gold, "items": run.bag.duplicate()}
 	var mine: Array = save.items.map(func(i): return i.id)
 	for s in run.worn:
 		if run.worn[s] in mine: save.equip[s] = run.worn[s]
@@ -606,9 +607,8 @@ func win() -> bool: # 3막 클리어. 새 난이도가 열리면 true
 	if run.tier not in o.t: o.t.append(run.tier)
 	save.won[k] = o
 	save.fest = 1 # 다음 모험을 떠날 때까지 마을은 축제다
-	feast = {"kind": k, "first": first, "fast": fast, "tier": run.tier, "time": run.time, "kills": run.kills, "gold": roundi(300 * D.grow(D.ilv(run.tier, 2)) / 10) * 10, "xp": 200 if first else 0, "ticket": 5 if first else 0}
+	feast = {"kind": k, "first": first, "fast": fast, "tier": run.tier, "time": run.time, "kills": run.kills, "gold": roundi((1200 if first else 400) * D.grow(D.ilv(run.tier, 2)) / 10) * 10, "xp": 200 if first else 0}
 	save.gold += feast.gold
-	save.ticket += feast.ticket
 	run.xp = int(run.get("xp", 0)) + feast.xp
 	return up
 var feast := {} # 방금 끝낸 모험. 엔딩에서 보여 준다
@@ -767,7 +767,6 @@ func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 �
 	if save.pet and D.PET.has(save.pet): # 함께 다니는 펫
 		var o: Dictionary = D.PET[save.pet]
 		for k in o.get("s", {}): s[k] += D.pet_num(o.s[k], pet_level(save.pet))
-	for o in D.STEP: if save.level >= o.lv: gift(s, o) # 레벨로 열린 힘
 	s.atk *= 1.0 + s.atkp / 100.0
 	s.hp *= 1.0 + s.hpp / 100.0
 	for k in D.CAP: s[k] = minf(s[k], D.CAP[k])
@@ -839,25 +838,19 @@ func relic_choices(src: String) -> Array: # 등급을 먼저 뽑고 그 등급�
 	return o
 
 # ---------- 마을 ----------
-func plus_cost(it: Dictionary) -> Array:
-	return [fee(it, it.plus), 0] # 골드만 든다. 재료는 옵션 뽑기에 쓴다
+func plus_cost(it: Dictionary) -> int: return fee(it, it.plus)
 static func fee(it: Dictionary, n: int) -> int: return roundi(48 * D.grow(it.ilv) * (1 + .3 * it.r) * pow(D.PLUS_COST, n)) # +n에서 한 번 두드리는 값
 static func spent(it: Dictionary, n: int) -> float: # 이 장비를 +n까지 올리는 데 보통 드는 골드
 	return range(n).reduce(func(a, i): return a + fee(it, i) * 100.0 / D.PLUS[i][0], 0.0)
-func reroll_cost(it: Dictionary) -> Array:
-	return [roundi(60 * D.grow(it.ilv) * (1 + .5 * it.r) * pow(1.5, mini(it.rr, 12))), 2 + it.r * 2]
-func can_pay(c: Array) -> bool: return save.gold >= c[0] and save.mats >= c[1]
-func pay(c: Array) -> void:
-	save.gold -= c[0]
-	save.mats -= c[1]
+func reroll_cost(it: Dictionary) -> int: return roundi(110 * D.grow(it.ilv) * (1 + .5 * it.r) * pow(1.35, mini(it.rr, 12)))
 
 func risky(it: Dictionary) -> bool: return it.plus < D.PLUS.size() and D.PLUS[it.plus][1] > 0
 func misses(it: Dictionary) -> int: return int(save.n.get("miss", 0)) if int(save.n.get("miss_id", -1)) == it.id else 0 # 이 장비로 잇달아 실패한 횟수
 func charmed(it: Dictionary) -> bool: return misses(it) >= 3 # 찬스 타임: 세 번 잇달아 실패하면 다음은 반드시 성공
 func enhance(id: int) -> int: # 1 성공, 0 실패(그대로), -1 불가, -2 파괴. 잠근 장비는 부서질 수 있는 강화를 하지 않는다
 	var it := find(id)
-	if run or not it or it.plus >= D.PLUS.size() or not can_pay(plus_cost(it)) or (it.lock and risky(it) and not charmed(it)): return -1
-	pay(plus_cost(it))
+	if run or not it or it.plus >= D.PLUS.size() or save.gold < plus_cost(it) or (it.lock and risky(it) and not charmed(it)): return -1
+	save.gold -= plus_cost(it)
 	var p: Array = D.PLUS[it.plus]
 	var x := rng.randf() * 100
 	var o := 1 if charmed(it) or x < p[0] else -2 if x >= 100 - p[1] else 0
@@ -871,9 +864,9 @@ func enhance(id: int) -> int: # 1 성공, 0 실패(그대로), -1 불가, -2 파
 	elif o == -2: shatter(it)
 	write()
 	return o
-func shatter(it: Dictionary) -> void: # 부서진 장비. 재료는 건지고, 입던 자리는 남은 것으로 채운다
+func shatter(it: Dictionary) -> void: # 부서진 장비. 몸값은 건지고, 입던 자리는 남은 것으로 채운다
 	save.items.erase(it)
-	save.mats += scrap(it)
+	save.gold += scrap(it)
 	count("broken")
 	if save.equip.get(it.slot, -1) != it.id: return
 	save.equip.erase(it.slot)
@@ -906,31 +899,15 @@ func move_plus(id: int) -> bool: # 낀 장비의 강화를 새 장비로 옮긴�
 
 func reroll(id: int, i: int) -> bool:
 	var it := find(id)
-	if run or not it or i >= it.aff.size() or not can_pay(reroll_cost(it)): return false
-	pay(reroll_cost(it))
+	if run or not it or i >= it.aff.size() or save.gold < reroll_cost(it): return false
+	save.gold -= reroll_cost(it)
 	var old: String = it.aff[i][0]
 	it.aff[i] = Loot.affix(it, rng, old) # 원래 옵션은 다시 나오지 않는다
 	it.rr += 1
 	write()
 	return true
 
-func scrap(it: Dictionary) -> int: return D.MATS[it.r] + maxi(0, it.plus - int(it.get("free", 0))) * (it.r + 1)
-func salvage(id: int) -> int: # 착용·잠금 장비는 분해하지 않는다
-	for i in save.items.size():
-		var it: Dictionary = save.items[i]
-		if it.id != id: continue
-		if it.lock or id in save.equip.values() or (run and id in run.worn.values()): return 0
-		var m := scrap(it)
-		save.items.remove_at(i)
-		save.mats += m
-		return m
-	return 0
-
-func salvage_all(r: int) -> int: # r 등급 이하 모두
-	var m := 0
-	for it in heap(r): m += salvage(it.id)
-	write()
-	return m
+func scrap(it: Dictionary) -> int: return roundi(D.PRICE[it.r] * D.SELL * D.grow(it.ilv)) # 부서져도 남는 골드
 
 # ---------- 팔기 ----------
 var sold := [] # 되살 수 있는 최근 물건 [장비, 값]
@@ -1051,11 +1028,9 @@ func todo() -> String: # 처음 얼마 동안 마을에서 알려 주는 다음 
 	if points() > 0: return "할 일: 수련장에서 레벨 점수를 써 보세요"
 	if finished(): return "할 일: 의뢰 게시판에서 보상을 받으세요"
 	if save.egg > 0: return "할 일: 펫 목장에서 알을 깨워 보세요"
-	if save.ticket > 0: return "할 일: 뽑기방에 공짜 뽑기권이 있습니다"
 	return ""
 func badge(id: String) -> bool: # 마을 건물에 볼일이 생겼다
 	match id:
-		"gacha": return save.ticket > 0
 		"dojo": return points() > 0
 		"board": return finished()
 		"pet": return save.egg > 0
@@ -1064,7 +1039,7 @@ func badge(id: String) -> bool: # 마을 건물에 볼일이 생겼다
 
 # ---------- 의뢰 게시판 ----------
 func board() -> Array: # 붙어 있는 의뢰 셋. 빈자리는 새로 채운다
-	save.quest = save.quest.filter(func(q): return q is Dictionary and q.has_all(["q", "at", "n", "gold", "mats", "xp"]) and D.QUEST.has(q.q)).slice(0, 3)
+	save.quest = save.quest.filter(func(q): return q is Dictionary and q.has_all(["q", "at", "n", "gold", "xp"]) and D.QUEST.has(q.q)).slice(0, 3)
 	while save.quest.size() < 3: save.quest.append(ask_quest())
 	return save.quest
 func ask_quest(skip := "") -> Dictionary:
@@ -1073,15 +1048,14 @@ func ask_quest(skip := "") -> Dictionary:
 	var o: Dictionary = D.QUEST[id]
 	var hard := rng.randi() % 2
 	var z: float = o.z * (1.0 + .8 * hard)
-	return {"q": id, "at": tally(o.k), "n": o.g[hard], "gold": roundi(110 * z * D.grow(D.ilv(save.tier, 0)) / 10) * 10, "mats": roundi(3 * z + save.tier), "xp": roundi(50 * z * (1 + .2 * (save.tier - 1)))}
+	return {"q": id, "at": tally(o.k), "n": o.g[hard], "gold": roundi(170 * z * D.grow(D.ilv(save.tier, 0)) / 10) * 10, "xp": roundi(50 * z * (1 + .2 * (save.tier - 1)))}
 func progress(q: Dictionary) -> int: return clampi(tally(D.QUEST[q.q].k) - q.at, 0, q.n)
 func finished() -> bool: return board().any(func(q): return progress(q) >= q.n)
 func claim(i: int) -> Dictionary: # 보상을 받고 새 의뢰를 붙인다
 	var q: Dictionary = board()[i]
 	if run or progress(q) < q.n: return {}
-	var o := {"gold": q.gold, "mats": q.mats, "xp": q.xp}
+	var o := {"gold": q.gold, "xp": q.xp}
 	save.gold += q.gold
-	save.mats += q.mats
 	o.level = grow(q.xp)
 	save.stamps += 1
 	if save.stamps >= D.STAMPS: # 도장을 다 모으면 특별 상자
@@ -1140,9 +1114,9 @@ func fill_market() -> void: # 마을 가게. 모험을 다녀올 때마다 물�
 		var it := Loot.roll("shop", save.tier, rng.randi() % 3, stats().luck, 0, rng, lv_())
 		stamp(it)
 		l.append(it)
-	save.market = {"shop": l, "sale": rng.randi() % 3, "n": 0, "wares": [{"k": "ticket", "n": 1}, {"k": "cookie", "n": 3}, {"k": "pack", "n": 1}, {"k": "mats", "n": 3}, {"k": "egg", "n": 2}]}
+	save.market = {"shop": l, "sale": rng.randi() % 3, "n": 0, "wares": [{"k": "cookie", "n": 3}, {"k": "pack", "n": 1}, {"k": "egg", "n": 2}]}
 func ware_cost(w: Dictionary) -> int:
-	var k: float = D.PRICE[D.RELIC[w.id].r] * .9 + 20 if w.k == "relic" else D.WARE[w.k].cost * (pow(1.3, 3 - w.n) if w.k in ["mats", "cookie"] else 1.0)
+	var k: float = D.PRICE[D.RELIC[w.id].r] * .9 + 20 if w.k == "relic" else D.WARE[w.k].cost * (pow(1.3, 3 - w.n) if w.k == "cookie" else 1.0)
 	return roundi(k * D.grow(lv_()) * (.7 if stats().fx.has("haggle") else 1.0))
 func buy(i: int) -> bool:
 	var o := stand()
@@ -1168,7 +1142,6 @@ func buy_ware(i: int) -> Dictionary: # 얻은 것을 돌려준다. 못 샀으면
 		"snack": run.hp = minf(stats().hp, run.hp + stats().hp * .4 * (.5 if run.tier >= 5 else 1.0))
 		"parfait": run.hp = stats().hp
 		"dice": run.again += 2
-		"ticket": save.ticket += 5
 		"cookie": o.level = grow(D.COOKIE)
 		"pack":
 			var l := []
@@ -1178,8 +1151,6 @@ func buy_ware(i: int) -> Dictionary: # 얻은 것을 돌려준다. 못 샀으면
 				r -= 1
 			save.pack = l[rng.randi() % l.size()]
 			o.id = save.pack
-		"mats":
-			save.mats += 10
 		"egg": save.egg += 1
 	if D.WARE.has(w.k) and D.WARE[w.k].has("mod"): bless(D.WARE[w.k].mod)
 	if run: checkpoint()
@@ -1216,13 +1187,10 @@ func pull_cost(k: String, n := 1) -> int: # 열 번은 한 번 값이 공짜. �
 	return roundi(c) * (9 if n >= 10 else n)
 func pull_left(k: String) -> int: return D.GACHA[k].cap - int(save.pulls.get(k, 0)) # 이만큼 안에 좋은 것이 반드시 나온다
 func space() -> int: return 999 if run else pocket() - save.items.size() + room() - save.stash.size()
-func pull(k: String, n := 1, free := false) -> Array: # 뽑은 것들 [{k, r, it | id, new, lv, was | id, woke}]. 못 뽑으면 빈 것
+func pull(k: String, n := 1) -> Array: # 뽑은 것들 [{k, r, it | id, new, lv, was | id, woke}]. 못 뽑으면 빈 것
 	var g: Dictionary = D.GACHA[k]
 	if k in ["gear", "fine"] and space() < n or k == "relic" and (not run or n > 1) or k != "relic" and k != "gear" and run: return []
-	if free:
-		if k != "gear" or save.ticket < n: return []
-		save.ticket -= n
-	elif not spend(pull_cost(k, n)): return []
+	if not spend(pull_cost(k, n)): return []
 	var out := []
 	for i in n:
 		save.pulls[k] = int(save.pulls.get(k, 0)) + 1

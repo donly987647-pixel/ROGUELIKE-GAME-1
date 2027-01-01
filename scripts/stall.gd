@@ -76,7 +76,7 @@ func build() -> void:
 	h.size = Vector2(s.x - 28, 58)
 	var pr := ui.row(ui.panel(h, 10, "card"), 8)
 	if v.run: ui.label(pr, "미확정", 20, Ui.BAD).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ui.money(pr, v.run.gold if v.run else v.save.gold, v.run.mats if v.run else v.save.mats)
+	ui.money(pr, v.run.gold if v.run else v.save.gold)
 	if v.run: ui.label(pr, "확정 %s" % Ui.num(v.save.gold), 20, Ui.DIM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ui.gap(h)
 	ui.helper(h, "sell")
@@ -270,9 +270,7 @@ func purchase() -> void:
 		match w.k:
 			"relic": cheer("%s 획득!" % D.RELIC[w.id].n + (" 시너지 %s 완성!" % D.COMBO[w.woke[0]].n if w.woke else ""), D.RCOL[D.RELIC[w.id].r].darkened(.15))
 			"snack", "parfait": cheer("냠냠! 생명력을 채웠습니다", Ui.GOOD)
-			"mats": cheer("재료 10개를 얻었습니다", Ui.JADE)
 			"egg": cheer("알을 얻었습니다. 펫 목장에서 깨워 주세요", Ui.JADE)
-			"ticket": cheer("뽑기권 5장을 얻었습니다", Ui.GOLD)
 			"dice": cheer("유물 다시 뽑기 +2번", Ui.JADE)
 			"cookie": cheer("경험 %d을 얻었습니다%s" % [D.COOKIE, ". 레벨 %d!" % v.save.level if w.get("level") else ""], Ui.JADE)
 			"pack": cheer("다음 모험은 %s와 함께합니다" % D.RELIC[w.id].n, D.RCOL[D.RELIC[w.id].r].darkened(.15))

@@ -21,7 +21,6 @@ var quake := 0.0
 var flash := 0.0
 var front: Control     # 연출을 그리는 판
 var close := Callable()
-var free_ := false
 
 func _init(u: Ui, k := "gear") -> void:
 	ui = u
@@ -74,8 +73,6 @@ func lobby() -> void:
 	var pr := ui.row(ui.panel(h, 10, "card"), 8)
 	pr.add_child(Icon.make("u_gold", 34, Color.WHITE))
 	ui.label(pr, Ui.num(v.purse()), 24, Ui.GOLD)
-	pr.add_child(Icon.make("u_ticket", 34, Color.WHITE))
-	ui.label(pr, Ui.num(v.save.ticket), 24, Color("c8601c"))
 	if not ui.tall: ui.helper(h, "gacha")
 	ui.button(h, "나가기", func(): close.call()).custom_minimum_size.x = 110
 	# 기계를 고르는 쪽
@@ -108,15 +105,10 @@ func lobby() -> void:
 	var r := ui.row(c, 8)
 	for n in [1, 10] if kind != "relic" else [1]:
 		var cost := v.pull_cost(kind, n)
-		var b := ui.button(r, "%d번  %s" % [n, Stall.short(cost)], func(): go(n, false), n == 10 or kind == "relic", v.purse() < cost or kind in ["gear", "fine"] and v.space() < n, 24)
+		var b := ui.button(r, "%d번  %s" % [n, Stall.short(cost)], func(): go(n), n == 10 or kind == "relic", v.purse() < cost or kind in ["gear", "fine"] and v.space() < n, 24)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.icon = coin()
 	if kind != "relic": ui.label(c, "10번은 한 번 값이 공짜! %s 하나는 꼭 나옵니다" % (D.RAR[g.ten] + " 이상"), 20, Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
-	if kind == "gear" and v.save.ticket:
-		var r2 := ui.row(c, 8)
-		for n in [1, mini(10, v.save.ticket)] if v.save.ticket > 1 else [1]:
-			var b := ui.button(r2, "뽑기권 %d장" % n, func(): go(n, true), n > 1 or v.save.ticket == 1, v.space() < n, 24)
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ui.button(c, "연출 짧게 보기: %s" % ("켬" if v.save.opt.get("quick", false) else "끔"), func():
 		v.save.opt.quick = not v.save.opt.get("quick", false)
 		v.write()
@@ -130,12 +122,11 @@ static func coin() -> AtlasTexture: # 단추 안의 금화
 	coin_.region = Rect2(r[0], r[1], r[2], r[3])
 	return coin_
 
-func go(n: int, free__: bool) -> void:
-	var l := v.pull(kind, n, free__)
+func go(n: int) -> void:
+	var l := v.pull(kind, n)
 	if l.is_empty():
 		ui.sfx.play("no")
 		return build()
-	free_ = free__
 	if v.run: ui.act.emit("wear", null)
 	play(l)
 func play(l: Array) -> void: # 뽑은 것들을 보여 준다
@@ -180,8 +171,8 @@ func controls() -> void: # 연출 중에는 화면 전체가 단추다
 		build(), false, false, 24)
 	if list[0].k != "pet" or kind == "pet" and ui.now == "gacha":
 		var n := list.size()
-		var can: bool = (v.save.ticket >= n if free_ else v.purse() >= v.pull_cost(kind, n)) and (kind == "pet" or kind == "relic" or v.space() >= n)
-		ui.button(b, "%d번 더  %s" % [n, "뽑기권" if free_ else Stall.short(v.pull_cost(kind, n))], func(): go(n, free_), false, not can, 24).custom_minimum_size = Vector2(190, 64)
+		var can: bool = (v.purse() >= v.pull_cost(kind, n)) and (kind == "pet" or kind == "relic" or v.space() >= n)
+		ui.button(b, "%d번 더  %s" % [n, Stall.short(v.pull_cost(kind, n))], func(): go(n), false, not can, 24).custom_minimum_size = Vector2(190, 64)
 	ui.button(b, "좋아요!", func():
 		if ui.now != "gacha": return close.call()
 		enter("idle"), true).custom_minimum_size = Vector2(190, 64)

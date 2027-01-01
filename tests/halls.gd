@@ -21,7 +21,6 @@ func go() -> void:
 	v.save.tier = 4
 	v.save.wins = 2
 	v.save.gold = 125210
-	v.save.mats = 138
 	v.save.level = 23
 	v.save.xp = 400
 	v.save.train = {"power": 8, "eye": 4}

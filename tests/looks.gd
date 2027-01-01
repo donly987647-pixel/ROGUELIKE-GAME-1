@@ -23,7 +23,6 @@ func go() -> void:
 	var ui: Ui = m.ui
 	v.save.tier = 3
 	v.save.gold = 25210
-	v.save.mats = 138
 	for i in 36: v.own(Loot.roll(["mob", "elite", "boss"][i % 3], 1 + i % 3, i % 3, 0, 0, v.rng, 6 + i / 2))
 	v.best_set()
 	for i in 3: v.own(Loot.roll("boss", 3, i, 40, 0, v.rng, 40))

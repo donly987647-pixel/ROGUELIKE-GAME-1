@@ -191,7 +191,7 @@ func play() -> void:
 	lift()
 	if v.run.phase == "camp":
 		arena.paused = true
-		ui.secured({"gold": v.run.wong, "mats": 0, "xp": 0, "items": v.run.won.map(func(i): return v.seek(i)).filter(func(i): return not i.is_empty()), "melted": 0, "boss": D.boss(v.run)}, v.run.act, false)
+		ui.secured({"gold": v.run.wong, "xp": 0, "items": v.run.won.map(func(i): return v.seek(i)).filter(func(i): return not i.is_empty()), "melted": 0, "boss": D.boss(v.run)}, v.run.act, false)
 	elif v.run.kind == "boss": hud.intro = 2.3
 	elif v.run.kind == "horde": hud.say("간식 소굴", "둥지 셋이 적을 쏟아 낸다. 둥지부터 부숴라")
 	elif v.run.kind == "hold": hud.say("버텨라!", "%d초만 살아남으면 된다" % D.HOLD)
@@ -278,7 +278,6 @@ func choose(i: int) -> void: # 수상한 만남에서 고른 것
 		v.run.xp = int(v.run.get("xp", 0)) + got.xp
 		say.call("경험 +%d" % got.xp, Color("a8e0ff"))
 	h.refresh()
-	if o[2].has("mats"): v.checkpoint() # 확정 재료가 나갔을 수 있으니 얻은 것과 함께 저장한다
 	if got.has("relic"): reward(got.relic, resume)
 func awake(l: Array) -> void: # 유물 조합이 깨어났다
 	if l.is_empty(): return

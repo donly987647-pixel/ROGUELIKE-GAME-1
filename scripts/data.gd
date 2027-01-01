@@ -32,7 +32,10 @@ const AFFIX := {
 }
 const AFF_N := [0, 2, 3, 3, 4, 4, 5, 6, 7]
 const RAR_MUL := [1.0, 1.12, 1.26, 1.37, 1.48, 1.68, 1.95, 2.35, 2.9]
-const GROW := 1.09 # 아이템 레벨 1당
+const GROW := 1.09 # 아이템 레벨 1당. 이 빠르기는 난이도 10까지이고
+const KNEE := 50   # 여기서부터는 천천히 자란다: 좋은 물건 하나를 여러 난이도에 걸쳐 쓰고, 등급과 품질을 좇는 재미가 끝없이 이어진다
+const SLOW := 1.03
+const EVEN := 500   # 여기서부터는 곧게 자란다. 숫자가 넘치지 않는다
 
 # 장비 드랍표 (%). 일반, 희귀, 레어, 영웅, 전설, 유니크, 신화, 고대, 태초
 const DROP := {
@@ -84,15 +87,17 @@ const REST_UP := {"all": 6, "luck": 15, "gold": 15} # 기운 하나마다 그 �
 const SHARE := .7     # 가장 높이 강화해 본 무기의 강화가 다른 무기에도 이만큼 통한다
 static func mastery(n: int) -> int: # 숙련도 → 단계
 	var l := 0
-	while l < MASTERY.size() and n >= MASTERY[l]:
-		n -= MASTERY[l]
+	while n >= mastery_need(l):
+		n -= mastery_need(l)
 		l += 1
 	return l
+static func mastery_need(l: int) -> int: return MASTERY[l] if l < MASTERY.size() else 80 + 20 * (l - MASTERY.size() + 1) # 끝이 없다
 static func mastery_left(n: int) -> Array: # [이 단계에서 모은 것, 이 단계에 드는 것]
-	for k in MASTERY:
-		if n < k: return [n, k]
-		n -= k
-	return [1, 1]
+	var l := 0
+	while n >= mastery_need(l):
+		n -= mastery_need(l)
+		l += 1
+	return [n, mastery_need(l)]
 
 # ---------- 전투력 ----------
 # 효과 하나의 값어치 [공격이 이만큼 세진 셈, 이만큼 더 버티는 셈]. 공격은 tests/worth.gd로 잰 값을 바탕으로, 조건이 붙거나 잴 수 없는 것은 어림한 값이다
@@ -537,10 +542,14 @@ const POT := [ # 마법 솥: 오래 저을수록 많이 잃고 크게 얻는다.
 	{"n": "살짝 젓는다", "hp": .15, "item": "altar", "relic": "room", "d": "레어 이상 장비 1개 + 유물"},
 	{"n": "푹 끓인다", "hp": .35, "item": "altar2", "relic": "elite", "d": "전설 이상 장비 1개 + 좋은 유물"},
 	{"n": "바닥까지 졸인다", "hp": .55, "item": "altar3", "relic": "boss", "d": "전설 이상 장비 1개, 유니크가 잘 나온다 + 보스급 유물"}]
-const TIER_HP := 1.75
-const TIER_DMG := 1.55
+const TIER_HP := 1.88
+const TIER_DMG := 1.64
+const GEARED := [1.4, 1.25] # 첫 완주로 장비를 갖춘 몫: 난이도 2부터 생명력, 공격력에 곱한다
+const FAR_HP := 1.09   # 난이도 10 너머에서 장비가 자라는 것에 더해지는 몫
+const FAR_DMG := 1.05
 const TIER_RULE := {2: "정예가 더 자주 나온다", 3: "적의 공격이 빨라진다", 4: "보스가 더 일찍 화를 낸다", 5: "회복량이 절반이 된다", 6: "정예의 특성이 하나 늘어난다",
-	7: "화난 보스가 부하를 부른다", 8: "쓰러진 적이 가끔 폭탄을 남긴다", 9: "싸우는 동안 하늘에서 사탕이 떨어진다", 10: "적의 공격이 한층 더 빨라진다", 11: "방마다 정예가 하나 더 나온다", 12: "대시가 30% 느리게 찬다"}
+	7: "화난 보스가 부하를 부른다", 8: "쓰러진 적이 가끔 폭탄을 남긴다", 9: "싸우는 동안 하늘에서 사탕이 떨어진다", 10: "적의 공격이 한층 더 빨라진다", 11: "방마다 정예가 하나 더 나온다", 12: "대시가 30% 느리게 찬다",
+	15: "정예의 특성이 하나 더 늘어난다", 20: "적의 공격이 더더욱 빨라진다"}
 const GRAZE := 1.3       # 아슬아슬하게 피하면 줄어드는 스킬 재사용 시간
 
 const ROOMS := 4         # 막마다 보스 앞의 방 수
@@ -565,11 +574,9 @@ const WARE := {
 	"wing": {"n": "날개 마카롱", "ic": "u_k_step", "d": "이번 모험 동안 이동 속도 +6%, 대시 회복 속도 +15%", "cost": 75.0, "mod": {"mspd": 6, "dashr": 15}},
 	"lens": {"n": "돋보기 사탕", "ic": "r_knife", "d": "이번 모험 동안 치명타 확률 +6%, 치명타 피해 +15%", "cost": 100.0, "mod": {"crit": 6, "critd": 15}},
 	"dice": {"n": "유물 주사위", "ic": "u_k_taste", "d": "유물 다시 뽑기 +2번", "cost": 100.0},
-	"mats": {"n": "재료 꾸러미", "ic": "u_pack", "d": "대장간에서 쓰는 재료 10개", "cost": 90.0},
 	"egg": {"n": "펫의 알", "ic": "egg0", "d": "펫 목장에서 깨우면 새 친구가 나온다", "cost": 2600.0},
 	"pack": {"n": "유물 도시락", "ic": "u_k_lunch", "d": "다음 모험을 레어 이상 유물 1개와 함께 시작한다", "cost": 420.0},
 	"cookie": {"n": "경험치 쿠키", "ic": "u_cookie", "d": "먹으면 경험 %d을 얻는다", "cost": 240.0},
-	"ticket": {"n": "뽑기권 묶음", "ic": "u_ticket", "d": "장비 뽑기권 5장. 골드로 뽑는 것보다 싸다", "cost": 780.0},
 }
 const COOKIE := 120 # 경험치 쿠키 하나
 const TREATS := ["spicy", "rice", "clover", "wing", "lens", "dice", "parfait"] # 떠돌이 가게가 골라 오는 것
@@ -581,7 +588,7 @@ const EVENT := {
 	"trader": {"n": "유물 수집가", "say": "그 유물, 내 것과 바꾸지 않을래? 더 좋은 거야!", "o": [["바꾼다", "가장 낮은 등급의 유물 1개를 한 등급 높은 것으로 바꾼다", {"swap": 1}, {}]]},
 	"cake": {"n": "정체 모를 케이크", "say": "아무도 없는 식탁에 케이크 한 조각. 냄새는 좋다.", "o": [["한입에 먹는다", "생명력 +12%를 이번 판 동안 얻는다. 대신 이동 속도 -6%", {}, {"mod": {"hpp": 12, "mspd": -6}}], ["조금만 먹는다", "생명력 25%를 회복한다", {}, {"heal": .25}]]},
 	"duel": {"n": "결투장", "say": "한판 붙자! 이기면 내 보물을 주지!", "o": [["받아들인다", "정예 둘과 싸운다. 이기면 좋은 유물과 장비를 얻는다", {}, {"duel": 2}]]},
-	"lost": {"n": "길 잃은 꼬마 젤리", "say": "집에 가는 길을 잃어버렸어요...", "o": [["간식을 나눠 준다", "재료 3개를 주고 경험 90을 얻는다", {"mats": 3}, {"xp": 90}], ["길을 알려 준다", "경험 30을 얻는다", {}, {"xp": 30}]]},
+	"lost": {"n": "길 잃은 꼬마 젤리", "say": "집에 가는 길을 잃어버렸어요...", "o": [["간식을 나눠 준다", "간식값으로 가진 미확정 골드의 30%를 주고 경험 90을 얻는다", {"gold": .3}, {"xp": 90}], ["길을 알려 준다", "경험 30을 얻는다", {}, {"xp": 30}]]},
 }
 
 # +n에서 +n+1로 갈 때 [성공, 파괴] %. 나머지는 실패(그대로). +10까지는 부서지지 않는다
@@ -590,23 +597,26 @@ const PLUS := [[100, 0], [100, 0], [100, 0], [100, 0], [100, 0], [90, 0], [80, 0
 const PLUS_COST := 1.28 # 한 단계마다 골드가 이만큼 곱해진다
 static func plus(n: int) -> float: return 1.0 + .08 * mini(n, 10) + .11 * clampi(n - 10, 0, 5) + .15 * maxi(n - 15, 0) # 기본 능력치 배수
 static func plus_col(n: int) -> Color: return Color("ffe070") if n < 10 else Color("ffb040") if n < 15 else Color("ff9cf0") if n < 20 else Color("a8fff4")
-const MATS := [1, 2, 5, 9, 14, 24, 45, 90, 200]
 const SIP := [.012, .03] # 처치·베기로 되찾는 생명력은 1초에 이만큼, 한꺼번에는 이만큼까지
 const FEAST := .006
 const PRICE := [30, 70, 160, 300, 480, 900, 1700, 4200, 12000]
 
-static func grow(ilv: int) -> float: return pow(GROW, ilv - 1)
+static func grow(ilv: int) -> float: return pow(GROW, mini(ilv, KNEE) - 1) * pow(SLOW, clampi(ilv - KNEE, 0, EVEN - KNEE)) * (1 + .03 * maxi(0, ilv - EVEN))
 static func ilv(tier: int, act: int) -> int: return (tier - 1) * 5 + act + 1 # act는 0부터
-static func leg_mul(tier: int) -> float: return minf(3.0, 1.0 + .15 * (tier - 1))
-# 망토와 허리띠, 품질, 숙련으로 늘어난 힘만큼 난이도 2부터 조금 더 단단하다 (봇으로 잰 값)
-static func tier_hp(tier: int) -> float: return pow(TIER_HP, tier - 1) * (1 + .09 * clampi(tier - 1, 0, 2))
-static func tier_dmg(tier: int) -> float: return pow(TIER_DMG, tier - 1) * (1 + .06 * clampi(tier - 1, 0, 2))
+static func leg_mul(tier: int) -> float: return 1.0 + .15 * mini(tier - 1, 13) + .03 * maxi(0, tier - 14) # 높은 난이도일수록 좋은 것이 잘 나온다. 끝이 없다
+# 난이도에는 끝이 없다. 10까지는 규칙이 하나씩 늘며 가파르고, 그 뒤로는 장비가 자라는 만큼에 조금 더 얹는다.
+# 얹는 몫은 레벨, 숙련, 토벌, 더 좋은 등급과 품질로 메운다 (tests/farm.gd로 잰다)
+static func tier_hp(tier: int) -> float: return climb(tier, TIER_HP, FAR_HP) * (GEARED[0] if tier > 1 else 1.0)
+static func tier_dmg(tier: int) -> float: return climb(tier, TIER_DMG, FAR_DMG) * (GEARED[1] if tier > 1 else 1.0)
+static func climb(tier: int, up: float, far: float) -> float:
+	var t := mini(tier, 10)
+	return pow(up, t - 1) * grow(ilv(tier, 0)) / grow(ilv(t, 0)) * pow(far, tier - t)
 static func foe_hp(tier: int, act: int) -> float: return ACT_HP[act] * tier_hp(tier)
 static func foe_dmg(tier: int, act: int) -> float: return ACT_DMG[act] * tier_dmg(tier)
 # 끝없는 탑: 층마다 방 둘과 보스. 세 층마다 난이도 규칙이 하나씩 는다. run.deep은 1부터 세는 층
 const DEEP_ROOMS := 2
-const DEEP_HP := 1.75
-const DEEP_DMG := 1.36
+const DEEP_HP := 1.5
+const DEEP_DMG := 1.3
 const DEEP_GIFT := 5 # 이만큼 새 기록을 세울 때마다 유니크 이상 장비
 static func rooms(run: Dictionary) -> int: return DEEP_ROOMS if run.get("deep", 0) else ROOMS
 static func lv(run: Dictionary) -> int: return ilv(run.base, 0) + roundi((run.deep - 1) * 1.7) if run.get("deep", 0) else ilv(run.tier, run.act)
@@ -667,7 +677,7 @@ const COSTUME := {
 	"cloud": {"n": "구름 위의 용사", "ic": "r_cloud", "d": "이동 속도 +10%, 대시한 뒤 1.5초 동안 모든 피해 +60%", "s": {"mspd": 10}, "fx": "dashatk", "how": "구름섬 보스 물리치기", "need": ["sky", 1]},
 	"night": {"n": "달을 삼킨 용사", "ic": "r_hole", "d": "모든 피해 +25%, 치명타 피해 +40%. 적을 처치하면 크림 유령이 솟는다", "s": {"all": 25, "critd": 40}, "fx": "souls", "how": "숨은 보스 물리치기", "need": ["b_night", 1]},
 	"unicorn": {"n": "왕국의 영웅", "ic": "u_heart", "d": "공격 3번마다 사탕 4발이 적을 쫓아간다. 모든 피해 +20%", "s": {"all": 20}, "fx": "candy", "how": "난이도 5 완주", "need": ["tier", 6]},
-	"smith": {"n": "망치의 달인", "ic": "u_mats", "d": "공격력 +22%", "s": {"atkp": 22}, "how": "장비를 +15까지 강화하기", "need": ["top_plus", 15]},
+	"smith": {"n": "망치의 달인", "ic": "u_hammer", "d": "공격력 +22%", "s": {"atkp": 22}, "how": "장비를 +15까지 강화하기", "need": ["top_plus", 15]},
 	"hunter": {"n": "현상금 사냥꾼", "ic": "u_boss", "d": "정예와 보스에게 주는 피해 +35%", "fx": "giant", "how": "서로 다른 보스 12종 물리치기", "need": ["bosskinds", 12]},
 	"slayer": {"n": "보스들의 악몽", "ic": "u_boss", "d": "모든 피해 +30%. 정예와 보스를 처치할 때마다 이번 판 동안 공격력 +4%, 최대 80%", "s": {"all": 30}, "fx": "trophy", "how": "모든 보스 물리치기", "need": ["bosskinds", 25]},
 	"climber": {"n": "탑을 오르는 자", "ic": "u_tower", "d": "받는 피해 -15%, 방에 들어설 때마다 생명력 4% 회복", "s": {"guard": 15, "rest": 4}, "how": "끝없는 탑 15층", "need": ["floor", 15]},
@@ -691,12 +701,12 @@ const PET := {
 	"snail": {"n": "롤케이크 달팽이", "r": 0, "d": "최대 생명력 +%s%%", "s": {"hpp": [6, 1.4]}},
 	"bunny": {"n": "모찌 토끼", "r": 0, "d": "치명타 피해 +%s%%", "s": {"critd": [12, 3]}},
 	"crab": {"n": "프레첼 꽃게", "r": 0, "d": "공격력 +%s%%", "s": {"atkp": [4, 1]}},
-	"hamster": {"n": "모찌 햄스터", "r": 1, "d": "골드 획득 +%s%%. 멀리 떨어진 골드와 재료도 물어 온다", "s": {"gold": [20, 6]}, "act": "fetch"},
+	"hamster": {"n": "모찌 햄스터", "r": 1, "d": "골드 획득 +%s%%. 멀리 떨어진 골드도 물어 온다", "s": {"gold": [20, 6]}, "act": "fetch"},
 	"chick": {"n": "푸딩 병아리", "r": 1, "d": "방에 들어설 때마다 생명력 %s%% 회복", "s": {"rest": [4, .9]}},
 	"cat": {"n": "별사탕 고양이", "r": 1, "d": "1.1초마다 가까운 적에게 공격력 %s%% 피해의 별사탕을 던진다", "act": "shoot", "pow": [60, 14], "cd": 1.1},
 	"turtle": {"n": "멜론빵 거북이", "r": 1, "d": "받는 피해 -%s%%", "s": {"guard": [4, 1]}},
 	"hedgehog": {"n": "밤송이 고슴도치", "r": 1, "d": "2.6초마다 몸을 털어 공격력 %s%% 피해의 가시 8개를 사방으로 쏜다", "act": "spike", "pow": [55, 12], "cd": 2.6},
-	"corgi": {"n": "식빵 코기", "r": 1, "d": "행운 +%s%%. 멀리 떨어진 골드와 재료도 물어 온다", "s": {"luck": [9, 2.4]}, "act": "fetch"},
+	"corgi": {"n": "식빵 코기", "r": 1, "d": "행운 +%s%%. 멀리 떨어진 골드도 물어 온다", "s": {"luck": [9, 2.4]}, "act": "fetch"},
 	"jellyfish": {"n": "소다 해파리", "r": 1, "d": "2.8초마다 번개를 불러 적 5마리에게 공격력 %s%% 피해를 준다", "act": "bolt", "pow": [62, 14], "cd": 2.8, "fly": true},
 	"fox": {"n": "빙수 여우", "r": 2, "d": "4초마다 눈덩이를 터뜨려 둘레의 적에게 공격력 %s%% 피해를 주고 느리게 한다", "act": "frost", "pow": [120, 26], "cd": 4.0},
 	"drake": {"n": "아기 초코 용", "r": 2, "d": "3초마다 불을 뿜어 앞의 적에게 공격력 %s%% 피해를 주고 불태운다", "act": "fire", "pow": [150, 34], "cd": 3.0},
@@ -704,7 +714,7 @@ const PET := {
 	"penguin": {"n": "꼬마 펭귄", "r": 2, "d": "스킬 재사용 시간 -%s%%", "s": {"cdr": [5, 1]}},
 	"bee": {"n": "꿀벌 배달부", "r": 2, "d": "0.7초마다 가까운 적에게 공격력 %s%% 피해의 꿀 방울을 쏜다", "act": "shoot", "pow": [46, 11], "cd": 0.7, "fly": true},
 	"bat": {"n": "초코 박쥐", "r": 2, "d": "2.4초마다 번개를 불러 적 5마리에게 공격력 %s%% 피해를 준다", "act": "bolt", "pow": [85, 19], "cd": 2.4, "fly": true},
-	"pig": {"n": "딸기 꿀꿀이", "r": 2, "d": "골드 획득 +%s%%. 멀리 떨어진 골드와 재료도 물어 온다", "s": {"gold": [38, 10]}, "act": "fetch"},
+	"pig": {"n": "딸기 꿀꿀이", "r": 2, "d": "골드 획득 +%s%%. 멀리 떨어진 골드도 물어 온다", "s": {"gold": [38, 10]}, "act": "fetch"},
 	"squirrel": {"n": "도토리 다람쥐", "r": 2, "d": "2.8초마다 도토리 폭탄을 던져 공격력 %s%% 피해를 준다", "act": "bomb", "pow": [190, 42], "cd": 2.8},
 	"koala": {"n": "녹차 코알라", "r": 2, "d": "방에 들어설 때마다 생명력 %s%% 회복", "s": {"rest": [7, 1.3]}},
 	"dino": {"n": "젤리 공룡", "r": 2, "d": "4초마다 쿵쿵 뛰어 둘레의 적에게 공격력 %s%% 피해를 주고 1초 기절시킨다", "act": "stomp", "pow": [130, 29], "cd": 4.0},
@@ -713,7 +723,7 @@ const PET := {
 	"pony": {"n": "무지개 조랑말", "r": 3, "d": "행운 +%s%%. 2.2초마다 별똥별 둘을 떨어뜨린다", "s": {"luck": [18, 4]}, "act": "stars", "pow": [140, 30], "cd": 2.2, "say": "luck"},
 	"specter": {"n": "크림 꼬마 유령", "r": 3, "d": "모든 피해 +%s%%. 1.4초마다 유령불이 적을 쫓아간다", "s": {"all": [7, 1.6]}, "act": "soul", "pow": [100, 22], "cd": 1.4, "fly": true, "say": "all"},
 	"whale": {"n": "아기 별고래", "r": 3, "d": "스킬 피해 +%s%%. 12초마다 물을 뿜어 생명력 4%% 회복", "s": {"skill": [14, 3]}, "act": "heal", "pow": [4, 0], "cd": 12.0, "fly": true, "say": "skill"},
-	"raccoon": {"n": "흑당 너구리", "r": 3, "d": "골드 획득 +%s%%. 멀리 떨어진 골드와 재료도 물어 온다", "s": {"gold": [50, 13], "luck": [10, 2]}, "act": "fetch", "say": "gold"},
+	"raccoon": {"n": "흑당 너구리", "r": 3, "d": "골드 획득 +%s%%. 멀리 떨어진 골드도 물어 온다", "s": {"gold": [50, 13], "luck": [10, 2]}, "act": "fetch", "say": "gold"},
 	"otter": {"n": "수박 해달", "r": 3, "d": "스킬 피해 +%s%%. 3.4초마다 물보라로 둘레의 적을 느리게 한다", "s": {"skill": [10, 2.4]}, "act": "frost", "pow": [150, 33], "cd": 3.4, "say": "skill"},
 	"tiger": {"n": "호떡 호랑이", "r": 3, "d": "치명타 피해 +%s%%. 2.6초마다 불을 뿜어 앞의 적을 불태운다", "s": {"critd": [18, 4]}, "act": "fire", "pow": [180, 40], "cd": 2.6, "say": "critd"},
 	"deer": {"n": "체리 사슴", "r": 3, "d": "최대 생명력 +%s%%. 2.4초마다 별똥별 둘을 떨어뜨린다", "s": {"hpp": [10, 2.2]}, "act": "stars", "pow": [130, 28], "cd": 2.4, "say": "hpp"},
@@ -732,13 +742,15 @@ const PET := {
 	"cosmos": {"n": "태초의 별알", "r": 8, "d": "모든 피해 +%s%%. 행운도 늘고, 1초마다 별똥별 셋을 떨어뜨린다", "s": {"all": [34, 6], "luck": [40, 8]}, "act": "stars3", "pow": [320, 66], "cd": 1.0, "fly": true, "say": "all"},
 }
 const PET_ODDS := [30.0, 28.0, 22.0, 12.0, 5.4, 1.9, .55, .13, .02] # 알에서 나올 등급. 장비·유물과 같은 아홉 등급
-const PET_XP := [0, 8, 20, 36, 56, 80, 110, 146, 188, 236] # 단계마다 필요한 경험
+const PET_LV := 50 # 펫이 자라는 끝
+const PET_SOFT := .25 # 10단계부터는 한 단계가 이만큼씩만 는다
+static var PET_XP := range(PET_LV).map(func(l): return roundi(2.2 * l * l + 6 * l)) # 단계마다 필요한 경험
 const PET_ROOM := 1        # 방 하나를 끝내면
 const PET_BOSS := 5        # 보스를 잡으면
 const EGG := 25.0          # 보스가 알을 떨어뜨릴 확률(%)
 const EGG_UP := 12.0       # 못 얻을 때마다 더해지는 확률
 static func pet_lv(xp: int) -> int: return PET_XP.filter(func(x): return xp >= x).size()
-static func pet_num(l: Array, lv_: int) -> float: return l[0] + l[1] * (lv_ - 1)
+static func pet_num(l: Array, lv_: int) -> float: return l[0] + l[1] * (mini(lv_, 10) - 1 + PET_SOFT * maxi(0, lv_ - 10))
 static func pet_say(id: String, lv_: int) -> String: # 지금 단계의 설명
 	var o: Dictionary = PET[id]
 	var x := pet_num(o.pow if o.has("pow") else o.s.values()[0], lv_)
@@ -758,41 +770,15 @@ const TRAIN := {
 }
 const XP := {"mob": 1, "elite": 6, "boss": 60}
 static func xp_need(l: int) -> int: return roundi(60 + 16 * pow(l, 1.3)) # l레벨에서 다음으로
-# 레벨이 오를 때마다 저절로: 기본 능력치와 뽑기권 1장 (5레벨마다 3장 더)
-const GROWN := {"atkp": .6, "hpp": .8}
-static func tickets(l: int) -> int: return 4 if l % 5 == 0 else 1
-# 정해진 레벨에서 열리는 힘. again 유물 다시 뽑기, lunch 출발 유물(2는 좋은 것), skill 새 기술
-const STEP := [
-	{"lv": 2, "n": "모험 도시락", "d": "출발할 때 유물 1개를 고른다", "ic": "u_k_lunch", "lunch": 1},
-	{"lv": 3, "n": "새 기술", "d": "무기마다 세 번째 기술을 배운다", "ic": "u_s_gale", "skill": 1},
-	{"lv": 4, "n": "까다로운 입맛", "d": "유물 다시 뽑기 +1번", "ic": "u_k_taste", "again": 1},
-	{"lv": 5, "n": "가벼운 발걸음", "d": "대시 회복 속도 +10%", "ic": "u_k_step", "s": {"dashr": 10}},
-	{"lv": 6, "n": "새 기술", "d": "무기마다 네 번째 기술을 배운다", "ic": "u_s_guard", "skill": 1},
-	{"lv": 7, "n": "달콤한 휴식", "d": "방에 들어갈 때 생명력 1% 회복", "ic": "u_k_rest", "s": {"rest": 1}},
-	{"lv": 8, "n": "단골 손님", "d": "골드 획득 +10%", "ic": "u_k_purse", "s": {"gold": 10}},
-	{"lv": 9, "n": "행운의 반죽", "d": "행운 +6%", "ic": "u_k_dough", "s": {"luck": 6}},
-	{"lv": 10, "n": "새 기술", "d": "무기마다 다섯 번째 기술을 배운다", "ic": "u_s_flit", "skill": 1},
-	{"lv": 12, "n": "까다로운 입맛", "d": "유물 다시 뽑기 +1번", "ic": "u_k_taste", "again": 1},
-	{"lv": 13, "n": "가벼운 발걸음", "d": "대시 회복 속도 +10%", "ic": "u_k_step", "s": {"dashr": 10}},
-	{"lv": 14, "n": "달콤한 휴식", "d": "방에 들어갈 때 생명력 1% 회복", "ic": "u_k_rest", "s": {"rest": 1}},
-	{"lv": 15, "n": "용수철 신발", "d": "대시 횟수 +1", "ic": "u_k_spring", "fx": ["dash1"]},
-	{"lv": 17, "n": "단골 손님", "d": "골드 획득 +10%", "ic": "u_k_purse", "s": {"gold": 10}},
-	{"lv": 18, "n": "행운의 반죽", "d": "행운 +6%", "ic": "u_k_dough", "s": {"luck": 6}},
-	{"lv": 20, "n": "왕실 도시락", "d": "출발할 때 좋은 유물 1개를 고른다", "ic": "u_k_lunch", "lunch": 2},
-	{"lv": 22, "n": "까다로운 입맛", "d": "유물 다시 뽑기 +1번", "ic": "u_k_taste", "again": 1},
-	{"lv": 24, "n": "달콤한 휴식", "d": "방에 들어갈 때 생명력 1% 회복", "ic": "u_k_rest", "s": {"rest": 1}},
-	{"lv": 26, "n": "가벼운 발걸음", "d": "대시 회복 속도 +10%", "ic": "u_k_step", "s": {"dashr": 10}},
-	{"lv": 28, "n": "행운의 반죽", "d": "행운 +8%", "ic": "u_k_dough", "s": {"luck": 8}},
-	{"lv": 30, "n": "넉넉한 상자", "d": "유물 상자에서 4장이 나온다", "ic": "u_chest", "fx": ["four"]},
-	{"lv": 35, "n": "단골 손님", "d": "골드 획득 +15%", "ic": "u_k_purse", "s": {"gold": 15}},
-	{"lv": 40, "n": "몸에 밴 기술", "d": "스킬 재사용 시간 -8%", "ic": "r_wand", "s": {"cdr": 8}},
-	{"lv": 45, "n": "까다로운 입맛", "d": "유물 다시 뽑기 +1번", "ic": "u_k_taste", "again": 1},
-	{"lv": 50, "n": "오뚝이 용사", "d": "한 판에 1번, 쓰러지는 대신 다시 일어선다", "ic": "r_pudding", "fx": ["revive"]},
-]
+# 레벨이 오를 때마다 저절로 오르는 것
+const GROWN := {"atkp": 1.0, "hpp": 1.2}
+const AGAIN := 3 # 모험마다 유물을 다시 뽑는 횟수
+
 # 현상수배: 같은 보스를 이만큼 잡을 때마다 메달이 오르고, 메달 하나마다 모든 피해가 오른다
 const MEDAL := [1, 5, 15, 40, 100]
 const MEDAL_KO := ["동", "은", "금", "백금", "무지개"]
 const MEDAL_COL := [Color("c87c40"), Color("a8b8cc"), Color("f0b020"), Color("58c8d8"), Color("ff70c0")]
+const MEDAL_MORE := 100 # 마지막 메달 뒤로는 이만큼 잡을 때마다 하나씩, 끝없이
 const MEDAL_UP := .5
 # 도감 보상: 모은 가짓수마다 능력치가 영원히 오른다 [무엇, 몇 가지마다, 오르는 것]
 const SHELF := {

@@ -50,7 +50,7 @@ func tick(dt: float) -> void:
 	cool -= dt
 	if cool <= 0: work()
 
-func prey() -> Variant: # 멀리 떨어진 골드와 재료. 장비는 주인이 보고 줍는다
+func prey() -> Variant: # 멀리 떨어진 골드. 장비는 주인이 보고 줍는다
 	var best: Variant = null
 	var far := 14.0
 	for o in a.drops:

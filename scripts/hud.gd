@@ -375,8 +375,6 @@ func _draw() -> void:
 	txt(r.position + Vector2(12, 27), "미확정", 20, Color("ffb890"))
 	pic("u_gold", r.position + Vector2(86, 20), 24 + gold_pop * 12)
 	txt(r.position + Vector2(101, 27), Ui.num(run.gold), 20, Color("ffe070"))
-	pic("u_mats", r.position + Vector2(24, 46), 24)
-	txt(r.position + Vector2(38, 53), str(int(run.mats)), 20, Color("a0f0dc"))
 	var n := D.RAR.map(func(_r): return 0)
 	for it in run.bag: n[it.r] += 1
 	var show := range(D.RAR.size() - 1, -1, -1).filter(func(i): return n[i]).slice(0, 3 if tall else 4) # 주운 장비는 귀한 등급부터
@@ -474,10 +472,6 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 	draw_style_box(Ui.skin("dark", 0, Color(1, 1, 1, .88)), Rect2(14, 14, 420, 92))
 	pic("u_gold", Vector2(44, 42), 36)
 	txt(Vector2(68, 50), Ui.num(v.save.gold), 24, Color("ffe070"))
-	pic("u_mats", Vector2(214, 42), 36)
-	txt(Vector2(238, 50), Ui.num(v.save.mats), 24, Color("a0f0dc"))
-	pic("u_ticket", Vector2(334, 42), 36)
-	txt(Vector2(358, 50), Ui.num(v.save.ticket), 24, Color("ffe0b0"))
 	txt(Vector2(34, 86), "전투력 %s · 난이도 %d" % [Ui.num(v.force(h.st)), v.save.tier], 20, Color.WHITE)
 	for k in corner():
 		plate("btn", corner()[k])

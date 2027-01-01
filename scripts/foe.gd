@@ -118,7 +118,7 @@ func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 			big = 1.5
 			var l := D.ELITE.keys()
 			l.shuffle()
-			elite = l.slice(0, (2 if act > 0 else 1) + int(tier >= 6))
+			elite = l.slice(0, (2 if act > 0 else 1) + int(tier >= 6) + int(tier >= 15))
 			if id in D.CHIEF: elite = elite.slice(0, maxi(1, elite.size() - 1)) # 제 기술이 있는 대신 덤은 하나 적다
 			if "swift" in elite: speed *= 1.4
 		if kind == "trick": trick = Tricks.new(self)
