@@ -145,6 +145,16 @@ func dock() -> Dictionary: # 마을의 바로 가기 줄: 건물 이름 → 자�
 	for id in Arena.PLACES: o[id] = Rect2(x + o.size() * w + 2, y, w - 4, 84)
 	return o
 signal visit(id: String)
+func suit_tag() -> Rect2: # 마을에서 용사 발밑에 다는 칭호 이름표. 누르면 칭호 창이 열린다
+	if not a.home or not a.hero: return Rect2()
+	var p := a.to_screen(a.hero.p, 0)
+	var w := Notice.wide(Ui.F9, D.COSTUME[v.save.costume].n, 20) + 54
+	return Rect2(clampf(p.x - w / 2, 8, size.x - w - 8), minf(p.y + 12, size.y - 42), w, 34)
+func tap(p: Vector2) -> bool: # 마을에서 화면을 톡 눌렀다
+	if not suit_tag().grow(6).has_point(p): return a.poke(p)
+	Hall.tab = "title"
+	visit.emit("wear")
+	return true
 func hop(p: Vector2) -> bool: # 바로 가기를 눌렀다
 	for id in dock(): if dock()[id].has_point(p):
 		get_viewport().set_input_as_handled()
@@ -176,9 +186,9 @@ func _input(e: InputEvent) -> void:
 				stick1 = p
 				tap_t = Time.get_ticks_msec()
 				tap_p = p
-			elif a.home: a.poke(p)
+			elif a.home: tap(p)
 		else:
-			if a.home and e.index == stick and Time.get_ticks_msec() - tap_t < 260 and p.distance_to(tap_p) < 16: a.poke(p) # 건물을 톡
+			if a.home and e.index == stick and Time.get_ticks_msec() - tap_t < 260 and p.distance_to(tap_p) < 16: tap(p) # 건물을 톡
 			held.erase(e.index)
 			if e.index == stick: stick = -1
 	elif e is InputEventScreenDrag and e.index == stick:
@@ -192,6 +202,10 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION:
 		touch = false
 		if e.button_index == MOUSE_BUTTON_LEFT and (hop(t * (e.position as Vector2)) or pick_relic(t * (e.position as Vector2))): return
+		if e.button_index == MOUSE_BUTTON_LEFT and a.home and suit_tag().has_point(t * (e.position as Vector2)):
+			get_viewport().set_input_as_handled()
+			tap(t * (e.position as Vector2))
+			return
 		for k in corner():
 			if corner()[k].has_point(t * (e.position as Vector2)):
 				get_viewport().set_input_as_handled()
@@ -492,6 +506,10 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 			draw_string(Ui.B11, b + Vector2(-20, 9), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, INK)
 		if id == "gate" and not on: txt(p - Vector2(100, 3), o.n, 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200)
 		else: draw_string(Ui.B11, p - Vector2(100, 3), o.n, HORIZONTAL_ALIGNMENT_CENTER, 200, 24, INK)
+	var tag := suit_tag() # 지금 쓰는 칭호
+	Notice.pill(self, tag, Color("6a3f8f"), 1.0, 3.0)
+	pic(D.COSTUME[v.save.costume].ic, tag.position + Vector2(24, 17), 26)
+	draw_string(Ui.F9, tag.position + Vector2(42, 24), D.COSTUME[v.save.costume].n, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
 	draw_style_box(Ui.skin("dark", 0, Color(1, 1, 1, .88)), Rect2(14, 14, 420, 92))
 	pic("u_gold", Vector2(44, 42), 36)
 	txt(Vector2(68, 50), Ui.num(v.save.gold), 24, Color("ffe070"))
@@ -539,7 +557,9 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 			draw_colored_polygon(PackedVector2Array([q + Vector2(-8, -2), q + Vector2(8, -2), q + Vector2(0, 11)]), Notice.CREAM)
 			draw_string(Ui.F9, r.position + Vector2(0, 24), s, HORIZONTAL_ALIGNMENT_CENTER, w, 20, INK)
 	else: t = v.todo()
-	if t: Notice.tip(self, t, size.y * (.74 if tall else .64 if touch else .87), ("분홍 단추" if touch else "X" if a.pad.joy else "E") if a.spot else "", Arena.PLACES[a.spot].i if a.spot else "")
+	var ty := size.y * (.74 if tall else .64 if touch else .87)
+	if Rect2(0, ty - 10, size.x, 80).intersects(Rect2(tag.position.x, tag.position.y - 110, tag.size.x, 150)): ty = tag.position.y - 200 # 용사와 이름표를 가리지 않는다
+	if t: Notice.tip(self, t, ty, ("분홍 단추" if touch else "X" if a.pad.joy else "E") if a.spot else "", Arena.PLACES[a.spot].i if a.spot else "")
 	stack()
 
 func wow_draw() -> void: # 전설 이상이 나온 순간: 번쩍, 돌아가는 햇살, 아이템 그림과 이름

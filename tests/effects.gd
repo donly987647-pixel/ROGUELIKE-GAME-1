@@ -179,6 +179,11 @@ func base() -> void:
 	for id in Arena.PLACES:
 		m.ui.clear(); a.paused = false; m.hud.hop(m.hud.dock()[id].get_center())
 		ok(m.ui.now != "" and a.paused, "바로 가기: %s" % Arena.PLACES[id].n)
+	for z in [Vector2(1280, 720), Vector2(720, 1280)]: for id in D.COSTUME:
+		m.hud.size = z; m.v.save.costume = id
+		if not Rect2(Vector2.ZERO, z).encloses(m.hud.suit_tag()) or not Atlas.AT.has(D.COSTUME[id].ic): ok(false, "칭호 이름표: " + id)
+	m.v.save.costume = "chef"; m.ui.clear(); a.paused = false; Hall.tab = "shelf"; m.hud.tap(m.hud.suit_tag().get_center())
+	ok(m.ui.now == "wear" and Hall.tab == "title" and a.paused, "칭호 이름표를 누르면 칭호 창이 열린다")
 	m.hud.touch = false; m.hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	m.ui.gear(m.resume, "bag")
 	for k in ["me", "bag"]:
