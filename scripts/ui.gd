@@ -1955,7 +1955,7 @@ func altar() -> void:
 	again = altar
 	var c := center("altar", 640)
 	title(c, "수상한 마법 솥", 48 if tall else 36, Color("9a48e0"), HORIZONTAL_ALIGNMENT_CENTER)
-	rich(c, "싸우지 않고 생명력을 넣습니다. 오래 저을수록 좋은 것이 나옵니다. 지금 생명력 %d%%" % roundi(100.0 * v.run.hp / v.stats().hp), 20)
+	rich(c, "생명력을 넣습니다. 오래 저을수록 좋은 것이 나옵니다. 지금 %d%%" % roundi(100.0 * v.run.hp / v.stats().hp), 20)
 	for i in D.POT.size():
 		var o: Dictionary = D.POT[i]
 		var ok: bool = v.run.hp > v.stats().hp * (o.hp + .02)

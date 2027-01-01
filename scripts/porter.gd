@@ -5,7 +5,7 @@ static var keep: Array = [] # 브라우저가 부를 함수는 붙들고 있어�
 
 # ---------- 계정 (web/account.js) ----------
 static func online() -> JavaScriptObject: # 로그인한 판. 서버가 없는 판이면 null
-	return JavaScriptBridge.get_interface("account") if web() else null
+	return JavaScriptBridge.get_interface("account") if web() and JavaScriptBridge.eval("!!window.account", true) else null
 static func desk() -> String: # 이 계정의 저장을 펼쳐 두고 그 길을 알려 준다
 	var a := online()
 	if not a: return ""
