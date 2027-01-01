@@ -50,6 +50,8 @@ const MOB_DROP := .064
 const LEG_CAP := 55.0  # 전설 이상은 이보다 자주 나오지 않는다. 넘치는 행운은 신화 이상과 품질로 간다
 const UNI_CAP := 20.0  # 그 안에서 유니크의 몫
 const MYTH_CAP := 12.0 # 그 안에서 신화 이상의 몫
+const PULL_CAP := [20.0, 6.0, 2.0] # 값싼 장비 뽑기의 천장. 되팔아 남기는 일이 없고, 반짝 뽑기가 제값을 하게
+static func cap(src: String) -> Array: return PULL_CAP if src == "pull" else [LEG_CAP, UNI_CAP, MYTH_CAP] # [전설 이상, 유니크, 신화 이상]
 const SPILL := 50.0    # 넘친 행운 이만큼마다 품질을 한 번 더 뽑는다
 const SPILL_MAX := 3.0
 const PITY_STEP := .1
@@ -59,21 +61,15 @@ const LAND_OWN := .2  # 전설은 여러 보스가 나눠 갖는 지역 것이�
 const SHOP_OWN := .3
 const DEEP_OWN := .2
 const DEEP_TIER := 3
-const BAG := 120      # 가방의 처음 칸
-const BAG_UP := 20    # 한 번 넓힐 때
-const BAG_MAX := 6
-const STASH := 60     # 창고의 처음 칸
-const STASH_UP := 20  # 한 번 넓힐 때
-const STASH_MAX := 10
-const SHOP_UP := 2.2   # 진열장의 장비는 기본 값의 이만큼
+const SHOP_UP := 3.0   # 진열장의 장비는 기본 값의 이만큼
 # 뽑기: cost 한 번 값(장비 레벨 1), ten 열 번에 하나는 이 등급부터, cap번 안에 top 등급부터가 반드시 나온다
 const GACHA := {
 	"gear": {"n": "장비 뽑기", "d": "희귀부터 태초까지!", "src": "pull", "cost": 180.0, "ten": 3, "top": 4, "cap": 50, "c": "ff9a3c"},
-	"fine": {"n": "반짝 장비 뽑기", "d": "영웅 등급부터만 나온다", "src": "fine", "cost": 950.0, "ten": 4, "top": 5, "cap": 40, "c": "9a5cf5"},
+	"fine": {"n": "반짝 장비 뽑기", "d": "영웅 등급부터만 나온다", "src": "fine", "cost": 800.0, "ten": 4, "top": 5, "cap": 40, "c": "9a5cf5"},
 	"pet": {"n": "펫 알 뽑기", "d": "알이 바로 깨어난다", "src": "", "cost": 2400.0, "ten": 2, "top": 4, "cap": 30, "c": "4fbb62"},
 	"relic": {"n": "유물 뽑기", "d": "이번 모험 동안 쓰는 유물", "src": "", "cost": 220.0, "ten": 0, "top": 9, "cap": 0, "c": "3f92f2"},
 }
-const SELL := .3      # 상점 값의 이만큼에 판다
+const SELL := .25     # 상점 값의 이만큼에 판다
 
 # ---------- 품질 ----------
 # 같은 장비라도 만듦새가 다르다. 기본 능력치와 옵션 모두에 곱한다 [이름, 배율, 나올 확률(%), 빛깔]
@@ -591,11 +587,11 @@ const WARE := {
 	"wing": {"n": "날개 마카롱", "ic": "u_k_step", "d": "이번 모험 동안 이동 속도 +6%, 대시 회복 속도 +15%", "cost": 75.0, "mod": {"mspd": 6, "dashr": 15}},
 	"lens": {"n": "돋보기 사탕", "ic": "r_knife", "d": "이번 모험 동안 치명타 확률 +6%, 치명타 피해 +15%", "cost": 100.0, "mod": {"crit": 6, "critd": 15}},
 	"dice": {"n": "유물 주사위", "ic": "u_k_taste", "d": "유물 다시 뽑기 +2번", "cost": 100.0},
-	"egg": {"n": "펫의 알", "ic": "egg0", "d": "펫 목장에서 깨우면 새 친구가 나온다", "cost": 2600.0},
+	"egg": {"n": "펫의 알", "ic": "egg0", "d": "펫 목장에서 깨우면 새 친구가 나온다", "cost": 2100.0},
 	"pack": {"n": "유물 도시락", "ic": "u_k_lunch", "d": "다음 모험을 레어 이상 유물 1개와 함께 시작한다", "cost": 420.0},
 	"cookie": {"n": "경험치 쿠키", "ic": "u_cookie", "d": "먹으면 경험 %d을 얻는다", "cost": 240.0},
 }
-const COOKIE := 120 # 경험치 쿠키 하나
+static func cookie(tier: int) -> int: return roundi(120 * (1 + .25 * (tier - 1))) # 경험치 쿠키 하나. 방에서 얻는 경험만큼 난이도를 따라 오른다
 const TREATS := ["spicy", "rice", "clover", "wing", "lens", "dice", "parfait"] # 떠돌이 가게가 골라 오는 것
 # 수상한 만남: 말, 그림, 고를 것들 [단추, 설명, 치르는 것, 얻는 것]
 const EVENT := {
@@ -616,8 +612,9 @@ static func plus(n: int) -> float: return 1.0 + .08 * mini(n, 10) + .11 * clampi
 static func plus_col(n: int) -> Color: return Color("ffe070") if n < 10 else Color("ffb040") if n < 15 else Color("ff9cf0") if n < 20 else Color("a8fff4")
 const SIP := [.012, .03] # 처치·베기로 되찾는 생명력은 1초에 이만큼, 한꺼번에는 이만큼까지
 const FEAST := .006
-const FIT := 90.0 # 레벨 맞추기: 다섯 레벨(난이도 하나)을 올리는 값의 바탕
-const PRICE := [30, 70, 160, 300, 480, 900, 1700, 4200, 12000]
+const FIT := 60.0 # 레벨 맞추기: 다섯 레벨(난이도 하나)을 올리는 값의 바탕
+const FIT_PLUS := .35 # 제때 맞추면 강화 값의 차이는 이만큼만 낸다. 오래 미룬 것(20레벨)은 전부 낸다
+const PRICE := [30, 70, 160, 300, 480, 850, 1500, 2800, 5000]
 
 static func grow(ilv: int) -> float: return pow(GROW, mini(ilv, KNEE) - 1) * pow(SLOW, clampi(ilv - KNEE, 0, EVEN - KNEE)) * (1 + .02 * maxi(0, ilv - EVEN))
 static func grew(ilv: int, kneed := true) -> float: # 성장을 늦추기 전의 셈. 옛 저장을 옮길 때만 쓴다

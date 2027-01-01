@@ -60,11 +60,21 @@ func go() -> void:
 		var low_: Dictionary = {}
 		for i in v.save.items: if low_.is_empty() and i.aff.size() > 3: low_ = i
 		Vault.rescale(low_, D.grow(20) / D.grow(low_.ilv)); low_.ilv = 20
-		ui.side = "bag"; ui.gear(m.resume, "bag"); ui.pick = low_.id; ui.redo(); await inside(ui, "낮은 레벨의 장비")
+		ui.gear(m.resume, "bag"); ui.pick = low_.id; ui.redo(); await inside(ui, "낮은 레벨의 장비")
 		ui.find_child("fit", true, false).pressed.emit(); await inside(ui, "레벨 맞추기")
 		ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "레벨 맞추기")[0].pressed.emit(); await wait(3)
 		ok(low_.ilv == D.ilv(40, 1) and ui.find_child("fit", true, false) == null, "누르면 지금 난이도의 레벨이 된다")
 		ui.gear(m.resume, "bag"); await inside(ui, "장비창")
+		var few: Array = v.save.items.duplicate() # 끝없는 가방: 천 개가 넘어도 보이는 만큼만 만들고, 내리면 이어진다
+		for i in 1200: v.own(Loot.plain("ring", i % 4, 1 + i % 60, v.rng))
+		ui.pick = -1; ui.gear(m.resume, "bag"); await inside(ui, "아주 큰 가방")
+		var count_ := func() -> int: return ui.find_child("grid", true, false).find_children("*", "Cell", true, false).size()
+		var n0: int = count_.call()
+		for i in 30:
+			var sb: ScrollBar = ui.find_child("grid", true, false).get_v_scroll_bar()
+			sb.value = sb.max_value; await wait(2)
+		ok(n0 < 400 and count_.call() == v.save.items.size(), "큰 가방: 처음에는 %d칸, 끝까지 내리면 %d칸 모두" % [n0, count_.call()])
+		v.save.items = few; ui.gear(m.resume, "bag"); await wait(2)
 		ui.only = "weapon"; ui.redo(); await inside(ui, "무기 모아 보기")
 		for k in D.KINDS:
 			ui.find_child("arm_" + k, true, false).pressed.emit(); await wait(3)
@@ -85,7 +95,7 @@ func go() -> void:
 		ui.pick = it.id; ui.redo(); await inside(ui, "견주기")
 		var tone := {}
 		for b: Button in ui.find_children("*", "Button", true, false): if b.has_meta("tone"): tone[b.text.split(" ")[0]] = b.get_meta("tone")
-		ok(tone.get("착용") == "red" and tone.get("강화") == "blue" and tone.get("팔기") == "gold" and tone.get("옵션") == "grape" and tone.get("창고로") == "mint" and tone.get("잠금") == "gray", "하는 일마다 단추 빛깔이 다르다 %s" % tone)
+		ok(tone.get("착용") == "red" and tone.get("강화") == "blue" and tone.get("팔기") == "gold" and tone.get("옵션") == "grape" and tone.get("잠금") == "gray", "하는 일마다 단추 빛깔이 다르다 %s" % tone)
 		var sc: ScrollContainer = ui.find_children("*", "ScrollContainer", true, false)[-1]
 		var wear: Button = ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "착용")[0]
 		var bar := sc.get_v_scroll_bar()

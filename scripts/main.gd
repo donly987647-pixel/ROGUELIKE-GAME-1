@@ -191,7 +191,7 @@ func play() -> void:
 	lift()
 	if v.run.phase == "camp":
 		arena.paused = true
-		ui.secured({"gold": v.run.wong, "xp": 0, "items": v.run.won.map(func(i): return v.seek(i)).filter(func(i): return not i.is_empty()), "melted": 0, "boss": D.boss(v.run)}, v.run.act, false)
+		ui.secured({"gold": v.run.wong, "xp": 0, "items": v.run.won.map(func(i): return v.find(i)).filter(func(i): return not i.is_empty()), "melted": 0, "boss": D.boss(v.run)}, v.run.act, false)
 	elif v.run.kind == "boss": hud.intro = 2.3
 	elif v.run.kind == "horde": hud.say("간식 소굴", "둥지 셋이 적을 쏟아 낸다. 둥지부터 부숴라")
 	elif v.run.kind == "hold": hud.say("버텨라!", "%d초만 살아남으면 된다" % D.HOLD)

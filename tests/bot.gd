@@ -26,6 +26,9 @@ var fight := 0.0
 var rage_seen := 0    # 두 번째 모습을 본 보스
 var lords := 0
 var lord := 0         # 1 만났다, 2 두 번째 모습까지 봤다
+var coin := {"in": 0.0, "out": 0.0, "loot": 0.0, "bag": 0} # 장비 레벨 1의 값으로 환산한 골드: 주운 것, 가게에서 쓴 것, 주운 장비의 몸값
+var purse := -1
+var mine := {}        # 떠날 때 가진 장비
 var kit := []          # 써 볼 기술 둘 (kit=gale,flit)
 
 func _initialize() -> void:
@@ -87,15 +90,23 @@ func _process(_dt: float) -> bool:
 	clock += dt
 	var v: Vault = m.v
 	var ui: Ui = m.ui
+	count_coin(v)
 	if m.arena.home and ui.now in ["", "unlocked", "unfinished"]:
 		if left <= 0:
+			var g := D.grow(D.ilv(tier, 1)) * runs
+			for it in v.save.items: if it.id not in mine: coin.loot += v.value(it); coin.bag += 1
+			print("골드 셈 주움 %.0f 가게 %.0f 장비값 %.0f (%d개)" % [coin.in / g, coin.out / g, coin.loot / g, coin.bag / runs])
 			for s in spent: print("잰 시간 %s %.1f초 (%d번)" % [s, spent[s][0] / spent[s][1], spent[s][1]])
 			print("두 번째 모습 %d/%d" % [rage_seen, lords])
 			print("결과: 승 %d / 패 %d, 최장 방 %.0f초" % [tally.win, tally.die, worst])
 			quit(1 if god and tally.win == 0 else 0)
 			return true
 		left -= 1
+		for it in v.save.items: if it.id not in mine and mine: coin.loot += v.value(it); coin.bag += 1
 		town()
+		purse = -1
+		mine.clear()
+		for it in v.save.items: mine[it.id] = 1
 		print("판 %d | 난이도 %d 전투력 %d 골드 %d 장비 %d 레벨 %d" % [runs - left, v.save.tier if up else tier, Vault.power(v.stats()), v.save.gold, v.save.items.size(), v.save.level])
 		v.save.tier = maxi(v.save.tier, tier)
 		if up: tier = v.save.tier
@@ -142,6 +153,11 @@ func _process(_dt: float) -> bool:
 		m.on_act("home", null)
 	elif not m.arena.paused and v.run: play(dt)
 	return false
+
+func count_coin(v: Vault) -> void:
+	var n := v.purse()
+	if purse >= 0: coin["in" if n > purse else "out"] += absi(n - purse)
+	purse = n
 
 func note(k: String) -> void: # 방 하나를 끝냈다
 	var s := k.get_slice(" ", k.get_slice_count(" ") - 1)

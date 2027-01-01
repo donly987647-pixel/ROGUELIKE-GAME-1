@@ -26,22 +26,23 @@ static func raw(src: String, tier: int, luck: float, pity: int) -> Array: return
 static func tops(o: Array) -> float: return o.slice(4).reduce(func(a, b): return a + b, 0.0)
 static func spill(src: String, tier: int, luck: float, pity: int) -> float: # 전설의 천장을 넘은 행운
 	var base: Array = D.DROP[src]
-	if tops(base) >= D.LEG_CAP: return 0.0 # 본디 전설 이상만 주는 곳
+	if tops(base) >= D.cap(src)[0]: return 0.0 # 본디 전설 이상만 주는 곳
 	var m := D.leg_mul(tier) * (1.0 + luck / 100.0)
-	return maxf(0, tops(base) * m + minf(D.PITY_MAX, pity * D.PITY_STEP) - D.LEG_CAP)
+	return maxf(0, tops(base) * m + minf(D.PITY_MAX, pity * D.PITY_STEP) - D.cap(src)[0])
 static func extra(over: float) -> float: return minf(D.SPILL_MAX, over / D.SPILL) # 그 행운으로 품질을 더 뽑는 횟수
 static func rein(src: String, o: Array) -> Array: # 전설 이상을 천장에 맞춘다. 신화 이상은 행운만큼 그대로 오르고 전설이 자리를 내준다
 	var all := tops(o)
-	if all <= D.LEG_CAP or tops(D.DROP[src]) >= D.LEG_CAP: return o
-	var left := 100.0 - D.LEG_CAP
+	var cap := D.cap(src)
+	if all <= cap[0] or tops(D.DROP[src]) >= cap[0]: return o
+	var left: float = 100.0 - cap[0]
 	for i in [3, 2, 1, 0]: # 남는 자리는 높은 등급부터 본디 몫만큼. 행운이 늘어 나쁜 것이 되살아나는 일은 없다
 		o[i] = minf(left, D.DROP[src][i])
 		left -= o[i]
 	var myth: float = o[6] + o[7] + o[8]
-	var k := minf(1.0, D.MYTH_CAP / myth)
+	var k := minf(1.0, cap[2] / myth)
 	for i in [6, 7, 8]: o[i] *= k
-	o[5] = minf(o[5], D.UNI_CAP)
-	o[4] = D.LEG_CAP - o[5] - myth * k
+	o[5] = minf(o[5], cap[1])
+	o[4] = cap[0] - o[5] - myth * k
 	return o
 # 유물 등급별 확률(%)
 static func relic_odds(src: String, luck := 0.0) -> Array: return lift(D.RELIC_DROP[src].duplicate(), 1.0 + luck / 100.0)

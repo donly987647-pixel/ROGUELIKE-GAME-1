@@ -209,8 +209,7 @@ func base() -> void:
 	var fg: Forge = u.find_child("forge", false, false); fg.hit()
 	for i in 200: fg._process(1 / 60.0) # 망치질이 끝나야 붙는다
 	ok(got.plus == 1, "강화 창에서 두드린다"); fg.close.call(); fg.free(); u.redo()
-	tap.call("창고로"); ok(got in m.v.save.stash, "한 화면에서 창고로"); u.side = "stash"; u.pick = got.id; u.redo(); tap.call("꺼내기"); ok(got in m.v.save.items and u.side == "bag", "꺼내면 바로 손볼 수 있게 가방 쪽으로")
-	tap.call("팔기 "); ok(m.v.seek(got.id).is_empty() and m.v.save.gold > 90000, "한 화면에서 팔기")
+	tap.call("팔기 "); ok(m.v.find(got.id).is_empty() and m.v.save.gold > 90000, "한 화면에서 팔기")
 	got = put.call(); ok(not m.ui.find_children("*", "Button", true, false).any(func(b): return "분해" in b.text), "분해는 없다")
 	got = put.call(); tap.call("착용"); ok(m.v.save.equip.armor == got.id, "한 화면에서 입기"); m.v.save.equip.erase("armor"); m.v.save.items.erase(got); m.v.sold.clear()
 	m.ui.clear()

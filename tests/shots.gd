@@ -76,10 +76,7 @@ func _process(_d: float) -> bool:
 		50: snap("smith"); v.sell(v.save.items[3].id); v.sell(v.save.items[5].id); m.ui.pick = v.save.items[6].id; m.ui.gear(m.resume, "bag"); wait = 3
 		51:
 			snap("bag")
-			for i in 20: v.store(v.save.items[i].id)
-			m.ui.pick = v.save.stash[2].id; m.ui.gear(m.resume, "stash"); wait = 3
 		52:
-			snap("stash")
 			for i in ["berry", "cat", "king", "wizard"]: v.save.costumes[i] = 1
 			Hall.open(m.ui); wait = 3
 		53: snap("wear"); m.ui.unlocked(["cat", "king"]); wait = 3
@@ -186,9 +183,8 @@ func _process(_d: float) -> bool:
 		208: snap("bag"); m.ui.pick = v.save.items[7].id; m.ui.gear(m.resume); wait = 4
 		209: snap("bag2"); m.ui.gear(m.resume, "smith"); wait = 4
 		210: snap("smith"); m.ui.gear(m.resume, "bag"); wait = 4
-		211: snap("bag"); for i in 8: v.store(v.save.items[-1].id)
-		212: m.ui.gear(m.resume, "stash"); wait = 4
-		213: snap("stash"); v.save.quest = []; v.board(); v.save.quest[0].at -= 999; v.save.stamps = 3; m.ui.board(); wait = 4
+		211: snap("bag")
+		213: v.save.quest = []; v.board(); v.save.quest[0].at -= 999; v.save.stamps = 3; m.ui.board(); wait = 4
 		214: snap("board"); v.save.stamps = 4; m.ui.prize = v.claim(0); m.ui.board(); wait = 4
 		215: snap("board2"); v.save.tier = 12; v.save.deep = {"1": 7}; m.ui.tier = 12; m.ui.hunt(); wait = 4
 		216: snap("hunt"); m.ui.tier = 1; m.ui.tower(); wait = 4

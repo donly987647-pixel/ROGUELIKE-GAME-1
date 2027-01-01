@@ -101,12 +101,10 @@ func lobby() -> void:
 		var w := ui.panel(c, 8, "card", Color("fff0c0"))
 		ui.label(w, "앞으로 %d번 안에 %s 이상 확정!" % [v.pull_left(kind), D.RAR[g.top]], 20, Color("b04a10"), HORIZONTAL_ALIGNMENT_CENTER)
 	elif kind == "relic": ui.label(c, "뽑을 때마다 값이 오릅니다. 가진 유물은 나오지 않습니다", 20, Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
-	var full: bool = kind in ["gear", "fine"] and v.space() < 1
-	if full: ui.label(c, "가방과 창고가 가득 찼습니다", 20, Ui.BAD, HORIZONTAL_ALIGNMENT_CENTER)
 	var r := ui.row(c, 8)
 	for n in [1, 10] if kind != "relic" else [1]:
 		var cost := v.pull_cost(kind, n)
-		var b := ui.button(r, "%d번  %s" % [n, Stall.short(cost)], func(): go(n), n == 10 or kind == "relic", v.purse() < cost or kind in ["gear", "fine"] and v.space() < n, 24)
+		var b := ui.button(r, "%d번  %s" % [n, Stall.short(cost)], func(): go(n), n == 10 or kind == "relic", v.purse() < cost, 24)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.icon = coin()
 	if kind != "relic": ui.label(c, "10번은 한 번 값이 공짜! %s 하나는 꼭 나옵니다" % (D.RAR[g.ten] + " 이상"), 20, Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
@@ -172,7 +170,7 @@ func controls() -> void: # 연출 중에는 화면 전체가 단추다
 		build(), false, false, 24)
 	if list[0].k != "pet" or kind == "pet" and ui.now == "gacha":
 		var n := list.size()
-		var can: bool = (v.purse() >= v.pull_cost(kind, n)) and (kind == "pet" or kind == "relic" or v.space() >= n)
+		var can: bool = v.purse() >= v.pull_cost(kind, n)
 		ui.button(b, "%d번 더  %s" % [n, Stall.short(v.pull_cost(kind, n))], func(): go(n), false, not can, 24).custom_minimum_size = Vector2(190, 64)
 	ui.button(b, "좋아요!", func():
 		if ui.now != "gacha": return close.call()

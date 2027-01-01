@@ -243,11 +243,9 @@ func paper(d: VBoxContainer) -> void: # 고른 물건의 설명과 사기 단추
 			ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			s.add_child(ic)
 			ui.label(s, w.n, 24, Ui.ROSE, mid, true).add_theme_font_override("font", Ui.B11)
-			ui.rich(s, w.d % (20 if v.run and v.run.tier >= 5 else 40) if it.k == "snack" else w.d % D.COOKIE if it.k == "cookie" else w.d)
+			ui.rich(s, w.d % (20 if v.run and v.run.tier >= 5 else 40) if it.k == "snack" else w.d % D.cookie(v.save.tier) if it.k == "cookie" else w.d)
 			if v.stuffed(it): ui.label(s, "도시락을 이미 싸 두었습니다" if it.k == "pack" else "지금은 배가 부릅니다", 20, Ui.DIM, mid)
-	var full: bool = not v.run and v.save.items.size() >= v.pocket() and pick[0] >= 0
-	if full: ui.label(d, "가방이 가득 찼습니다", 20, Ui.BAD, mid)
-	var off: bool = full or v.purse() < cost or it.has("k") and v.stuffed(it)
+	var off: bool = v.purse() < cost or it.has("k") and v.stuffed(it)
 	ui.button(d, "사기  %s 골드" % Ui.num(cost), purchase, true, off, 24)
 func odds(to: Node, l: Array) -> void:
 	for i in range(l.size() - 1, -1, -1): if l[i] > 0: ui.line(to, D.RAR[i], ui.pct(l[i]), D.RCOL[i].darkened(.12), 20, D.RCOL[i].darkened(.12))
@@ -272,7 +270,7 @@ func purchase() -> void:
 			"snack", "parfait": cheer("냠냠! 생명력을 채웠습니다", Ui.GOOD)
 			"egg": cheer("알을 얻었습니다. 펫 목장에서 깨워 주세요", Ui.JADE)
 			"dice": cheer("유물 다시 뽑기 +2번", Ui.JADE)
-			"cookie": cheer("경험 %d을 얻었습니다%s" % [D.COOKIE, ". 레벨 %d!" % v.save.level if w.get("level") else ""], Ui.JADE)
+			"cookie": cheer("경험 %d을 얻었습니다%s" % [D.cookie(v.save.tier), ". 레벨 %d!" % v.save.level if w.get("level") else ""], Ui.JADE)
 			"pack": cheer("다음 모험은 %s와 함께합니다" % D.RELIC[w.id].n, D.RCOL[D.RELIC[w.id].r].darkened(.15))
 			_: cheer("냠냠! 이번 모험 동안 힘이 납니다", Ui.GOOD)
 	ui.sfx.play("coin")
