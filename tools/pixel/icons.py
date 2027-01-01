@@ -1,5 +1,6 @@
 """24x24 아이콘: 유물, 장비, 화면 그림. 가운데가 원점"""
 import math
+from scipy.ndimage import binary_dilation
 from lib import *
 R, G, B, Y, P, W, C, O, M, K = 'f04060', '5cc85a', '58b0f0', 'ffd040', 'b070f0', 'fff4e8', '7c4430', 'ff8a3c', '8cf0d0', 'ff90b8'
 WAF, GOLD, STEEL, CARA = 'e8ac58', 'ffc83c', 'd0dcec', 'd88838'
@@ -98,14 +99,16 @@ def h_crown(s): s.fill(s.poly((-9, 6), (-11, -6), (-5, 0), (0, -9), (5, 0), (11,
 def h_berry(s): s.fill(s.el(0, 1, 9.6, 8) & ~s.rect(-12, 6, 12, 20), 'f02c4c', gloss=True); [s.dot(x, y, 'ffe890', 1, 2) for x, y in ((-5, 0), (0, 3), (5, 0), (-2, -3), (3, -3))]; s.fill(s.star(0, -6, 6.4, 6, .5), G); s.fill(s.line(2, (0, -6), (2, -10)), '3c9c48')
 def h_mint(s): cap(s, M, W); s.fill(s.poly((-3, -4), (0, -11), (3, -4)), 'd8f6ff'); [s.fill(s.poly((k * 5, -2), (k * 10, -9), (k * 9, 1)), 'd8f6ff') for k in (-1, 1)]
 def h_choco(s): cap(s, C, O); [s.fill(s.poly((k * 5, -2), (k * 12, -10), (k * 9.5, 2)), W) for k in (-1, 1)]; s.fill(s.poly((-3, -3), (0, -10), (3, -3)), O)
-def mail(s, c, c2, d=None): s.fill(s.el(-7.5, -4, 3.8, 4.2), c2); s.fill(s.el(7.5, -4, 3.8, 4.2), c2); s.fill(s.poly((-6, -8), (-2.6, -8), (0, -5), (2.6, -8), (6, -8), (7, 0), (6, 9), (-6, 9), (-7, 0)), c, gloss=True); s.fill(s.rect(-6.4, 4, 6.4, 6.4), c2, edge=False); d and d()
-def mitt(s, c, c2, d=None): s.fill(s.el(6, 0, 3, 4.6, -.6), c); s.fill(s.rect(-7, -9, 5, 4, 5), c, gloss=True); s.fill(s.rect(-7, 3, 5, 8, 1.6), c2); d and d()
-def boot(s, c, c2, d=None): s.fill(s.rect(-6, -9, 2, 6, 2) | s.rect(-6, 0, 9, 7, 3), c, gloss=True); s.fill(s.rect(-7, -10, 3, -6, 1.6), c2); s.fill(s.rect(-7, 6, 10, 9, 1), c2); d and d()
+LAST = []  # 방금 그린 장비의 [바탕, 테두리] 빛깔: 주인공의 옷도 같은 빛깔로 물들인다
+def mail(s, c, c2, d=None): LAST[:] = [c, c2]; s.fill(s.el(-7.5, -4, 3.8, 4.2), c2); s.fill(s.el(7.5, -4, 3.8, 4.2), c2); s.fill(s.poly((-6, -8), (-2.6, -8), (0, -5), (2.6, -8), (6, -8), (7, 0), (6, 9), (-6, 9), (-7, 0)), c, gloss=True); s.fill(s.rect(-6.4, 4, 6.4, 6.4), c2, edge=False); d and d()
+def mitt(s, c, c2, d=None): LAST[:] = [c, c2]; s.fill(s.el(6, 0, 3, 4.6, -.6), c); s.fill(s.rect(-7, -9, 5, 4, 5), c, gloss=True); s.fill(s.rect(-7, 3, 5, 8, 1.6), c2); d and d()
+def boot(s, c, c2, d=None): LAST[:] = [c, c2]; s.fill(s.rect(-6, -9, 2, 6, 2) | s.rect(-6, 0, 9, 7, 3), c, gloss=True); s.fill(s.rect(-7, -10, 3, -6, 1.6), c2); s.fill(s.rect(-7, 6, 10, 9, 1), c2); d and d()
 def ring(s, c, g, kind='o'):
     s.fill(s.ring(0, 3, 7, 2.6), c)
     {'o': lambda: s.fill(s.el(0, -5, 4.4), g, gloss=True), 'star': lambda: s.fill(s.star(0, -5, 6), g, gloss=True), 'heart': lambda: s.fill(s.heart(0, -6, 5), g, gloss=True), 'sq': lambda: s.fill(s.rect(-4, -9, 4, -2, 1), g, gloss=True),
      'cherry': lambda: (s.fill(s.el(-3, -4, 3.2), g, gloss=True), s.fill(s.el(3, -4, 3.2), g, gloss=True), s.fill(s.line(1.2, (-3, -6), (0, -11), (3, -6)), G)), 'glass': lambda: s.fill(s.poly((-4, -11), (4, -11), (1, -6), (4, -1), (-4, -1), (-1, -6)), g, gloss=True)}[kind]()
 def neck(s, c, g, kind='o'):
+    LAST[:] = [g, c]
     s.fill(s.line(1.8, (-8, -9), (-6, -2), (0, 2), (6, -2), (8, -9)), c)
     {'o': lambda: s.fill(s.el(0, 4, 5), g, gloss=True), 'star': lambda: s.fill(s.star(0, 4, 6.4), g, gloss=True), 'snow': lambda: (s.fill(s.star(0, 4, 7, 6, .4), g), s.fill(s.el(0, 4, 1.6), W, flat=True)), 'heart': lambda: s.fill(s.heart(0, 3, 5.4), g, gloss=True),
      'dice': lambda: (s.fill(s.rect(-5, -1, 5, 9, 1.4), g, gloss=True), [s.dot(x, y, W, 2, 2) for x, y in ((-2, 2), (2, 6), (2, 2), (-2, 6))]), 'swirl': lambda: (s.fill(s.el(0, 4, 6), g), s.fill(s.ring(0, 4, 4, 1.2), W, flat=True, edge=False), s.fill(s.el(0, 4, 1.4), W, flat=True, edge=False))}[kind]()
@@ -156,10 +159,12 @@ UI = {
     'k_dough': lambda s: (s.fill(s.el(0, 3, 10, 6), 'f0d0a0', gloss=True), s.fill(s.el(-1, -3, 6, 4), 'f8dcb0', gloss=True), [s.fill(s.el(x, y, 2.2), G, flat=True) for x, y in ((-2, -8), (2, -8), (0, -11))]),
     'k_spring': lambda s: ([s.fill(s.el(0, y, 7, 2.4) & ~s.el(0, y - .6, 4.6, 1), STEEL) for y in (8, 4, 0)], s.fill(s.rect(-9, -8, 9, -3, 2), 'ff7a3c', gloss=True)),
     'power': lambda s: s.fill(s.star(0, 0, 10), Y, gloss=True), 'q': lambda s: s.fill((s.ring(0, -4, 6, 3) & ~s.rect(-12, -3, -.5, 6)) | s.rect(-1.5, 0, 1.5, 4) | s.el(0, 8, 2), 'c8a8b8'), 'relic': pudding}
+WEAR = {}
 def icons(add):
     for n, f in RELIC.items(): s = I(); f(s); add('r_' + n, s.outline())
-    for n, f in GEAR.items(): s = I(); f(s); add('i_' + n, s.outline())
-    for n, f in HAT.items(): s = I(oy=14); f(s); add('i_' + n, s.outline())
+    for n, f in GEAR.items(): s = I(); LAST.clear(); f(s); add('i_' + n, s.outline()); WEAR[n] = list(LAST)
+    for n, f in HAT.items():
+        s = I(26, 26, 13, 15); f(s); add('i_' + n, s.outline()); m = binary_dilation(s.a[..., 3] > 0); b = I(26, 26, 13, 15); b.a[m, :] = (255, 251, 238, 255); add('hat_' + n, b)  # 썼을 때 뒤에 깔리는 밝은 테두리
     for n, f in WPN.items():
         b = 'bow' in n
         s = I(ox=9 if b else 5, oy=12 if b else 19); s.tilt = -.6 if b else -math.pi / 4; f(s); add('i_' + n, s.outline())

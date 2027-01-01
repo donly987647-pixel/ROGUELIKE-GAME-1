@@ -13,6 +13,6 @@ def cut(src, text):
 d = sys.argv[1]
 for n in ('Galmuri11', 'Galmuri11-Bold', 'Galmuri9'): cut(f'{d}/{n}.ttf', keep).save(f'fonts/{n}.ttf')
 h = open('web/shell.html').read()
-f = cut(f'{d}/Galmuri11-Bold.ttf', set('디저트 왕국 대소동') | set(re.sub(r'data:[^)]*', '', h)) & {c for c in h if '가' <= c <= '힣'} | set('0123456789 /.MB'))
+f = cut(f'{d}/Galmuri11-Bold.ttf', set('줍줍용사 : 디저트 왕국에서 무한파밍') | set(re.sub(r'data:[^)]*', '', h)) & {c for c in h if '가' <= c <= '힣'} | set('0123456789 /.MB'))
 f.flavor = 'woff'; b = io.BytesIO(); f.save(b)
 open('web/shell.html', 'w').write(re.sub(r'url\(data:font[^)]*\)', 'url(data:font/woff;base64,' + base64.b64encode(b.getvalue()).decode() + ')', h))

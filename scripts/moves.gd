@@ -311,7 +311,11 @@ static func dance(h: Hero) -> void:
 
 # ---------- 궁극기 ----------
 static func ult(h: Hero) -> void:
-	h.ult = 0
+	h.ult = 35.0 if h.fx("encore") else 0.0
+	if h.fx("ultnova"): # 온 방이 숨을 죽인다
+		h.heal(h.st.hp * .2)
+		h.a.fx.ring(h.p, 10, Color("bfeeff"), .5)
+		h.a.strike(h.p, 10, .5, {"sec": true, "mute": true, "stun": 2.0, "ult": true})
 	h.a.v.count("ults")
 	h.want.ult = 0
 	h.a.sfx.play("ult")

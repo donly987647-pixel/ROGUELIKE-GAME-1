@@ -27,7 +27,7 @@ var card := 9.0          # 방 이름표가 나온 뒤 지난 시간
 var ping := {}           # 기술 → 다시 쓸 수 있게 된 뒤 지난 시간
 var was := {}
 const FEST := ["축제다! 오늘은 다 같이 놀자!", "왕국을 구해 줘서 고마워요!", "케이크 먹고 가!", "보스들도 사과하러 왔대요", "불꽃놀이 좀 봐!"]
-const FULL := ["gear", "wear", "codex", "shop", "reroll", "cook", "board"] # 화면을 다 덮는 메뉴
+const FULL := ["gear", "wear", "codex", "shop", "reroll", "cook", "board", "drops", "help"] # 화면을 다 덮는 메뉴
 var bump := {}           # 방금 얻은 유물 → 남은 시간
 const INK := Color("4a2036")
 const CREAM := Color("fff6ea")
@@ -268,10 +268,9 @@ func _draw() -> void:
 	if h.hit_t > .2 and a.fx.can_shake: draw_set_transform(Vector2(sin(a.clock * 90), cos(a.clock * 70)) * (h.hit_t - .2) * 26 * h.hit_m)
 	draw_rect(Rect2(14, 14, 68, 68), INK)
 	draw_rect(Rect2(18, 18, 60, 60), Color("ffc4d8"))
-	if v.save.costume != "chef": pic("c_%s_%d" % [v.save.costume, 8 if h.hurt_t > 0 or h.dead else 0], Vector2(48, 48), 58)
-	else:
-		var head: Array = Atlas.AT["hero_head_8" if h.hurt_t > 0 or h.dead else "hero_head_0"]
-		draw_texture_rect_region(Art.tex, Rect2(20, 20, 56, 58), Rect2(head[0] + head[4] - 13, head[1] + head[5] - 33, 28, 29)) # 얼굴만 크게
+	var head: Array = Atlas.AT["hero_cap_8" if h.look.hat else "hero_head_8"] if h.hurt_t > 0 or h.dead else Atlas.AT["hero_cap_0" if h.look.hat else "hero_head_0"]
+	draw_texture_rect_region(Art.tex, Rect2(20, 20, 56, 58), Rect2(head[0] + head[4] - 13, head[1] + head[5] - 35, 28, 29)) # 얼굴만 크게
+	if h.look.hat: pic("i_" + h.look.hat, Vector2(48, 30), 46)
 	gauge(Rect2(80, 16, 272, 34), u, lag, Color("ff4f7a") if u >= .3 else Color("ff2a3a"))
 	pic("u_heart", Vector2(84, 33), 36)
 	txt(Vector2(80, 41), "%d / %d" % [ceili(h.hp), roundi(h.st.hp)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 272)
@@ -348,13 +347,13 @@ func _draw() -> void:
 	txt(r.position + Vector2(113, 36), Ui.num(run.gold), 20, Color("ffe070"))
 	pic("u_mats", r.position + Vector2(200, 28), 24)
 	txt(r.position + Vector2(214, 36), str(int(run.mats)), 20, Color("a0f0dc"))
-	var n := [0, 0, 0, 0, 0, 0, 0]
+	var n := [0, 0, 0, 0, 0, 0, 0, 0]
 	for it in run.bag: n[it.r] += 1
 	var at := 0
 	if some: txt(r.position + Vector2(16, 70), "장비 %d" % run.bag.size(), 20, Color("ffb890"))
-	for i in 7:
+	for i in 8:
 		if not n[i]: continue
-		var q := r.position + Vector2(98 + at * minf(39, 186.0 / (7 - n.count(0))), 62)
+		var q := r.position + Vector2(98 + at * minf(39, 186.0 / (8 - n.count(0))), 62)
 		at += 1
 		draw_rect(Rect2(q - Vector2(8, 8), Vector2(16, 16)), INK)
 		draw_rect(Rect2(q - Vector2(5, 5), Vector2(10, 10)), D.RCOL[i] if n[i] else Color(D.RCOL[i], .3))

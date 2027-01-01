@@ -38,6 +38,11 @@ var busy := 0.0
 var last := -1
 var raged := false
 var swing := 0.0
+var haste := 1.0      # 생명력이 줄수록 빨라지는 보스
+var bounce := 0       # 이번 돌진에서 벽에 튕기는 횟수
+var burst := 0        # 튕길 때 뿜는 탄의 수
+var crash := false    # 벽에 부딪히면 어지러워하는 돌진
+var brawl: Brawl      # 지역마다 더 사는 보스들의 공격
 var big := 1.0       # 그림 배율
 var was := Vector2.ZERO
 var pace := 0.0
@@ -45,7 +50,8 @@ var clock := randf() * 9
 var hop := 0.0       # 공격 직후 몸을 내미는 시간
 var last_d := Vector2.ZERO # 마지막에 맞은 방향과 세기
 var last_m := 0.0
-const JAM := {"nest": "e8b060", "thief": "ffd23f", "jelly": "ff4a70", "cookie": "c88848", "mallow": "ffd0dc", "donut": "ff86b0", "pop": "58b8ec", "cone": "9cf0d8", "macaron": "b888f4", "waffle": "e8ac4a", "choco": "7c4430", "popping": "ff5a4a", "espresso": "8a4a30", "brownie": "ff7a3c", "starlet": "ffe070", "bunny": "f0e4ff", "floaty": "c8b0ff", "thunder": "a8b8e8", "comet": "8cc8ff", "lamb": "e0f0ff", "moon": "f8f0d8", "whale": "a8c4ff", "night": "8a78e0", "cup": "ffd8ec", "roll": "f4c878", "boba": "c88c58", "mochi": "fff0f4", "wisp": "c87848", "fount": "7c4430", "fake": "c8f4ff", "mole": "a86a48", "gelato": "b8a0f8", "fondue": "ffb028", "cake": "ffb0c8", "sundae": "9cf0e0", "dragon": "ff8a3c"} # 터질 때 튀는 색
+const JAM := {"nest": "e8b060", "thief": "ffd23f", "jelly": "ff4a70", "cookie": "c88848", "mallow": "ffd0dc", "donut": "ff86b0", "pop": "58b8ec", "cone": "9cf0d8", "macaron": "b888f4", "waffle": "e8ac4a", "choco": "7c4430", "popping": "ff5a4a", "espresso": "8a4a30", "brownie": "ff7a3c", "starlet": "ffe070", "bunny": "f0e4ff", "floaty": "c8b0ff", "thunder": "a8b8e8", "comet": "8cc8ff", "lamb": "e0f0ff", "moon": "f8f0d8", "whale": "a8c4ff", "night": "8a78e0", "cup": "ffd8ec", "roll": "f4c878", "boba": "c88c58", "mochi": "fff0f4", "wisp": "c87848", "fount": "7c4430", "fake": "c8f4ff", "mole": "a86a48", "gelato": "b8a0f8", "fondue": "ffb028", "cake": "ffb0c8", "sundae": "9cf0e0", "dragon": "ff8a3c",
+	"pancake": "f0b050", "queenbee": "ffd030", "toast": "c8d0dc", "rex": "ff5a70", "snowman": "f0f8ff", "penguin": "5a78c8", "yeti": "b8e8ff", "harp": "a0d8ff", "golem": "8a5038", "pepper": "ff4a30", "train": "7a4630", "kraken": "8858b8", "eclair": "ffe060", "clown": "ff90c8", "genie": "70e0e8", "ballet": "ffb8d8"} # 터질 때 튀는 색
 
 const NEAR := ["melee", "swarm", "split", "blink"] # 붙어서 때리는 것들
 var under := 0.0      # 땅속에 있는 시간
@@ -75,6 +81,7 @@ func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 		speed = b[2]
 		r = b[3]
 		born = 1.6
+		if not has_method(id + "0"): brawl = Brawl.new(self)
 		cool = .6
 	else:
 		var f: Array = D.FOE[id]
@@ -119,7 +126,7 @@ var home_ := Vector2.ZERO
 var goal := Vector2.ZERO # 뛰어내릴 자리
 var air := 0.0       # 공중에 떠 있는 시간
 func gone() -> bool: return dead or born > 0 or under > 0
-func fast() -> float: return a.rate * (1.4 if "swift" in elite else 1.0) * (1.25 if raged else 1.0)
+func fast() -> float: return a.rate * haste * (1.4 if "swift" in elite else 1.0) * (1.25 if raged else 1.0)
 func ang() -> float: return atan2(face.x, face.y)
 
 func tick(dt: float) -> void:
@@ -452,11 +459,16 @@ func think_boss(k: float) -> void:
 			for i in 6: a.spawn(D.here(a.v.run).small[i % 2], a.fit(p + Vector2.from_angle(TAU * i / 6) * 4.5, .5))
 	if mode == "dash":
 		t -= k
+		var from := p
 		move(dash_v * k, k)
+		if crash or bounce > 0: wall(p - from, dash_v * k)
 		if not bit and p.distance_to(a.hero.p) < r + 1.0:
 			bit = true
 			a.hero.harm(dmg, p, a.who({"src": self}), "몸통 박치기")
-		if t <= 0: mode = "move"
+		if t <= 0:
+			mode = "move"
+			crash = false
+			bounce = 0
 		return
 	if under > 0: # 땅속에서 따라온다
 		under -= k
@@ -478,9 +490,30 @@ func think_boss(k: float) -> void:
 	if i == last: i = (i + 1) % n
 	last = i
 	swing = 1
-	call("%s%d" % [id, i])
+	if brawl: brawl.call("%s%d" % [id, i])
+	else: call("%s%d" % [id, i])
 	cool = .5 if raged else .9
 
+func wall(got: Vector2, go: Vector2) -> void: # 돌진하다 벽에 닿았다
+	if got.distance_to(go) < go.length() * .4 or t <= 0: return
+	a.fx.jolt(.35)
+	a.fx.puff(p, Color.WHITE, 6, 1.0)
+	a.sfx.play("slam", 1.2)
+	if crash: # 머리를 찧었다
+		crash = false
+		mode = "move"
+		t = 0
+		plan.clear()
+		busy = .4
+		stun = 2.0
+		a.fx.text(p, "쿵! 어질어질", Color("ffe070"), 54, r * 3.4)
+		return
+	bounce -= 1
+	if absf(got.x) < absf(go.x) * .6: dash_v.x = -dash_v.x
+	if absf(got.y) < absf(go.y) * .6: dash_v.y = -dash_v.y
+	face = dash_v.normalized()
+	bit = false
+	if burst: radial(burst, 6.5, randf())
 func look() -> Vector2:
 	var d := (a.hero.p - p).normalized()
 	face = d

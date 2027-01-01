@@ -155,8 +155,9 @@ func enter(id: String) -> void:
 	match id:
 		"gate": ui.hunt()
 		"wear":
-			ui.suit = ""
-			ui.wardrobe()
+			Hall.suit = ""
+			if v.points() > 0: Hall.tab = "level"
+			Hall.open(ui)
 		"codex": ui.codex(resume)
 		"cook": ui.kitchen()
 		"pet":
@@ -208,6 +209,7 @@ func resume() -> void:
 
 func on_clear() -> void:
 	var n := v.jot(v.run.kind)
+	v.run.xp = int(v.run.get("xp", 0)) + D.XP.room
 	v.count("room_" + v.run.kind)
 	arena.fx.text(arena.hero.p, "레시피 조각 +%d" % n, Color("ffe0a0"), 24, 3.0)
 	var go := func():
@@ -319,7 +321,7 @@ func on_died() -> void:
 	arena.paused = true
 	hud.visible = false
 	v.run.note += D.NOTE_FALL
-	var sum := {"tier": v.run.tier, "act": v.run.act, "land": D.land(v.run), "secret": v.run.secret, "where": D.where(v.run), "deep": v.run.deep, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "note": v.run.note, "by": arena.hero.last, "base": v.run.base}
+	var sum := {"tier": v.run.tier, "act": v.run.act, "land": D.land(v.run), "secret": v.run.secret, "where": D.where(v.run), "deep": v.run.deep, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "note": v.run.note, "by": arena.hero.last, "base": v.run.base, "xp": int(v.run.get("xp", 0)), "level": v.save.level}
 	v.count("falls")
 	ui.fallen(v.lose(), sum)
 	if not bot: shade(.72, 0, .5)

@@ -92,6 +92,43 @@ func burst(o: Array) -> void:
 			for s in a.shots.duplicate(): if s.has("dmg"): a.shots.erase(s)
 			for i in 3: a.fx.ring(b.p, 3.0 + i * 2, Color("d8ecff"), .5 + i * .15)
 			b.stun = 3.2
+		"pancake", "penguin", "train": # 미끄러져 넘어진다
+			a.zones.clear()
+			for i in 4: a.fx.disc(q + d * i * 1.8, 1.6, Color("fff0b0"), .5)
+			b.stun = 3.2
+		"queenbee", "clown", "genie", "ballet": # 날리던 것이 모두 멎는다
+			for s in a.shots.duplicate(): if s.has("dmg"): a.shots.erase(s)
+			for i in 3: a.fx.ring(q, 3.0 + i * 2.5, Color("fff6d0"), .5 + i * .15)
+			b.slow = 4.0
+			b.stun = 2.8
+		"toast":
+			a.zones.clear()
+			a.fx.link(q, b.p, Color("fff070"))
+			b.stun = 3.2
+		"rex":
+			a.hero.heal(a.hero.st.hp * .06)
+			b.slow = 6.0
+			b.stun = 2.6
+		"snowman", "yeti", "golem": # 녹거나 그을린다
+			a.pools.clear()
+			a.fx.lane(q, d, b.p.distance_to(q), 2.0, Color("ffd060"), .4)
+			b.burn = 6.0
+		"harp", "eclair": # 쏘던 빛이 되돌아간다
+			for s in a.shots.duplicate(): if s.has("dmg"):
+				a.shots.erase(s)
+				a.shot({"p": s.p, "v": (b.p - s.p).normalized() * 15, "r": .4, "m": .6, "life": 1.6, "mesh": "candy", "homing": 9.0, "sec": true, "push": 0.0})
+			a.fx.link(q, b.p, Color("fff0a0"))
+			a.fx.bolt(b.p)
+			b.stun = 2.6
+		"pepper":
+			a.zones.clear()
+			a.pools.clear()
+			for i in 5: a.fx.disc(q + d * i * 1.5, 1.8, Color("fffdf6"), .5)
+			b.slow = 6.0
+		"kraken":
+			a.pools.clear()
+			a.fx.link(q, b.p, Color("e8f0ff"))
+			b.stun = 3.6
 		"night":
 			for s in a.shots.duplicate(): if s.has("dmg"): a.shots.erase(s)
 			a.zones.clear()

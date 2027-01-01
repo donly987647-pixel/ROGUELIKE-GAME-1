@@ -35,16 +35,16 @@ static func pull(o: Array, rng: RandomNumberGenerator) -> int:
 static func rarity(src: String, tier: int, luck: float, pity: int, rng: RandomNumberGenerator) -> int: return pull(odds(src, tier, luck, pity), rng)
 
 # src: mob elite chest boss shop altar. act는 0부터, land는 지역 (없으면 막과 같다)
-static func roll(src: String, tier: int, act: int, luck: float, pity: int, rng: RandomNumberGenerator, lv := 0, land := -1) -> Dictionary:
+static func roll(src: String, tier: int, act: int, luck: float, pity: int, rng: RandomNumberGenerator, lv := 0, land := -1, boss := "") -> Dictionary:
 	var r := rarity(src, tier, luck, pity, rng)
 	if lv == 0: lv = D.ilv(tier, act)
-	if r >= 3: return unique(pick_unique(src, r, tier, act if land < 0 else land, rng), lv, rng)
+	if r >= 3: return unique(pick_unique(src, r, tier, act if land < 0 else land, rng, boss), lv, rng)
 	return plain(D.SLOTS[rng.randi() % 7], r, lv, rng)
 
-static func pick_unique(src: String, r: int, tier: int, land: int, rng: RandomNumberGenerator) -> String:
+static func pick_unique(src: String, r: int, tier: int, land: int, rng: RandomNumberGenerator, boss := "") -> String:
 	var pool := "any"
-	if r == 6: pool = "origin"
-	elif src == "boss" and rng.randf() < D.BOSS_OWN: pool = "boss%d" % (land + 1) if land < D.NIGHT else "night" if r == 5 else "any"
+	if r >= 6: pool = ["ancient", "origin"][r - 6]
+	elif src == "boss" and rng.randf() < own_rate(r, land, boss): pool = own_pool(r, land, boss)
 	elif src == "shop" and rng.randf() < D.SHOP_OWN: pool = "shop"
 	elif src != "shop" and r == 3 and rng.randf() < D.SET_OWN: 
 		var sets := [land + 1 if land < D.SKY else 6]
@@ -54,6 +54,11 @@ static func pick_unique(src: String, r: int, tier: int, land: int, rng: RandomNu
 	var c := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == pool and D.UNIQ[k].r == r)
 	return c[rng.randi() % c.size()]
 
+static func own_rate(r: int, land: int, boss: String) -> float: return D.LAND_OWN if r == 3 and own_pool(r, land, boss).begins_with("boss") else D.BOSS_OWN
+static func own_pool(r: int, land: int, boss: String) -> String: # 그 보스만 주는 것, 없는 등급이면 그 지역 것
+	if land >= D.NIGHT: return "night" if r == 5 else "any"
+	var mine := "b_" + boss
+	return mine if D.UNIQ.values().any(func(u): return u.src == mine and u.r == r) else "boss%d" % (land + 1)
 static func plain(slot: String, r: int, ilv: int, rng: RandomNumberGenerator, kind := "") -> Dictionary:
 	var it := {"slot": slot, "kind": kind, "r": r, "ilv": ilv, "u": "", "plus": 0, "lock": false, "rr": 0, "x": rng.randi() % 3 if kind == "" else 0}
 	if slot == "weapon" and kind == "": it.kind = D.KINDS[rng.randi() % D.KINDS.size()]

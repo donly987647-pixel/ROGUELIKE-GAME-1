@@ -1,0 +1,117 @@
+class_name Help
+extends RefCounted
+# 물음표 단추로 여는 길잡이. 시설마다 [그림, 제목, 설명]
+const TOPIC := {"town": "처음이라면", "gate": "던전", "drops": "전리품 표", "bag": "가방", "me": "내 정보", "smith": "대장간", "stash": "창고", "sell": "상점", "codex": "도감관", "board": "의뢰", "dojo": "수련장", "cook": "비밀 주방", "wear": "명예의 전당", "pet": "펫 목장", "tower": "끝없는 탑"}
+static func text(id: String, v: Vault) -> Array:
+	match id:
+		"town": return [
+			["q_gate", "한 판의 흐름", "마을에서 준비하고 디저트 던전으로 떠납니다. 한 판은 3막이고, 막마다 방 %d개와 보스 하나가 있습니다." % D.ROOMS],
+			["u_shop", "줍고 입고 강해지기", "적과 상자가 떨어뜨린 장비는 더 강하면 바로 입습니다. 갈아입으면 용사의 모습도 함께 바뀝니다."],
+			["u_gold", "잃는 것과 지키는 것", "막 보스를 잡으면 그 막에서 얻은 장비와 골드가 내 것이 됩니다. 그 전에 쓰러지면 그 막에서 얻은 것만 잃습니다."],
+			["u_note", "쓰러져도 남는 것", "레시피 조각과 경험은 절대 잃지 않습니다. 조각은 비밀 주방과 수련장에서, 레벨 점수는 명예의 전당에서 영원한 힘이 됩니다."],
+			["r_rainbow", "여덟 등급", "일반, 희귀, 레어, 전설, 유니크, 신화, 고대, 태초 순서로 귀합니다. 고대와 태초는 평생 몇 번 보기 어려운 확률입니다."]]
+		"gate": return [
+			["q_gate", "난이도", "3막 보스까지 잡으면 다음 난이도가 열립니다. 높을수록 적이 강해지고 장비 레벨과 전설 이상 확률이 오릅니다."],
+			["u_medal", "보스 노리기", "전리품 표에서 보스를 골라 노리면 다음 모험부터 그 보스가 자기 지역을 지킵니다. 원하는 장비가 있을 때 쓰세요."],
+			["r_clover", "오늘의 수배범", "날마다 보스 하나에게 현상금이 걸립니다. 그날 처음 잡으면 행운 %d%%가 실린 상자를 하나 더 줍니다." % D.WANTED_LUCK],
+			["moonbit", "달빛 조각", "정예나 소굴 같은 어려운 방을 깨고 그 막의 보스를 잡으면 조각을 얻습니다. %d개를 모으면 숨은 보스의 문이 열립니다." % D.MOON],
+			["u_tower", "끝없는 케이크 탑", "3막을 한 번 깨면 열립니다. 어디까지 오를 수 있는지 겨루는 곳입니다."]]
+		"tower": return [
+			["u_tower", "층", "한 층은 방 2개와 보스 하나입니다. 끝이 없고, 오를수록 적도 장비 레벨도 높아집니다."],
+			["u_medal", "기록 선물", "최고 기록을 %d층 넘길 때마다 유니크 이상 장비를 받습니다." % D.DEEP_GIFT],
+			["u_gold", "안전한 층", "보스를 잡을 때마다 전리품이 내 것이 됩니다. 쓰러지면 그 층에서 얻은 것만 잃습니다."]]
+		"drops": return [
+			["u_medal", "보스마다 다른 장비", "지역 네 곳에 보스가 6마리씩 있고 저마다 다른 장비와 기술을 가졌습니다. 유니크나 신화가 나오면 절반은 그 보스 전용입니다."],
+			["r_clover", "확률 읽기", "장비 옆의 숫자는 그 보스를 한 번 잡을 때 하나라도 나올 확률입니다. 지금 난이도와 행운, 불운 보정이 모두 들어 있습니다."],
+			["u_s_snipe", "이 보스 노리기", "누르면 다음 모험부터 그 보스가 꼭 나옵니다. 다시 누르면 그만둡니다."],
+			["r_rainbow", "고대와 태초", "어디서든 나올 수 있지만 보스가 가장 잘 줍니다. 행운을 올리고 난이도를 높이면 확률도 함께 오릅니다."]]
+		"bag": return [
+			["i_sword1", "입기", "장비를 누르면 지금 것과 견줘 보여 줍니다. 빠르게 두 번 누르면 바로 입습니다. '가장 강하게 입기'는 세트까지 따져 골라 줍니다."],
+			["u_gold", "팔기", "하나를 고르면 바로 팔 수 있고, 아래의 '모두 팔기'로 등급째 팔 수 있습니다. 입거나 잠근 것, 강화한 것은 남습니다."],
+			["u_shop", "되사기", "마을에서 방금 판 장비는 아래 줄에 남아 같은 값에 되살 수 있습니다."],
+			["q_stash", "가방 넓히기", "처음 %d칸에서 %d번까지 %d칸씩 넓힐 수 있습니다. 넘친 장비는 창고로 갑니다." % [D.BAG, D.BAG_MAX, D.BAG_UP]],
+			["u_lock", "잠금", "잠근 장비는 팔리지도, 부서지지도 않습니다."]]
+		"me": return [
+			["i_sword2", "전투력", "공격과 생존을 한 숫자로 견준 값입니다. 장비를 바꿀 때 기준이 됩니다."],
+			["u_heart", "방어력과 받는 피해", "방어력은 많을수록 덜 아프지만 조금씩 효과가 줄고, '받는 피해'는 그만큼 바로 줄어듭니다."],
+			["r_clover", "행운", "전설 이상이 나올 확률을 그만큼 곱합니다. 행운 100%면 두 배입니다."],
+			["u_s_dash", "재사용 시간과 대시 회복", "재사용 시간이 줄면 기술을, 대시 회복이 빠르면 피하기를 더 자주 씁니다."]]
+		"smith": return [
+			["u_hammer", "강화", "골드로 두드려 기본 능력치를 키웁니다. +20이 끝입니다. +5까지는 반드시 성공하고, +10까지는 실패해도 부서지지 않습니다."],
+			["u_fight", "파괴", "+10부터는 실패 말고도 2~12%로 장비가 부서집니다. 부서질 수 있을 때는 한 번 더 물어봅니다. 잠근 장비는 두드릴 수 없습니다."],
+			["u_gold", "값", "한 단계마다 골드가 %d%%씩 비싸집니다. 장비 레벨과 등급이 높을수록 더 듭니다." % roundi((D.PLUS_COST - 1) * 100)],
+			["r_wand", "옵션 뽑기", "마음에 들지 않는 옵션 하나를 골라 다른 것으로 바꿉니다. 뽑을수록 비싸집니다."],
+			["u_mats", "분해와 옮기기", "분해하면 재료를 얻습니다. 새 장비에는 낀 장비의 강화를 옮길 수 있고, +10을 넘긴 강화는 두 단계까지 깎입니다."]]
+		"stash": return [
+			["q_stash", "보관", "지금 안 쓰는 장비를 맡기는 곳입니다. 창고에 든 것은 팔거나 강화할 수 없습니다."],
+			["u_gold", "칸 넓히기", "처음 %d칸이고 골드로 %d칸씩 넓힙니다. 넓힐 때마다 비싸집니다." % [D.STASH, D.STASH_UP]],
+			["u_shop", "가득 차면", "모험에서 돌아올 때 가방과 창고가 모두 차 있으면 낮은 등급부터 골드로 바뀝니다."]]
+		"sell": return [
+			["u_shop", "오늘의 진열대", "장비 5개와 물건 3가지가 놓입니다. 하나는 반값입니다. 모험을 다녀오면 모두 바뀌고, 골드를 내면 바로 다시 진열합니다."],
+			["u_gacha", "두근두근 뽑기", "보물 상자와 같은 확률로 장비 하나가 나옵니다. 살수록 비싸집니다."],
+			["egg0", "펫의 알", "보스에게서 안 나올 때 여기서 살 수 있습니다."],
+			["u_gold", "팔기", "'내 장비 팔기'를 누르면 가방이 열립니다. 상점에서만 파는 장비도 있으니 가끔 들러 보세요."]]
+		"codex": return [
+			["q_codex", "수집 기록", "한 번이라도 얻은 장비와 유물, 조합, 펫이 남습니다. 아직 못 본 것은 ???로 보입니다."],
+			["u_medal", "수집 보상", "장비 %d개, 유물 %d개, 조합 %d개, 펫 %d마리를 모을 때마다 능력치가 영원히 오릅니다. 명예의 전당에서 확인하세요." % ["gear", "relic", "combo", "pet"].map(func(k): return D.SHELF[k].each)],
+			["r_clover", "확률표", "지금 난이도와 행운으로 계산한 실제 확률을 모두 보여 줍니다."]]
+		"board": return [
+			["u_board", "의뢰", "부탁 셋이 늘 붙어 있습니다. 모험하면 저절로 채워지고, 여기 와서 보상을 받습니다."],
+			["u_stamp", "도장", "의뢰를 끝낼 때마다 도장 하나. %d개를 모으면 보스급 장비가 든 특별 상자를 받습니다." % D.STAMPS],
+			["u_gold", "바꾸기", "하기 싫은 의뢰는 골드를 내고 다른 것으로 바꿉니다."]]
+		"dojo": return [
+			["q_dojo", "기술 고르기", "무기 다섯 종류마다 기술이 5개씩 있고, 그중 둘을 골라 갑니다. 무기를 바꾸면 그 무기의 기술로 바뀝니다."],
+			["u_note", "배우기", "레시피 조각으로 새 기술을 배웁니다. 한 번 배우면 잊지 않습니다."],
+			["u_s_ult_sword", "궁극기", "적을 때리면 게이지가 차고, 가득 차면 둘레를 쓸어버리는 한 방을 씁니다."]]
+		"cook": return [
+			["u_note", "레시피 조각", "방을 깰 때마다 모이고 쓰러져도 잃지 않습니다. 의뢰와 3막 완주로도 얻습니다."],
+			["q_cook", "요리", "조각으로 배우면 그 힘이 평생 남습니다. 단계가 오를수록 조각이 많이 듭니다."],
+			["u_heart", "무엇부터?", "처음에는 공격력과 생명력, 그다음은 유물을 다시 뽑는 요리가 도움이 됩니다."]]
+		"wear": return [
+			["u_medal", "칭호", "업적을 이루면 칭호를 얻고, 하나를 골라 힘을 씁니다. 모습은 입은 장비대로입니다."],
+			["i_sword1", "용사 수련", "적을 잡으면 경험이 쌓이고 쓰러져도 남습니다. 레벨마다 점수 1점을 힘, 체력, 솜씨, 급소, 줍는 눈에 나눕니다. 언제든 공짜로 되돌립니다."],
+			["r_knife", "현상수배", "같은 보스를 1, 5, 15, 40, 100번 잡으면 메달이 오릅니다. 메달 하나마다 모든 피해 +%s%%입니다." % D.MEDAL_UP],
+			["r_rainbow", "수집 보상", "도감을 채울수록 공격력, 생명력, 스킬 피해, 행운이 영원히 오릅니다."]]
+		"pet": return [
+			["egg0", "알", "보스가 떨어뜨립니다. 안 나올수록 다음 확률이 %d%%씩 오릅니다. 지금은 %d%%입니다." % [D.EGG_UP, mini(100, roundi(D.EGG + D.EGG_UP * v.save.egg_pity))]],
+			["q_pet", "펫", "한 마리를 데려가면 함께 싸웁니다. 모두 %d마리이고 " % D.PET.size() + ", ".join(range(D.PET_KO.size()).map(func(i): return "%s %s" % [D.PET_KO[i], Ui.pct(D.PET_ODDS[i])])) + " 확률로 태어납니다."],
+			["r_clover", "성장", "함께 모험하면 자라고, 같은 펫이 또 태어나면 더 많이 자랍니다. %d단계가 끝입니다." % D.PET_XP.size()]]
+	return []
+
+static func show(u: Ui, id: String, back: Callable) -> void:
+	u.again = func(): show(u, id, back)
+	var m := u.screen("help", .6)
+	var all := u.col(m, 10)
+	var head := u.row(all, 12)
+	u.title(head, "길잡이", 36)
+	u.gap(head)
+	u.button(head, "닫기", back, true).custom_minimum_size.x = 120
+	var r: BoxContainer = u.col(all, 10) if u.tall else u.row(all, 14)
+	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var side := u.panel(r, 12)
+	var g: GridContainer = u.shelf(side if u.tall else u.scroll(side), 4 if u.tall else 1)
+	if not u.tall: side.custom_minimum_size.x = 218
+	for k in ["h_separation", "v_separation"]: g.add_theme_constant_override(k, 6)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for k in TOPIC:
+		var b := u.button(g, TOPIC[k], func(): show(u, k, back), k == id, false, 20)
+		b.custom_minimum_size.y = 46
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var p := u.panel(r, 22)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var s := u.col(u.scroll(p), 12)
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	u.title(s, TOPIC[id], 36)
+	for o in text(id, u.v):
+		var c := u.panel(s, 14, "card")
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.mouse_filter = Control.MOUSE_FILTER_PASS
+		var w := u.row(c, 16)
+		var ic := Icon.make(o[0], 56, Color.WHITE)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		w.add_child(ic)
+		var q := u.col(w, 4)
+		q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		u.label(q, o[1], 24, Ui.ROSE)
+		u.rich(q, o[2], 24 if not u.tall else 20, Ui.TXT, false)

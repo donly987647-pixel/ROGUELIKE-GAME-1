@@ -83,6 +83,7 @@ func build() -> void:
 	ui.money(pr, v.run.gold if v.run else v.save.gold, v.run.mats if v.run else v.save.mats)
 	if v.run: ui.label(pr, "확정 %s" % Ui.num(v.save.gold), 20, Ui.DIM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ui.gap(h)
+	ui.helper(h, "sell")
 	ui.button(h, "나가기", ui.leave_shop).custom_minimum_size.x = 120
 	# 진열
 	for i in o.shop.size(): good(0, i, o.shop.size())
@@ -107,7 +108,7 @@ func build() -> void:
 			build(), false, v.purse() < rc, 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if not v.run: ui.button(b, "내 장비 팔기", func():
 		ui.pick = -1
-		ui.gear(ui.back, "sell"), false, false, 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ui.gear(ui.back, "bag"), false, false, 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# 설명
 	var p := ui.panel(self, 18, "card")
 	p.position = R.position

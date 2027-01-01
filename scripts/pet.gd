@@ -63,7 +63,16 @@ func prey() -> Variant: # 멀리 떨어진 골드와 재료. 장비는 주인이
 
 func work() -> void:
 	var o: Dictionary = D.PET[id]
-	var t := a.closest(p, 5.0 if o.act == "fire" else 4.5 if o.act == "frost" else 11.0)
+	if o.act == "heal": # 물을 뿜어 낫게 한다
+		cool = o.cd
+		if not a.live: return
+		hop = .3
+		a.hero.heal(a.hero.st.hp * .04)
+		a.fx.burst(a.hero.p, Color("a8e0ff"), 16, 6, 1.4)
+		a.fx.ring(a.hero.p, 1.8, Color("a8f0c0"), .4)
+		a.sfx.play("heal", 1.4)
+		return
+	var t := a.closest(p, {"fire": 5.0, "frost": 4.5, "stomp": 4.5, "nova": 5.0, "spike": 7.0}.get(o.act, 11.0))
 	if not t:
 		cool = .2
 		return
@@ -73,6 +82,52 @@ func work() -> void:
 	left = d.x < 0
 	match o.act:
 		"shoot": a.shot({"p": p + Vector2(0, -.3), "v": d * 16, "r": .4, "m": power(), "life": 1.4, "mesh": "candy", "homing": 9.0, "sec": true, "push": 1.0})
+		"spike": for i in 8: a.shot({"p": p + Vector2(0, -.3), "v": Vector2.from_angle(TAU * i / 8 + d.angle()) * 15, "r": .35, "m": power(), "life": .7, "mesh": "candy", "sec": true, "push": 1.5})
+		"bolt":
+			var seen := []
+			var at := p
+			for i in 5:
+				var best: Foe = null
+				for f in a.foes: if not f.gone() and f not in seen and f.p.distance_to(at) < (11.0 if i == 0 else 6.0) and (not best or f.p.distance_to(at) < best.p.distance_to(at)): best = f
+				if not best: break
+				a.fx.link(at, best.p, Color("ffe850"))
+				at = best.p
+				seen.append(best)
+			for f in seen: a.hurt(f, power(), {"sec": true, "push": 1.0}, d)
+			a.sfx.play("bolt", 1.5)
+		"bomb":
+			var g := t.p
+			a.fx.add({"k": "fall", "p": g, "c": Color.WHITE, "t": .4, "n": "r_acorn"})
+			a.later(.4, func():
+				a.fx.disc(g, 2.6, Color("ffd080"), .3)
+				a.fx.candy(g, 14, 9)
+				a.sfx.play("boom", 1.6)
+				a.strike(g, 2.6, power(), {"sec": true, "push": 7}))
+		"stomp":
+			a.fx.disc(p, 4.5, Color(1, 1, 1, .5), .3)
+			a.fx.ring(p, 4.6, Color("fff0f4"), .4)
+			a.fx.jolt(.25)
+			a.strike(p, 4.6, power(), {"sec": true, "stun": 1.0, "push": 6})
+			a.sfx.play("slam", 1.5)
+		"nova":
+			a.fx.ring(p, 5.0, Color("ffb050"), .45)
+			a.fx.disc(p, 4.8, Color(1, .75, .3, .5), .3)
+			for f in a.foes: if not f.gone() and f.p.distance_to(p) < 5.0 + f.r: f.burn = maxf(f.burn, 3.0)
+			a.strike(p, 5.0, power(), {"sec": true, "push": 4})
+			a.sfx.play("boom", 1.7)
+		"soul": for i in 2: a.shot({"p": p, "v": d.rotated(i * 1.2 - .6) * 11, "r": .45, "m": power(), "life": 2.2, "mesh": "soul", "homing": 9.0, "pierce": 2, "sec": true})
+		"stars", "stars3":
+			var m := power()
+			for i in (3 if o.act == "stars3" else 2):
+				var g: Foe = t if i == 0 else a.foes.pick_random()
+				if g.gone(): continue
+				var q := g.p
+				a.later(.18 * i, func():
+					a.fx.add({"k": "fall", "p": q, "c": Color.WHITE, "t": .35, "n": "meteor"})
+					a.later(.35, func():
+						a.fx.disc(q, 2.2, Color("ffe070"), .3)
+						a.sfx.play("boom", 1.9)
+						a.strike(q, 2.2, m, {"sec": true, "push": 3})))
 		"moon":
 			a.fx.lane(p, d, 11.0, 1.0, Color("e8e0ff"), .3)
 			var n := 0
@@ -101,7 +156,7 @@ func show(l: Array, c: CanvasItem) -> void: # 발 높이에 맞춰 그릴 목록
 	l.append([p.y, func():
 		var q := (p * Art.U).round()
 		var run := pace > .8
-		var fly: bool = id == "owl"
+		var fly: bool = D.PET[id].get("fly", false)
 		var up := absf(sin(clock * 11)) * 4 if run and not fly else 7 + sin(clock * 5) * 2 if fly else 0.0
 		if hop > 0: up += sin(hop / .3 * PI) * 6
 		var z := Vector2(1, 1 + (.05 * sin(clock * 5) if not run else 0.0))
