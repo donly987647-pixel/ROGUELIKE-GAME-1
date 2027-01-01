@@ -3,7 +3,7 @@ extends Control
 # 두근두근 뽑기방: 캡슐이 흔들리며 색이 오르고, 등급이 높을수록 요란하게 터진다. 마을과 던전의 가게, 펫 알 깨우기, 장비 합성이 같이 쓴다
 const INK := Color("1f1830")
 const SAY := ["오오, 이 떨림은?", "색이 또 바뀌면 숨 참아!", "오늘은 느낌이 좋은걸", "한 번만 더… 가 아니라 열 번!"]
-const SHOUT := ["", "", "좋아!", "영웅 등장!", "전설이다!!", "유니크!!", "신화 강림!!!", "고대의 부름!!!", "태초의 빛!!!!"]
+const SHOUT := ["", "", "좋아!", "고대 등장!", "유물 등급이다!!", "서사!!", "전설 강림!!!", "에픽의 부름!!!", "신화 강림!!!!", "태초의 빛!!!!"]
 var ui: Ui
 var v: Vault
 var kind := "gear"     # gear pet relic, 그리고 연출만 빌리는 join(합성)
@@ -162,8 +162,8 @@ func controls() -> void: # 연출 중에는 화면 전체가 단추다
 	b.alignment = BoxContainer.ALIGNMENT_CENTER
 	b.size = Vector2(minf(size.x - 28, 860), 72)
 	b.position = Vector2((size.x - b.size.x) / 2, size.y - (92 if not ui.tall else 170))
-	var junk := list.filter(func(o): return kind != "join" and o.k == "gear" and o.r < 3 and not v.run and v.find(o.it.id) and not v.safe(o.it)) # 레어까지는 한 번에 판다
-	if junk.size() > 1: ui.button(b, "레어까지 %d개 팔기  +%s" % [junk.size(), Stall.short(junk.reduce(func(a, o): return a + v.value(o.it), 0))], func():
+	var junk := list.filter(func(o): return kind != "join" and o.k == "gear" and o.r < 3 and not v.run and v.find(o.it.id) and not v.safe(o.it)) # 영웅까지는 한 번에 판다
+	if junk.size() > 1: ui.button(b, "영웅까지 %d개 팔기  +%s" % [junk.size(), Stall.short(junk.reduce(func(a, o): return a + v.value(o.it), 0))], func():
 		for o in junk: v.sell(o.it.id, false)
 		v.write()
 		ui.sfx.play("coin")
@@ -238,9 +238,9 @@ func after_card() -> void:
 	turned[0] = clock
 	enter("done")
 func boom(r: int) -> void:
-	flash = [.3, .35, .45, .6, .8, .95, 1.2, 1.5, 1.9][r]
-	quake = [0.0, .1, .2, .35, .6, .8, 1.1, 1.4, 1.8][r]
-	ui.sfx.play(["pick", "pick", "rare", "rare", "legend", "unique", "mythic", "mythic", "mythic"][r])
+	flash = [.3, .35, .45, .6, .8, .95, 1.2, 1.5, 1.7, 1.9][r]
+	quake = [0.0, .1, .2, .35, .6, .8, 1.1, 1.4, 1.6, 1.8][r]
+	ui.sfx.play(["pick", "pick", "rare", "rare", "legend", "unique", "mythic", "mythic", "mythic", "mythic"][r])
 	if r >= 4: ui.sfx.play("jackpot", 1.0 if r < 7 else .8)
 	if r >= 6: ui.sfx.play("boom", .7)
 	sprinkle(mid(), 16 + r * r * 4, D.RCOL[r], 300 + r * 90)
@@ -262,7 +262,7 @@ static func pic(o: Dictionary) -> String: return Icon.of(o.it) if o.k == "gear" 
 static func name_of(o: Dictionary) -> String: return o.it.n if o.k == "gear" else D.RELIC[o.id].n if o.k == "relic" else D.PET[o.id].n
 func under(o: Dictionary) -> String: # 이름 밑의 한 줄
 	if o.k == "gear": return "%s %s %s" % [D.quality(o.it), D.rank(o.it), D.kind_ko(o.it)]
-	if o.k == "relic": return "%s 유물" % D.RAR[o.r]
+	if o.k == "relic": return "%s 등급 유물" % D.RAR[o.r]
 	return "%s 펫" % D.RAR[o.r] if o.new else "골드 +%s" % Ui.num(o.gold) if o.has("gold") else "레벨 %d → %d!" % [o.was, o.lv]
 func say(c: Control, s: String, at: Vector2, z: int, col: Color, w := 1400.0, out := 12) -> void:
 	var f := Ui.LOGO if z > 40 and z != 48 else Ui.face(z)

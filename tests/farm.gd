@@ -64,6 +64,7 @@ func _initialize() -> void:
 				v.lose()
 				won = false
 				break
+			v.run.stone += D.stones("elite", v.run) * 2 + D.stones("chest", v.run) + D.stones("boss", v.run)
 			for j in D.BOSS_DROP: v.take(v.drop("boss"))
 			v.secure()
 			v.run.hp = 1
@@ -123,12 +124,15 @@ func town(v: Vault) -> void:
 	log_(v, "펫")
 	if v.save.pets:
 		for p in v.save.pets: if not v.save.pet or D.PET[p].r > D.PET[v.save.pet].r: v.save.pet = p
+	while v.save.gold > D.WARE.scroll.cost * 2 and v.save.scroll < 3 and v.save.tier > 5: v.save.scroll += 1; v.spend(roundi(D.WARE.scroll.cost))
+	while v.save.gold > v.pull_cost("gear", 10) * 1.5 and v.spend(roundi(D.WARE.stones.cost)): v.save.stone += D.WARE.stones.give
+	while v.save.tier < 6 and v.spend(roundi(D.WARE.stone.cost)): v.save.stone += D.WARE.stone.give
+	log_(v, "강화석")
 	for turn in 400: # 가장 싼 강화부터. +10 뒤로는 부서질 수 있어 조심한다
-		var l: Array = v.save.equip.values().map(func(x): return v.find(x)).filter(func(x): return x and x.plus < (10 if x.r < 5 else 15) and not x.lock)
+		var l: Array = v.save.equip.values().map(func(x): return v.find(x)).filter(func(x): return x and x.plus < (8 if x.r < 6 else 12 if v.save.scroll else 10) and not x.lock)
 		if l.is_empty(): break
 		l.sort_custom(func(x, y): return v.plus_cost(x) < v.plus_cost(y))
-		if v.enhance(l[0].id) == -1: break
-	log_(v, "강화")
+		if v.enhance(l[0].id, v.save.scroll > 0 and l[0].plus >= 9) == -1: break
 	if v.pull_cost("gear", 10) * 3 < v.save.gold:
 		v.pull("gear", 10)
 		v.best_set()

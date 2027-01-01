@@ -72,7 +72,8 @@ func town() -> void:
 		v.save.skill[kit[i]] = 1
 		v.pair(kit[i], i)
 	best()
-	for k in 200: # 가진 돈으로 강화하고 남는 것은 분해한다
+	while v.spend(roundi(D.WARE.stone.cost)): v.save.stone += D.WARE.stone.give # 남는 골드는 강화석으로 바꾼다
+	for k in 200: # 가진 강화석으로 두드린다
 		var any := false
 		for id in v.save.equip.values():
 			var it := v.find(id)
@@ -93,6 +94,9 @@ func _process(_dt: float) -> bool:
 	var v: Vault = m.v
 	var ui: Ui = m.ui
 	count_coin(v)
+	if v.run and v.points() > 0 and (not m.arena.live or m.arena.gates): # 싸움이 끝나면 바로 찍는다
+		v.drill(D.TRAIN.keys()[randi() % D.TRAIN.size()], 1)
+		m.arena.hero.refresh()
 	if m.arena.home and ui.now in ["", "unlocked", "unfinished"]:
 		if left <= 0:
 			var g := float(runs)
@@ -124,10 +128,7 @@ func _process(_dt: float) -> bool:
 		if ui.taste: m.on_act("relic", ui.taste)
 		else: l[randi() % l.size()].pressed.emit()
 	elif ui.now == "shop":
-		for i in v.run.shop.size(): if v.run.shop[i] and v.run.shop[i].r >= 2 and v.price(v.run.shop[i]) <= v.run.gold:
-			var it: Dictionary = v.run.shop[i]
-			if v.buy(i): m.got(it)
-		for i in v.run.wares.size(): if v.ware_cost(v.run.wares[i]) <= v.run.gold:
+		for i in v.run.wares.size(): if v.run.wares[i].k not in ["stone", "stones", "scroll"] and v.ware_cost(v.run.wares[i]) <= v.run.gold:
 			var o := v.buy_ware(i)
 			if o.has("it"): m.got(o.it)
 			m.arena.hero.refresh()
@@ -136,7 +137,6 @@ func _process(_dt: float) -> bool:
 		var l := range(D.EVENT[v.run.event].o.size()).filter(func(i): return v.can(D.EVENT[v.run.event].o[i]))
 		if l and v.run.hp > v.stats().hp * .4: m.on_act("choose", l[randi() % l.size()])
 		else: m.on_act("close", null)
-	elif ui.now == "altar": m.on_act("offer" if v.run.hp > v.stats().hp * .4 else "close", 1 if v.run.hp > v.stats().hp * .8 else 0)
 	elif ui.now == "secured":
 		print("   %s 확정: 보관 %d개 골드 %d | %.0f초" % [D.where(v.run) if v.run else "3막", v.save.items.size(), v.save.gold, clock])
 		if v.moonlit(): m.on_act("moon", null)
@@ -216,7 +216,7 @@ func play(dt: float) -> void:
 			h.want.s1 = .1
 			h.want.s2 = .1
 			if a.foes.size() > 2 or near.boss: h.want.ult = .1
-	elif a.thing and not a.thing_used and v.run.kind not in ["shop", "altar", "event"] or (a.thing and v.run.kind in ["shop", "altar", "event"] and not a.thing_near and room_t < 3): mv = (Vector2(0, 0) - h.p).normalized()
+	elif a.thing and not a.thing_used and v.run.kind not in ["shop", "event"] or (a.thing and v.run.kind in ["shop", "event"] and not a.thing_near and room_t < 3): mv = (Vector2(0, 0) - h.p).normalized()
 	elif a.gates and room_t > 2.5:
 		goal_ = a.gates[0][1]
 		mv = (goal_ - h.p).normalized()

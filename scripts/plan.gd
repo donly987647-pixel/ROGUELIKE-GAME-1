@@ -48,7 +48,7 @@ var gap := 5.0
 
 static func pick(kind: String, room: int, key: int) -> String: # 한 막 안에서는 같은 모양이 되풀이되지 않는다
 	if force: return force
-	var l: Array = SMALL.keys() if kind in ["shop", "chest", "spring", "altar", "event"] else TRAP.duplicate() if kind == "trap" else BIG.keys()
+	var l: Array = SMALL.keys() if kind in D.CALM else TRAP.duplicate() if kind == "trap" else BIG.keys()
 	var r := RandomNumberGenerator.new()
 	r.seed = key
 	for i in range(l.size() - 1, 0, -1):

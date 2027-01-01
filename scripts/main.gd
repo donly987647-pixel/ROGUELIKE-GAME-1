@@ -42,6 +42,8 @@ func _ready() -> void:
 	hud.relic.connect(func(id): hold(func(): ui.peek_run(id, hud.shelf()[id])))
 	hud.map.connect(func(): hold(ui.guide))
 	hud.visit.connect(visit)
+	hud.grow.connect(func(): hold(ui.sprout))
+	hud.still = func(k): return KEYS.keys().any(func(x): return KEYS[x] == k and Input.is_physical_key_pressed(x)) or JOY.keys().any(func(x): return JOY[x] == k and Input.is_joy_button_pressed(0, x))
 	arena.got.connect(got)
 	arena.jackpot.connect(hud.wow)
 	arena.showy = not bot
@@ -55,7 +57,7 @@ func _ready() -> void:
 	arena.died.connect(on_died)
 	arena.boss_down.connect(on_boss)
 	arena.merchant.connect(func(): hold(ui.shop))
-	arena.altar.connect(func(): hold(ui.altar))
+	arena.wheel.connect(func(): hold(ui.wheel))
 	arena.event.connect(func(): hold(ui.event))
 	arena.junked.connect(hud.junk)
 	arena.leveled.connect(hud.level_up)
@@ -83,7 +85,7 @@ func got(it: Dictionary) -> void: # 장비를 주웠거나 샀다. 더 강하면
 		arena.fx.text(arena.hero.p, "장비 교체 ▲%s" % Ui.num(n), Color("9cf0a0"), 30, 3.4)
 		sfx.play("rare", 1.4)
 	gifts()
-	hud.toast(it, n == 0 and v.better(it, v.kit(), v.force(v.stats())), n)
+	hud.toast(it, n == 0 and v.better(it, v.kit(), v.score(v.stats())), n)
 func gifts() -> void: # 유물이 데려온 유물
 	for id in v.extra: hud.gift(id)
 	v.extra.clear()
@@ -200,6 +202,9 @@ func play() -> void:
 	elif v.run.kind == "hold": hud.say("버텨라!", "%d초만 살아남으면 된다" % D.HOLD, "u_hold", hud.ROOM_C.hold)
 	elif v.run.kind == "thief": hud.say("황금 도둑이다!", "도망치기 전에 잡아라", "u_thief", hud.ROOM_C.thief)
 	elif v.run.kind == "trap": hud.say("사탕 볼링장", "굴러오는 사탕을 피하고, 적을 치이게 하라", "u_trap", hud.ROOM_C.trap)
+	elif v.run.kind == "quarry": hud.say("강화석 광산", "반짝이는 바위를 쳐서 깨라", "u_quarry", hud.ROOM_C.quarry)
+	elif v.run.kind == "dark": hud.say("깜깜한 창고", "가까운 곳만 보인다. 빨간 눈을 조심하라", "u_dark", hud.ROOM_C.dark)
+	elif v.run.kind == "rush": hud.say("빨리 먹기 대회", "%d초 안에 %d마리! 해내면 보물과 좋은 유물" % [D.RUSH, D.RUSH_N], "u_rush", hud.ROOM_C.rush)
 	elif v.run.room == 0 and not fresh: hud.say("%s  %s" % [D.where(v.run), D.here(v.run).n], "난이도 %d" % v.run.tier if not v.run.deep else "끝없는 탑", "u_map")
 	hud.card = 0.0 if v.run.kind != "boss" and v.run.phase != "camp" else 9.0
 	fresh = false
@@ -241,20 +246,16 @@ func on_clear() -> void:
 func choose(i: int) -> void: # 수상한 만남에서 고른 것
 	var o: Array = D.EVENT[v.run.event].o[i]
 	if arena.thing_used or not v.can(o): return
+	var purse: int = v.run.gold
 	v.cost(o)
 	arena.thing_used = true
 	resume()
 	var h := arena.hero
 	var got: Dictionary = o[3]
-	var say := func(t: String, c: Color):
-		arena.fx.text(h.p, t, c, 36, 2.8)
-		arena.fx.ring(h.p, 4, c, .5)
-		arena.fx.candy(h.p, 20, 8)
-		sfx.play("relic")
 	if got.has("flip"):
 		if v.rng.randf() < .5: got = {"item": "chest"}
 		else:
-			say.call("장난이었다!", Color("ff8a6a"))
+			shout("장난이었다!", Color("ff8a6a"))
 			return arena.duel(1, false)
 	if got.has("duel"): return arena.duel(got.duel, true)
 	v.run.event = ""
@@ -264,22 +265,56 @@ func choose(i: int) -> void: # 수상한 만남에서 고른 것
 			hud.bump[l[1]] = 1.0
 			hud.gift(l[1])
 			awake(v.combos().filter(func(k): return l[1] in D.COMBO[k].r))
-			say.call("%s → %s" % [D.RELIC[l[0]].n, D.RELIC[l[1]].n], Color("d8b0ff"))
+			shout("%s → %s" % [D.RELIC[l[0]].n, D.RELIC[l[1]].n], Color("d8b0ff"))
+	gain(got, purse - int(v.run.gold))
+func shout(t: String, c: Color) -> void: # 주인공 머리 위에 크게
+	var p := arena.hero.p
+	arena.fx.text(p, t, c, 36, 2.8)
+	arena.fx.ring(p, 4, c, .5)
+	arena.fx.candy(p, 20, 8)
+	sfx.play("relic")
+func gain(got: Dictionary, paid: int) -> void: # 만남과 돌림판이 주는 것. paid는 건 골드
+	var h := arena.hero
+	if got.has("duel"): return arena.duel(got.duel, true)
+	if got.has("wish"): got = [{"heal": .5}, {"xp": 300}, {"stone": 10}][v.rng.randi() % 3]
+	if got.has("coin"):
+		if v.rng.randf() < .5:
+			v.run.gold += paid * 2
+			shout("앞면! 골드 +%s" % Ui.num(paid * 2), Color("ffe070"))
+		else:
+			shout("뒷면…", Color("b8c0d8"))
+			sfx.play("fall")
+	if got.has("gold"):
+		var g := roundi(got.gold * D.rich(v.run))
+		for i in 8: arena.put({"gold": maxi(1, g / 8)}, Vector2(0, .5), 4)
+		sfx.play("coin")
+	if got.has("stone"):
+		arena.pebbles(got.stone, Vector2(0, .5), 3)
+		sfx.play("rare")
+	if got.has("again"):
+		v.run.again += got.again
+		shout("유물 다시 뽑기 +%d번" % got.again, Color("c8a8ff"))
+	if got.has("egg"):
+		if v.rng.randf() < got.egg:
+			v.save.egg += 1
+			shout("알을 얻었다!", Color("9cf0a0"))
+			sfx.play("unique")
+		else: shout("알은 깨어나지 못했다…", Color("b8c0d8"))
 	if got.has("item"):
 		arena.put({"it": v.drop(got.item)}, Vector2(0, .5), 3)
 		arena.fx.candy(Vector2(0, -.5), 30, 9)
 		sfx.play("rare")
 	if got.has("mod"):
 		v.bless(got.mod)
-		say.call("몸이 달라졌다!", Color("ffd080"))
+		shout("몸이 달라졌다!", Color("ffd080"))
 	if got.has("heal"):
 		v.run.hp = h.hp
 		h.heal(h.st.hp * got.heal)
 		v.run.hp = h.hp
-		say.call("생명력 회복", Color("ff9aa4"))
+		shout("생명력 회복", Color("ff9aa4"))
 	if got.has("xp"):
 		v.learn(got.xp)
-		say.call("경험 +%d" % got.xp, Color("a8e0ff"))
+		shout("경험 +%d" % got.xp, Color("a8e0ff"))
 	h.refresh()
 	if got.has("relic"): reward(got.relic, resume)
 func awake(l: Array) -> void: # 유물 조합이 깨어났다
@@ -427,13 +462,14 @@ func on_act(id: String, arg) -> void:
 			arena.hero.refresh()
 			arena.pet.set_up()
 		"bought": got(arg)
-		"offer":
+		"spun": # 돌림판이 멈췄다
+			arena.thing_used = true
 			resume()
-			arena.offer(arg)
-			v.learn(roundi(D.GAIN.altar * 2 * D.lesson(v.run.tier))) # 싸운 만큼은 배운다
-			if v.train(D.PET_ROOM): arena.grow()
-			arena.later(.8, func(): reward(D.POT[arg].relic, resume))
+			gain(D.WHEEL[arg][4], 0)
 		"close": resume()
+		"yard": # 연습장으로 걸어간다
+			resume()
+			arena.walk_to("yard")
 		"opt": options()
 
 var slow_t := 0.0
@@ -455,8 +491,9 @@ func _process(dt: float) -> void:
 	if j.length() > .3 and not m: m = j # 게임패드 왼쪽 스틱
 	arena.touch = hud.touch
 	arena.pad.move = m.normalized() if m else hud.move()
-	if arena.home: return
-	arena.pad.hold = Input.is_physical_key_pressed(KEY_J) or Input.is_joy_button_pressed(0, JOY_BUTTON_X) or "atk" in hud.held.values() or (not hud.touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) or (hud.touch and v.save.opt.auto and arena.hero.eager())
+	if arena.home and not arena.yard: return
+	arena.pad.hand = Input.is_physical_key_pressed(KEY_J) or Input.is_joy_button_pressed(0, JOY_BUTTON_X) or "atk" in hud.held.values() or (not hud.touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+	arena.pad.hold = arena.pad.hand or (hud.touch and v.save.opt.auto and arena.hero.eager())
 	if arena.pad.mouse:
 		arena.pad.aim = arena.to_ground(get_viewport().get_mouse_position()) + Vector2(0, .5) - arena.hero.p
 
@@ -482,11 +519,12 @@ func joy(b: int) -> void:
 	elif b == JOY_BUTTON_START: hold(ui.paused)
 	elif b == JOY_BUTTON_BACK: open_bag()
 	elif arena.home and b == JOY_BUTTON_Y: hold(ui.guide)
+	elif b == JOY_BUTTON_DPAD_UP and hud.bubble(): hold(ui.sprout)
 	elif JOY.has(b): hud.press(JOY[b])
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton and e.pressed: joy(e.button_index)
 	if e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION and not arena.paused:
-		if arena.home:
+		if arena.home and not arena.yard:
 			if e.button_index == MOUSE_BUTTON_LEFT: arena.poke(get_viewport().get_mouse_position())
 			return
 		arena.pad.mouse = true
@@ -501,11 +539,12 @@ func _unhandled_input(e: InputEvent) -> void:
 			var l := ui.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("card"))
 			if k - KEY_1 < l.size() and not l[k - KEY_1].disabled: l[k - KEY_1].pressed.emit()
 		elif arena.home and k in [KEY_ESCAPE, KEY_TAB]: ui.cancel()
-		elif k in [KEY_ESCAPE, KEY_TAB] and hud.visible and ui.now in ["paused", "gear", "shop", "altar", "event", "peek"]: resume()
+		elif k in [KEY_ESCAPE, KEY_TAB] and hud.visible and ui.now in ["paused", "gear", "shop", "wheel", "event", "peek", "sprout"] and not ui.busy: resume()
 		return
 	if k in [KEY_J, KEY_K, KEY_L, KEY_I]: arena.pad.mouse = false # 자판만 쓰면 자동 조준
 	if arena.home and k in [KEY_ENTER, KEY_KP_ENTER, KEY_F]: return arena.use()
 	if arena.home and k >= KEY_0 and k <= KEY_9: return visit(Arena.PLACES.keys()[(k - KEY_0 + 9) % 10]) # 숫자로 바로 가기
+	if k == KEY_T and hud.bubble(): return hold(ui.sprout)
 	if KEYS.has(k):
 		hud.touch = false
 		hud.press(KEYS[k])

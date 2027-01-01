@@ -20,7 +20,7 @@ static func page(ui: Ui, r: Node) -> void: # 왼쪽(세로는 위) 둘 이상 �
 	if ui.note: ui.label(d, ui.note, 20, ui.note_col, HORIZONTAL_ALIGNMENT_CENTER, true)
 	ui.gap(d, false)
 	var n := v.join_count()
-	var b := ui.button(d, "영웅까지 모두 합성" if n else "지금은 합칠 것이 없습니다", func():
+	var b := ui.button(d, "고대까지 모두 합성" if n else "지금은 합칠 것이 없습니다", func():
 		var o := v.join_all()
 		if o: show(ui, o), n > 0, n == 0, 24)
 	b.name = "all"
@@ -61,7 +61,7 @@ static func gains(was: Dictionary, o: Dictionary) -> Array: # 합치면 달라�
 	for k in o.base: l.append("%s %s → %s" % [D.STAT[k][0], Ui.num(roundi(was.base[k] * D.plus(was.plus))), Ui.num(roundi(o.base[k] * D.plus(o.plus)))])
 	for i in o.aff.size(): if o.aff[i][1] > was.aff[i][1]: l.append("%s %s → %s" % [D.STAT[o.aff[i][0]][0], num_(was.aff[i]), num_(o.aff[i])])
 	return l
-static func want(ui: Ui, it: Dictionary) -> void: # 전설부터, 그리고 강화한 것이 재료로 들어갈 때는 한 번 물어본다
+static func want(ui: Ui, it: Dictionary) -> void: # 유물 등급부터, 그리고 강화한 것이 재료로 들어갈 때는 한 번 물어본다
 	var l := ui.v.picks_of(ui.v.kin(it))
 	if l.is_empty(): return
 	var o := ui.v.joined(l)

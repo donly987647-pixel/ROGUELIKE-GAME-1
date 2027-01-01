@@ -17,7 +17,7 @@ func go() -> void:
 	await wait(10)
 	var v: Vault = m.v
 	var ui: Ui = m.ui
-	v.begin(1); m.play(); await wait(3)
+	v.begin(1); m.play(); await wait(3); m.arena.paused = true; m.arena.set_process(false) # 카드를 넘기는 동안 쓰러지지 않게
 	var ids: Array = D.RELIC.keys()
 	for n in [3, 4]:
 		var cut := []

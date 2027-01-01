@@ -4,29 +4,18 @@ extends RefCounted
 const TABS := {"title": "칭호", "medal": "현상수배", "shelf": "수집 보상"}
 static var tab := "title"
 static var suit := ""     # 보고 있는 칭호
-static var land := 0      # 전리품 표에서 보고 있는 지역. 4는 공통
+static var land := 0      # 전리품 표에서 보고 있는 쪽. 지역 다섯, 5는 어디서나, 6은 확률
 static var foe := ""      # 전리품 표에서 보고 있는 보스
+static var rank := 6      # 어디서나 쪽에서 보고 있는 등급
+static var gem := ""      # 오른쪽에 자세히 보고 있는 장비
 
 static func open(u: Ui) -> void:
 	u.again = func(): open(u)
-	var v := u.v
 	var keep := u.seen_at("hall")
-	var m := u.screen("wear", .6)
-	var all := u.col(m, 10)
-	var head := u.row(all, 12)
-	u.title(head, "명예의 전당", 36)
-	u.gap(head)
-	if not u.tall: u.money(u.panel(head, 12, "card"), v.save.gold)
-	u.helper(head, "wear")
-	u.button(head, "닫기", func(): u.act.emit("close", null)).custom_minimum_size.x = 110
-	var tabs := u.row(all, 8)
-	for k in TABS:
-		var b := u.button(tabs, TABS[k], func():
-			tab = k
-			open(u), false, false, 22 if not u.tall else 20)
-		u.tab_(b, k == tab)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = 50
+	var all := Desk.open(u, "wear", "명예의 전당", "wear", func(): u.act.emit("close", null), not u.tall)
+	Desk.tabs(u, all, TABS.keys().map(func(k): return [k, TABS[k]]), tab, func(k):
+		tab = k
+		open(u))
 	match tab:
 		"title": titles(u, all, keep)
 		"medal": posters(u, all, keep)
@@ -61,7 +50,7 @@ static func titles(u: Ui, all: Node, keep: int) -> void:
 	var o: Dictionary = D.COSTUME[suit]
 	var got: bool = v.save.costumes.has(suit)
 	var lp := u.panel(r, 22)
-	lp.custom_minimum_size.x = 0 if u.tall else 400
+	lp.custom_minimum_size.x = 0 if u.tall else 380
 	var l := u.col(lp, 8)
 	l.alignment = BoxContainer.ALIGNMENT_CENTER
 	var ic := Icon.make(o.ic, 120, Color.WHITE if got else Icon.DARK, Color(1, .8, .4, .6) if got else Color.TRANSPARENT)
@@ -88,6 +77,7 @@ static func titles(u: Ui, all: Node, keep: int) -> void:
 	var side := u.col(r, 8)
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if not u.tall: r.move_child(side, 0)
 	u.label(side, "모은 칭호 %d / %d     겉모습은 입은 장비가 정하고, 칭호는 힘을 줍니다" % [v.save.costumes.size(), D.COSTUME.size()], 20, Ui.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true)
 	var pn := u.panel(side, 16)
 	pn.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -242,119 +232,133 @@ static func drops(u: Ui, back: Callable) -> void:
 	u.again = func(): drops(u, back)
 	var v := u.v
 	var keep := u.seen_at("hall")
-	var m := u.screen("drops", .6)
-	var all := u.col(m, 10)
-	var head := u.row(all, 12)
-	u.title(head, "전리품 표", 36)
-	u.gap(head)
-	u.helper(head, "drops")
-	u.button(head, "닫기", back).custom_minimum_size.x = 110
-	var tabs: Node = u.row(all, 8) if not u.tall else u.shelf(all, 3)
-	for i in 6:
-		var b := u.button(tabs, D.ACT[i].n.substr(D.ACT[i].n.rfind(" ") + 1) if i < D.NIGHT else "어디서나" if i == 5 else "달빛 주방" if v.beat("night") else "???", func():
-			land = i
-			foe = ""
-			drops(u, back), i == land, i == D.NIGHT and not v.beat("night"), 20)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = 50
-	var r: BoxContainer = u.col(all, 10) if u.tall else u.row(all, 14)
-	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var side := u.seen_at("foes")
+	var all := Desk.open(u, "drops", "전리품 표", "drops", back)
+	var l := []
+	for i in 7: l.append([i, D.ACT[i].n.substr(D.ACT[i].n.rfind(" ") + 1) if i < D.NIGHT else ("달빛 주방" if v.beat("night") else "???") if i == D.NIGHT else ["어디서나", "확률"][i - 5], i == D.NIGHT and not v.beat("night")])
+	Desk.tabs(u, all, l, land, func(k):
+		land = k
+		foe = ""
+		gem = ""
+		drops(u, back))
+	if land == 6:
+		var s := Desk.roll(u, Desk.pane(u, all), "hall", keep)
+		odds(u, s)
+		return
+	var r := Desk.pair(u, all)
+	# 왼쪽: 보스 또는 등급
+	var lp := Desk.pane(u, r, 304, not u.tall)
+	var list: Container = u.shelf(lp, 2 if land < 5 else 3) if u.tall else Desk.roll(u, lp, "foes", side)
+	if list is GridContainer: list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	else: list.add_theme_constant_override("separation", 6)
+	var ids := []
+	var mid := Desk.pane(u, r)
 	if land < 5:
-		var l: Array = D.ACT[land].boss if land < D.NIGHT else ["night"]
-		if foe not in l: foe = v.save.aim if v.save.aim in l else l[0]
-		var lp := u.panel(r, 14)
-		var g := u.shelf(lp, 6 if u.tall else 2)
-		g.add_theme_constant_override("h_separation", 6)
-		for b in l:
-			var c := plain(g, Vector2(106, 112) if u.tall else Vector2(150, 136))
-			c.draw.connect(func():
-				var z := c.size
-				Cell.frame(c, Rect2(Vector2.ZERO, z), Color("d8a048"), 1, true)
-				face(c, b, Vector2(z.x / 2, z.y / 2 - 6), 80 if not u.tall else 66, Color.WHITE if v.beat(b) else Color(.45, .3, .42))
-				c.draw_string(Ui.F9, Vector2(0, z.y - 8), "%d회 토벌" % v.beat(b), HORIZONTAL_ALIGNMENT_CENTER, z.x, 20, Ui.ROSE if v.beat(b) else Ui.DIM)
-				if v.save.aim == b: Stall.tag(c, Vector2(z.x / 2, 16), "노리는 중", Color("ffe070"))
-				elif v.wanted() == b: Stall.tag(c, Vector2(z.x / 2, 16), "수배!", Color("ffe070"))
-				if b == foe: c.draw_rect(Rect2(Vector2(2, 2), z - Vector2(4, 4)), Color("ffd23f"), false, 5))
-			c.pressed.connect(func():
+		var foes: Array = D.ACT[land].boss if land < D.NIGHT else ["night"]
+		if foe not in foes: foe = v.save.aim if v.save.aim in foes else foes[0]
+		for b in foes:
+			var met := v.beat(b) > 0
+			Desk.item(u, list, {"t": D.BOSS_KO[b], "s": "%d회 토벌" % v.beat(b) if met else "아직 못 이김", "c": Ui.ROSE, "h": 60 if u.tall else 66,
+				"draw": func(c, p): face(c, b, p, 48, Color.WHITE if met else Color(.5, .4, .5)), "tag": "노림" if v.save.aim == b else "수배" if v.wanted() == b else ""}, b == foe, func():
 				foe = b
-				u.sfx.play("tap")
-				drops(u, back), CONNECT_DEFERRED)
-	var pn := u.panel(r, 18)
-	pn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pn.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var sc := u.scroll(pn)
-	sc.name = "hall"
-	var s := u.col(sc, 10)
-	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if land < 5: boss(u, s, back)
-	else: common(u, s)
-	sc.set_deferred("scroll_vertical", keep)
-static func boss(u: Ui, s: Node, back: Callable) -> void:
+				gem = ""
+				drops(u, back))
+		top(u, mid, back)
+		var mine := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == ("night" if land == D.NIGHT else "b_" + foe))
+		ids.append(["이 보스만 주는 장비", mine])
+		if land < D.NIGHT:
+			ids.append(["이 지역 보스가 주는 장비", D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == "boss%d" % (land + 1) and not mine.any(func(x): return D.UNIQ[x].r == D.UNIQ[k].r))])
+			ids.append(["지역 세트", D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == "set%d" % (land + 1 if land < D.SKY else 6))])
+	else:
+		var any := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src in ["any", "deep", "ancient", "myth", "origin", "shop"])
+		for i in range(D.RAR.size() - 1, 2, -1):
+			var of := any.filter(func(k): return D.UNIQ[k].r == i)
+			if of.is_empty(): continue
+			Desk.item(u, list, {"t": D.RAR[i], "s": "%d / %d개 얻음" % [of.filter(func(k): return v.save.codex.has(k)).size(), of.size()], "c": D.RCOL[i].lightened(.25), "h": 60,
+				"draw": func(c, p):
+					Cell.frame(c, Rect2(p - Vector2(20, 20), Vector2(40, 40)), D.RCOL[i], i)
+					Art.fit(c, "i_" + of[0], p, 28)}, i == rank, func():
+				rank = i
+				gem = ""
+				drops(u, back))
+		Desk.part(u, mid, D.RAR[rank] + " 장비", "누르면 자세히" if u.tall else "")
+		ids = [["", any.filter(func(k): return D.UNIQ[k].r == rank)]]
+	var s := Desk.roll(u, mid, "hall", keep)
+	for o in ids: if o[1]: loot(u, s, o[0], o[1], foe if land < 5 else "", back)
+	if u.tall: return
+	# 오른쪽: 고른 장비
+	var flat := []
+	for o in ids: flat.append_array(ranked(o[1]))
+	if gem not in flat: gem = flat[0] if flat else ""
+	var dp := Desk.roll(u, Desk.pane(u, r, 290), "gem")
+	if gem: gem_info(u, dp, gem)
+static func ranked(l: Array) -> Array:
+	l = l.duplicate()
+	l.sort_custom(func(x, y): return D.UNIQ[x].r > D.UNIQ[y].r)
+	return l
+static func gem_info(u: Ui, d: Node, id: String) -> void:
+	var o: Dictionary = D.UNIQ[id]
+	if u.v.save.codex.has(id): return u.gear_leaf(d, [id, o.n, o.r, o.slot, o.get("k", ""), o.src])
+	var tone: Color = D.SET_COL if o.has("set") else D.RCOL[o.r]
+	var ic := Icon.make("i_" + id, 132, Color(.55, .45, .55, .9), Color(tone, .3))
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	d.add_child(ic)
+	u.label(d, o.n, 24, tone.lightened(.22), HORIZONTAL_ALIGNMENT_CENTER, true)
+	u.label(d, "%s %s" % ["지역 세트" if o.has("set") else D.RAR[o.r], D.KIND_KO[o.k] if o.has("k") else D.SLOT_KO[o.slot]], 20, Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	u.rule(d)
+	u.label(d, "아직 얻지 못했습니다. 한 번 얻으면 효과가 밝혀집니다.", 20, Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	u.origin(d, o.src, o.r)
+static func top(u: Ui, to: Node, back: Callable) -> void: # 고른 보스: 얼굴, 이름, 노리기
 	var v := u.v
-	var h := u.row(s, 12)
-	var t := u.col(h, 2)
+	var h := u.row(to, 12)
+	var t := u.col(h, 0)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	u.title(t, D.BOSS_KO[foe], 32)
-	u.label(t, D.BOSS_SAY[foe], 20, Ui.DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
+	t.alignment = BoxContainer.ALIGNMENT_CENTER
+	u.title(t, D.BOSS_KO[foe], 30)
+	u.label(t, "장비를 %d개 떨어뜨립니다%s" % [D.BOSS_DROP, " · 오늘의 수배범!" if v.wanted() == foe else ""] if land < D.NIGHT else "달빛 조각 %d개를 모으면 만납니다" % D.MOON, 20, Ui.DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
 	if land < D.NIGHT and not v.run:
 		var on: bool = v.save.aim == foe
 		u.button(h, "노리기 그만" if on else "이 보스 노리기", func():
 			if v.aim(foe): u.sfx.play("stamp")
-			drops(u, back), not on, land == D.SKY and not v.sky_open(), 22).custom_minimum_size = Vector2(190, 60)
-	u.rich(s, "노리는 보스는 다음 모험부터 그 지역을 꼭 지킵니다. 보스는 장비를 %d개씩 떨어뜨립니다." % D.BOSS_DROP if land < D.NIGHT else "달빛 조각 %d개를 모으면 만나는 숨은 보스입니다. 전용 신화 장비를 반드시 줍니다." % D.MOON, 20, Ui.TXT, false)
-	var mine := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == ("night" if land == D.NIGHT else "b_" + foe))
-	if mine: batch(u, s, "%s 전용" % D.BOSS_KO[foe], mine, foe)
-	if land < D.NIGHT:
-		var local := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == "boss%d" % (land + 1) and not mine.any(func(x): return D.UNIQ[x].r == D.UNIQ[k].r))
-		if local: batch(u, s, "%s의 보스 전리품" % D.ACT[land].n, local, foe)
-		batch(u, s, "%s의 전설 세트" % D.ACT[land].n, D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == "set%d" % (land + 1 if land < D.SKY else 6)), foe)
-	u.title(s, "등급이 나올 확률 (1개마다)", 29)
-	grades(u, s, Loot.odds("boss", v.stats().luck, v.save.pity))
-static func grades(u: Ui, s: Node, o: Array) -> void:
-	var f := u.flow(s, 8)
-	for i in o.size():
-		if o[i] <= 0: continue
-		var p := u.panel(f, 10, "card", Color.WHITE.lerp(D.RCOL[i], .2))
-		var q := u.col(p, 0)
-		u.label(q, D.RAR[i], 20, D.RCOL[i].lightened(.22), HORIZONTAL_ALIGNMENT_CENTER)
-		u.label(q, Ui.pct(o[i]), 24, Ui.TXT, HORIZONTAL_ALIGNMENT_CENTER)
-	var more := Loot.extra(Loot.spill("boss", u.v.stats().luck, u.v.save.pity))
-	u.rich(s, "전설 이상은 %d%%까지만 나옵니다. 넘치는 행운은 신화 이상과 랭크로 갑니다.%s" % [D.LEG_CAP, " 지금은 랭크를 평균 %.1f번 더 뽑아 가장 좋은 것을 받습니다." % more if more > 0 else ""], 20)
-static func batch(u: Ui, s: Node, t: String, l: Array, b: String) -> void: # 장비 묶음: 이름과 그림은 보이고 힘은 얻어야 밝혀진다
-	u.title(s, t, 29)
-	var g := u.shelf(s, 2 if not u.tall else 1)
-	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l = l.duplicate()
-	l.sort_custom(func(x, y): return D.UNIQ[x].r > D.UNIQ[y].r)
-	for id in l:
-		var o: Dictionary = D.UNIQ[id]
-		var got: bool = u.v.save.codex.has(id)
-		var tone: Color = D.SET_COL if o.has("set") else D.RCOL[o.r]
-		var p := u.panel(g, 10, "card", Color.WHITE.lerp(tone, .16))
-		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		p.mouse_filter = Control.MOUSE_FILTER_PASS
-		var w := u.row(p, 10)
-		var ic := Control.new()
-		ic.custom_minimum_size = Vector2(64, 64)
-		ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ic.draw.connect(func():
-			Cell.frame(ic, Rect2(0, 0, 64, 64), tone, o.r)
-			Art.fit(ic, "i_" + id, Vector2(32, 32), 48, Color.WHITE if got else Color(.55, .45, .55, .9)))
-		w.add_child(ic)
-		var q := u.col(w, 2)
-		q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		u.label(q, o.n, 24, tone.lightened(.22), HORIZONTAL_ALIGNMENT_LEFT, true)
-		var line := "%s %s" % ["전설 세트" if o.has("set") else D.RAR[o.r], D.KIND_KO[o.k] if o.has("k") else D.SLOT_KO[o.slot]]
-		if b: line += " · %s" % ("반드시 하나" if o.src == "night" else Ui.pct(chance(u, id, b)))
-		u.label(q, line, 20, Ui.DIM)
-		u.rich(q, (D.SETS[o.set][2].d + " (2개)" if o.has("set") else o.d) if got else "아직 못 얻었습니다. 얻으면 힘이 밝혀집니다.", 20, Ui.TXT if got else Ui.DIM, false)
-static func common(u: Ui, s: Node) -> void:
+			drops(u, back), not on, land == D.SKY and not v.sky_open(), 20).custom_minimum_size = Vector2(178, 56)
+static func loot(u: Ui, s: Node, t: String, l: Array, b: String, back: Callable) -> void: # 장비 표
+	if t: Desk.part(u, s, t)
 	var v := u.v
-	u.title(s, "어디서 얼마나 나오나", 29)
-	u.table(s, [["작은 적 (장비 %d%%)" % roundi(D.MOB_DROP * 100), "mob"], ["정예 (장비 %d%%)" % roundi(D.ELITE_DROP * 100), "elite"], ["보물 상자", "chest"], ["마법 솥 (살짝)", "altar"], ["마법 솥 (푹)", "altar2"], ["마법 솥 (바닥까지)", "altar3"], ["막 보스 (3개)", "boss"], ["상점", "shop"]].map(func(o): return [o[0], Loot.odds(o[1], v.stats().luck, 0 if o[1] == "shop" else v.save.pity)]))
-	var of := func(src: String): return D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == src)
-	batch(u, s, "태초: 누구도 본 적 없는 것", of.call("origin"), "")
-	batch(u, s, "고대: 전설보다 오래된 것", of.call("ancient"), "")
-	batch(u, s, "어디서나", of.call("any") + of.call("deep"), "")
-	batch(u, s, "상점에서만", of.call("shop"), "")
+	var heads := [["장비", 0, HORIZONTAL_ALIGNMENT_LEFT], ["등급", 62, HORIZONTAL_ALIGNMENT_CENTER], ["부위", 84, HORIZONTAL_ALIGNMENT_CENTER]]
+	if b: heads.append(["확률", 100, HORIZONTAL_ALIGNMENT_RIGHT])
+	else: heads.append(["얻는 곳", 126, HORIZONTAL_ALIGNMENT_RIGHT])
+	var rows := []
+	for id in ranked(l):
+		var o: Dictionary = D.UNIQ[id]
+		var got: bool = v.save.codex.has(id)
+		var tone: Color = D.SET_COL if o.has("set") else D.RCOL[o.r]
+		var ink := tone.lightened(.25)
+		rows.append({"c": [[o.n, ink if got else Ui.DIM], [D.RAR[o.r], D.RCOL[o.r].lightened(.25)], [D.KIND_KO[o.k] if o.has("k") else D.SLOT_KO[o.slot], Ui.TXT],
+			[("반드시" if o.src == "night" else Ui.pct(chance(u, id, b))) if b else "뽑기" if o.src == "shop" else "깊은 난이도" if o.src == "deep" else "어디서나", Ui.CREAM]], "on": id == gem and not u.tall,
+			"draw": func(c, p, z):
+				Cell.frame(c, Rect2(p - Vector2(z, z) / 2, Vector2(z, z)), tone, 0, got)
+				Art.fit(c, "i_" + id, p, z - 10, Color.WHITE if got else Color(.55, .45, .55, .9)),
+			"f": func():
+				gem = id
+				if u.tall: u.leaf(func(d): gem_info(u, d, id))
+				else: drops(u, back)})
+	Desk.table(u, s, heads, rows, 48)
+static func odds(u: Ui, s: Node) -> void: # 모든 확률. 도감에도 같은 것이 실린다
+	var v := u.v
+	var luck: float = v.stats().luck
+	var pt: int = v.run.pity if v.run else v.save.pity
+	var short := u.tall
+	Desk.part(u, s, "장비 등급 확률", "1개마다")
+	Desk.odds(u, s, [["작은 적", "mob"], ["정예", "elite"], ["상자" if short else "보물 상자", "chest"], ["보스" if short else "막 보스", "boss"], ["뽑기" if short else "장비 뽑기", "pull"]].map(func(o): return [o[0], Loot.odds(o[1], luck, 0 if o[1] == "pull" else pt)]))
+	Desk.part(u, s, "장비가 떨어질 확률")
+	var c := HORIZONTAL_ALIGNMENT_CENTER
+	Desk.table(u, s, [["작은 적", 0, c], ["정예", 0, c], ["보물 상자", 0, c], ["막 보스", 0, c]], [{"c": ["%s%%" % tidy(D.MOB_DROP * 100), "%s%%" % tidy(D.ELITE_DROP * 100), "반드시", "반드시 %d개" % D.BOSS_DROP]}])
+	Desk.part(u, s, "유물 등급 확률", "1장마다")
+	Desk.odds(u, s, [["보통 방", Loot.relic_odds("room", luck)], ["정예 · 소굴", Loot.relic_odds("elite", luck)], ["막 보스", Loot.relic_odds("boss", luck)]])
+	Desk.part(u, s, "펫 알에서 태어날 확률", "보스가 알을 줄 확률 %d%%" % (mini(100, roundi(D.EGG + D.EGG_UP * v.save.egg_pity)) if v.save.pets or v.save.egg else 100))
+	Desk.odds(u, s, [["알 하나", D.PET_ODDS]])
+	Desk.part(u, s, "지금 내 보정")
+	Desk.table(u, s, [["항목", 0, HORIZONTAL_ALIGNMENT_LEFT], ["지금", 120, HORIZONTAL_ALIGNMENT_RIGHT]], [
+		{"c": ["행운: 유물 등급 이상이 나올 확률에 곱합니다", ["+%d%%" % luck, Ui.GOOD]]},
+		{"c": ["불운 보정: 안 나올수록 오르고, 나오면 0으로" if not short else "불운 보정: 안 나올수록 오릅니다", ["+%.2f%%" % minf(D.PITY_MAX, pt * D.PITY_STEP), Ui.GOOD]]},
+		{"c": ["난이도 %d의 장비 드롭률" % v.save.tier, ["+%s%%" % tidy(snappedf((D.drops_up(v.save.tier) - 1) * 100, .1)), Ui.GOOD]]}])

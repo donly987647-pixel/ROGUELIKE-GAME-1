@@ -2,14 +2,14 @@ class_name Stall
 extends Control
 # 솜사탕 양의 가게: 진열장에서 물건을 골라 값표를 보고 산다. 던전의 떠돌이 가게와 마을 상점이 같이 쓴다
 const INK := Color("1f1830")
-const HI := ["어서 와! 막 구운 물건이야", "천천히 골라. 반값도 있어!", "모험가는 언제나 환영이야"]
-const HI_TOWN := ["어서 와! 오늘 들어온 물건이야", "모험을 다녀오면 물건이 바뀌어", "필요 없는 장비는 내가 사 줄게"]
+const HI := ["어서 와! 막 구운 물건이야", "천천히 골라. 유물도 있어!", "모험가는 언제나 환영이야"]
+const HI_TOWN := ["어서 와! 강화석 찾으러 왔지?", "주문서는 정말 귀해. 높은 강화에 아껴 써!", "필요 없는 장비는 내가 사 줄게"]
 const THANKS := ["고마워! 잘 쓰면 좋겠다", "좋은 눈이야!", "헤헤, 또 와 줘!"]
 const POOR := ["앗, 골드가 모자라…", "조금만 더 모아 올래?"]
 const RARE := ["그건 정말 귀한 거야!", "나도 아끼던 물건인데…"]
 var ui: Ui
 var v: Vault
-var pick := [-1, -1]   # [장비 칸, 물건 칸]
+var pick := -1         # 고른 칸
 var words := ""
 var mood := 0          # 0 평소 2 기쁨 3 시무룩
 var mood_t := 0.0
@@ -75,15 +75,17 @@ func build() -> void:
 	h.position = Vector2(14, 12)
 	h.size = Vector2(s.x - 28, 58)
 	var pr := ui.row(ui.panel(h, 10, "card"), 8)
-	if v.run: ui.label(pr, "미확정", 20, Ui.BAD).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if v.run: ui.label(pr, "이번 막", 20, Ui.DIM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ui.money(pr, v.run.gold if v.run else v.save.gold)
-	if v.run: ui.label(pr, "확정 %s" % Ui.num(v.save.gold), 20, Ui.DIM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for x in [["u_stone", v.run.stone if v.run else v.save.stone], ["u_scroll", 0 if v.run else v.save.scroll]]: if x[1] or not v.run:
+		pr.add_child(Icon.make(x[0], 34, Color.WHITE))
+		ui.label(pr, Ui.num(x[1]), 24, Color("a8dcff") if x[0] == "u_stone" else Color("ffd8a0")).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if v.run: ui.label(pr, "마을 %s" % Ui.num(v.save.gold), 20, Ui.DIM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ui.gap(h)
 	ui.helper(h, "sell")
 	ui.button(h, "나가기", ui.leave_shop).custom_minimum_size.x = 120
 	# 진열
-	for i in o.shop.size(): good(0, i, o.shop.size())
-	for i in o.wares.size(): good(1, i, o.wares.size())
+	for i in o.wares.size(): good(i, o.wares.size())
 	# 진열장 아래(세로는 주인 옆) 단추
 	var b := ui.row(self, 10)
 	b.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -93,16 +95,16 @@ func build() -> void:
 	else:
 		b.position = Vector2(C.position.x, C.end.y + 14)
 		b.size = Vector2(C.size.x, 56)
-	var rc := v.restock_cost()
 	var b0 := b
 	if ui.tall: # 세로에서는 뽑기를 윗줄에 크게
 		b0 = ui.row(self, 0)
 		b0.position = Vector2(300, 222)
 		b0.size = Vector2(s.x - 316, 56)
 	ui.button(b0, "두근두근 뽑기!" if ui.tall else "뽑기방", func(): ui.gacha(func(): ui.shop()), true, false, 24).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ui.button(b, "다시 진열 %s" % short(rc), func():
+	var rc := v.restock_cost() if v.run else 0
+	if v.run: ui.button(b, "다시 진열 %s" % short(rc), func():
 		if v.restock():
-			pick = [-1, -1]
+			pick = -1
 			won = ""
 			speak(["짜잔! 새 물건이야", "아껴 둔 걸 꺼냈어!"], 2)
 			ui.sfx.play("coin")
@@ -123,87 +125,72 @@ func build() -> void:
 	add_child(top)
 	if ui.pad: ui.focus.call_deferred(-1)
 
-func spot(r: int, i: int, n: int) -> Vector2: # 물건이 놓인 자리 (밑면 가운데)
+func spot(i: int, n: int) -> Vector2: # 물건이 놓인 자리 (밑면 가운데). 두 선반에 나눠 놓는다
 	var w := C.size.x - 24
-	return Vector2(C.position.x + 12 + w * (i + .5) / n, rows[r])
+	var up := ceili(n / 2.0)
+	return Vector2(C.position.x + 12 + w * (i % up + .5) / up, rows[i / up])
 func name_of(w: Dictionary) -> String: return D.RELIC[w.id].n if w.k == "relic" else D.WARE[w.k].n
 func pic_of(w: Dictionary) -> String: return "r_" + w.id if w.k == "relic" else D.WARE[w.k].ic
 
-func good(r: int, i: int, n: int) -> void: # 선반 위 물건 하나. 값표까지 통째로 누를 수 있다
-	var o := v.stand()
-	var it: Dictionary = o.shop[i] if r == 0 else o.wares[i]
-	var left: bool = not it.is_empty() if r == 0 else it.n > 0
-	var cost := 0 if not left else v.price(it) if r == 0 else v.ware_cost(it)
-	var gain := 0
-	if left and r == 0 and v.better(it, v.kit(), v.force(v.stats())): gain = v.force(v.stats(it)) - v.force(v.stats())
+func good(i: int, n: int) -> void: # 선반 위 물건 하나. 값표까지 통째로 누를 수 있다
+	var it: Dictionary = v.stand().wares[i]
+	var left: bool = it.n > 0
+	var cost := v.ware_cost(it) if left else 0
 	var b := Button.new()
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.disabled = not left
-	var w := minf((C.size.x - 24) / n, 150)
+	var w := minf((C.size.x - 24) / ceili(n / 2.0), 190)
 	b.size = Vector2(w, 176)
-	b.position = spot(r, i, n) - Vector2(w / 2, 126)
+	b.position = spot(i, n) - Vector2(w / 2, 126)
 	var poor := cost > v.purse()
-	var col: Color = Color("c8b0a8") if not left else D.tint(it) if r == 0 else D.RCOL[D.RELIC[it.id].r] if it.k == "relic" else Color("d8a060")
-	var id := "" if not left else Icon.of(it) if r == 0 else pic_of(it)
+	var gem: bool = it.k == "relic"
+	var col: Color = Color("c8b0a8") if not left else D.RCOL[D.RELIC[it.id].r] if gem else Color(HUE.get(it.k, "d8a060"))
+	var hot: bool = gem and D.RELIC[it.id].r >= 4 or it.k == "scroll"
 	b.draw.connect(func():
 		var m := Vector2(w / 2, 126)
-		var sel: bool = pick[r] == i
+		var sel: bool = pick == i
 		if sel: b.draw_rect(Rect2(2, 6, w - 4, 168), Color(1, .95, .6, .32))
 		# 방석
 		b.draw_colored_polygon(PackedVector2Array([m + Vector2(-46, 0), m + Vector2(-37, -20), m + Vector2(37, -20), m + Vector2(46, 0)]), INK)
 		b.draw_colored_polygon(PackedVector2Array([m + Vector2(-41, -3), m + Vector2(-34, -17), m + Vector2(34, -17), m + Vector2(41, -3)]), col)
 		b.draw_rect(Rect2(m + Vector2(-33, -17), Vector2(66, 4)), col.lightened(.4))
-		if left:
-			var up := absf(sin(clock * 3.4)) * 7 if sel else 0.0
-			var hot: bool = r == 0 and it.r >= 4 or r == 1 and it.k == "relic" and D.RELIC[it.id].r >= 4
-			if hot:
-				for k in 8: # 귀한 것은 빛살이 돈다
-					var a := k * TAU / 8 + clock * .5
-					b.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -60), m + Vector2(0, -60) + Vector2.from_angle(a - .12) * 60, m + Vector2(0, -60) + Vector2.from_angle(a + .12) * 60]), Color(col, .38))
-				Art.fit(b, "glow", m + Vector2(0, -60), 70, Color(col, .7))
-			Art.fit(b, id, m + Vector2(0, -60 - up), 96)
-			if r == 1 and it.n > 1: tag(b, m + Vector2(30, -26), "×%d" % it.n, Color.WHITE)
-			if gain: # 입으면 강해진다
-				tag(b, m + Vector2(-34 if r == 0 and o.sale == i else -10, -112), "▲" + short(gain), Color("7af08a"))
-		else:
+		if not left:
 			b.draw_set_transform(m + Vector2(0, -44), -.12)
 			b.draw_rect(Rect2(-36, -16, 72, 32), INK)
 			b.draw_rect(Rect2(-33, -13, 66, 26), Color("e8dcd8"))
 			b.draw_string(Ui.F9, Vector2(-33, 9), "품절", HORIZONTAL_ALIGNMENT_CENTER, 66, 20, Color("a0606c"))
 			b.draw_set_transform(Vector2.ZERO)
 			return
+		var up := absf(sin(clock * 3.4)) * 7 if sel else 0.0
+		if hot:
+			for k in 8: # 귀한 것은 빛살이 돈다
+				var a := k * TAU / 8 + clock * .5
+				b.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -60), m + Vector2(0, -60) + Vector2.from_angle(a - .12) * 60, m + Vector2(0, -60) + Vector2.from_angle(a + .12) * 60]), Color(col, .38))
+			Art.fit(b, "glow", m + Vector2(0, -60), 70, Color(col, .7))
+		Art.fit(b, pic_of(it), m + Vector2(0, -60 - up), 96)
+		if it.n > 1 and it.n < 99: tag(b, m + Vector2(34, -26), "×%d" % it.n, Color.WHITE)
 		# 끈에 매달린 값표
 		var t := Ui.num(cost)
 		var tw := maxf(74, Ui.F9.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 40)
 		b.draw_line(m + Vector2(0, 4), m + Vector2(0, 20), INK, 2)
-		var half: bool = r == 0 and o.sale == i
 		b.draw_rect(Rect2(m + Vector2(-tw / 2, 18), Vector2(tw, 34)), INK)
-		b.draw_rect(Rect2(m + Vector2(-tw / 2 + 3, 21), Vector2(tw - 6, 28)), Color("ffd84a") if half else Color("fffaf0"))
+		b.draw_rect(Rect2(m + Vector2(-tw / 2 + 3, 21), Vector2(tw - 6, 28)), Color("fffaf0"))
 		Art.fit(b, "u_gold", m + Vector2(-tw / 2 + 17, 35), 24)
-		b.draw_string(Ui.F9, m + Vector2(-tw / 2 + 30, 44), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("d8203c") if poor else Color("1f1830"))
-		if half: # 반값 딱지
-			var q := m + Vector2(32, -92)
-			var star := PackedVector2Array()
-			for k in 20: star.append(q + Vector2.from_angle(k * TAU / 20 + clock * .4) * (27 if k % 2 else 22))
-			b.draw_colored_polygon(star, Color("e8204a"))
-			b.draw_string(Ui.F9, q + Vector2(-26, 9), "반값", HORIZONTAL_ALIGNMENT_CENTER, 52, 20, Color.WHITE))
+		b.draw_string(Ui.F9, m + Vector2(-tw / 2 + 30, 44), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("d8203c") if poor else Color("1f1830")))
 	b.pressed.connect(func():
-		pick = [-1, -1]
-		pick[r] = i
+		pick = i
 		won = ""
 		ui.sfx.play("tap")
-		var fine: bool = r == 0 and it.r >= 4 or r == 1 and it.k == "relic" and D.RELIC[it.id].r >= 4
 		if poor: speak(POOR, 3)
-		elif fine: speak(RARE, 2)
-		elif r == 0 and o.sale == i: speak(["그건 오늘만 반값!"], 2)
-		elif gain: speak(["너한테 딱이야!", "입으면 훨씬 세지겠는걸"], 2)
+		elif hot: speak(RARE, 2)
 		build(), CONNECT_DEFERRED)
 	b.set_meta("good", true)
 	add_child(b)
 	if left: # 움직이는 것만 다시 그린다
 		var tm := b.create_tween().set_loops()
 		tm.tween_callback(b.queue_redraw).set_delay(.04)
+const HUE := {"stone": "6cb4ff", "stones": "6cb4ff", "scroll": "ffc050", "snack": "ff90a8", "cookie": "a8e0ff", "egg": "9ce08a", "pack": "c89aff"}
 static func short(n: int) -> String: return Ui.num(n) if n < 10000 else "%.1f만" % (n / 10000.0) if n < 1000000 else Ui.num(n)
 static func tag(b: CanvasItem, q: Vector2, t: String, c: Color) -> void:
 	b.draw_string_outline(Ui.F9, q + Vector2(-60, 8), t, HORIZONTAL_ALIGNMENT_CENTER, 120, 20, 8, INK)
@@ -212,80 +199,52 @@ static func tag(b: CanvasItem, q: Vector2, t: String, c: Color) -> void:
 func paper(d: VBoxContainer) -> void: # 고른 물건의 설명과 사기 단추
 	var o := v.stand()
 	var mid := HORIZONTAL_ALIGNMENT_CENTER
-	var it := {}
-	if pick[0] >= 0: it = o.shop[pick[0]]
-	elif pick[1] >= 0 and o.wares[pick[1]].n > 0: it = o.wares[pick[1]]
-	if it.is_empty():
-		pick = [-1, -1]
-		if won:
-			ui.label(d, won, 24, won_col, mid, true)
-			ui.rule(d)
-		var s := ui.col(ui.scroll(d), 6)
-		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ui.label(s, "물건을 눌러 살펴보세요", 24, Ui.ROSE, mid, true)
-		ui.label(s, "영웅 등급부터만 팝니다. 여기서 산 장비도 보스를 잡아야 내 것이 됩니다." if v.run else "영웅 등급부터만 팝니다. 모험을 다녀오면 물건이 새로 들어옵니다.", 20, Ui.DIM, mid, true)
-		ui.rule(s)
-		ui.label(s, "진열 장비가 나올 확률", 20, Ui.ROSE)
-		odds(s, Loot.odds("shop", v.stats().luck, 0))
-		return
-	var s := ui.col(ui.scroll(d), 5)
+	if pick >= o.wares.size() or pick >= 0 and o.wares[pick].n < 1: pick = -1
+	var s := ui.col(ui.scroll(d), 6)
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var cost := 0
-	if pick[0] >= 0:
-		cost = v.price(it)
-		ui.info(s, it, v.stats())
+	if won:
+		ui.label(s, won, 24, won_col, mid, true)
+		ui.rule(s)
+	if pick < 0:
+		ui.label(s, "물건을 눌러 살펴보세요", 24, Ui.ROSE, mid, true)
+		for t in (["유물과 간식은 사는 즉시 씁니다", "강화석은 쓰러져도 들고 갑니다"] if v.run else ["강화석은 대장간에서 장비를 강화할 때 씁니다", "보스와 정예, 보물 상자에서도 강화석이 나옵니다", "쿠키와 도시락, 알은 모험을 다녀오면 다시 들어옵니다"]): ui.label(s, t, 20, Ui.DIM, mid, true)
+		return
+	var it: Dictionary = o.wares[pick]
+	var cost := v.ware_cost(it)
+	if it.k == "relic": ui.relic_info(s, it.id)
 	else:
-		cost = v.ware_cost(it)
-		if it.k == "relic": ui.relic_info(s, it.id)
-		else:
-			var w: Dictionary = D.WARE[it.k]
-			var ic := Icon.make(w.ic, 120, Color.WHITE, Color(1, .8, .4, .5))
-			ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			s.add_child(ic)
-			ui.label(s, w.n, 24, Ui.ROSE, mid, true).add_theme_font_override("font", Ui.B11)
-			ui.rich(s, w.d % roundi(40 * D.MILD) if it.k == "snack" else w.d % D.cookie(v.save.tier) if it.k == "cookie" else w.d)
-			if v.stuffed(it): ui.label(s, "도시락을 이미 싸 두었습니다" if it.k == "pack" else "지금은 배가 부릅니다", 20, Ui.DIM, mid)
-	var off: bool = v.purse() < cost or it.has("k") and v.stuffed(it)
-	ui.button(d, "사기  %s 골드" % Ui.num(cost), purchase, true, off, 24)
-func odds(to: Node, l: Array) -> void:
-	for i in range(l.size() - 1, -1, -1): if l[i] > 0: ui.line(to, D.RAR[i], ui.pct(l[i]), D.RCOL[i].lightened(.22), 20, D.RCOL[i].lightened(.22))
+		var w: Dictionary = D.WARE[it.k]
+		var ic := Icon.make(w.ic, 120, Color.WHITE, Color(1, .8, .4, .5))
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		s.add_child(ic)
+		ui.label(s, w.n, 24, Ui.ROSE, mid, true).add_theme_font_override("font", Ui.B11)
+		ui.rich(s, w.d % roundi(40 * D.MILD) if it.k == "snack" else w.d % D.cookie(v.save.tier) if it.k == "cookie" else w.d)
+		if v.stuffed(it): ui.label(s, "도시락을 이미 싸 두었습니다" if it.k == "pack" else "지금은 배가 부릅니다", 20, Ui.DIM, mid)
+	ui.button(d, "사기  %s 골드" % Ui.num(cost), purchase, true, v.purse() < cost or v.stuffed(it), 24)
 
 func purchase() -> void:
 	var o := v.stand()
-	var r := 0 if pick[0] >= 0 else 1
-	var i: int = pick[r]
-	if i < 0: return
-	var at := spot(r, i, (o.shop if r == 0 else o.wares).size()) - Vector2(0, 52)
-	var it: Dictionary = o.shop[i] if r == 0 else o.wares[i]
-	var id := Icon.of(it) if r == 0 else pic_of(it)
-	var got := {}
-	if r == 0:
-		if not v.buy(i): return
-		got = it
-	else:
-		var w := v.buy_ware(i)
-		if w.is_empty(): return
-		match w.k:
-			"relic": cheer("%s 획득!" % D.RELIC[w.id].n + (" 시너지 %s 완성!" % D.COMBO[w.woke[0]].n if w.woke else ""), D.RCOL[D.RELIC[w.id].r].lightened(.22))
-			"snack", "parfait": cheer("냠냠! 생명력을 채웠습니다", Ui.GOOD)
-			"egg": cheer("알을 얻었습니다. 펫 목장에서 깨워 주세요", Ui.JADE)
-			"dice": cheer("유물 다시 뽑기 +2번", Ui.JADE)
-			"cookie": cheer("경험 %d을 얻었습니다%s" % [D.cookie(v.save.tier), ". 레벨 %d!" % v.save.level if w.get("level") else ""], Ui.JADE)
-			"pack": cheer("다음 모험은 %s와 함께합니다" % D.RELIC[w.id].n, D.RCOL[D.RELIC[w.id].r].lightened(.22))
-			_: cheer("냠냠! 이번 모험 동안 힘이 납니다", Ui.GOOD)
+	if pick < 0: return
+	var at := spot(pick, o.wares.size()) - Vector2(0, 52)
+	var id := pic_of(o.wares[pick])
+	var w := v.buy_ware(pick)
+	if w.is_empty(): return
+	match w.k:
+		"relic": cheer("%s 획득!" % D.RELIC[w.id].n + (" 시너지 %s 완성!" % D.COMBO[w.woke[0]].n if w.woke else ""), D.RCOL[D.RELIC[w.id].r].lightened(.22))
+		"snack", "parfait": cheer("냠냠! 생명력을 채웠습니다", Ui.GOOD)
+		"stone", "stones": cheer("강화석 +%d" % D.WARE[w.k].give, Color("a8dcff"))
+		"scroll": cheer("파괴방지 주문서를 얻었습니다", Color("ffd8a0"))
+		"egg": cheer("알을 얻었습니다. 펫 목장에서 깨워 주세요", Ui.JADE)
+		"dice": cheer("유물 다시 뽑기 +2번", Ui.JADE)
+		"cookie": cheer("경험 %d을 얻었습니다%s" % [D.cookie(v.save.tier), ". 레벨 %d!" % v.save.level if w.get("level") else ""], Ui.JADE)
+		"pack": cheer("다음 모험은 %s와 함께합니다" % D.RELIC[w.id].n, D.RCOL[D.RELIC[w.id].r].lightened(.22))
+		_: cheer("냠냠! 이번 모험 동안 힘이 납니다", Ui.GOOD)
 	ui.sfx.play("coin")
 	flies.append([id, at, 0.0])
 	burst(at, 16)
 	speak(THANKS, 2)
-	if r == 0: pick = [-1, -1]
-	if got: worn(got)
 	if v.run: ui.act.emit("wear", null)
 	build()
-func worn(it: Dictionary) -> void: # 산 장비가 더 강하면 바로 입는다
-	var n := v.force(v.stats())
-	ui.act.emit("bought", it)
-	n = v.force(v.stats()) - n
-	cheer("%s 착용! 전투력 ▲ %s" % [it.n, Ui.num(n)] if n > 0 else "%s 획득! 가방에 넣었습니다" % it.n, Ui.GOOD if n > 0 else D.tint(it).lightened(.22))
 func cheer(t: String, c: Color) -> void:
 	won = t
 	won_col = c
@@ -343,14 +302,12 @@ func keeper() -> void:
 	if not ui.tall:
 		Art.put(self, "jar0", Vector2(L.position.x + 34, top_ + 12), Vector2(3, 3))
 		Art.put(self, "jar1", Vector2(L.end.x - 40, top_ + 12), Vector2(3, 3))
-		var o := v.stand() # 계산대 앞의 칠판: 오늘의 반값
-		var it: Dictionary = o.shop[o.sale] if o.sale >= 0 and o.sale < o.shop.size() else {}
-		var k := Rect2(L.position.x + 22, top_ + 42, L.size.x - 44, 78)
+		var k := Rect2(L.position.x + 22, top_ + 42, L.size.x - 44, 78) # 계산대 앞의 칠판
 		draw_rect(k.grow(5), INK)
 		draw_rect(k.grow(2), Color("e0a060"))
 		draw_rect(k, Color("2f4a44"))
-		draw_string(Ui.F9, k.position + Vector2(0, 30), "오늘의 반값", HORIZONTAL_ALIGNMENT_CENTER, k.size.x, 20, Color("ffd84a"))
-		draw_string(Ui.F9, k.position + Vector2(8, 62), it.n if it else "다 팔렸어요!", HORIZONTAL_ALIGNMENT_CENTER, k.size.x - 16, 20, Color("f4fff8"))
+		draw_string(Ui.F9, k.position + Vector2(0, 30), "떠돌이 가게" if v.run else "강화석 상점", HORIZONTAL_ALIGNMENT_CENTER, k.size.x, 20, Color("ffd84a"))
+		draw_string(Ui.F9, k.position + Vector2(8, 62), "유물 팝니다" if v.run else "장비도 사 드려요", HORIZONTAL_ALIGNMENT_CENTER, k.size.x - 16, 20, Color("f4fff8"))
 	# 말풍선
 	var b := Rect2(L.position.x + 6, 142, L.size.x - 12, 84) if not ui.tall else Rect2(290, 124, size.x - 306, 88)
 	var tail := Vector2(b.get_center().x + 20, b.end.y) if not ui.tall else Vector2(b.position.x, b.get_center().y)

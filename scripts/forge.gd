@@ -20,6 +20,7 @@ var front: Control
 var box := Rect2()
 var at := Vector2()    # 장비가 놓인 자리
 var close := Callable()
+var safe := false      # 이번에 파괴방지 주문서를 쓴다
 
 func _init(u: Ui, i: int) -> void:
 	ui = u
@@ -91,8 +92,9 @@ func sheet() -> void: # 오른쪽(세로는 아래): 지금과 다음, 확률, �
 	h.size = Vector2(box.size.x - 40, 54)
 	ui.title(h, "장비 강화", 32, Color("ffe070"))
 	ui.gap(h)
-	h.add_child(Icon.make("u_gold", 34, Color.WHITE))
-	ui.label(h, Ui.num(v.save.gold), 24, Color("ffe070")).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for x in [["u_stone", v.save.stone, "a8dcff"], ["u_scroll", v.save.scroll, "ffd8a0"]]:
+		h.add_child(Icon.make(x[0], 34, Color.WHITE))
+		ui.label(h, Ui.num(x[1]), 24, Color(x[2])).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ui.button(h, "닫기", func(): close.call()).custom_minimum_size.x = 100
 	var p := ui.panel(self, 18, "card")
 	p.position = box.position + (Vector2(500, 148) if not ui.tall else Vector2(20, 520))
@@ -108,39 +110,47 @@ func sheet() -> void: # 오른쪽(세로는 아래): 지금과 다음, 확률, �
 	ui.title(c, "+%d  →  +%d" % [it.plus, it.plus + 1], 40, Ui.ROSE, HORIZONTAL_ALIGNMENT_CENTER)
 	for k in it.base: ui.line(c, D.STAT[k][0], "%s → %s" % [Ui.num(roundi(it.base[k] * D.plus(it.plus))), Ui.num(roundi(it.base[k] * D.plus(it.plus + 1)))], Ui.GOOD, 24)
 	ui.rule(c)
-	for x in [["성공", o[0], Ui.GOOD], ["실패 (그대로)", 100 - o[0] - o[1], Ui.DIM], ["파괴", o[1], Ui.BAD]]: if x[1] or x[0] == "파괴": ui.line(c, x[0], "%d%%" % x[1], x[2], 24, x[2])
+	if v.save.scroll < 1 or not v.risky(it): safe = false
+	for x in [["성공", o[0], Ui.GOOD], ["실패 (그대로)", 100 - o[0] - (0.0 if safe else o[1]), Ui.DIM], ["파괴", 0.0 if safe else o[1], Ui.BAD]]: if x[1] or x[0] == "파괴": ui.line(c, x[0], Ui.per(x[1]), x[2], 24, x[2])
 	ui.gap(c, false)
 	var pc := v.plus_cost(it)
-	var held: bool = v.risky(it) and it.lock
-	ui.button(c, "골드가 모자랍니다" if v.save.gold < pc else "잠금을 풀어야 합니다" if held else "강화!  %s 골드" % Ui.num(pc), hit, true, v.save.gold < pc or held or st != "idle", 32).custom_minimum_size.y = 74
+	var held: bool = v.risky(it) and it.lock and not safe
+	if v.risky(it): # 무조건 사라지니 쓸지 고민하게 한다
+		var sb := ui.button(c, "파괴방지 주문서 쓰기: %s" % ("켬" if safe else "끔") if v.save.scroll else "파괴방지 주문서가 없습니다", func():
+			safe = not safe
+			build(), false, v.save.scroll < 1, 20)
+		sb.custom_minimum_size.y = 50
+		sb.name = "scroll"
+		ui.label(c, "성공하든 실패하든 한 장이 사라집니다" if safe else "상점에서 아주 비싸게 팝니다" if v.save.scroll < 1 else "쓰면 이번 한 번은 부서지지 않습니다", 20, Color("ffd8a0") if safe else Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	ui.button(c, "강화석이 모자랍니다 (%s개)" % Ui.num(pc) if v.save.stone < pc else "잠금을 풀어야 합니다" if held else "강화!  강화석 %s개" % Ui.num(pc), hit, true, v.save.stone < pc or held or st != "idle", 28).custom_minimum_size.y = 74
 	ui.button(c, "빠르게 두드리기: %s" % ("켬" if quick() else "끔"), func():
 		v.save.opt.quickf = not quick()
 		v.write()
 		build(), false, false, 20).custom_minimum_size.y = 46
 func hit() -> void:
-	var bad: int = D.PLUS[it.plus][1]
-	if bad and not sure.has(it.plus): # 단계마다 처음 한 번은 물어본다
+	var bad: float = D.PLUS[it.plus][1]
+	if bad and not safe and not sure.has(it.plus): # 단계마다 처음 한 번은 물어본다
 		sure[it.plus] = 1
 		return warn(bad)
 	was = it.plus
 	lost = v.scrap(it)
 	beats = 0
 	enter("charge")
-func warn(bad: int) -> void:
+func warn(bad: float) -> void:
 	for c in get_children(): c.visible = c == front
 	var p := ui.panel(self, 30, "panel")
 	p.size = Vector2(minf(560, size.x - 40), 0)
 	p.position = Vector2((size.x - p.size.x) / 2, size.y / 2 - 150)
 	var c := ui.col(p, 14)
 	ui.title(c, "부서질 수 있습니다", 36, Ui.BAD, HORIZONTAL_ALIGNMENT_CENTER)
-	ui.rich(c, "%d%% 확률로 %s +%d이 부서져 사라집니다. 그래도 두드릴까요?" % [bad, it.n, it.plus])
+	ui.rich(c, "%s 확률로 %s +%d이 부서져 사라집니다. 그래도 두드릴까요?" % [Ui.per(bad), it.n, it.plus])
 	var r := ui.row(c, 10)
 	ui.button(r, "취소", func():
 		sure.erase(it.plus)
 		build()).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ui.button(r, "두드리기!", hit, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 func land() -> void: # 결과
-	var r := v.enhance(id)
+	var r := v.enhance(id, safe)
 	match r:
 		1:
 			flash = minf(.8, .45 + .03 * it.plus)
@@ -232,7 +242,7 @@ func over() -> void: # 맨 위: 망치, 불꽃, 결과 글씨
 		line(c, "+%d" % it.plus, at - Vector2(0, 70 + 30 * k), 48, D.plus_col(it.plus).lightened(.3), 16)
 	elif st == "0":
 		for i in 8: c.draw_circle(at + Vector2.from_angle(i * .8) * 90 * minf(1, t * 2) - Vector2(0, 40 * t), 22 * maxf(0, 1 - t * 1.4), Color(.7, .66, .76, .7))
-		line(c, "강화 실패…", at - Vector2(0, 120), 48, Color("b8c0d8"), 16)
+		line(c, "강화 실패…" if not safe else "강화 실패… 장비는 무사합니다", at - Vector2(0, 120), 48, Color("b8c0d8"), 16)
 	elif st == "-2":
 		c.draw_rect(Rect2(Vector2.ZERO, size), Color(.1, 0, .06, minf(.72, t * 1.5)))
 		var m := size / 2 - Vector2(0, 60)

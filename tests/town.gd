@@ -30,5 +30,18 @@ func go() -> void:
 			if got[0] != to:
 				fails += 1
 				print("  실패 %s → %s (멈춘 곳 %s)" % [from, to, a.hero.p])
+	for w in [["pet", "sell"], ["sell", "gate"], ["gate", "gacha"], ["gacha", "wear"], ["codex", "smith"]]: # 나란히 선 건물 사이로 걸어서 지나간다
+		var l: Dictionary = Arena.PLACES[w[0]]
+		var r: Dictionary = Arena.PLACES[w[1]]
+		a.goal = ""
+		a.hero.p = Vector2((l.p.x + l.w + r.p.x - r.w) / 2, l.p.y + 1.5)
+		a.pad.move = Vector2.UP
+		for i in 120:
+			a.pad.move = Vector2.UP
+			await process_frame
+		a.pad.move = Vector2.ZERO
+		if a.hero.p.y > l.p.y - 2.9:
+			fails += 1
+			print("  실패 %s와 %s 사이를 못 지나간다 (%s)" % [w[0], w[1], a.hero.p])
 	print("결과: ", "건물 %d곳 사이를 모두 걸어간다" % ids.size() if fails == 0 else "실패 %d" % fails)
 	quit(1 if fails else 0)

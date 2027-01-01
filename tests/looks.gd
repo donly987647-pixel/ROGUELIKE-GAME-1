@@ -30,14 +30,14 @@ func go() -> void:
 	m.enter("sell")
 	await snap("town")
 	var st: Stall = ui.get_child(-1)
-	st.pick = [2, -1]
+	st.pick = 2
 	st.build()
 	await snap("town2")
 	st.purchase()
 	await snap("town3", 5)
 	ui.gacha(func(): ui.shop())
 	await snap("gacha", 24)
-	(ui.find_child("gacha", false, false) as Gacha).go(1, false)
+	(ui.find_child("gacha", false, false) as Gacha).go(1)
 	await snap("gacha2", 50)
 	press("")
 	ui.gear(m.resume, "bag")
@@ -61,7 +61,7 @@ func go() -> void:
 	m.hold(m.ui.shop)
 	await snap("run")
 	st = ui.get_child(-1)
-	st.pick = [-1, 0]
+	st.pick = 0
 	st.build()
 	await snap("run2")
 	ui.gear(m.resume, "me")

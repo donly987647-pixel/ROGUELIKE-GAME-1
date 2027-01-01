@@ -90,7 +90,7 @@ CUT.update({  # 아이템마다 몸매가 다르게
     'scale': ('.AAAAAA.\n.AAAAAA.\n.AAAAAA.\n.AAAAAA.\n.AAAAAA.', 'AA.AA.AA\n..A..A..\n.A.AA.A.\n..A..A..\n.AAAAAA.'),
     'puff': ('.AAAAAA.\nAAAAAAAAAA\nAAAAAAAAAA\nAAAAAAAAAA\nAAAAAAAA', '..A..A..\n...A..A...\nA..A..A..A\n..........\n.AAAAAA.'),
     'frill': ('.AAAAAA.\n.AAAAAA.\n.AAAAAA.\nAAAAAAAAAA\nAAAAAAAAAAAA', '.A.AA.A.\n........\n.AAAAAA.\n..........\nA.AA.AA.AA.A')})
-REDYE = {'sunneck': ['ffc020', '5cc85a'], 'whistle': ['ff9a30', 'ffe070']}  # 다른 것과 똑같던 빛깔
+REDYE = {'sunneck': ['ffc020', '5cc85a'], 'whistle': ['ff9a30', 'ffe070'], 'm_neck': ['ffe070', 'f0603c'], 'e_neck': ['2a9a60', 'f0d8a0']}  # 다른 것과 똑같던 빛깔
 MID = ('robe', 'coat', 'puff', 'frill')
 RECUT = dict(mirror='scale', gravemail='coat', phoenix='scale', cookievest='puff', meltarmor='puff', a_armor='scale', star_armor='coat', candyvest='frill', cloud_armor='puff', hanbok='frill',
     raincoat='coat', armor1b='frill', armor1c='coat', armor2b='scale', berry_armor='frill', balloonsuit='puff', taro_armor='coat', armor0c='coat')

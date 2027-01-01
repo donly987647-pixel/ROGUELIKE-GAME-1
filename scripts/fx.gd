@@ -61,6 +61,14 @@ func num(id: int, p: Vector2, x: float, crit: bool, c: Color, h: float) -> void:
 		return
 	texts.append([p + Vector2(randf_range(-.25, .25), 0), h, big(x) + ("!" if crit else ""), c, 12, 0.0, id, x])
 	if texts.size() > 26: texts.pop_front()
+func coin(p: Vector2, n: int) -> void: # 잇달아 주운 골드는 숫자 하나에 더한다
+	for t in texts: if t[6] == -7 and t[5] < .5:
+		t[7] += n
+		t[2] = "+%sG" % Ui.num(roundi(t[7]))
+		t[0] = p
+		t[5] = 0.0
+		return
+	texts.append([p, 2.9, "+%sG" % Ui.num(n), Color("ffd84a"), 12, 0.0, -7, float(n)])
 func hit(p: Vector2, a: float, c: Color, z := 1.0, h := .8) -> void: add({"k": "hit", "p": p, "h": h, "c": c, "z": z, "t": .16, "a": a})
 func splat(p: Vector2, c: Color, z := 1.0) -> void:
 	marks.append([p, c, z, "splat%d" % (randi() % 2)])

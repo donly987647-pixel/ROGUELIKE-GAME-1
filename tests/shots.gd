@@ -100,10 +100,10 @@ func _process(_d: float) -> bool:
 		16: snap("voyage"); m.on_act("arrive", null); m.hud.touch = true; wait = 130
 		17: snap("touch"); m.on_died(); wait = 5
 		18: snap("fallen"); m.on_act("home", null); v.begin(1); v.save.seen = false; m.hud.touch = false; go(1, 2, "horde"); wait = 150
-		19: snap("horde"); go(0, 2, "altar"); wait = 70
-		20: snap("altarroom"); a.hero.p = Vector2(0, -a.half.y + 4.2); wait = 30
-		21: snap("gates"); m.hold(m.ui.altar); wait = 45
-		22: snap("altar"); a.quality(true); m.resume(); go(0, 1, "fight"); wait = 90
+		19: snap("horde"); go(0, 2, "wheel"); wait = 70
+		20: snap("wheelroom"); a.hero.p = Vector2(0, -a.half.y + 4.2); wait = 30
+		21: snap("gates"); m.hold(m.ui.wheel); wait = 45
+		22: snap("wheel"); a.quality(true); m.resume(); go(0, 1, "fight"); wait = 90
 		23: snap("low"); m.resume(); m.ui.tab = "relic"; m.hold(func(): m.ui.codex(m.ui.paused)); wait = 5
 		24: snap("codex2"); m.ui.tab = "odds"; m.ui.codex(m.ui.paused); wait = 4
 		25: snap("odds"); v.save.seen = true; m.ui.clear(); go(0, 1, "fight"); wait = 80
@@ -206,7 +206,7 @@ func _process(_d: float) -> bool:
 		232: snap("fell"); quit(); return true
 		400: fake(110); v.save.gold = 1234567; v.best_set(); m.ui.gear(m.resume, "bag"); wait = 4
 		401: snap("bag"); m.ui.pick = v.save.items.filter(func(i): return not v.safe(i))[2].id; m.ui.gear(m.resume, "bag"); wait = 4
-		402: snap("bagpick"); m.ui.pick = -1; m.ui.redo(); m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "~레어")[0].pressed.emit(); wait = 4
+		402: snap("bagpick"); m.ui.pick = -1; m.ui.redo(); m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "~영웅")[0].pressed.emit(); wait = 4
 		403: snap("bulk"); m.ui.tidy(m.resume); wait = 4
 		404: snap("tidy"); m.ui.pick = v.save.equip.weapon; v.at("weapon").plus = 8; m.ui.gear(m.resume, "smith"); wait = 4
 		405: snap("smith8"); v.at("weapon").plus = 14; v.save.items[7].plus = 17; v.save.items[8].plus = 20; m.ui.gear(m.resume, "smith"); wait = 4

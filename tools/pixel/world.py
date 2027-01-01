@@ -39,7 +39,6 @@ def spring(s, dry=False):
     if not dry:
         for x in (-10, 10): s.fill(s.line(3, (x, -26), (x * 1.25, -8)), 'ffb0d0', flat=True)
     s.fill(s.heart(0, -33, 6), 'c8a8b0' if dry else R, gloss=True)
-def altar(s): s.fill(s.el(-11, -2, 3) | s.el(11, -2, 3), '3a2860'); s.fill(s.el(0, -13, 17, 13), '6a48b8', gloss=True); s.fill(s.el(0, -23, 14, 4.4), '9cf060'); [s.fill(s.el(x, y, r), 'c8ff90') for x, y, r in ((-5, -28, 3), (5, -32, 2.4), (0, -38, 1.8))]; s.fill(s.heart(0, -11, 5), R)
 def e_fairy(s): [s.fill(s.el(k * 9, -24, 7, 5, k * .5), 'd8f6ff', flat=True) for k in (-1, 1)]; s.fill(s.poly((-7, -8), (7, -8), (4, -20), (-4, -20)), 'ff90c8', gloss=True); s.fill(s.el(0, -26, 7.4), 'ffd8b4'); s.fill(s.el(0, -31, 7.6, 4.4), 'ffe070', gloss=True); s.eyes(0, -25, 3, 'o'); s.mouth(0, -22, 'D'); s.fill(s.line(1.4, (7, -13), (14, -22)), CARA); s.fill(s.star(15, -24, 4), Y, flat=True)
 def e_oven(s): s.fill(s.rect(-20, -34, 20, 0, 3), 'e8586c', gloss=True); s.fill(s.rect(-22, -38, 22, -32, 2), W); s.fill(s.rect(-14, -22, 14, -4, 3), '4a2036', flat=True); s.fill(s.poly((-11, -5), (-7, -15), (-3, -9), (1, -19), (5, -9), (9, -15), (12, -5)), O, flat=True); s.fill(s.poly((-5, -5), (0, -12), (5, -5)), Y, flat=True); [s.fill(s.el(x, -28, 2), Y) for x in (-12, -4, 4, 12)]
 def e_twins(s):
@@ -54,7 +53,7 @@ PROP = {
     'dec0_0': (lambda s: tuft(s, '58c070'), 16, 14), 'dec0_1': (lambda s: flower(s, 'ffffff'), 14, 18), 'dec0_2': (lambda s: flower(s, 'c8b0ff'), 14, 18), 'dec1_0': (lambda s: tuft(s, 'c8f0ff'), 16, 14), 'dec1_1': (lambda s: s.fill(s.star(0, -5, 5, 6, .4), 'ffffff', flat=True), 14, 14), 'dec1_2': (lambda s: flower(s, '90d8f8'), 14, 18),
     'dec2_0': (lambda s: tuft(s, 'b8804c'), 16, 14), 'dec2_1': (lambda s: s.fill(s.el(0, -3, 4, 2.6), 'a86844', gloss=True), 12, 10), 'dec2_2': (lambda s: flower(s, 'e8c070'), 14, 18),
     'jar0': (lambda s: jar(s, K), 20, 22), 'jar1': (lambda s: jar(s, B), 20, 22), 'jar2': (lambda s: jar(s, O), 20, 22), 'box': (box, 24, 20), 'door': (door, 62, 64), 'shop': (shop, 64, 54), 'chest': (chest, 40, 36), 'chestopen': (lambda s: chest(s, True), 40, 36),
-    'spring': (spring, 54, 44), 'springdry': (lambda s: spring(s, True), 54, 44), 'altar': (altar, 42, 46)}
+    'spring': (spring, 54, 44), 'springdry': (lambda s: spring(s, True), 54, 44), }
 
 # ---------------- 탄과 반짝임 (가운데 원점) ----------------
 def fx_(add):

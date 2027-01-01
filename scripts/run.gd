@@ -2,7 +2,7 @@ class_name Run
 extends RefCounted
 # 방 순서. room이 D.ROOMS면 보스
 
-const ONCE := ["chest", "spring", "shop", "altar", "horde", "hold", "thief", "trap", "event"] # 막마다 한 번씩만
+const ONCE := ["chest", "spring", "shop", "horde", "hold", "thief", "trap", "event", "quarry", "dark", "rush", "wheel"] # 막마다 한 번씩만
 static func doors(run: Dictionary, rng: RandomNumberGenerator) -> Array: # 다음 문들의 종류
 	var next: int = run.room + 1
 	if next >= D.rooms(run): return ["boss"]
@@ -54,7 +54,6 @@ static func next_act(v: Vault) -> void:
 	v.run.phase = "room"
 	v.run.once = {}
 	v.run.shops = 0 if not v.run.get("deep", 0) else v.run.deep % 2 # 탑에서는 두 층에 한 번
-	v.run.shop = []
 	v.run.hp = minf(v.stats().hp, v.run.hp + v.stats().hp * .5 * D.MILD)
 	v.checkpoint()
 
@@ -90,6 +89,12 @@ static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 			if i: for j in 2 + int(run.tier >= 4): w.append([f[2 + rng.randi() % 3], false])
 			o.append(w)
 		return o
+	if run.kind == "rush": # 시간 안에 먹어 치울 작은 것들
+		for i in 9:
+			var w := []
+			for j in 14: w.append([D.here(run).small[rng.randi() % 2] if rng.randf() < .55 else f[rng.randi() % 2], false])
+			o.append(w)
+		return o
 	if run.kind == "hold": # 버티는 동안 조금씩 끝없이
 		for i in D.HOLD * 2 / 5:
 			var w := []
@@ -99,7 +104,7 @@ static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 				else: w.append([f[0] if r < .46 else f[1] if r < .78 else f[2] if r < .86 else f[3] if r < .9 else f[4] if r < .97 else f[5], false])
 			o.append(w)
 		return o
-	for i in (2 if run.kind in ["thief", "trap"] else 3):
+	for i in (2 if run.kind in ["thief", "trap", "quarry"] else 3):
 		var w := []
 		for j in rng.randi_range(15, 18) + run.room + mini(6, run.tier / 2):
 			w.append([one.call(rng.randf()), false])

@@ -103,8 +103,8 @@ static func dress(v: Vault) -> Dictionary: # 지금 찬 장비가 그대로 겉�
 		g[s] = [v.at(s).r, D.q(v.at(s))]
 	return outfit(o, g)
 # 등급은 모양을, 랭크는 재질을 바꾼다. 등급마다 [어깨, 치마, 날개], 투구 장식, 장화 장식
-const DECK := [["", "", ""], ["", "skirt1", ""], ["pad1", "", ""], ["pad2", "skirt1", ""], ["pad3", "skirt1", ""], ["pad3", "skirt2", ""], ["pad4", "skirt2", ""], ["pad4", "skirt2", "wing1"], ["pad4", "skirt2", "wing2"]]
-const CREST := [[], ["horn0"], ["horn1"], ["horn1"], ["horn2"], ["horn3"], ["horn2", "halo1"], ["horn3", "halo1"], ["horn3", "halo2"]]
+const DECK := [["", "", ""], ["", "skirt1", ""], ["pad1", "", ""], ["pad2", "skirt1", ""], ["pad3", "skirt1", ""], ["pad3", "skirt2", ""], ["pad4", "skirt2", ""], ["pad4", "skirt2", "wing1"], ["pad4", "skirt1", "wing2"], ["pad4", "skirt2", "wing2"]]
+const CREST := [[], ["horn0"], ["horn1"], ["horn1"], ["horn2"], ["horn3"], ["horn2", "halo1"], ["horn3", "halo1"], ["horn2", "halo2"], ["horn3", "halo2"]]
 const RIM := ["1c1228", "1c1228", "1c1228", "1c1228", "44598c", "a9c4e8", "d08a18", "ffe060"] # 옷 랭크마다의 몸 테두리: 먹, 강철, 은, 금, 빛나는 금
 const METAL := ["6e5a50", "8a7264", "b0764c", "c89a78", "a8b8cc", "e4f0ff", "ffc83c", "fff0a0"] # F 녹, E 헌 쇠, D 구리, C 놋쇠, B 강철, A 은, S 금, SS 흰 금
 static func worn(c: Color, q: int) -> Color: # 랭크가 낮으면 바래고 높으면 선명하다
@@ -154,7 +154,7 @@ static func outfit(o: Dictionary, g := {}) -> Dictionary: # {부위: 그림 이�
 	if g.has("weapon"):
 		l_.steel = worn(Color.WHITE, g.weapon[1]) if g.weapon[1] != 4 else Color(1.08, 1.1, 1.16)
 		if g.weapon[0] >= 1: l_.glow = Color(D.RCOL[g.weapon[0]], minf(1, .45 + .1 * g.weapon[0]))
-		l_.big = [1.0, 1.0, 1.0, 1.08, 1.15, 1.2, 1.26, 1.32, 1.38][g.weapon[0]]
+		l_.big = [1.0, 1.0, 1.0, 1.08, 1.14, 1.18, 1.23, 1.28, 1.33, 1.38][g.weapon[0]]
 		l_.glint = maxi(0, g.weapon[1] - 4) # A부터 날이 번쩍인다
 	for s in g: l_.shine = maxi(l_.shine, g[s][1] - 5) if s != "weapon" else l_.shine # S부터 몸이 반짝인다
 	return l_
@@ -354,10 +354,13 @@ func begin(id: String, dur: float, at: float, sp := 1.0, mv := .25) -> void:
 	act = {"id": id, "t": 0.0, "dur": dur, "at": at, "done": false, "sp": sp, "mv": mv}
 
 func attack() -> void:
+	var own: bool = want.atk > 0 or a.pad.hand
 	want.atk = 0
 	if link <= 0: step = 0
 	var h: Array = D.WEAPON[kind].hits[step]
-	face = aim(h[3] if far() else 6.0)
+	if not own: face = aim(h[3] if far() else 6.0)
+	elif a.pad.mouse and a.pad.aim.length() > .3: face = a.pad.aim.normalized()
+	elif a.pad.move.length() > .2: face = a.pad.move.normalized() # 직접 누르면 가는 쪽으로 휘두른다. 멈춰 있으면 보던 쪽
 	begin("atk", h[0], h[1], rate(), {"bow": .55, "wand": .6, "dual": .66}.get(kind, .42))
 	act.step = step
 	slip = face * h[5] if far() else face * reach(h[3])
@@ -523,6 +526,7 @@ func harm(dmg: float, from: Vector2, by := "", how := "") -> void: # 적에게 �
 			a.fx.text(p, "부활!", Color("ffd257"), 60, 2.6)
 			a.strike(p, 6, 3, {"sec": true, "push": 18})
 			a.sfx.play("legend")
+		elif a.gauge: hp = 1 # 시험이 재는 동안은 쓰러지지 않는다
 		else:
 			hp = 0
 			dead = true
@@ -683,9 +687,9 @@ static func doll(c: CanvasItem, q: Vector2, i: int, flip: bool, o: Dictionary, z
 		var u := fmod(now * .8 + k * .37, 1.0)
 		var at := Vector2([-8, 7, -4, 9][k % 4], [-5, -14, -17, -3][k % 4])
 		Art.put(c, "star", q + at * z, Vector2.ONE * z * .32 * sin(u * PI), 0, Color(1, .96, .7, col.a))
-static func ring(c: CanvasItem, q: Vector2, o: Dictionary, z := 1.0) -> void: # 전설부터 발밑에 등급의 빛이 감돈다
+static func ring(c: CanvasItem, q: Vector2, o: Dictionary, z := 1.0) -> void: # 유물 등급부터 발밑에 등급의 빛이 감돈다
 	if o.aura < 0: return
-	var k: Color = D.RCOL[o.aura] if o.aura < 8 else Color.from_hsv(fmod(Time.get_ticks_msec() / 2400.0, 1), .55, 1)
+	var k: Color = D.RCOL[o.aura] if o.aura < 9 else Color.from_hsv(fmod(Time.get_ticks_msec() / 2400.0, 1), .55, 1)
 	Art.put(c, "glow", q, Vector2(1.5, .7) * z * (1 + .06 * sin(Time.get_ticks_msec() * .004)), 0, Color(k, .3 + .05 * (o.aura - 4)))
 static func blade(c: CanvasItem, o: Dictionary, at: Vector2, s: Vector2, turn: float, col := Color.WHITE) -> void: # 무기: 등급은 크기와 둘레의 빛, 랭크는 날의 빛깔과 번쩍임
 	s *= o.get("big", 1.0)

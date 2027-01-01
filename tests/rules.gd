@@ -18,23 +18,23 @@ func _init() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1
 	for src in D.RELIC_DROP:
-		var c := [0, 0, 0, 0, 0, 0, 0, 0, 0]
+		var c := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 		for i in 100000: c[Loot.pull(Loot.relic_odds(src), rng)] += 1
-		ok(range(9).all(func(i): return absf(c[i] / 1000.0 - D.RELIC_DROP[src][i]) < .5), "유물 %s %s" % [src, c.map(func(x): return x / 1000.0)])
+		ok(range(10).all(func(i): return absf(c[i] / 1000.0 - D.RELIC_DROP[src][i]) < .5), "유물 %s %s" % [src, c.map(func(x): return x / 1000.0)])
 	print("드랍 확률 (각 10만 회)")
 	for src in D.DROP:
-		var c := [0, 0, 0, 0, 0, 0, 0, 0, 0]
+		var c := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 		for i in 100000: c[Loot.rarity(src, 0, 0, rng)] += 1
 		var good := true
-		for i in 9: good = good and absf(c[i] / 1000.0 - D.DROP[src][i]) < .5
+		for i in 10: good = good and absf(c[i] / 1000.0 - D.DROP[src][i]) < .5
 		ok(good, "%s %s" % [src, c.map(func(x): return x / 1000.0)])
-	for src in ["mob", "elite", "chest"]: ok(range(8).all(func(i): return D.DROP[src][i] > D.DROP[src][i + 1]), "%s: 낮은 등급일수록 자주 나온다" % src)
-	for a in [["mob", 9, 300.0, 999], ["boss", 99, 300.0, 999], ["elite", 1, 0.0, 30], ["altar2", 9, 300.0, 999], ["altar3", 1, 0.0, 0]]:
+	for src in ["mob", "elite", "chest"]: ok(range(9).all(func(i): return D.DROP[src][i] > D.DROP[src][i + 1]), "%s: 낮은 등급일수록 자주 나온다" % src)
+	for a in [["mob", 9, 300.0, 999], ["boss", 99, 300.0, 999], ["elite", 1, 0.0, 30], ["pull", 9, 300.0, 999]]:
 		var o := Loot.odds(a[0], a[2], a[3])
 		ok(absf(o.reduce(func(x, y): return x + y) - 100) < .001 and o.min() >= 0, "합계 100: %s" % [o])
 	var high := func(p: int) -> float: return Loot.odds("mob", 0, p).slice(4).reduce(func(x, y): return x + y)
 	ok(is_equal_approx(high.call(10), high.call(0) + 10 * D.PITY_STEP) and is_equal_approx(high.call(5000), high.call(0) + D.PITY_MAX), "불운 보정 +%.3f%%p, 최대 +%d%%p" % [D.PITY_STEP, D.PITY_MAX])
-	for tier_ in [1, 10]: # 전설 이상은 다섯 번 모험하면 한 번쯤
+	for tier_ in [1, 10]: # 유물 등급 이상은 다섯 번 모험하면 한 번쯤
 		var got_ := 0
 		var bad_ := 0
 		for i in 2000:
@@ -43,28 +43,28 @@ func _init() -> void:
 					var top_ := Loot.rarity(src, 0, bad_, rng) >= 4
 					got_ += int(top_)
 					bad_ = 0 if top_ else bad_ + 1
-		print("     난이도 %d: 전설 이상 %.1f판에 하나" % [tier_, 2000.0 / got_])
-		ok(2000.0 / got_ > 2.5 and 2000.0 / got_ < 6.5, "전설 이상은 몇 판에 하나")
+		print("     난이도 %d: 유물 이상 %.1f판에 하나" % [tier_, 2000.0 / got_])
+		ok(2000.0 / got_ > 2.5 and 2000.0 / got_ < 6.5, "유물 등급 이상은 몇 판에 하나")
 	var where := {}
-	for src in ["mob", "elite", "chest", "boss", "shop"]:
+	for src in ["mob", "elite", "chest", "boss", "pull"]:
 		for act in 5: # 지역 셋, 구름섬, 숨은 막
-			for r in [3, 4, 5, 6, 7, 8]:
+			for r in [3, 4, 5, 6, 7, 8, 9]:
 				for i in 400:
 					for t in [1, 2, 3]:
 						var u: String = D.UNIQ[Loot.pick_unique(src, r, act, rng)].src
 						if u.begins_with("boss") and (src != "boss" or u != "boss%d" % (act + 1)): where.boss = 1
 						if u == "night" and (src != "boss" or act != D.NIGHT or r != 6): where.night = 1
-						if u == "shop" and src != "shop": where.shop = 1
-						if u.begins_with("set") and (src == "shop" or r != 4 or u not in ["set%d" % (act + 1 if act < 3 else 6)] + D.SET_ANY.map(func(x): return "set%d" % x)): where.set = 1
-						if (u == "origin") != (r == 8) or (u == "ancient") != (r == 7): where.origin = 1
+						if u == "shop" and src != "pull": where.shop = 1
+						if u.begins_with("set") and (r != 4 or u not in ["set%d" % (act + 1 if act < 3 else 6)] + D.SET_ANY.map(func(x): return "set%d" % x)): where.set = 1
+						if (u == "origin") != (r == 9) or (u == "myth") != (r == 8) or (u == "ancient") != (r == 7): where.origin = 1
 						if u.begins_with("b_"): where.b = 1
 	ok(where.is_empty(), "전용템은 정해진 곳에서만 %s" % where)
-	for r in 9:
-		var it := Loot.plain("ring", r, rng) if r < 3 else Loot.unique(D.UNIQ.keys().filter(func(k): return D.UNIQ[k].r == r and D.UNIQ[k].slot == "ring" or D.UNIQ[k].r == r and r == 7)[0], rng)
+	for r in 10:
+		var it := Loot.plain("ring", r, rng) if r < 3 else Loot.unique(D.UNIQ.keys().filter(func(k): return D.UNIQ[k].r == r and (D.UNIQ[k].slot == "ring" or r >= 7))[0], rng)
 		var ks := {}
 		for a in it.aff: ks[a[0]] = 1
 		ok(it.aff.size() == D.AFF_N[r] and ks.size() == it.aff.size(), "%s 옵션 %d개, 겹침 없음" % [D.RAR[r], it.aff.size()])
-	ok(D.UNIQ.size() > 170 and range(3, 9).all(func(x): return D.UNIQ.values().any(func(u): return u.r == x)), "고유 장비 %d가지" % D.UNIQ.size())
+	ok(D.UNIQ.size() > 300 and range(3, 10).all(func(x): return D.UNIQ.values().any(func(u): return u.r == x)), "고유 장비 %d가지" % D.UNIQ.size())
 
 	print("전리품 확정")
 	var v := fresh()
@@ -77,9 +77,9 @@ func _init() -> void:
 	Run.next_act(v)
 	var b := Loot.plain("ring", 2, rng); v.stamp(b); v.take(b); v.equip(b.id)
 	var bw := Loot.plain("weapon", 2, rng, "bow"); v.stamp(bw); v.take(bw); v.equip(bw.id)
-	v.run.gold = 300
+	v.run.gold = 300; v.run.stone = 4
 	v.lose()
-	ok(v.save.gold == 100 and not v.find(b.id) and not v.find(bw.id), "2막 사망 → 2막 것만 사라짐")
+	ok(v.save.gold == 400 and v.save.stone == 4 and not v.find(b.id) and not v.find(bw.id), "2막 사망 → 골드와 강화석은 들고 오고 2막 장비만 사라짐")
 	ok(v.save.equip.weapon == a.id and not v.save.equip.has("ring"), "끼고 있던 미확정 장비 대신 원래 장비로")
 	ok(not v.find(sword).is_empty(), "처음부터 있던 장비는 안전")
 	v.begin(1); v.equip(sword); v.lose()
@@ -95,11 +95,11 @@ func _init() -> void:
 
 	print("저장")
 	v = fresh(); v.save.gold = 5000; v.begin(1); v.run.kind = "shop"; v.stock(); v.run.gold = 10; v.checkpoint()
-	var cost := v.price(v.run.shop[0]); var id: int = v.run.shop[0].id
-	ok(v.buy(0) and v.save.gold == 5010 - cost, "미확정 골드부터 쓴다")
-	ok(not v.buy(0), "같은 칸은 두 번 못 산다")
+	var at_ := range(v.run.wares.size()).filter(func(i): return v.run.wares[i].k == "stone")[0] as int
+	var cost := v.ware_cost(v.run.wares[at_]); var n0: int = v.run.wares[at_].n
+	ok(not v.buy_ware(at_).is_empty() and v.save.gold == 5010 - cost and v.run.stone == D.WARE.stone.give and v.save.stone == 0, "모은 골드부터 쓴다. 던전에서 산 강화석은 이번 모험의 것")
 	var w := Vault.new(F)
-	ok(w.save.gold == 5010 - cost and w.unsafe(id) and w.run.shop[0].is_empty(), "산 뒤 앱을 꺼도 골드와 물건이 맞다")
+	ok(w.save.gold == 5010 - cost and w.run.stone == D.WARE.stone.give and w.run.wares[at_].n == n0 - 1, "산 뒤 앱을 꺼도 골드와 물건이 맞다")
 	w.run.gold += 777; w.write()
 	ok(Vault.new(F).run.gold == 0, "방 도중에 끄면 방의 시작 상태로")
 	w.write()
@@ -149,32 +149,37 @@ func _init() -> void:
 	var z := Vault.new(F)
 	ok(z.save.items.size() == 152 and z.save.items.filter(func(i): return i.id >= 9000).size() == 150 and not z.save.has("stash") and z.save.gold > 0 and "dragon" in z.news() and Atlas.AT.has(Icon.of(z.save.items[0])), "옛 저장: 창고의 것도 하나도 잃지 않고 가방으로 모이고, 칸을 넓힌 골드는 돌아온다"); v.save.gold = 100000000
 	var fails := 0
+	v.save.stone = 1000000; v.save.scroll = 1000
+	var gold9: int = v.save.gold
+	var used_ := 0
 	for i in 400:
 		var p: int = v.find(top.id).plus
 		if p >= 10: break
-		var r := v.enhance(top.id)
+		var r := v.enhance(top.id, p >= 5)
+		used_ += int(p >= 5)
 		if r == 0:
 			fails += 1
 			if v.find(top.id).plus != p: bad += 1
-	ok(v.find(top.id).plus == 10 and fails > 0, "강화 +10까지, 실패 %d번에도 장비 그대로" % fails)
+	ok(v.find(top.id).plus == 10 and fails > 0 and v.save.gold == gold9, "강화석으로 +10까지, 실패 %d번에도 장비 그대로. 골드는 들지 않는다" % fails)
+	ok(v.save.scroll == 1000 - used_ and used_ > 4, "주문서는 성공하든 실패하든 한 장씩 사라진다 (%d장)" % used_)
 	top.lock = true
-	var g0: int = v.save.gold
-	ok(v.risky(top) and v.enhance(top.id) == -1 and v.save.gold == g0, "잠근 장비는 부서질 수 있는 강화를 하지 않는다")
+	var g0: int = v.save.stone
+	ok(v.risky(top) and v.enhance(top.id) == -1 and v.save.stone == g0, "잠근 장비는 부서질 수 있는 강화를 하지 않는다")
 	top.lock = false
 	for i in D.PLUS.size():
-		if D.PLUS[i][0] + D.PLUS[i][1] > 100 or i and (D.PLUS[i][0] > D.PLUS[i - 1][0] or D.PLUS[i][1] < D.PLUS[i - 1][1] or Vault.fee(top, i) <= Vault.fee(top, i - 1)) or i < 10 and D.PLUS[i][1]: bad += 1
+		if D.PLUS[i][0] + D.PLUS[i][1] > 100 or i and (D.PLUS[i][0] > D.PLUS[i - 1][0] or D.PLUS[i][1] < D.PLUS[i - 1][1] or Vault.fee(top, i) <= Vault.fee(top, i - 1)) or (i < 5) != (D.PLUS[i][1] == 0): bad += 1
 	var hit := [0, 0, 0] # 실제로 +15에서 3천 번 두드려 본다
 	for i in 3000:
 		var q := Loot.plain("ring", 0, rng); q.plus = 15; v.own(q)
 		hit[[1, 0, -2].find(v.enhance(q.id))] += 1
 		v.save.items.erase(q)
-	ok(absf(hit[0] / 30.0 - D.PLUS[15][0]) < 3 and absf(hit[2] / 30.0 - D.PLUS[15][1]) < 2, "+15에서 성공·실패·파괴 %s%%" % [hit.map(func(n): return n / 30.0)])
+	ok(absf(hit[0] / 30.0 - D.PLUS[15][0]) < 3 and absf(hit[2] / 30.0 - D.PLUS[15][1]) < 2, "+5부터 조금씩 부서질 수 있다. +15에서 성공·실패·파괴 %s%%" % [hit.map(func(n): return n / 30.0)])
 	var broke := 0
 	var broke0 := v.tally("broken")
 	var tops := 0
-	for i in 300: # 부서지면 사라지고 골드를 건진다. 무기를 부숴도 빈손이 되지 않는다
+	for i in 300: # 부서지면 사라지고 몸값을 건진다. 무기를 부숴도 빈손이 되지 않는다
 		var axe := Loot.plain("weapon", 1, rng, "bow"); axe.plus = 19; v.own(axe); v.equip(axe.id)
-		var m0: int = v.save.gold - v.plus_cost(axe)
+		var m0: int = v.save.gold
 		var r := v.enhance(axe.id)
 		if r == -2:
 			broke += 1
@@ -185,9 +190,9 @@ func _init() -> void:
 		elif r != 0 or axe.plus != 19: bad += 1
 		v.save.items.erase(axe)
 	ok(broke > 15 and tops > 15 and v.tally("broken") == broke + broke0 and v.tally("top_plus") == 20, "+20: 300번 중 성공 %d, 파괴 %d" % [tops, broke])
-	for r in 7: for n in 20: # 강화해서 되파는 것은 언제나 손해다
+	for r in 10: for n in 20: # 강화해서 되파는 것은 언제나 손해다
 		var w0 := {"r": r, "plus": n}; var w1 := {"r": r, "plus": n + 1}
-		if v.value(w1) - v.value(w0) >= Vault.fee(w0, n) * 100.0 / D.PLUS[n][0]: bad += 1
+		if v.value(w1) - v.value(w0) >= Vault.fee(w0, n) * 100.0 / D.PLUS[n][0] * D.STONE_GOLD: bad += 1
 	var old: Array = v.find(top.id).aff[1].duplicate()
 	ok(v.reroll(top.id, 1) and v.find(top.id).aff[1][0] != old[0], "옵션 하나만 다시 뽑기")
 	v.begin(1); v.leave(); v.save.n.edge = 0 # 강화 나눔이 섞이지 않게
@@ -195,8 +200,8 @@ func _init() -> void:
 	nw.plus = 10; top.plus = 0; ok(not v.has_method("move_plus"), "강화는 다른 장비로 옮길 수 없다")
 	var pw := v.force(v.stats()); v.best_set()
 	ok(v.force(v.stats()) > pw and v.best_set() == 0 and v.at("weapon").kind == "great", "가장 강하게 입기: 무기 종류는 그대로")
-	v.save.gold = 0
-	ok(v.enhance(v.save.items[0].id) == -1 and v.save.gold == 0, "돈이 없으면 강화 불가")
+	v.save.stone = 0
+	ok(v.enhance(v.save.items[0].id) == -1 and v.save.stone == 0, "강화석이 없으면 강화 불가")
 	ok(v.sell(v.save.equip.weapon) == 0, "착용 장비는 팔 수 없다")
 
 	print("품질과 무기 돌려 쓰기")
@@ -229,10 +234,27 @@ func _init() -> void:
 	for i in 60: v.own(Loot.roll("boss", i % 3, 0, 0, rng))
 	var mi := {}
 	for how in D.AIM: mi[how] = Vault.might(v.stats({}, v.best_kit(how)))
+	var shown_ := {}
+	for how in D.AIM: v.save.opt.aim = how; shown_[v.force(v.stats())] = 1
+	v.save.opt.aim = "even"
+	ok(shown_.size() == 1, "입는 방식을 바꿔도 같은 차림의 전투력은 같다")
 	ok(mi.fight[0] >= mi.even[0] and mi.even[0] >= mi.live[0] and mi.live[1] >= mi.even[1] and mi.even[1] >= mi.fight[1], "공격형은 더 때리고 생존형은 더 버틴다")
 	var eb := v.best_kit("even"); var ep := Vault.power(v.stats({}, eb))
 	var beat := 0
 	for i in v.save.items: if not (i.slot == "weapon" and i.kind != eb.weapon.kind) and Vault.power(v.stats(i, eb)) > ep: beat += 1
+	ok(ep >= Vault.power(v.stats({}, v.best_kit("fight"))) and ep >= Vault.power(v.stats({}, v.best_kit("live"))), "가장 강하게가 전투력도 가장 높다")
+	var start_ := fresh(); var even_ := {}
+	for k in D.KINDS: start_.arm(k); even_[start_.force(start_.stats())] = 1
+	ok(even_.size() == 1 and start_.save.items.size() == 5, "처음 받는 무기 다섯은 전투력이 모두 같다 %s" % [even_.keys()])
+	var all_up := true
+	for k in [["crit", 20], ["critd", 30], ["aspd", 20], ["skill", 30], ["cdr", 10], ["all", 10], ["armor", 30], ["guard", 10], ["hp", 30], ["atk", 5], ["mspd", 10], ["heal", 1]]:
+		var s_ := start_.stats(); var was_p := Vault.power(s_); s_[k[0]] += k[1]; all_up = all_up and Vault.power(s_) > was_p
+	ok(all_up, "치명타, 공격 속도, 스킬, 방어력, 받는 피해 감소 모두 전투력을 올린다")
+	for k in D.KINDS:
+		for r_ in 10: for q_ in 8:
+			var a9 := Loot.plain("weapon", mini(r_, 2), rng, k, q_); var b9 := Loot.plain("weapon", mini(r_, 2), rng, "sword", q_)
+			all_up = all_up and a9.base == b9.base
+	ok(all_up, "등급과 랭크가 같으면 어느 무기든 기본 공격력이 같다")
 	ok(beat == 0, "추천한 한 벌은 어느 하나를 바꿔도 더 세지지 않는다")
 
 	print("세트")
@@ -261,7 +283,7 @@ func _init() -> void:
 	ok(clean, "카드는 겹치지 않고 한도를 넘지 않는다")
 	for k_ in D.RELIC: v.run.relics[k_] = 1
 	ok(v.relic_choices("room").is_empty() and v.stats().fx.size() > 20, "다 모으면 빈손이고 효과가 모두 켜진다")
-	ok(D.RELIC.keys().all(func(id): return Atlas.AT.has("r_" + id)) and Ui.pages().all(func(p): return Atlas.AT.has("i_" + p[0])) and D.RELIC.size() >= 110 and Ui.pages().size() >= 270, "유물 %d개와 장비 %d개에 저마다 그림이 있다" % [D.RELIC.size(), Ui.pages().size()])
+	ok(D.RELIC.keys().all(func(id): return Atlas.AT.has("r_" + id)) and Ui.pages().all(func(p): return Atlas.AT.has("i_" + p[0])) and D.RELIC.size() >= 150 and Ui.pages().size() >= 360, "유물 %d개와 장비 %d개에 저마다 그림이 있다" % [D.RELIC.size(), Ui.pages().size()])
 	v.save.codex = {}; v.leave(); v.own(Loot.unique("doom", rng)); v.own(Loot.plain("helm", 1, rng))
 	ok(v.save.codex.has("doom") and v.save.codex.keys().any(func(i): return i.begins_with("helm1")) and Ui.pages().filter(func(p): return v.save.codex.has(p[0])).size() == 2, "얻은 장비만 도감에 남는다")
 	print("방 구성 (300막)")
@@ -292,11 +314,11 @@ func _init() -> void:
 			seen_[key_] = id_
 		ok(twin_.is_empty(), "%s: 이름이 다르면 모습도 다르다 %s" % [s_, twin_])
 		var by_ := {}
-		for r_ in 9: for q_ in 8: by_[str(Hero.outfit({s_: s_ + "0" if s_ != "weapon" else "sword0"}, {s_: [r_, q_]}))] = 1
-		ok(by_.size() == 72, "%s: 등급 9가지와 랭크 8가지가 모두 다르게 보인다 (%d)" % [s_, by_.size()])
+		for r_ in 10: for q_ in 8: by_[str(Hero.outfit({s_: s_ + "0" if s_ != "weapon" else "sword0"}, {s_: [r_, q_]}))] = 1
+		ok(by_.size() == 80, "%s: 등급 10가지와 랭크 8가지가 모두 다르게 보인다 (%d)" % [s_, by_.size()])
 	print("레벨")
 	v = fresh(); v.begin(1); v.jot("fight"); v.jot("elite"); v.run.gold = 50; v.lose()
-	ok(v.save.level == 1 and v.save.xp == D.GAIN.fight + D.GAIN.elite and v.save.gold == 0, "져도 경험은 남고 골드는 잃는다")
+	ok(v.save.level == 1 and v.save.xp == D.GAIN.fight + D.GAIN.elite and v.save.gold == 50, "져도 경험과 골드는 남는다")
 	v.begin(1); v.jot("fight"); v.checkpoint(); v.jot("fight"); v.write(); w = Vault.new(F)
 	ok(w.run.xp == D.GAIN.fight and range(1, w.save.level).reduce(func(s, i): return s + D.xp_need(i), 0) + w.save.xp == D.GAIN.fight * 2 + D.GAIN.elite, "방 도중에 껐다 켜도 경험이 불어나지 않는다")
 	w.leave(); v = fresh(); v.begin(1); var bare_ := v.stats(); v.learn(D.xp_need(1) + 5)
@@ -305,7 +327,7 @@ func _init() -> void:
 	v = fresh(); v.save.tier = 1
 	ok(v.pull_cost("gear") == 200 and v.pull_cost("gear", 10) == 1800 and [Vault.clean(213), Vault.clean(238), Vault.clean(1130), Vault.clean(2700), Vault.clean(48200)] == [200, 250, 1100, 2500, 50000], "장비 뽑기는 200골드에서 시작하고 값은 언제나 딱 떨어진다")
 	v.save.n.erase("wide"); var myth_ := Loot.unique("doom", rng); myth_.base.atk = 1000; v.own(myth_); v.widen(); var did_: int = myth_.base.atk; v.widen()
-	ok(did_ == roundi(roundi(1000 * D.RAR_MUL[myth_.r] / D.WIDER[myth_.r]) * D.BASE[myth_.kind].atk / D.WIDER.get(myth_.kind, D.BASE[myth_.kind].atk)) and myth_.base.atk == did_, "옛 신화 장비도 새 힘으로 한 번만 바뀐다")
+	v.save.n.erase("par"); v.level(); ok(did_ == roundi(1000 * D.RAR_MUL[myth_.r] / D.WIDER[myth_.r]) and myth_.base.atk == Loot.unique("doom", rng).base.atk, "옛 장비도 지금 나오는 것과 똑같은 힘이 된다")
 	v = fresh()
 	var s0 := v.stats()
 	var need := 0
@@ -323,7 +345,7 @@ func _init() -> void:
 	var far_ := Loot.unique("doom", rng, 7); far_.plus = 20
 	ok(v.value(far_) > 0 and Vault.fee(far_, 19) > 0 and Loot.odds("boss", 300.0).all(func(x): return x >= 0) and absf(Loot.odds("boss", 300.0).reduce(func(x, y): return x + y, 0.0) - 100) < .1, "숫자가 넘치지 않는다 (난이도 400의 값 %s)" % Ui.num(v.value(far_)))
 	print("전리품 천장")
-	for src in ["mob", "elite", "chest", "boss", "shop", "altar", "pull"]:
+	for src in ["mob", "elite", "chest", "boss", "pull"]:
 		var was_ := Loot.odds(src)
 		var good_ := true
 		for t_ in range(1, 120):
@@ -331,7 +353,7 @@ func _init() -> void:
 			good_ = good_ and Loot.tops(o) <= D.cap(src)[0] + .001 and absf(o.reduce(func(x, y): return x + y, 0.0) - 100) < .001 and o.min() >= 0
 			good_ = good_ and o[6] >= was_[6] - .001 and Loot.tops(o) >= Loot.tops(was_) - .001 and o[0] + o[1] + o[2] <= was_[0] + was_[1] + was_[2] + .001
 			was_ = o
-		ok(good_, "%s: 전설 이상은 %d%%까지, 행운이 늘어 나빠지는 것은 없다" % [src, D.cap(src)[0]])
+		ok(good_, "%s: 유물 이상은 %d%%까지, 행운이 늘어 나빠지는 것은 없다" % [src, D.cap(src)[0]])
 	print("골드의 들고 남")
 	var worst_ := 0.0
 	for k_ in ["gear"]: for lk in [0.0, 300.0, 900.0]: # 뽑아서 되파는 것으로는 어떤 행운으로도 벌지 못한다 (값을 30% 깎는 장비를 끼고도)
@@ -339,11 +361,11 @@ func _init() -> void:
 		for i in 400: got_ += v.value(Loot.roll(D.GACHA[k_].src, rng.randi() % 3, lk, 0, rng))
 		worst_ = maxf(worst_, got_ / 400 / (D.GACHA[k_].cost * .7))
 	ok(worst_ < .9, "뽑아서 되팔면 언제나 손해다 (가장 나을 때 %d%%)" % roundi(worst_ * 100))
-	ok(D.SELL < D.SHOP_UP * .5 * .7 * .5, "진열대의 반값을 되팔아도 손해다")
+	ok(D.WARE.stone.cost / D.WARE.stone.give * .7 > D.STONE_GOLD * D.SELL, "강화석을 사서 강화한 장비를 되팔아도 손해다")
 	ok(D.lesson(40) > D.lesson(1) and D.lesson(40) < 2, "경험치도 난이도를 따라 조금 늘어난다")
 	var made_ := [0, 0]
 	for i in 20000: for j in 2: made_[j] += int(Loot.quality(rng, true, 0.0 if j == 0 else 1.5) >= 6)
-	ok(made_[1] > made_[0] * 1.4 and Loot.spill("altar2", 99.0, 0) == 0, "넘친 행운은 S 이상을 늘린다 (%.1f%% → %.1f%%)" % [made_[0] / 200.0, made_[1] / 200.0])
+	ok(made_[1] > made_[0] * 1.4 and Loot.spill("mob", 0.0, 0) == 0, "넘친 행운은 S 이상을 늘린다 (%.1f%% → %.1f%%)" % [made_[0] / 200.0, made_[1] / 200.0])
 	v = fresh(); v.save.gold = 100000; v.save.n.erase("flat"); v.save.n.calm = 1; var past_ := Loot.unique("doom", rng, 4); var new_: int = past_.base.atk; past_.ilv = 37; past_.base.atk = roundi(new_ * v.grew(37, 2) * D.QUAL_WAS[4] / D.QUAL[4][1]); v.own(past_); v.write(); w = Vault.new(F)
 	ok(absf(w.find(past_.id).base.atk - new_) <= 1 and not w.find(past_.id).has("ilv") and w.save.gold < 100000 and w.save.gold > 0, "옛 저장의 장비 레벨이 사라지고 지금 나오는 것과 같은 힘이 된다 (골드 %d)" % w.save.gold)
 	w.write(); var once_: int = w.save.gold; w = Vault.new(F); ok(w.save.gold == once_ and absf(w.find(past_.id).base.atk - new_) <= 1, "그것도 한 번만")
@@ -387,16 +409,13 @@ func _init() -> void:
 		if had1.has(o.id): dup += 1
 		had1[o.id] = 1
 	ok(dup == 0 and had1.size() > 15 and v.pull("pet").is_empty() and v.pull("gear", 10).size() == 10 and v.run.bag.size() == 10, "던전 뽑기: 유물 %d개가 겹치지 않는다" % had1.size()); v.leave()
-	var poor_ := 0
-	for i in 200:
-		v.restock()
-		for x_ in v.stand().shop: if x_ and x_.r < 3: poor_ += 1
-	ok(poor_ == 0, "상점은 영웅 등급 아래를 팔지 않는다")
+	v.restock(); ok(v.stand().wares.all(func(x): return D.WARE.has(x.k)) and v.stand().wares.map(func(x): return x.k).slice(0, 3) == ["stone", "stones", "scroll"], "상점은 강화석과 주문서를 팔고 장비는 팔지 않는다")
+	v.save.gold = D.WARE.scroll.cost as int; var sc_: int = v.save.scroll; ok(not v.buy_ware(2).is_empty() and v.save.scroll == sc_ + 1 and v.save.gold == 0 and v.buy_ware(2).is_empty(), "주문서는 아주 비싸다 (%d골드)" % D.WARE.scroll.cost)
 	print("강화는 언제나 운에 맡긴다")
-	v = fresh(); v.save.gold = 1000000000; var hit_ := 0; var row_ := 0; var most_ := 0
+	v = fresh(); v.save.stone = 1000000000; var hit_ := 0; var row_ := 0; var most_ := 0
 	for i in 600:
 		var x_ := Loot.plain("ring", 1, rng); x_.plus = 9; v.own(x_)
-		var r_ := v.enhance(x_.id); hit_ += int(r_ == 1); row_ = row_ + 1 if r_ == 0 else 0; most_ = maxi(most_, row_)
+		var r_ := v.enhance(x_.id); hit_ += int(r_ == 1); row_ = row_ + 1 if r_ != 1 else 0; most_ = maxi(most_, row_)
 	ok(most_ > 4 and absf(hit_ / 6.0 - D.PLUS[9][0]) < 8 and D.PLUS.all(func(x): return x[0] < 100), "연달아 실패해도 보장은 없다 (성공 %.0f%%, 가장 길게 %d번 실패)" % [hit_ / 6.0, most_])
 	print("합성")
 	for q_ in 7: # 같은 장비, 같은 랭크 셋이면 랭크가 하나 오른다. 희귀, 영웅 같은 등급은 그대로다
@@ -422,7 +441,7 @@ func _init() -> void:
 	for i in 2: v.own(Loot.plain("boot", 1, rng, "", 2, 1))
 	var all_ := v.join_all(); ok(all_.size() == 1 and D.q(all_[0].it) == 2 and all_[0].it.r == 0 and v.save.items.size() == 3 and v.join_count() == 0, "한꺼번에: F급 9개가 D급 하나가 된다")
 	var gain_ := true
-	for r_ in 9: for q_ in 7: gain_ = gain_ and v.value({"r": r_, "q": q_ + 1, "plus": 0}) <= v.value({"r": r_, "q": q_, "plus": 0}) * 3
+	for r_ in 10: for q_ in 7: gain_ = gain_ and v.value({"r": r_, "q": q_ + 1, "plus": 0}) <= v.value({"r": r_, "q": q_, "plus": 0}) * 3
 	ok(gain_, "합쳐서 되파는 것으로는 벌지 못한다")
 	v.begin(1); ok(not v.joinable(v.save.items[0]), "합성은 마을에서만"); v.leave()
 	print("자동 정리")
@@ -432,7 +451,7 @@ func _init() -> void:
 	v.save.opt.melt = 1
 	var myth := Loot.unique("doom", rng); var strong := Loot.plain("ring", 0, rng)
 	ok(v.mince(low) == v.value(low) and v.run.gold == v.value(low) and v.save.codex.has(D.page(low)) and v.run.bag.is_empty(), "낮은 등급은 골드가 되고 도감에 남는다")
-	ok(v.mince(strong) == 0 and v.mince(myth) == 0, "더 강한 장비와 전설 이상은 남긴다")
+	ok(v.mince(strong) == 0 and v.mince(myth) == 0, "더 강한 장비와 높은 등급은 남긴다")
 	v.save.opt.melt = -1; v.save.opt.weak = true
 	var bow1 := Loot.plain("weapon", 2, rng, "bow"); low.r = 2
 	ok(v.mince(low) == v.value(low) and v.mince(bow1) == 0, "약한 것만 정리: 다른 종류의 무기는 남긴다")
@@ -442,9 +461,9 @@ func _init() -> void:
 	v.save.opt.weak = false
 	for i in 6: v.take(v.drop("elite") if i else Loot.plain("ring", 0, rng).merged({"id": 90001}))
 	var one: Dictionary = v.run.bag[0]; g0 = v.run.gold; var h0: int = v.save.gold
-	ok(v.sell(one.id) == v.value(one) and v.run.gold == g0 + v.value(one) and v.save.gold == h0 and not v.find(one.id), "주운 것은 미확정 골드가 된다")
+	ok(v.sell(one.id) == v.value(one) and v.run.gold == g0 + v.value(one) and v.save.gold == h0 and not v.find(one.id), "주운 것은 모은 골드가 된다")
 	var mine: Dictionary = v.save.items.filter(func(i): return i.slot == "weapon" and i.id != v.save.equip.weapon)[0]
-	ok(v.sell(v.run.worn.weapon) == 0 and v.sell(mine.id) > 0 and v.save.gold > h0, "내 장비는 확정 골드가 되고, 입은 것은 못 판다")
+	ok(v.sell(v.run.worn.weapon) == 0 and v.sell(mine.id) > 0 and v.save.gold > h0, "내 장비는 마을 골드가 되고, 입은 것은 못 판다")
 	v.leave(); v = fresh()
 	for i in 90: v.own(Loot.plain("helm", i % 4, rng))
 	v.save.items[20].lock = true; v.save.items[21].plus = 1
@@ -528,23 +547,23 @@ func _init() -> void:
 	ok(v.bring(born.id) and v.save.pet == "" and v.bring(born.id) and v.save.pet == born.id and not v.bring("없음"), "쉬게 하고 다시 데려간다")
 	ok(D.PET.keys().all(func(k): return Atlas.AT.has("p_%s_0" % k) and Atlas.AT.has("p_%s_1" % k) and D.pet_say(k, 1) != D.pet_say(k, 10)) and D.pet_lv(0) == 1 and D.pet_lv(D.PET_XP[8]) == 9 and D.pet_lv(99999) == D.PET_LV, "펫 %d마리: 그림과 단계 설명" % D.PET.size())
 	v.save.pets = {"cat": 0, "hamster": 0, "chick": 0}; v.save.pet = "hamster"; var pet0: float = v.stats().gold; v.save.pets.hamster = 999; ok(v.stats().gold > pet0, "자라면 능력이 세진다")
-	v.save.pets = {"cat": 0}; v.save.pet = ""; v.save.egg = 40; var l1 := v.hatch_all(); var up_ := {"cat": 1}; var wrong := 0
+	v.save.pets = {"cat": 0}; v.save.pet = ""; v.save.egg = 40; var l1 := v.hatch_all(); var rise_ := {"cat": 1}; var wrong := 0
 	for o in l1:
-		if o.new == up_.has(o.id) or not o.new and not o.has("gold") and o.lv != up_[o.id] + 1: wrong += 1
-		up_[o.id] = o.lv
+		if o.new == rise_.has(o.id) or not o.new and not o.has("gold") and o.lv != rise_[o.id] + 1: wrong += 1
+		rise_[o.id] = o.lv
 	ok(l1.size() == 30 and v.save.egg == 10 and wrong == 0, "한꺼번에 깨우기: 겹치면 레벨이 꼭 1 오른다")
 	v.save.pets = {}; for k_ in D.PET: v.save.pets[k_] = 99999
 	v.save.egg = 1; g0 = v.save.gold; var full_ := v.hatch(); ok(full_.gold > 0 and v.save.gold == g0 + full_.gold, "다 자란 펫이 또 나오면 골드"); v.save.pets = {}
-	var cnt := [0, 0, 0, 0, 0, 0, 0, 0, 0]; v.save.egg = 3000
-	for i in 3000: cnt[D.PET[v.hatch().id].r] += 1
-	ok(range(9).all(func(i): return absf(cnt[i] / 30.0 - D.PET_ODDS[i]) < 3) and v.save.pets.size() >= 35, "부화 확률 %s" % [cnt.map(func(x): return x / 30.0)])
+	var cnt := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; v.save.egg = 12000
+	for i in 12000: cnt[D.PET[v.hatch().id].r] += 1
+	ok(range(10).all(func(i): return absf(cnt[i] / 120.0 - D.PET_ODDS[i]) < 2) and v.save.pets.size() >= 35, "부화 확률 %s" % [cnt.map(func(x): return x / 120.0)])
 	v.save.egg = 0; v.save.egg_pity = 0
 	for i in 1000: v.hatchable({})
 	ok(v.save.egg > 130 and v.save.egg < 210 and v.save.egg_pity <= 32, "알은 1000번에 %d개, 못 얻을수록 잘 나온다" % v.save.egg)
 	var bad_: Dictionary = v.save.duplicate(true); bad_.pets = {"용": 3}; ok(not Vault.sound(bad_), "모르는 펫이 적힌 기록은 받지 않는다")
 	print("유물 조합")
 	v = fresh()
-	ok(D.COMBO.size() == 78 and D.COMBO.values().all(func(o): return o.r.size() == 2 and o.r.all(func(r): return D.RELIC.has(r)) and (o.has("s") or o.has("fx"))), "조합 78개가 모두 있는 유물로 되어 있다")
+	ok(D.COMBO.size() >= 90 and D.COMBO.values().all(func(o): return o.r.size() == 2 and o.r.all(func(r): return D.RELIC.has(r)) and (o.has("s") or o.has("fx"))), "조합 %d개가 모두 있는 유물로 되어 있다" % D.COMBO.size())
 	v.begin(1)
 	var woke: Array = v.relic("honey") + v.relic("spicy")
 	var before: float = v.stats().atk

@@ -106,7 +106,7 @@ func base() -> void:
 	stage("", [F]); a.hurt(a.foes[0], 1, {"main": true}); var u0 := h.ult; stage("lordhand", [F]); a.hurt(a.foes[0], 1, {"main": true}); ok(is_equal_approx(h.ult, u0 * 1.6), "용암 초코 장갑: 궁극기 충전 +60%")
 	stage("abysscrown", [F, F + Vector2(1.9, 0)], 100); a.hurt(a.foes[0], 1, {"main": true}); ok(lost(1) > 0, "초코 드래곤 왕관: 치명타 폭발")
 	stage("midas", [F]); h.st.atk = 100; a.hurt(a.foes[0], 1, {"sec": true}); w = lost(); m.v.run.gold = 100000; a.hurt(a.foes[0], 1, {"sec": true}); ok(lost() - w > w * 1.2, "금화 초콜릿 반지: 골드만큼 피해")
-	stage("", []); var it := Loot.plain("ring", 2, m.v.rng); var p0: int = m.v.price(it); stage("haggle", []); ok(absf(m.v.price(it) / float(p0) - .7) < .02, "단골손님 조끼: 30% 할인")
+	stage("", []); var p0: int = m.v.ware_cost({"k": "stone", "n": 1}); stage("haggle", []); ok(absf(m.v.ware_cost({"k": "stone", "n": 1}) / float(p0) - .7) < .02, "단골손님 조끼: 30% 할인")
 	stage("gambler", [F]); h.st.atk = 100; var lo := 1e9; var hi := 0.0
 	for i in 200:
 		w = lost(); a.hurt(a.foes[0], 1, {"sec": true}); lo = minf(lo, lost() - w); hi = maxf(hi, lost() - w)
@@ -162,11 +162,18 @@ func base() -> void:
 	if m.v.run: m.v.leave()
 	m.v.save.equip = {}
 	m.town(); a = m.arena; h = a.hero; m.ui.clear(); a.paused = false
-	ok(a.home and a.foes.is_empty() and h.hp == h.st.hp, "적이 없는 마을에 선다")
+	ok(a.home and a.foes.size() == 3 and a.foes.all(func(f): return f is Dummy) and h.hp == h.st.hp, "적은 없고 연습용 허수아비만 있는 마을에 선다")
 	for id in Arena.PLACES:
 		h.p = Vector2(0, 7); a.goal = id; a.route.clear(); a.goal_t = 9.0; m.ui.clear(); a.paused = false
 		for i in 400: if m.ui.now == "": a._process(1 / 60.0)
 		ok(m.ui.now != "" and a.paused, "%s: 누르면 걸어가 들어간다 (%s)" % [Arena.PLACES[id].n, m.ui.now])
+	m.ui.clear(); a.paused = false; a.goal = ""; a.route.clear(); h.p = Arena.RANGE + Vector2(0, 2.0); var keep_ := var_to_str(m.v.save) # 연습장
+	for i in 10: a._process(1 / 60.0)
+	h.want.atk = .3; h.want.s1 = .3
+	for i in 120: a._process(1 / 60.0)
+	ok(a.yard and a.score.sum > 0 and a.foes.size() == 3 and h.hp == h.st.hp, "연습장: 허수아비를 때리면 피해가 쌓인다 (%d)" % a.score.sum)
+	h.p = Vector2(0, -2); for i in 20: a._process(1 / 60.0)
+	ok(not a.yard and not m.v.run and var_to_str(m.v.save) == keep_, "연습장을 나오면 평소의 마을이고 기록은 그대로다")
 	var stuck := false
 	for i in 300:
 		var q := a.fit(Vector2(randf_range(-22, 22), randf_range(-12, 12)), h.r)
@@ -210,7 +217,7 @@ func base() -> void:
 	var tap := func(w: String): u.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with(w) and not b.disabled and not b.is_queued_for_deletion())[0].pressed.get_connections().map(func(c): return c.callable)[0].call()
 	var put := func() -> Dictionary:
 		var new_ := Loot.plain("armor", 0, m.v.rng); m.v.own(new_); m.v.save.gold = 99999; u.pick = new_.id; u.redo(); return new_
-	var got: Dictionary = put.call(); tap.call("강화")
+	m.v.save.stone = 9999; var got: Dictionary = put.call(); tap.call("강화")
 	var fg: Forge = u.find_child("forge", false, false); fg.hit()
 	for i in 200: fg._process(1 / 60.0) # 망치질이 끝나야 붙는다
 	ok(got.plus == 1, "강화 창에서 두드린다"); fg.close.call(); fg.free(); u.redo()
@@ -219,9 +226,16 @@ func base() -> void:
 	got = put.call(); tap.call("착용"); ok(m.v.save.equip.armor == got.id, "한 화면에서 입기"); m.v.save.equip.erase("armor"); m.v.save.items.erase(got); m.v.sold.clear()
 	m.ui.clear()
 	a.set_process(false)
+	stage("", []); m.v.save.level = 5; var pts_: int = m.v.points(); m.ui.sprout(); var up_: Array = m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("+"))
+	var atk_: float = h.st.atk; up_[0].pressed.get_connections().map(func(c): return c.callable).filter(func(c): return c.is_custom())[0].call()
+	ok(pts_ > 0 and up_.size() == D.TRAIN.size() and m.v.points() == pts_ - 1 and h.st.atk > atk_, "모험 중에도 능력치를 찍으면 바로 세진다"); m.ui.clear(); m.v.save.level = 1; m.v.save.train = {}
+	stage("", []); a.fx.texts.clear(); a.fx.coin(h.p, 2); a.fx.coin(h.p, 3); ok(a.fx.texts.size() == 1 and a.fx.texts[0][2] == "+5G", "골드를 주우면 +G가 뜨고 잇달아 주우면 더한다")
 	print("전투 규칙")
 	stage("earthrend", [F]); h.want.s1 = .2; run(.05); h.want.dash = .2; run(.05); ok(h.cd[0] == 0 and lost() == 0, "나가기 전에 대시로 끊은 기술은 돌려받음")
-	stage("", []); m.v.run.kind = "altar"; m.play(); a = m.arena; h = a.hero; var hp0 := h.hp; a.offer(1); ok(is_equal_approx(h.hp, hp0 - h.st.hp * D.POT[1].hp) and a.drops.size() == 1 and a.drops[0].it.r >= 3, "마법 솥: 생명력을 바치고 푹 끓이면 영웅 이상")
+	stage("", [F]); h.start_dash(Vector2.UP); var hp0 := h.hp; m.v.run.kind = "fight"
+	# 손으로 누른 공격은 가까운 적이 아니라 움직이던 쪽으로 나간다 (항아리를 깰 수 있게)
+	stage("", [Vector2(0, 2.0)]); a.pad.mouse = false; a.pad.move = Vector2(1, 0); a.pad.hand = true; h.want.atk = .3; run(.12); ok(h.face.dot(Vector2(1, 0)) > .9, "손으로 누른 공격은 움직이던 쪽으로"); a.pad.move = Vector2.ZERO; a.pad.hand = false
+	stage("", [Vector2(0, 2.0)]); h.face = Vector2(1, 0); a.pad.hand = false; a.pad.hold = true; run(.12); ok(h.face.dot(Vector2(0, 1)) > .9, "자동 공격은 가까운 적에게"); a.pad.hold = false
 	m.reward("room", m.resume); ok(m.ui.shut and m.ui.get_child(-1).mouse_filter == Control.MOUSE_FILTER_STOP, "유물 화면은 잠깐 눌리지 않음"); m.ui.clear()
 	stage("", [F]); a.zone({"p": Vector2.ZERO, "r": 3.0, "t": .3, "dmg": 10.0, "src": a.foes[0]}); a.kill(a.foes[0]); run(.5); ok(h.hp == h.st.hp, "죽은 적의 공격은 취소")
 	stage("", []); a.zone({"p": Vector2.ZERO, "r": 9.0, "t": .1, "dmg": 10.0}); h.want.dash = .2; run(.13); ok(h.hp == h.st.hp, "대시 중 무적")

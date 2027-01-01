@@ -133,7 +133,7 @@ HERO_R = 'metronome candyrain starshard tremor banquet bowling braveheart giantf
 def extra(add):
     for n in HERO_R: s = S(30, 30, 15, 15); globals()[n](s); add('r_' + n, s.outline())
     for n in 'u_xp u_ticket u_parfait u_cookie u_lock q_gacha u_join bread'.split(): s = S(30, 30, 15, 15); globals()[n](s); add(n, s.outline())
-    for i, c in enumerate('a8989c 4fbb62 3f92f2 9a5cf5 f58a1e f048b8 f0302c 00a8c8 d49a00'.split()): s = S(30, 30, 15, 15); capsule(c)(s); add('cap%d' % i, s.outline())
+    for i, c in enumerate('a8989c 4fbb62 3f92f2 9a5cf5 f58a1e f048b8 f0302c 00a8c8 b0b6ff d49a00'.split()): s = S(30, 30, 15, 15); capsule(c)(s); add('cap%d' % i, s.outline())
 if __name__ == '__main__':
     import sys
     from PIL import Image

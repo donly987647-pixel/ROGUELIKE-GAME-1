@@ -124,7 +124,7 @@ func go() -> void:
 		for t in a.toys.list:
 			n[t.k] = n.get(t.k, 0) + 1
 			if a.plan.deep(t.p) < 1.5 or t.p.distance_to(a.plan.into) < 5: bad += 1
-	ok(bad == 0 and n.size() == Toys.KIND.size(), "방 60개에 고루 놓인다 %s" % n)
+	ok(bad == 0 and n.size() == Toys.KIND.size() - 1 and not n.has("ore"), "방 60개에 고루 놓인다 %s" % n)
 	# 처치 회복은 한꺼번에 차오르지 않는다
 	a.hero.st.kill = 50.0
 	a.hero.hp = 1
@@ -159,19 +159,16 @@ func go() -> void:
 	v.save.gold = 100000
 	var had: int = v.save.items.size()
 	var st := v.stand()
-	var half: int = v.price(st.shop[st.sale])
-	ok(st.shop.size() == 3 and st.shop.all(func(i): return i.r >= 3) and half < roundi(D.PRICE[st.shop[st.sale].r] * D.SHOP_UP * 2.1 * .51), "마을 상점: 영웅 이상 세 벌, 하나는 반값")
-	var paid: int = v.save.gold
-	ok(v.buy(st.sale) and v.save.gold == paid - half and v.save.items.size() == had + 1 and st.shop[st.sale].is_empty(), "마을 상점: 산 값만큼 줄고 가방에 들어온다")
+	ok(st.wares.all(func(w): return D.WARE.has(w.k)) and v.buy_ware(0).get("k", "") == "stone" and v.save.gold == 100000 - roundi(D.WARE.stone.cost) and v.save.stone == D.WARE.stone.give and v.save.items.size() == had, "마을 상점: 장비 대신 강화석을 판다")
 	v.save.gold = 10000000
 	for k in D.WARE: # 물건마다 정말로 무언가를 준다
 		st.wares = [{"k": k, "n": 2}]
 		var cost := v.ware_cost(st.wares[0]); var purse: int = v.save.gold
 		if k in D.TREATS or k == "snack": continue
 		var gain_ := v.buy_ware(0)
-		ok(not gain_.is_empty() and v.save.gold <= purse - cost + 1 and st.wares[0].n == 1, "마을 물건: " + D.WARE[k].n)
+		ok(not gain_.is_empty() and v.save.gold <= purse - cost + 1 and st.wares[0].n == (2 if k in ["stone", "stones", "scroll"] else 1), "마을 물건: " + D.WARE[k].n)
 	v.save.gold = 0
-	ok(not v.buy((st.sale + 1) % 3) and v.buy_ware(0).is_empty(), "골드가 없으면 사지 못한다")
+	ok(v.buy_ware(0).is_empty(), "골드가 없으면 사지 못한다")
 	var h: Dictionary = v.save.items[0]
 	h.aff = [["heal", 6]]
 	v.soften()

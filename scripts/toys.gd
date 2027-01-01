@@ -10,9 +10,12 @@ const KIND := { # 자리 차지, 뽑힐 무게, 처음 보면 띄우는 말
 	"curse": [.9, 9, "저주받은 상자: 옆에 서 있으면 열립니다. 정예가 나오지만 상도 커집니다"],
 	"bush": [.8, 14, "딸기 덤불: 치면 생명력을 채워 줄 딸기가 나옵니다"],
 	"pig": [.8, 7, "황금 돼지 저금통: 때릴수록 금화가 쏟아집니다"],
+	"ore": [.8, 0, "강화석 바위: 몇 번 치면 깨지며 강화석이 나옵니다"],
 }
 const ARM := 4.8     # 풍차 팔의 길이
 const BELT := Vector2(5.5, 1.3) # 컨베이어의 반 크기
+const ORES := 6       # 광산의 바위 수
+const ORE := 4        # 이만큼 치면 깨진다
 var a: Arena
 var list := []       # {k 종류, p 자리, t 남은 시간, n 센 것, x 흔들림, dir}
 static var force := [] # 시험용
@@ -22,10 +25,16 @@ func clear() -> void: list.clear()
 
 func set_up(rng: RandomNumberGenerator, kind: String) -> void:
 	if force == ["none"]: return
+	if kind == "quarry": # 광산: 바위 여섯 덩이
+		for i in ORES:
+			var q := place(rng, "ore")
+			if q != Vector2.INF: add("ore", q, rng)
+		return
 	var w := {}
-	for k in KIND: w[k] = KIND[k][1]
+	for k in KIND: if KIND[k][1]: w[k] = KIND[k][1]
 	if kind == "elite" or kind == "thief": w.erase("curse")
 	if kind == "horde": for k in ["curse", "pig", "belt"]: w.erase(k)
+	if kind == "rush": for k in ["curse", "pig"]: w.erase(k)
 	if kind == "hold" or kind == "trap": for k in ["curse", "pig"]: w.erase(k)
 	var l: Array = force.duplicate()
 	while l.size() < (2 if kind in ["fight", "elite", "hold"] else 1) + int(rng.randf() < .4) and not force:
@@ -74,6 +83,7 @@ func poke(q: Vector2, r: float) -> void: # 주인공의 공격이 닿았다
 				a.fx.burst(o.p, Color("6cd070"), 14, 7)
 				a.sfx.play("crack", 1.4)
 			"pig": oink(o)
+			"ore": dig(o)
 func light(o: Dictionary) -> void: # 심지에 불이 붙었다
 	o.n = 1
 	var q: Vector2 = o.p
@@ -110,6 +120,17 @@ func oink(o: Dictionary) -> void:
 	a.fx.text(o.p, "와장창!", Color("ffd23f"), 48, 2.4)
 	a.fx.jolt(.4)
 	a.sfx.play("rare")
+func dig(o: Dictionary) -> void: # 바위를 캔다
+	o.n += 1
+	a.sfx.play("forge", 1.2 + o.n * .12)
+	a.fx.burst(o.p, Color("8ad0ff"), 8, 8)
+	if o.n < ORE: return
+	gone(o)
+	a.pebbles(1 + D.stones("elite", a.v.run), o.p, 2.0)
+	a.fx.ring(o.p, 2.6, Color("bfe8ff"), .35)
+	a.fx.burst(o.p, Color("6cb4ff"), 26, 11)
+	a.fx.jolt(.25)
+	a.sfx.play("crack", 1.2)
 func open(o: Dictionary) -> void: # 저주받은 상자: 정예가 튀어나온다. 다 잡으면 장비와 좋은 유물
 	o.n = 1
 	a.prize = true
@@ -164,7 +185,7 @@ func tick(dt: float) -> void:
 				if o.gauge >= 1: open(o)
 
 const GLOW := Color("ffd84a")
-static func fresh(o: Dictionary) -> bool: return o.k != "belt" and (o.k == "pig" or o.n == 0 and o.k in ["mine", "curse", "bush"] or o.k in ["bell", "spin", "pad"] and o.t <= 0) # 지금 쓸 수 있는가
+static func fresh(o: Dictionary) -> bool: return o.k != "belt" and (o.k in ["pig", "ore"] or o.n == 0 and o.k in ["mine", "curse", "bush"] or o.k in ["bell", "spin", "pad"] and o.t <= 0) # 지금 쓸 수 있는가
 func mark(c: CanvasItem, o: Dictionary) -> void: # 쓸 수 있는 장치는 발밑의 금빛 고리가 돈다. 그냥 장애물에는 없다
 	if not fresh(o): return
 	var q: Vector2 = o.p * Art.U + Vector2(0, -2)
@@ -178,7 +199,7 @@ func mark(c: CanvasItem, o: Dictionary) -> void: # 쓸 수 있는 장치는 발�
 	c.draw_set_transform(Vector2.ZERO)
 func point(c: CanvasItem, o: Dictionary) -> void: # 머리 위에서 까딱이는 화살표
 	if not fresh(o): return
-	var high: float = {"mine": 38, "bell": 54, "spin": 52, "curse": 46, "bush": 42, "pig": 46, "pad": 26}[o.k]
+	var high: float = {"mine": 38, "bell": 54, "spin": 52, "curse": 46, "bush": 42, "pig": 46, "pad": 26, "ore": 44}[o.k]
 	var q: Vector2 = (o.p * Art.U + Vector2(0, -high - absf(sin(a.clock * 3.6 + o.p.x)) * 6)).round()
 	c.draw_colored_polygon(PackedVector2Array([q + Vector2(-11, -12), q + Vector2(11, -12), q + Vector2(0, 5)]), Arena.INK_)
 	c.draw_colored_polygon(PackedVector2Array([q + Vector2(-7, -10), q + Vector2(7, -10), q + Vector2(0, 1)]), GLOW)
@@ -213,5 +234,8 @@ func draw(c: CanvasItem, o: Dictionary) -> void:
 			Art.put(c, "toy_arm", q - Vector2(0, 20), Vector2.ONE, o.spin)
 		"curse": Art.put(c, "toy_curse_x" if o.n else "toy_curse", q + Vector2(0, -absf(sin(a.clock * 5)) * 2 if o.n == 0 else 0.0))
 		"bush": Art.put(c, "toy_bush_x" if o.n else "toy_bush", q)
+		"ore":
+			Art.put(c, "toy_ore_x" if o.n * 2 >= ORE else "toy_ore", q)
+			if fmod(a.clock * .7 + o.p.x, 1.6) < .3: Art.put(c, "spark", q + Vector2(6 - fmod(o.p.y * 7, 12), -20), Vector2.ONE * .9, a.clock * 4, Color("e0f6ff"))
 		"pig": Art.put(c, "toy_pig", q, Vector2(1, 1 + .03 * sin(a.clock * 6)))
 	point(c, o)
