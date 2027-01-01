@@ -36,6 +36,8 @@ static var B11: Font = load("res://fonts/Galmuri11-Bold.ttf")
 static var BIG: Font = load("res://fonts/Heading.ttf") # 제목과 단추: 또렷한 고딕
 static var LOGO: Font = load("res://fonts/Logo.ttf") # 게임 제목과 외침: 통통한 글씨
 static func face(z: int) -> Font: return F9 if z in [10, 20] else F11 if z in [12, 24] else BIG # 도트 글꼴은 도트가 맞는 크기에서만
+static func base(r: Rect2, z: int) -> float: # 칸 한가운데에 놓이는 글자의 밑줄. 테두리에 닿아 잘려 보이지 않게 직접 그리는 글은 모두 이것으로 놓는다
+	return roundf(r.get_center().y + (9 if z == 20 else 11 if z == 24 else z * .39))
 static func snap(z: int) -> int: return 20 if z <= 21 else 24 if z <= 28 else 36 if z <= 42 else 48 if z <= 54 else roundi(z / 12.0) * 12
 
 static var arts := {}
@@ -286,7 +288,23 @@ func scroll(to: Node, zone: Control = null) -> ScrollContainer: # zone: 이 안 
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	to.add_child(s)
+	edges(s)
 	return s
+func edges(s: ScrollContainer) -> void: # 더 있는 쪽 가장자리를 흐려서 글줄이 반으로 잘려 보이지 않게 한다
+	var bar := s.get_v_scroll_bar()
+	var veil := Control.new()
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(veil)
+	var q: Node = s
+	while q and q != self and not q.has_meta("light"): q = q.get_parent()
+	var c := Color("fffaf0") if q and q != self else Color("6b3a5c")
+	veil.draw.connect(func():
+		var w := s.size.x - bar.size.x
+		for e in [[bar.value, 0.0, 1.0], [bar.max_value - bar.page - bar.value, s.size.y, -1.0]]:
+			var n := minf(1, e[0] / 30.0)
+			if n > 0: for i in 8: veil.draw_rect(Rect2(-w, minf(e[1] + e[2] * i * 4, e[1] + e[2] * (i + 1) * 4), w, 4), Color(c, n * (1 - i / 8.0))))
+	bar.value_changed.connect(func(_x): veil.queue_redraw())
+	bar.changed.connect(veil.queue_redraw)
 
 func guard() -> void: # 전투 중 두드리던 손이 단추를 잘못 누르지 않게 잠깐 막는다
 	var g := Control.new()
@@ -495,8 +513,8 @@ func ranch() -> void:
 			var u: float = 1.0 if top else float(xp - D.PET_XP[lv - 1]) / (D.PET_XP[lv] - D.PET_XP[lv - 1])
 			bar.draw_rect(Rect2(0, 0, 340, 28), INK)
 			bar.draw_rect(Rect2(4, 4, 332 * u, 20), Color("7ad86a"))
-			bar.draw_string_outline(F9, Vector2(0, 21), "다 자랐어요" if top else "%d / %d" % [xp - D.PET_XP[lv - 1], D.PET_XP[lv] - D.PET_XP[lv - 1]], HORIZONTAL_ALIGNMENT_CENTER, 340, 20, 6, INK)
-			bar.draw_string(F9, Vector2(0, 21), "다 자랐어요" if top else "%d / %d" % [xp - D.PET_XP[lv - 1], D.PET_XP[lv] - D.PET_XP[lv - 1]], HORIZONTAL_ALIGNMENT_CENTER, 340, 20, Color.WHITE))
+			bar.draw_string_outline(F9, Vector2(0, base(Rect2(0, 0, 340, 28), 20)), "다 자랐어요" if top else "%d / %d" % [xp - D.PET_XP[lv - 1], D.PET_XP[lv] - D.PET_XP[lv - 1]], HORIZONTAL_ALIGNMENT_CENTER, 340, 20, 6, INK)
+			bar.draw_string(F9, Vector2(0, base(Rect2(0, 0, 340, 28), 20)), "다 자랐어요" if top else "%d / %d" % [xp - D.PET_XP[lv - 1], D.PET_XP[lv] - D.PET_XP[lv - 1]], HORIZONTAL_ALIGNMENT_CENTER, 340, 20, Color.WHITE))
 		l.add_child(bar)
 		var w := col(scroll(l, lp), 8) # 긴 설명은 이 안에서만 늘어난다
 		w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -834,7 +852,7 @@ func board() -> void:
 			bar.draw_rect(z, INK)
 			bar.draw_rect(z.grow(-4), Color("fffaf0"))
 			bar.draw_rect(Rect2(4, 4, (z.size.x - 8) * minf(1, n / float(q.n)) * fill[0], z.size.y - 8), Color("6acb70") if done else Color("ffc04a"))
-			bar.draw_string(F9, Vector2(0, 25), "완료!" if done else "%d / %d" % [n, q.n], HORIZONTAL_ALIGNMENT_CENTER, z.size.x, 20, INK))
+			bar.draw_string(F9, Vector2(0, base(z, 20)), "완료!" if done else "%d / %d" % [n, q.n], HORIZONTAL_ALIGNMENT_CENTER, z.size.x, 20, INK))
 		d.add_child(bar)
 		if arriving and n and not bot:
 			fill[0] = 0.0
@@ -883,7 +901,7 @@ func board() -> void:
 		s.draw.connect(func():
 			s.draw_style_box(box(Color("fff0c0") if i == D.STAMPS - 1 else Color("f4e4d8"), 0, 8, Color("d8a858"), 3), Rect2(0, 0, 60, 60))
 			if i == D.STAMPS - 1: Art.fit(s, "u_chest", Vector2(30, 30), 44)
-			elif i >= v.save.stamps: s.draw_string(F9, Vector2(0, 39), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 60, 24, Color("c8a890"))
+			elif i >= v.save.stamps: s.draw_string(F11, Vector2(0, 41), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 60, 24, Color("c8a890"))
 			if i < v.save.stamps: Art.fit(s, "u_stamp", Vector2(30, 30), 50))
 		sr.add_child(s)
 		if new_note >= 0 and prize and i == (v.save.stamps - 1 if v.save.stamps else D.STAMPS - 1): Motion.stamp(self, s, .45)
@@ -916,8 +934,8 @@ func guide() -> void: # 마을 지도: 고르면 바로 들어간다
 			if tall or lit: Art.fit(b, o.i, Vector2(46, b.size.y / 2 - 3), 52)
 			else: Art.fit(b, o.i, Vector2(38, b.size.y / 2 - 3), 44)
 			var x0 := 0.0 if tall or lit else 58.0
-			b.draw_string(B11, Vector2(x0, b.size.y / 2 - 6), o.n + ("  !" if v.badge(id) else ""), HORIZONTAL_ALIGNMENT_CENTER, b.size.x - x0 - (8 if x0 else 0), 24, Color.WHITE if lit else ROSE if v.badge(id) else TXT)
-			b.draw_string(F9, Vector2(x0, b.size.y / 2 + 22), o.d, HORIZONTAL_ALIGNMENT_CENTER, b.size.x - x0 - (8 if x0 else 0), 20, CREAM if lit else DIM))
+			b.draw_string(B11, Vector2(x0, b.size.y / 2 - 4), o.n + ("  !" if v.badge(id) else ""), HORIZONTAL_ALIGNMENT_CENTER, b.size.x - x0 - (8 if x0 else 0), 24, Color.WHITE if lit else ROSE if v.badge(id) else TXT)
+			b.draw_string(F9, Vector2(x0, b.size.y / 2 + 21), o.d, HORIZONTAL_ALIGNMENT_CENTER, b.size.x - x0 - (8 if x0 else 0), 20, CREAM if lit else DIM))
 	button(c, "닫기", func(): act.emit("close", null))
 
 # ---------- 첫 화면 ----------
@@ -1816,8 +1834,8 @@ func relic_cell(to: Node, id: String, z: float, n: int, f := Callable(), got := 
 		Cell.frame(b, Rect2(0, 0, z, z), D.RCOL[o.r], o.r, got)
 		Art.fit(b, "r_" + id, Vector2(z, z) / 2, snappedf(z * .8, 24) if z >= 60 else z * .8, Color.WHITE if got else Icon.DARK)
 		if n > 1:
-			b.draw_string_outline(B11, Vector2(0, z - 5), str(n), HORIZONTAL_ALIGNMENT_RIGHT, z - 6, 24, 8, INK)
-			b.draw_string(B11, Vector2(0, z - 5), str(n), HORIZONTAL_ALIGNMENT_RIGHT, z - 6, 24, Color("ffe070"))
+			b.draw_string_outline(B11, Vector2(0, z - 9), str(n), HORIZONTAL_ALIGNMENT_RIGHT, z - 6, 24, 8, INK)
+			b.draw_string(B11, Vector2(0, z - 9), str(n), HORIZONTAL_ALIGNMENT_RIGHT, z - 6, 24, Color("ffe070"))
 		if look == id: b.draw_rect(Rect2(1, 1, z - 2, z - 2), Color("ff4a78"), false, 4))
 	if f.is_valid(): b.pressed.connect(f, CONNECT_DEFERRED)
 	to.add_child(b)
@@ -2144,8 +2162,8 @@ func reroll(it: Dictionary, at := 0, old := []) -> void: # 바꿀 줄 하나를 
 			var on: bool = i == at
 			b.draw_style_box(box(Color("eee2ff") if on else Color("fffaf0"), 0, 8, Color("7a50d0") if on else Color("dcc4b8"), 4 if on else 2), Rect2(Vector2.ZERO, z))
 			b.draw_rect(Rect2(10, 10, 8, z.y - 20), hue)
-			b.draw_string(F9, Vector2(30, z.y / 2 + 8), D.STAT[o[0]][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, TXT)
-			b.draw_string(F9, Vector2(0, z.y / 2 + 8), "+%s%s" % [num(o[1]), "%" if D.STAT[o[0]][1] else ""], HORIZONTAL_ALIGNMENT_RIGHT, z.x - 176, 24, hue)
+			b.draw_string(F11, Vector2(30, z.y / 2 + 11), D.STAT[o[0]][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, TXT)
+			b.draw_string(F11, Vector2(0, z.y / 2 + 11), "+%s%s" % [num(o[1]), "%" if D.STAT[o[0]][1] else ""], HORIZONTAL_ALIGNMENT_RIGHT, z.x - 176, 24, hue)
 			var w := 140.0 # 나올 수 있는 값 가운데 얼마나 좋은가
 			b.draw_rect(Rect2(z.x - 156, z.y / 2 + 6, w, 12), INK)
 			b.draw_rect(Rect2(z.x - 154, z.y / 2 + 8, (w - 4) * maxf(.04, luck), 8), Color("ffb020") if luck > .85 else Color("58b868") if luck > .5 else Color("b0a0a8"))
@@ -2247,7 +2265,7 @@ func entry(g: Node, id: String, name_: String, r: int, tone: Color, got: bool, s
 		var t := name_ if got else "???"
 		var two := [t]
 		if F9.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x > z.x - 8 and " " in t: two = [t.substr(0, t.rfind(" ")), t.substr(t.rfind(" ") + 1)]
-		for i in two.size(): b.draw_string(F9, Vector2(4, (114 if two.size() == 1 else 101) + i * 21), two[i], HORIZONTAL_ALIGNMENT_CENTER, z.x - 8, 20, TXT if got else DIM))
+		for i in two.size(): b.draw_string(F9, Vector2(4, (114 if two.size() == 1 else 98) + i * 20), two[i], HORIZONTAL_ALIGNMENT_CENTER, z.x - 8, 20, TXT if got else DIM))
 	b.pressed.connect(func():
 		sfx.play("tap")
 		leaf(func(d: Node):
@@ -2476,8 +2494,8 @@ func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드�
 			b.draw_rect(Rect2(18, 18, wide - 36, 42), tone)
 			b.draw_rect(Rect2(18, 18, wide - 36, 6), tone.lightened(.35))
 			var head: String = D.RAR[o.r]
-			b.draw_string_outline(B11, Vector2(0, 49), head, HORIZONTAL_ALIGNMENT_CENTER, wide, 24, 8, tone.darkened(.5))
-			b.draw_string(B11, Vector2(0, 49), head, HORIZONTAL_ALIGNMENT_CENTER, wide, 24, Color.WHITE)
+			b.draw_string_outline(B11, Vector2(0, 51), head, HORIZONTAL_ALIGNMENT_CENTER, wide, 24, 8, tone.darkened(.5))
+			b.draw_string(B11, Vector2(0, 51), head, HORIZONTAL_ALIGNMENT_CENTER, wide, 24, Color.WHITE)
 			if taste == id: b.draw_rect(Rect2(6, 6, wide - 12, high - 12), Color("ff4a78"), false, 8))
 		var q := col(b, 8) if not tall else col(b, 5)
 		q.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

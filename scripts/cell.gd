@@ -48,22 +48,22 @@ func _draw() -> void:
 	var f: Font = Ui.F11
 	if plain: return
 	if it.plus:
-		var py := 24.0 if size.x > 64 else size.y - 8 # 작은 칸에서는 품질과 겹치지 않게 아래로
+		var py := 27.0 if size.x > 64 else size.y - 8 # 작은 칸에서는 품질과 겹치지 않게 아래로
 		draw_string_outline(f, Vector2(8, py), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color("4a2036"))
 		draw_string(f, Vector2(8, py), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, D.plus_col(it.plus))
 	var ql: Array = D.QUAL[D.q(it)] # 품질은 오른쪽 위
-	draw_string_outline(f, Vector2(0, 24), ql[0], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 24, 8, Color("fffbee"))
-	draw_string(f, Vector2(0, 24), ql[0], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 24, ql[3])
+	draw_string_outline(f, Vector2(0, 27), ql[0], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 24, 8, Color("fffbee"))
+	draw_string(f, Vector2(0, 27), ql[0], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 24, ql[3])
 	if it.lock: Art.fit(self, "u_lock", Vector2(size.x - 15, size.y * .56), 22)
 	if on:
-		draw_rect(Rect2(3, size.y - 25, size.x - 6, 22), Color("2a9440"))
-		draw_string(Ui.F9, Vector2(0, size.y - 7), "착용", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
+		draw_rect(Rect2(3, size.y - 27, size.x - 6, 24), Color("2a9440"))
+		draw_string(Ui.F9, Vector2(0, size.y - 6), "착용", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
 	elif gain: # 초록 띠에 오르는 만큼
-		draw_rect(Rect2(3, size.y - 25, size.x - 6, 22), Color("1c5a2c"))
-		draw_string(Ui.F9, Vector2(0, size.y - 7), "▲" + (str(gain) if gain < 10000 else Stall.short(gain)), HORIZONTAL_ALIGNMENT_CENTER, size.x - (18 if unsafe else 0), 20, Color("9cf8a4"))
+		draw_rect(Rect2(3, size.y - 27, size.x - 6, 24), Color("1c5a2c"))
+		draw_string(Ui.F9, Vector2(0, size.y - 6), "▲" + (str(gain) if gain < 10000 else Stall.short(gain)), HORIZONTAL_ALIGNMENT_CENTER, size.x - (18 if unsafe else 0), 20, Color("9cf8a4"))
 	elif best:
-		draw_rect(Rect2(3, size.y - 25, size.x - 6, 22), Color("b07010"))
-		draw_string(Ui.F9, Vector2(0, size.y - 7), "최고", HORIZONTAL_ALIGNMENT_CENTER, size.x - (18 if unsafe else 0), 20, Color("fff6c0"))
+		draw_rect(Rect2(3, size.y - 27, size.x - 6, 24), Color("b07010"))
+		draw_string(Ui.F9, Vector2(0, size.y - 6), "최고", HORIZONTAL_ALIGNMENT_CENTER, size.x - (18 if unsafe else 0), 20, Color("fff6c0"))
 	if unsafe:
 		draw_colored_polygon(PackedVector2Array([Vector2(size.x - 28, size.y - 3), Vector2(size.x - 3, size.y - 28), Vector2(size.x - 3, size.y - 3)]), Color("4a2036"))
 		draw_colored_polygon(PackedVector2Array([Vector2(size.x - 21, size.y - 5), Vector2(size.x - 5, size.y - 21), Vector2(size.x - 5, size.y - 5)]), Color("ff7a3c"))

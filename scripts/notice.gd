@@ -17,9 +17,9 @@ static func pill(c: CanvasItem, r: Rect2, fill: Color, a := 1.0, drop := 4.0) ->
 	c.draw_rect(Rect2(r.position + Vector2(9, 5), Vector2(r.size.x - 18, 2)), Color(1, 1, 1, .55 * a))
 static func chip(c: CanvasItem, p: Vector2, t: String, k: Color, a := 1.0) -> float: # 작은 꼬리표. 너비를 준다
 	var w := wide(Ui.F9, t, 20) + 18
-	stairs(c, Rect2(p, Vector2(w, 26)), Color(k.darkened(.35), a), 2.0)
-	stairs(c, Rect2(p + Vector2(2, 2), Vector2(w - 4, 20)), Color(k, a), 2.0)
-	c.draw_string(Ui.F9, p + Vector2(9, 20), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, a))
+	stairs(c, Rect2(p, Vector2(w, 30)), Color(k.darkened(.35), a), 2.0)
+	stairs(c, Rect2(p + Vector2(2, 2), Vector2(w - 4, 26)), Color(k, a), 2.0)
+	c.draw_string(Ui.F9, p + Vector2(9, 24), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, a))
 	return w
 static func ease_out(u: float) -> float: # 살짝 넘쳤다 돌아온다
 	u = clampf(u, 0, 1) - 1
@@ -47,9 +47,9 @@ static func card(h: Hud, o: Dictionary, x: float) -> void:
 			h.draw_rect(Rect2(clampf(q, r.position.x + 4, r.end.x - 20), r.position.y + 5, 14, z - 10), Color(1, 1, 1, .7))
 	Art.fit(h, o.ic, box.get_center(), (40 if o.big else 24) * (1 + .5 * maxf(0, 1 - absf(o.t - .28) / .14)), Color(1, 1, 1, out))
 	var tx := r.position.x + z + 8
-	if o.big: h.draw_string(Ui.F9, Vector2(tx, r.position.y + 25), o.s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(d, out))
-	h.draw_string(f, Vector2(tx, r.end.y - (11 if o.big else 11)), o.n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK if o.big else d, out))
-	if o.tag: chip(h, Vector2(r.end.x - wide(Ui.F9, o.tag[0], 20) - 28, r.position.y + (z - 26) / 2), o.tag[0], o.tag[1], out)
+	if o.big: h.draw_string(Ui.F9, Vector2(tx, r.position.y + 27), o.s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(d, out))
+	h.draw_string(f, Vector2(tx, r.end.y - (9 if o.big else 10)), o.n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK if o.big else d, out))
+	if o.tag: chip(h, Vector2(r.end.x - wide(Ui.F9, o.tag[0], 20) - 28, r.position.y + (z - 30) / 2), o.tag[0], o.tag[1], out)
 
 # 리본 현수막: 양끝이 접힌 리본에 큰 글, 아래 크림 쪽지에 작은 글
 static func ribbon(h: Hud, y: float, t: String, s: String, ic: String, c: Color, age: float, left: float, big := true) -> void:
@@ -69,7 +69,7 @@ static func ribbon(h: Hud, y: float, t: String, s: String, ic: String, c: Color,
 		var sh := 22.0 + 30 * l.size()
 		var q := Rect2(m.x - sw / 2, r.end.y + 1 - (1 - e) * 30, sw, sh + 2)
 		pill(h, q, CREAM, a * e)
-		if e >= 1: for i in l.size(): h.draw_string(Ui.F11, q.position + Vector2(0, 34 + i * 30), l[i], HORIZONTAL_ALIGNMENT_CENTER, sw, 24, Color(INK, a))
+		if e >= 1: for i in l.size(): h.draw_string(Ui.F11, q.position + Vector2(0, 36 + i * 30), l[i], HORIZONTAL_ALIGNMENT_CENTER, sw, 24, Color(INK, a))
 	for d in [-1, 1]: # 접힌 꼬리
 		var x: float = m.x + d * (w / 2 - 16)
 		var tail := PackedVector2Array([Vector2(x, r.position.y + 14), Vector2(x + d * 54 * k, r.position.y + 14), Vector2(x + d * 38 * k, r.get_center().y + 14), Vector2(x + d * 54 * k, r.end.y + 12), Vector2(x, r.end.y + 12)])
@@ -115,10 +115,10 @@ static func tip(h: Hud, t: String, y: float, key := "", ic := "") -> void: # 아
 	else:
 		h.draw_rect(Rect2(o + Vector2(-3, -12), Vector2(6, 15)), INK)
 		h.draw_rect(Rect2(o + Vector2(-3, 7), Vector2(6, 6)), INK)
-	for i in l.size(): h.draw_string(Ui.F11, r.position + Vector2(42, 36 + i * 30), l[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
+	for i in l.size(): h.draw_string(Ui.F11, r.position + Vector2(42, 38 + i * 30), l[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
 	if key: # 자판 모양
-		var q := Rect2(r.end.x - kw - 14, r.get_center().y - 18, kw, 34)
+		var q := Rect2(r.end.x - kw - 14, r.get_center().y - 20, kw, 40)
 		stairs(h, q, INK, 2.0)
 		stairs(h, Rect2(q.position + Vector2(3, 3), q.size - Vector2(6, 10)), Color("ffffff"), 2.0)
 		h.draw_rect(Rect2(q.position + Vector2(5, q.size.y - 7), Vector2(q.size.x - 10, 4)), Color("d8c0a8"))
-		h.draw_string(Ui.F11, q.position + Vector2(0, 24), key, HORIZONTAL_ALIGNMENT_CENTER, kw, 24, INK)
+		h.draw_string(Ui.F11, q.position + Vector2(0, 29), key, HORIZONTAL_ALIGNMENT_CENTER, kw, 24, INK)

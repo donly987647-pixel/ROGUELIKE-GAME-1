@@ -308,8 +308,8 @@ func lv_tag(p: Vector2) -> void: # p는 왼쪽 위
 	var t := "Lv %d" % lv_show
 	var w := Notice.wide(Ui.F9, t, 20) + 18
 	var g := sin(lv_pop * PI) * 8
-	Notice.pill(self, Rect2(p, Vector2(w, 27)).grow(g * .5), Notice.BLUE.lerp(Color("ffc23a"), minf(1, lv_pop * 2)), 1.0, 0.0)
-	txt(p + Vector2(9, 21), t, 20)
+	Notice.pill(self, Rect2(p - Vector2(0, 2), Vector2(w, 30)).grow(g * .5), Notice.BLUE.lerp(Color("ffc23a"), minf(1, lv_pop * 2)), 1.0, 0.0)
+	txt(p + Vector2(9, 22), t, 20)
 
 func txt(p: Vector2, t: String, z: int, c := Color.WHITE, al := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
 	var f := Ui.face(z)
@@ -376,10 +376,10 @@ func _draw() -> void:
 	if h.look.hat: pic("i_" + h.look.hat, Vector2(48, 30), 46)
 	gauge(Rect2(80, 16, 272, 34), u, lag, Color("ff4f7a") if u >= .3 else Color("ff2a3a"))
 	pic("u_heart", Vector2(84, 33), 36)
-	txt(Vector2(80, 41), "%d / %d" % [ceili(h.hp), roundi(h.st.hp)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 272)
+	txt(Vector2(80, 42), "%d / %d" % [ceili(h.hp), roundi(h.st.hp)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 272)
 	var full: bool = h.ult >= 100
 	gauge(Rect2(80, 50, 226, 26), h.ult / 100.0, 0, Color("ffb62e") if not full or fmod(a.clock, .4) < .2 else Color("fff09a"))
-	txt(Vector2(80, 70), "궁극기 준비!" if full else "궁극기 %d%%" % int(h.ult), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 226)
+	txt(Vector2(80, 72), "궁극기 준비!" if full else "궁극기 %d%%" % int(h.ult), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 226)
 	xp_bar(Rect2(80, 76, 226, 15))
 	lv_tag(Vector2(10, 72))
 	draw_set_transform(Vector2.ZERO)
@@ -403,7 +403,7 @@ func _draw() -> void:
 		blag = maxf(boss.hp / boss.top, lerpf(blag, boss.hp / boss.top, .05))
 		gauge(Rect2(cx - w / 2, 12, w, 32), boss.hp / boss.top, blag, Color("c060f0") if not boss.raged else Color("ff4a3a"))
 		pic("u_boss", Vector2(cx - w / 2, 27), 48)
-		txt(Vector2(cx - w / 2, 36), D.BOSS_KO[D.boss(run)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, w)
+		txt(Vector2(cx - w / 2, 37), D.BOSS_KO[D.boss(run)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, w)
 	else: # 막과 방
 		draw_set_transform(Vector2(0, 78 if tall else 0))
 		txt(Vector2(cx - 300, 36), "%s %s" % [D.where(run), D.here(run).n], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 600)
@@ -422,7 +422,7 @@ func _draw() -> void:
 			var gp := Vector2(cx - 150, 82) if not tall else Vector2(size.x - 306, map_r.end.y + 12) # 세로에서는 미니맵 아래
 			gauge(Rect2(gp, Vector2(292, 30)), a.timer / a.timer_all, 0, Color("7ad86a") if hold else Color("ffc030"))
 			pic(Arena.SIGN[run.kind], gp + Vector2(0, 14), 42)
-			txt(gp + Vector2(0, 23), "%s %d초" % ["버티기" if hold else "도망까지", ceili(a.timer)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 292)
+			txt(gp + Vector2(0, 24), "%s %d초" % ["버티기" if hold else "도망까지", ceili(a.timer)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 292)
 	cx = size.x / 2
 	draw_set_transform(Vector2.ZERO)
 	if intro > 0:
@@ -504,12 +504,12 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 			draw_circle(b, 16, INK)
 			draw_circle(b, 12, Color("ffd23f"))
 			draw_string(Ui.B11, b + Vector2(-20, 9), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, INK)
-		if id == "gate" and not on: txt(p - Vector2(100, 3), o.n, 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200)
-		else: draw_string(Ui.B11, p - Vector2(100, 3), o.n, HORIZONTAL_ALIGNMENT_CENTER, 200, 24, INK)
+		if id == "gate" and not on: txt(p - Vector2(100, 1), o.n, 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200)
+		else: draw_string(Ui.B11, p - Vector2(100, 1), o.n, HORIZONTAL_ALIGNMENT_CENTER, 200, 24, INK)
 	var tag := suit_tag() # 지금 쓰는 칭호
 	Notice.pill(self, tag, Color("6a3f8f"), 1.0, 3.0)
 	pic(D.COSTUME[v.save.costume].ic, tag.position + Vector2(24, 17), 26)
-	draw_string(Ui.F9, tag.position + Vector2(42, 24), D.COSTUME[v.save.costume].n, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
+	draw_string(Ui.F9, Vector2(tag.position.x + 42, Ui.base(tag, 20)), D.COSTUME[v.save.costume].n, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffe9a0"))
 	draw_style_box(Ui.skin("dark", 0, Color(1, 1, 1, .88)), Rect2(14, 14, 420, 92))
 	pic("u_gold", Vector2(44, 42), 36)
 	txt(Vector2(68, 50), Ui.num(v.save.gold), 24, Color("ffe070"))
@@ -555,7 +555,7 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 			var q := Vector2(clampf(p.x, r.position.x + 20, r.end.x - 20), r.end.y) # 말풍선 꼬리
 			draw_colored_polygon(PackedVector2Array([q + Vector2(-12, 2), q + Vector2(12, 2), q + Vector2(0, 17)]), INK)
 			draw_colored_polygon(PackedVector2Array([q + Vector2(-8, -2), q + Vector2(8, -2), q + Vector2(0, 11)]), Notice.CREAM)
-			draw_string(Ui.F9, r.position + Vector2(0, 24), s, HORIZONTAL_ALIGNMENT_CENTER, w, 20, INK)
+			draw_string(Ui.F9, Vector2(r.position.x, Ui.base(r, 20)), s, HORIZONTAL_ALIGNMENT_CENTER, w, 20, INK)
 	else: t = v.todo()
 	var ty := size.y * (.74 if tall else .64 if touch else .87)
 	if Rect2(0, ty - 10, size.x, 80).intersects(Rect2(tag.position.x, tag.position.y - 110, tag.size.x, 150)): ty = tag.position.y - 200 # 용사와 이름표를 가리지 않는다
@@ -607,8 +607,8 @@ func loot() -> void: # 바닥 장비의 이름표. 겹치면 위로 쌓는다
 		Notice.stairs(self, r, c.darkened(.1), 2.0)
 		draw_rect(r.grow(-3), Color("3a1a2e"))
 		draw_rect(Rect2(r.position + Vector2(3, 3), Vector2(qw - 1, 22)), ql[3])
-		draw_string(Ui.F9, r.position + Vector2(8, 21), ql[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
-		draw_string(Ui.F9, r.position + Vector2(qw, 21), o.it.n, HORIZONTAL_ALIGNMENT_CENTER, w - qw, 20, c.lightened(.4))
+		draw_string(Ui.F9, r.position + Vector2(8, 23), ql[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
+		draw_string(Ui.F9, r.position + Vector2(qw, 23), o.it.n, HORIZONTAL_ALIGNMENT_CENTER, w - qw, 20, c.lightened(.4))
 
 const KNOB := {"sword": Color("ff7a9a"), "great": Color("ff9a44"), "bow": Color("62c878"), "wand": Color("a884ff"), "dual": Color("44c0d8")}
 func candy(p: Vector2, r: float, c: Color, kind: String) -> void: # 검 동그라미, 대검 네모, 활 나뭇잎, 마법봉 꽃, 쌍단검 땅콩

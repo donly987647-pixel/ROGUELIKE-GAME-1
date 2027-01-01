@@ -165,12 +165,12 @@ func good(r: int, i: int, n: int) -> void: # 선반 위 물건 하나. 값표까
 			Art.fit(b, id, m + Vector2(0, -60 - up), 96)
 			if r == 1 and it.n > 1: tag(b, m + Vector2(30, -26), "×%d" % it.n, Color.WHITE)
 			if gain: # 입으면 강해진다
-				tag(b, m + Vector2(-10, -112), "▲" + short(gain), Color("7af08a"))
+				tag(b, m + Vector2(-34 if r == 0 and o.sale == i else -10, -112), "▲" + short(gain), Color("7af08a"))
 		else:
 			b.draw_set_transform(m + Vector2(0, -44), -.12)
 			b.draw_rect(Rect2(-36, -16, 72, 32), INK)
 			b.draw_rect(Rect2(-33, -13, 66, 26), Color("e8dcd8"))
-			b.draw_string(Ui.F9, Vector2(-33, 8), "품절", HORIZONTAL_ALIGNMENT_CENTER, 66, 20, Color("a0606c"))
+			b.draw_string(Ui.F9, Vector2(-33, 9), "품절", HORIZONTAL_ALIGNMENT_CENTER, 66, 20, Color("a0606c"))
 			b.draw_set_transform(Vector2.ZERO)
 			return
 		# 끈에 매달린 값표
@@ -178,16 +178,16 @@ func good(r: int, i: int, n: int) -> void: # 선반 위 물건 하나. 값표까
 		var tw := maxf(74, Ui.F9.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 40)
 		b.draw_line(m + Vector2(0, 4), m + Vector2(0, 20), INK, 2)
 		var half: bool = r == 0 and o.sale == i
-		b.draw_rect(Rect2(m + Vector2(-tw / 2, 18), Vector2(tw, 30)), INK)
-		b.draw_rect(Rect2(m + Vector2(-tw / 2 + 3, 21), Vector2(tw - 6, 24)), Color("ffd84a") if half else Color("fffaf0"))
-		Art.fit(b, "u_gold", m + Vector2(-tw / 2 + 17, 33), 24)
-		b.draw_string(Ui.F9, m + Vector2(-tw / 2 + 30, 41), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("d8203c") if poor else Color("4a2036"))
+		b.draw_rect(Rect2(m + Vector2(-tw / 2, 18), Vector2(tw, 34)), INK)
+		b.draw_rect(Rect2(m + Vector2(-tw / 2 + 3, 21), Vector2(tw - 6, 28)), Color("ffd84a") if half else Color("fffaf0"))
+		Art.fit(b, "u_gold", m + Vector2(-tw / 2 + 17, 35), 24)
+		b.draw_string(Ui.F9, m + Vector2(-tw / 2 + 30, 44), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("d8203c") if poor else Color("4a2036"))
 		if half: # 반값 딱지
 			var q := m + Vector2(32, -92)
 			var star := PackedVector2Array()
 			for k in 20: star.append(q + Vector2.from_angle(k * TAU / 20 + clock * .4) * (27 if k % 2 else 22))
 			b.draw_colored_polygon(star, Color("e8204a"))
-			b.draw_string(Ui.F9, q + Vector2(-26, 8), "반값", HORIZONTAL_ALIGNMENT_CENTER, 52, 20, Color.WHITE))
+			b.draw_string(Ui.F9, q + Vector2(-26, 9), "반값", HORIZONTAL_ALIGNMENT_CENTER, 52, 20, Color.WHITE))
 	b.pressed.connect(func():
 		pick = [-1, -1]
 		pick[r] = i
@@ -357,7 +357,8 @@ func keeper() -> void:
 	draw_style_box(Ui.skin("card", 0), b)
 	if ui.tall: draw_colored_polygon(PackedVector2Array([tail + Vector2(6, -12), tail + Vector2(-20, 14), tail + Vector2(6, 12)]), Color("fff6ea"))
 	else: draw_colored_polygon(PackedVector2Array([tail + Vector2(-14, -7), tail + Vector2(-26, 20), tail + Vector2(10, -7)]), Color("fff6ea"))
-	draw_multiline_string(Ui.F9, b.position + Vector2(14, 34), Ui.whole(words), HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 28, 20, 2, Color("5a2a44"))
+	var high := Ui.F9.get_multiline_string_size(Ui.whole(words), HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 28, 20, 2).y
+	draw_multiline_string(Ui.F9, Vector2(b.position.x + 14, b.get_center().y - high / 2 + 19), Ui.whole(words), HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 28, 20, 2, Color("5a2a44"))
 func s_floor() -> float: return size.y - 130 if not ui.tall else L.end.y - 14
 func cabinet() -> void:
 	var wood := Color("b8743c")
@@ -371,8 +372,8 @@ func cabinet() -> void:
 	draw_rect(plate, Color("ff7aa0"))
 	draw_rect(Rect2(plate.position, Vector2(plate.size.x, 5)), Color("ffb0c8"))
 	var t := "솜사탕 양의 떠돌이 가게" if v.run else "솜사탕 양의 상점"
-	draw_string_outline(Ui.F11, plate.position + Vector2(0, 32), t, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 24, 8, Color("a01c50"))
-	draw_string(Ui.F11, plate.position + Vector2(0, 32), t, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 24, Color.WHITE)
+	draw_string_outline(Ui.F11, plate.position + Vector2(0, 34), t, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 24, 8, Color("a01c50"))
+	draw_string(Ui.F11, plate.position + Vector2(0, 34), t, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 24, Color.WHITE)
 	for y in rows: # 선반
 		draw_rect(Rect2(C.position.x + 4, y - 3, C.size.x - 8, 18), INK)
 		draw_rect(Rect2(C.position.x + 6, y, C.size.x - 12, 12), Color("e0a060"))

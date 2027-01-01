@@ -48,7 +48,7 @@ static func u_bar(c: Control, r: Rect2, k: float, col: Color, t: String, z := 20
 	var q := Rect2(r.position + Vector2(4, 4), Vector2((r.size.x - 8) * clampf(k, 0, 1), r.size.y - 8))
 	c.draw_rect(q, col)
 	c.draw_rect(Rect2(q.position, Vector2(q.size.x, q.size.y * .35)), col.lightened(.35))
-	var y := r.position.y + r.size.y / 2 + z * .38
+	var y := Ui.base(r, z)
 	c.draw_string_outline(Ui.face(z), Vector2(r.position.x, y), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, z, 8, Ui.INK)
 	c.draw_string(Ui.face(z), Vector2(r.position.x, y), t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, z, Color.WHITE)
 

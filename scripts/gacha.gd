@@ -302,7 +302,7 @@ func _draw() -> void:
 	var s: String = SAY[int(clock / 4) % SAY.size()]
 	var w := Ui.F11.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 44
 	draw_style_box(Ui.skin("tip", 0), Rect2(m.x - w / 2, 156, w, 52))
-	draw_string(Ui.F11, Vector2(m.x - w / 2, 191), s, HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color("fff6ea"))
+	draw_string(Ui.F11, Vector2(m.x - w / 2, 193), s, HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color("fff6ea"))
 
 func show_() -> void:
 	var c := front
