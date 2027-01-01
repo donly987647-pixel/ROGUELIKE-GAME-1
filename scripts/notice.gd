@@ -66,10 +66,10 @@ static func ribbon(h: Hud, y: float, t: String, s: String, ic: String, c: Color,
 		var e := clampf((age - .22) * 6, 0, 1)
 		var l := Notice.lines(s, h.size.x - 60, 24)
 		var sw: float = l.reduce(func(x, i): return maxf(x, wide(Ui.F11, i, 24)), 0.0) + 44
-		var sh := 22.0 + 30 * l.size()
+		var sh := 34.0 + 30 * l.size() # 윗부분은 리본 꼬리 밑에 들어간다
 		var q := Rect2(m.x - sw / 2, r.end.y + 1 - (1 - e) * 30, sw, sh + 2)
 		pill(h, q, CREAM, a * e)
-		if e >= 1: for i in l.size(): h.draw_string(Ui.F11, q.position + Vector2(0, 36 + i * 30), l[i], HORIZONTAL_ALIGNMENT_CENTER, sw, 24, Color(INK, a))
+		if e >= 1: for i in l.size(): h.draw_string(Ui.F11, q.position + Vector2(0, 48 + i * 30), l[i], HORIZONTAL_ALIGNMENT_CENTER, sw, 24, Color(INK, a))
 	for d in [-1, 1]: # 접힌 꼬리
 		var x: float = m.x + d * (w / 2 - 16)
 		var tail := PackedVector2Array([Vector2(x, r.position.y + 14), Vector2(x + d * 54 * k, r.position.y + 14), Vector2(x + d * 38 * k, r.get_center().y + 14), Vector2(x + d * 54 * k, r.end.y + 12), Vector2(x, r.end.y + 12)])

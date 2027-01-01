@@ -48,7 +48,7 @@ func place(rng: RandomNumberGenerator, k: String) -> Vector2:
 	for i in 60:
 		var q := Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * a.half
 		if a.plan.deep(q) < need or q.distance_to(a.plan.into) < 5 or q.distance_to(a.plan.top(a.plan.out)) < 6: continue
-		if a.rocks.any(func(o): return o[0].distance_to(q) < o[1] + 2.4) or list.any(func(o): return o.p.distance_to(q) < 4.5): continue
+		if a.rocks.any(func(o): return o[0].distance_to(q) < o[1] + maxf(2.4, KIND[k][0] + 2.5)) or list.any(func(o): return o.p.distance_to(q) < 4.5): continue
 		if k == "belt" and not [-1.0, -.5, 0.0, .5, 1.0].all(func(u): return a.plan.deep(q + Vector2(u * BELT.x, 0)) > BELT.y and not a.rocks.any(func(o): return o[0].distance_to(q + Vector2(u * BELT.x, 0)) < o[1] + 1.8)): continue
 		return q
 	return Vector2.INF
@@ -163,7 +163,27 @@ func tick(dt: float) -> void:
 				o.gauge = clampf(o.get("gauge", 0.0) + (dt if d < 2.0 and a.live else -dt * 2), 0, 1)
 				if o.gauge >= 1: open(o)
 
+const GLOW := Color("ffd84a")
+static func fresh(o: Dictionary) -> bool: return o.k != "belt" and (o.k == "pig" or o.n == 0 and o.k in ["mine", "curse", "bush"] or o.k in ["bell", "spin", "pad"] and o.t <= 0) # 지금 쓸 수 있는가
+func mark(c: CanvasItem, o: Dictionary) -> void: # 쓸 수 있는 장치는 발밑의 금빛 고리가 돈다. 그냥 장애물에는 없다
+	if not fresh(o): return
+	var q: Vector2 = o.p * Art.U + Vector2(0, -2)
+	var z := 30.0 + sin(a.clock * 3.2 + o.p.x) * 2
+	c.draw_set_transform(q, 0, Vector2(1, .62))
+	c.draw_circle(Vector2.ZERO, z, Color(GLOW, .2))
+	for i in 4:
+		var w: float = a.clock * .9 + i * TAU / 4
+		c.draw_arc(Vector2.ZERO, z, w, w + 1.1, 10, Arena.INK_, 7)
+		c.draw_arc(Vector2.ZERO, z, w + .05, w + 1.05, 10, GLOW, 4)
+	c.draw_set_transform(Vector2.ZERO)
+func point(c: CanvasItem, o: Dictionary) -> void: # 머리 위에서 까딱이는 화살표
+	if not fresh(o): return
+	var high: float = {"mine": 38, "bell": 54, "spin": 52, "curse": 46, "bush": 42, "pig": 46, "pad": 26}[o.k]
+	var q: Vector2 = (o.p * Art.U + Vector2(0, -high - absf(sin(a.clock * 3.6 + o.p.x)) * 6)).round()
+	c.draw_colored_polygon(PackedVector2Array([q + Vector2(-11, -12), q + Vector2(11, -12), q + Vector2(0, 5)]), Arena.INK_)
+	c.draw_colored_polygon(PackedVector2Array([q + Vector2(-7, -10), q + Vector2(7, -10), q + Vector2(0, 1)]), GLOW)
 func floor_(c: CanvasItem) -> void: # 바닥에 붙은 것
+	for o in list: mark(c, o)
 	for o in list:
 		var q: Vector2 = o.p * Art.U
 		match o.k:
@@ -177,8 +197,9 @@ func floor_(c: CanvasItem) -> void: # 바닥에 붙은 것
 					if x < -z.x + 6 or x > z.x - 6: continue
 					var e: Vector2 = q + Vector2(x, 0)
 					c.draw_polyline(PackedVector2Array([e + Vector2(-5 * o.dir.x, -11), e + Vector2(3 * o.dir.x, 0), e + Vector2(-5 * o.dir.x, 11)]), Color("ffe0a0"), 3)
-			"pad": Art.put(c, "toy_pad_x" if o.t > .9 else "toy_pad", q + Vector2(0, 6))
-			"mine": if o.n == 0: c.draw_arc(q, 13 + sin(a.clock * 4), 0, TAU, 24, Color(1, .9, .5, .5), 1)
+			"pad":
+				Art.put(c, "toy_pad_x" if o.t > .9 else "toy_pad", q + Vector2(0, 6))
+				point(c, o)
 			"curse": if o.get("gauge", 0.0) > 0 and o.n == 0: c.draw_arc(q, 27, -PI / 2, -PI / 2 + TAU * o.gauge, 32, Color("b8ff80"), 4)
 func draw(c: CanvasItem, o: Dictionary) -> void:
 	var q: Vector2 = o.p * Art.U + Vector2(sin(o.x * 60) * 2 if o.x > 0 else 0.0, 0)
@@ -193,3 +214,4 @@ func draw(c: CanvasItem, o: Dictionary) -> void:
 		"curse": Art.put(c, "toy_curse_x" if o.n else "toy_curse", q + Vector2(0, -absf(sin(a.clock * 5)) * 2 if o.n == 0 else 0.0))
 		"bush": Art.put(c, "toy_bush_x" if o.n else "toy_bush", q)
 		"pig": Art.put(c, "toy_pig", q, Vector2(1, 1 + .03 * sin(a.clock * 6)))
+	point(c, o)

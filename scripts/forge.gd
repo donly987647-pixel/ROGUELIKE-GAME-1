@@ -105,23 +105,20 @@ func sheet() -> void: # 오른쪽(세로는 아래): 지금과 다음, 확률, �
 		ui.gap(c, false)
 		return
 	var o: Array = D.PLUS[it.plus]
-	var luck := v.charmed(it)
 	ui.title(c, "+%d  →  +%d" % [it.plus, it.plus + 1], 40, Ui.ROSE, HORIZONTAL_ALIGNMENT_CENTER)
 	for k in it.base: ui.line(c, D.STAT[k][0], "%s → %s" % [Ui.num(roundi(it.base[k] * D.plus(it.plus))), Ui.num(roundi(it.base[k] * D.plus(it.plus + 1)))], Ui.GOOD, 24)
 	ui.rule(c)
-	for x in [["성공", 100 if luck else o[0], Ui.GOOD], ["실패 (그대로)", 0 if luck else 100 - o[0] - o[1], Ui.DIM], ["파괴", 0 if luck else o[1], Ui.BAD]]: if x[1] or x[0] == "파괴": ui.line(c, x[0], "%d%%" % x[1], x[2], 24, x[2])
-	if luck: ui.title(c, "찬스 타임! 이번엔 무조건 성공", 28, Color("c87400"), HORIZONTAL_ALIGNMENT_CENTER)
-	else: ui.label(c, "세 번 잇달아 실패하면 다음은 무조건 성공! (%d/3)" % v.misses(it), 20, Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	for x in [["성공", o[0], Ui.GOOD], ["실패 (그대로)", 100 - o[0] - o[1], Ui.DIM], ["파괴", o[1], Ui.BAD]]: if x[1] or x[0] == "파괴": ui.line(c, x[0], "%d%%" % x[1], x[2], 24, x[2])
 	ui.gap(c, false)
 	var pc := v.plus_cost(it)
-	var held: bool = not luck and v.risky(it) and it.lock
+	var held: bool = v.risky(it) and it.lock
 	ui.button(c, "골드가 모자랍니다" if v.save.gold < pc else "잠금을 풀어야 합니다" if held else "강화!  %s 골드" % Ui.num(pc), hit, true, v.save.gold < pc or held or st != "idle", 32).custom_minimum_size.y = 74
 	ui.button(c, "빠르게 두드리기: %s" % ("켬" if quick() else "끔"), func():
 		v.save.opt.quickf = not quick()
 		v.write()
 		build(), false, false, 20).custom_minimum_size.y = 46
 func hit() -> void:
-	var bad: int = 0 if v.charmed(it) else D.PLUS[it.plus][1]
+	var bad: int = D.PLUS[it.plus][1]
 	if bad and not sure.has(it.plus): # 단계마다 처음 한 번은 물어본다
 		sure[it.plus] = 1
 		return warn(bad)

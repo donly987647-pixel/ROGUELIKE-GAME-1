@@ -16,6 +16,7 @@ def putter(s, props):
         a, ox, oy = props[n]; a = np.repeat(np.repeat(np.asarray(a, float), z, 0), z, 1); x0, y0 = int(X - ox * z), int(Y - oy * z); q0, q1, l, m = max(0, -y0), min(a.shape[0], h - y0), max(0, -x0), min(a.shape[1], w - x0)
         if q1 <= q0 or m <= l: return
         p = a[q0:q1, l:m]; on = p[..., 3] > 0; s.a[y0 + q0:y0 + q1, x0 + l:x0 + m, :3][on] = p[..., :3][on] if not tint else p[..., :3][on] * (1 - k) + rgb(tint) * k
+        s.a[y0 + q0:y0 + q1, x0 + l:x0 + m, 3][on] = 255
     return put
 def day(w, h, props):
     s = S(w, h, 0, 0); y, x = np.mgrid[0:h, 0:w]; r = np.random.default_rng(3); cx = w // 2; g = h - 104 if w > h else 408; put = putter(s, props)
@@ -34,4 +35,32 @@ def day(w, h, props):
     for _ in range(w // 13):
         X, Y = r.integers(w), r.integers(g - 4, h - 4)
         if Y > g + 36: put(['dec0_1', 'dec0_1', 'dec0_2', 'dec0_0'][r.integers(4)], X, Y)
+    return s
+
+# 첫 화면의 흐르는 풍경: 옆으로 이어 붙여도 끊기지 않는 띠들 (scripts/opening.gd가 저마다 다른 빠르기로 민다)
+def wave(x, w, *l): return sum(a * np.sin(2 * math.pi * k * x / w + p) for k, a, p in l)
+def loop(put, w):  # 가장자리에 걸친 것은 반대쪽에도 그린다
+    def f(n, X, Y, *o): [put(n, X + d, Y, *o) for d in (-w, 0, w)]
+    return f
+def strip(kind, props):
+    w = 640; h = {'cloud': 190, 'far': 130, 'mid': 110, 'road': 330, 'near': 60}[kind]
+    s = S(w, h, 0, 0); y, x = np.mgrid[0:h, 0:w]; r = np.random.default_rng(7); put = loop(putter(s, props), w)
+    if kind == 'cloud':
+        for X, Y, z in ((70, 60, 1.1), (210, 130, .7), (330, 50, .9), (455, 110, 1), (565, 40, .7)): cloud(s, X, Y, z, 'ffffff', 'd6eef6')
+    if kind == 'far':
+        hill(s, 92 + wave(x, w, (2, 12, 1), (5, 5, 2)), 'b4dccc')
+        put('b_gate', 150, 104, 1, 'd4f0e8', .3); put('big0_2', 430, 98, 1, 'c4e4d8', .45); put('big2_0', 470, 100, 1, 'c4e4d8', .45); put('big1_0', 560, 100, 1, 'c4e4d8', .45)
+        s.fill(y > 104 + wave(x, w, (3, 6, .5)), 'b4dccc', flat=True, edge=False)
+    if kind == 'mid':
+        m = hill(s, 74 + wave(x, w, (2, 10, 3.4), (4, 5, .7)), 'a4d89c')
+        for n, X, Y in (('big2_1', 40, 92), ('big0_2', 92, 100), ('big3_2', 190, 90), ('big1_0', 262, 98), ('big2_2', 330, 92), ('big0_1', 402, 100), ('big3_1', 470, 94), ('big1_2', 530, 98), ('big2_1', 596, 90)): put(n, X, Y)
+    if kind == 'road':  # 길의 가운데가 30줄에 온다
+        g = 30; m = hill(s, 10 + wave(x, w, (3, 3, 1)), '8ccc74', 'c8eca0')
+        for _ in range(w * h // 900):
+            X, Y = int(r.integers(w)), int(r.integers(8, h))
+            if m[Y, X] and m[max(0, Y - 5), X]: s.px(X, Y, '74b866'); s.px((X + 1) % w, Y - 1, '74b866'); s.px(X - 1, Y - 1, 'a8dc88')
+        top, bot = g - 13 + wave(x, w, (5, 3, 0)), g + 20 + wave(x, w, (4, 3, 1)); way = (y > top) & (y < bot); s.a[way, :3] = rgb('f8dca4')
+        s.a[way & (((y - g) % 11 == 0) | ((x + ((y - g) // 11 % 2) * 10) % 20 == 0)), :3] = rgb('ecc484'); s.a[way & (y < top + 2), :3] = rgb('fff0cc'); s.a[binary_dilation(way, iterations=2) & ~way, :3] = rgb('b87c48')
+        for _ in range(w // 7):
+            X, Y = int(r.integers(w)), int(r.integers(g + 38, h - 4)); put(['dec0_1', 'dec0_1', 'dec0_2', 'dec0_0'][r.integers(4)], X, Y)
     return s

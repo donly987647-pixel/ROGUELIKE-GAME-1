@@ -1,5 +1,5 @@
 extends SceneTree
-# 방 모양이 모두 놀 수 있는지 본다: 이어져 있는지, 문에 닿는지, 끼지 않는지. godot --headless --fixed-fps 60 --path . -s tests/plans.gd
+# 방 모양이 모두 놀 수 있는지 본다: 이어져 있는지, 문에 닿는지, 끼지 않는지. godot --headless --fixed-fps 60 --path . -s tests/plans.gd [-- 720x1280]
 var m: Node
 var n := 0
 var bad := 0
@@ -10,13 +10,16 @@ func _initialize() -> void:
 	seed(4)
 	m = load("res://scripts/main.gd").new()
 	m.bot = true
-	m.file = "user://test_plans.json"
+	m.file = "user://test_plans%s.json" % "".join(OS.get_cmdline_user_args())
 	for e in ["", ".bak"]: if FileAccess.file_exists(m.file + e): DirAccess.remove_absolute(m.file + e)
 	root.add_child(m)
 func _process(_d: float) -> bool:
 	n += 1
-	if n < 3: return false
-	if n > 3:
+	if n == 2: # 창이 뜬 다음이라야 크기가 먹는다
+		var g := OS.get_cmdline_user_args()
+		root.size = Vector2i(int(g[0].split("x")[0]), int(g[0].split("x")[1])) if g else Vector2i(1280, 720)
+	if n < 6: return false
+	if n > 6:
 		quit(1)
 		return true
 	for k in 40: # 한 막에서 같은 모양이 다시 나오지 않는다
@@ -43,6 +46,18 @@ func look(name: String, kind: String, k: int) -> void:
 	a.gates.clear()
 	a.open_gates()
 	var goals: Array = a.gates.map(func(g): return g[1])
+	var was_p: Vector2 = a.hero.p
+	for i in 14: # 어디서 방을 끝내도 문 둘이 한 화면에, 떨어져서, 바로 밟지 않게 솟는다
+		if i: a.hero.p = a.room_for(.6)
+		a.look = a.gaze(a.hero.p)
+		a.frame()
+		var l := a.spots(2)
+		var see: Rect2 = Rect2(Vector2.ZERO, a.get_viewport().get_visible_rect().size).grow(-40)
+		for q in l: if not see.has_point(a.to_screen(q)) or not see.has_point(a.to_screen(q, 3.6)): why.append("문이 화면 밖 %s에서 %s" % [a.hero.p, q])
+		if l[0].distance_to(l[1]) < 5: why.append("문이 붙음")
+		if l.any(func(q): return q.distance_to(a.hero.p) < 2.5): why.append("문이 발밑")
+		if i % 5 == 0: goals.append_array(l)
+	a.hero.p = was_p
 	for x in [0.0, -p.gap, p.gap]: goals.append(p.top(p.out + x))
 	for i in 12: goals.append(a.room_for(1.2))
 	for g in goals: # 길잡이만 보고 걸어서 닿는다. 큰 몬스터도

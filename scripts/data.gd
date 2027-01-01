@@ -30,7 +30,7 @@ const AFFIX := {
 	"atk": [2, 5], "hp": [10, 22], "armor": [3, 7], "heal": [.5, 1], "crit": [3, 8], "critd": [10, 25], "aspd": [4, 10],
 	"mspd": [3, 7], "skill": [8, 18], "cdr": [4, 8], "gold": [8, 20], "luck": [5, 14],
 }
-const AFF_N := [0, 2, 3, 3, 4, 4, 5, 6, 7]
+const AFF_N := [1, 2, 3, 3, 4, 4, 5, 6, 7]
 const RAR_MUL := [1.0, 1.12, 1.26, 1.37, 1.48, 1.68, 2.05, 2.6, 3.4]
 const WIDER := {6: 1.95, 7: 2.35, 8: 2.9, "sword": 12.0, "great": 15.0, "dual": 9.0} # 바꾸기 전의 값. 옛 장비를 옮길 때만 쓴다
 const GROW := 1.05 # 아이템 레벨 1당. 이 빠르기는 난이도 10까지이고
@@ -39,24 +39,26 @@ const SLOW := 1.02
 const EVEN := 500   # 여기서부터는 곧게 자란다. 숫자가 넘치지 않는다
 
 # 장비 드랍표 (%). 일반, 희귀, 레어, 영웅, 전설, 유니크, 신화, 고대, 태초
-const DROP := {
-	"mob": [58.0, 30.0, 8.4, 2.6, .85, .13, .0179, .0019, .0002], "elite": [0.0, 52.0, 27.0, 11.0, 8.0, 1.7, .265, .031, .004], "chest": [0.0, 38.0, 32.0, 15.0, 12.0, 2.5, .44, .053, .007],
-	"boss": [0.0, 0.0, 43.0, 23.0, 25.0, 7.0, 1.75, .22, .03], "shop": [0.0, 0.0, 0.0, 79.0, 16.5, 3.6, .75, .13, .02], "altar": [0.0, 0.0, 50.0, 26.0, 18.0, 5.0, .88, .106, .014],
-	"altar2": [0.0, 0.0, 0.0, 0.0, 84.0, 13.6, 2.19, .19, .02], "altar3": [0.0, 0.0, 0.0, 0.0, 63.9, 31.0, 4.6, .44, .06],
-	"pull": [0.0, 46.0, 30.0, 16.0, 6.2, 1.45, .3, .045, .005], "fine": [0.0, 0.0, 0.0, 74.0, 19.5, 5.2, 1.1, .18, .02],
+const DROP := { # 전설 이상은 다섯 번 모험하면 한 번쯤. 줍는 수는 적고 하나하나가 쓸모 있게: 낮은 것은 합성의 재료가 된다
+	"mob": [30.009, 51.0, 17.0, 1.8, .15, .034, .006, .0008, .0002], "elite": [0.0, 52.1, 41.0, 6.3, .48, .1, .017, .0025, .0005], "chest": [0.0, 44.0, 47.0, 8.2, .64, .135, .021, .0034, .0006],
+	"boss": [0.0, 0.0, 83.01, 15.2, 1.4, .33, .051, .0075, .0015], "shop": [0.0, 0.0, 0.0, 97.5, 2.0, .42, .07, .009, .001], "altar": [0.0, 0.0, 76.0, 22.0, 1.58, .36, .052, .007, .001],
+	"altar2": [0.0, 0.0, 0.0, 95.0, 3.9, .94, .14, .018, .002], "altar3": [0.0, 0.0, 0.0, 88.0, 8.0, 3.4, .53, .062, .008],
+	"pull": [0.0, 62.0, 31.0, 6.2, .64, .135, .021, .0034, .0006], "fine": [0.0, 0.0, 0.0, 95.0, 3.9, .94, .14, .018, .002],
 }
 # 유물 등급표 (%). room 보통 방, elite 정예·소굴, boss 막 보스
-const RELIC_DROP := {"room": [43.0, 26.0, 14.0, 8.0, 5.3, 2.7, .95, .045, .005], "elite": [0.0, 42.0, 28.0, 12.0, 10.3, 5.2, 2.35, .13, .02], "boss": [0.0, 0.0, 42.0, 21.0, 20.0, 12.0, 4.6, .35, .05]}
-const MOB_DROP := .064
-const LEG_CAP := 55.0  # 전설 이상은 이보다 자주 나오지 않는다. 넘치는 행운은 신화 이상과 품질로 간다
-const UNI_CAP := 20.0  # 그 안에서 유니크의 몫
-const MYTH_CAP := 12.0 # 그 안에서 신화 이상의 몫
-const PULL_CAP := [20.0, 6.0, 2.0] # 값싼 장비 뽑기의 천장. 되팔아 남기는 일이 없고, 반짝 뽑기가 제값을 하게
+const RELIC_DROP := {"room": [50.0, 31.0, 15.0, 3.8, .15, .04, .009, .0008, .0002], "elite": [0.0, 54.0, 36.0, 9.4, .44, .125, .03, .004, .001], "boss": [0.0, 0.0, 77.0, 21.7, .92, .3, .068, .01, .002]}
+const MOB_DROP := .03 # 적이 많으니 한 마리의 몫은 적다
+const ELITE_DROP := .7
+const BOSS_DROP := 2 # 보스가 떨구는 장비 수
+const LEG_CAP := 20.0  # 전설 이상은 이보다 자주 나오지 않는다. 넘치는 행운은 신화 이상과 품질로 간다
+const UNI_CAP := 6.0   # 그 안에서 유니크의 몫
+const MYTH_CAP := 3.0  # 그 안에서 신화 이상의 몫
+const PULL_CAP := [6.0, 1.8, .5] # 값싼 장비 뽑기의 천장. 되팔아 남기는 일이 없고, 반짝 뽑기가 제값을 하게
 static func cap(src: String) -> Array: return PULL_CAP if src == "pull" else [LEG_CAP, UNI_CAP, MYTH_CAP] # [전설 이상, 유니크, 신화 이상]
 const SPILL := 50.0    # 넘친 행운 이만큼마다 품질을 한 번 더 뽑는다
 const SPILL_MAX := 3.0
-const PITY_STEP := .1
-const PITY_MAX := 5.0
+const PITY_STEP := .002 # 못 얻을 때마다 전설 확률에 더한다(%p). 다섯 번 모험하면 기본만큼 쌓인다
+const PITY_MAX := 1.0
 const BOSS_OWN := .5  # 보스의 전설 이상 중 전용템 비율
 const LAND_OWN := .2  # 전설은 여러 보스가 나눠 갖는 지역 것이라 덜 겹치게
 const SHOP_OWN := .3
@@ -65,11 +67,12 @@ const DEEP_TIER := 3
 const SHOP_UP := 3.0   # 진열장의 장비는 기본 값의 이만큼
 # 뽑기: cost 한 번 값(장비 레벨 1), ten 열 번에 하나는 이 등급부터, cap번 안에 top 등급부터가 반드시 나온다
 const GACHA := {
-	"gear": {"n": "장비 뽑기", "d": "희귀부터 태초까지!", "src": "pull", "cost": 200.0, "ten": 3, "top": 4, "cap": 50, "c": "ff9a3c"},
-	"fine": {"n": "반짝 장비 뽑기", "d": "영웅 등급부터만 나온다", "src": "fine", "cost": 800.0, "ten": 4, "top": 5, "cap": 40, "c": "9a5cf5"},
-	"pet": {"n": "펫 알 뽑기", "d": "알이 바로 깨어난다", "src": "", "cost": 2500.0, "ten": 2, "top": 4, "cap": 30, "c": "4fbb62"},
+	"gear": {"n": "장비 뽑기", "d": "희귀부터 태초까지!", "src": "pull", "cost": 200.0, "ten": 3, "top": 4, "cap": 100, "c": "ff9a3c"},
+	"fine": {"n": "반짝 장비 뽑기", "d": "영웅 등급부터만 나온다", "src": "fine", "cost": 800.0, "ten": 3, "top": 4, "cap": 30, "c": "9a5cf5"},
+	"pet": {"n": "펫 알 뽑기", "d": "알이 바로 깨어난다", "src": "", "cost": 2500.0, "ten": 2, "top": 4, "cap": 80, "c": "4fbb62"},
 	"relic": {"n": "유물 뽑기", "d": "이번 모험 동안 쓰는 유물", "src": "", "cost": 200.0, "ten": 0, "top": 9, "cap": 0, "c": "3f92f2"},
 }
+const JOIN := [3, 3, 5, 5, 3, 3, 3, 3, 99] # 같은 장비 이만큼을 합치면 한 등급 위의 같은 장비가 된다 (지금 등급마다). 영웅과 전설은 값지게
 const SELL := .25     # 상점 값의 이만큼에 판다
 
 # ---------- 품질 ----------
@@ -411,7 +414,7 @@ const SET_OWN := .35 # 전설이 나올 때 세트일 비율 (상점 제외)
 const SET_TIER := {4: 2, 5: 3, 7: 4, 8: 5, 9: 7} # 막을 가리지 않는 세트가 나오기 시작하는 난이도
 const SET_COL := Color("17b3a0")
 static func tint(it: Dictionary) -> Color: return SET_COL if it.u and UNIQ[it.u].has("set") else RCOL[it.r]
-static func rank(it: Dictionary) -> String: return "전설 세트" if it.u and UNIQ[it.u].has("set") else RAR[it.r]
+static func rank(it: Dictionary) -> String: return RAR[it.r] + (" 세트" if it.u and UNIQ[it.u].has("set") else "")
 const SRC_KO := {"any": "어디서나", "boss1": "딸기 초원 보스 전용", "boss2": "빙수 설원 보스 전용", "boss3": "초코 화산 보스 전용", "boss4": "구름섬 보스 전용", "night": "숨은 보스 전용", "shop": "상점 전용", "deep": "난이도 3 이상", "set1": "딸기 초원 세트", "set2": "빙수 설원 세트", "set3": "초코 화산 세트", "set6": "구름섬 세트", "set4": "난이도 2 세트", "set5": "난이도 3 세트", "set7": "난이도 4 세트", "set8": "난이도 5 세트", "set9": "난이도 7 세트", "ancient": "고대 등급", "origin": "태초 등급"}
 static func src_ko(s: String) -> String: return BOSS_KO[s.substr(2)] + " 전용" if s.begins_with("b_") else SRC_KO[s]
 
@@ -420,8 +423,8 @@ const COMBO := Relics.COMBO
 
 # 무기: 타격마다 [전체 시간, 판정 시점, 배율, 거리, 부채꼴 각도, 전진]
 const WEAPON := {
-	"sword": {"hits": [[.27, .08, 1.35, 3.4, 2.4, 5.0], [.27, .08, 1.35, 3.4, 2.4, 5.0], [.4, .13, 2.8, 4.1, 3.8, 8.0]], "push": 6.0},
-	"great": {"hits": [[.46, .17, 1.9, 3.8, 2.5, 5.0], [.46, .17, 1.9, 3.8, 2.5, 5.0], [.66, .28, 3.8, 4.2, 2.8, 8.0]], "push": 13.0},
+	"sword": {"hits": [[.27, .08, 1.46, 3.4, 2.4, 5.0], [.27, .08, 1.46, 3.4, 2.4, 5.0], [.4, .13, 3.0, 4.1, 3.8, 8.0]], "push": 6.0},
+	"great": {"hits": [[.46, .17, 2.06, 3.8, 2.5, 5.0], [.46, .17, 2.06, 3.8, 2.5, 5.0], [.66, .28, 4.1, 4.2, 2.8, 8.0]], "push": 13.0},
 	"bow": {"hits": [[.32, .1, 1.0, 16.0, 0.0, -1.0], [.32, .1, 1.0, 16.0, 0.0, -1.0], [.46, .16, 2.2, 18.0, 0.0, -4.0]], "push": 4.0},
 	"wand": {"hits": [[.36, .1, .95, 13.0, 0.0, 0.0], [.36, .1, .95, 13.0, 0.0, 0.0], [.52, .18, 1.6, 13.0, 0.0, -2.0]], "push": 3.0},
 	"dual": {"hits": [[.2, .05, .65, 2.7, 2.6, 6.0], [.2, .05, .65, 2.7, 2.6, 6.0], [.32, .09, 1.15, 3.1, 4.4, 9.0]], "push": 4.0},
@@ -543,20 +546,23 @@ static func boss(run: Dictionary, a := -1) -> String: # 이번 판에서 그 막
 	var l: Array = here(run, a).boss
 	return l[int(run.get("boss", [0, 0, 0])[i]) % l.size()] # 달빛 주방에는 하나뿐이다
 const ELITE := {"swift": "신속", "volatile": "폭발", "shield": "보호막", "vampire": "흡혈", "storm": "번개"}
-const ACT_HP := [1.3, 2.9, 5.6]
-const ACT_DMG := [1.9, 3.3, 5.0]
-const MOB_DMG := 1.25     # 떼로 나오는 적의 피해 보정
+const ACT_HP := [1.3, 3.2, 6.6]
+const ACT_DMG := [1.85, 3.9, 6.8]
+const MOB_HP := 1.0      # 떼로 나오는 적의 생명력 보정
+const MOB_DMG := 1.5      # 떼로 나오는 적의 피해 보정
+const ELITE_HP := 7.2     # 정예는 잡몹의 몇 배인가
+const ELITE_DMG := 1.45
 const HORDE_HP := .7     # 소굴의 적은 약하고 많다
 const POT := [ # 마법 솥: 오래 저을수록 많이 잃고 크게 얻는다. 생명력, 장비 추첨, 유물 추첨
 	{"n": "살짝 젓는다", "hp": .15, "item": "altar", "relic": "room", "d": "레어 이상 장비 1개 + 유물"},
-	{"n": "푹 끓인다", "hp": .35, "item": "altar2", "relic": "elite", "d": "전설 이상 장비 1개 + 좋은 유물"},
-	{"n": "바닥까지 졸인다", "hp": .55, "item": "altar3", "relic": "boss", "d": "전설 이상 장비 1개, 유니크가 잘 나온다 + 보스급 유물"}]
-const TIER_HP := 1.64
-const TIER_DMG := 1.44
-const FRESH := [.98, .85]   # 난이도 1은 맨몸이다: 장비가 더디게 자라는 만큼 적도 덜어 낸다
-const GEARED := [1.66, 1.65] # 첫 완주로 장비를 갖춘 몫: 난이도 2부터 생명력, 공격력에 곱한다
-const FAR_HP := 1.12   # 난이도 10 너머에서 장비가 자라는 것에 더해지는 몫
-const FAR_DMG := 1.1
+	{"n": "푹 끓인다", "hp": .35, "item": "altar2", "relic": "elite", "d": "영웅 이상 장비 1개 + 좋은 유물"},
+	{"n": "바닥까지 졸인다", "hp": .55, "item": "altar3", "relic": "boss", "d": "영웅 이상 장비 1개, 전설이 더 잘 나온다 + 보스급 유물"}]
+const TIER_HP := 1.55
+const TIER_DMG := 1.33
+const FRESH := [1.08, 1.08]   # 난이도 1은 맨몸이다: 장비가 더디게 자라는 만큼 적도 덜어 낸다
+const GEARED := [1.45, 1.35] # 첫 완주로 장비를 갖춘 몫: 난이도 2부터 생명력, 공격력에 곱한다
+const FAR_HP := 1.1   # 난이도 10 너머에서 장비가 자라는 것에 더해지는 몫
+const FAR_DMG := 1.07
 const TIER_RULE := {2: "정예가 더 자주 나온다", 3: "적의 공격이 빨라진다", 4: "보스가 처음부터 모든 공격을 쓴다", 5: "회복량이 절반이 된다", 6: "정예의 특성이 하나 늘어난다",
 	7: "화난 보스가 부하를 부른다", 8: "쓰러진 적이 가끔 폭탄을 남긴다", 9: "싸우는 동안 하늘에서 사탕이 떨어진다", 10: "적의 공격이 한층 더 빨라진다", 11: "방마다 정예가 하나 더 나온다", 12: "대시가 30% 느리게 찬다",
 	15: "정예의 특성이 하나 더 늘어난다", 20: "적의 공격이 더더욱 빨라진다"}
@@ -576,7 +582,7 @@ const TURN_T := 1.7      # 바뀌는 동안은 다치지 않는다(초)
 const ROOMS := 4         # 막마다 보스 앞의 방 수
 const ROOM_KO := {"fight": "전투", "elite": "정예", "shop": "상점", "chest": "보물", "spring": "샘", "horde": "소굴", "altar": "마법 솥", "boss": "보스",
 	"hold": "버티기", "thief": "황금 도둑", "trap": "함정", "event": "수상한 만남"}
-const ROOM_GIFT := {"fight": "유물", "elite": "좋은 유물 + 장비", "shop": "장비 구매", "chest": "장비 + 골드", "spring": "생명력 회복", "horde": "적 떼 · 좋은 유물", "altar": "생명력으로 전설 장비 + 유물", "boss": "전리품 확정",
+const ROOM_GIFT := {"fight": "유물", "elite": "좋은 유물 + 장비", "shop": "장비 구매", "chest": "장비 + 골드", "spring": "생명력 회복", "horde": "적 떼 · 좋은 유물", "altar": "생명력을 장비로", "boss": "전리품 확정",
 	"hold": "%d초 버티면 좋은 유물" % HOLD, "thief": "잡으면 골드 + 장비", "trap": "굴러오는 사탕 · 장비", "event": "선택에 따라 달라진다"}
 const ROOM_W := {"fight": 30, "elite": 22, "shop": 12, "chest": 7, "spring": 6, "horde": 13, "altar": 6, "hold": 13, "thief": 12, "trap": 13, "event": 14}
 const FIGHTS := ["fight", "elite", "horde", "boss", "hold", "thief", "trap"] # 싸우는 방
@@ -613,22 +619,20 @@ const EVENT := {
 }
 
 # +n에서 +n+1로 갈 때 [성공, 파괴] %. 나머지는 실패(그대로). +10까지는 부서지지 않는다
-const PLUS := [[100, 0], [100, 0], [100, 0], [100, 0], [100, 0], [90, 0], [80, 0], [70, 0], [60, 0], [50, 0],
+const PLUS := [[95, 0], [95, 0], [90, 0], [90, 0], [85, 0], [85, 0], [80, 0], [70, 0], [60, 0], [50, 0],
 	[45, 2], [40, 3], [35, 4], [30, 5], [27, 6], [24, 7], [21, 8], [18, 9], [15, 10], [12, 12]]
 const PLUS_COST := 1.28 # 한 단계마다 골드가 이만큼 곱해진다
 static func plus(n: int) -> float: return 1.0 + .08 * mini(n, 10) + .11 * clampi(n - 10, 0, 5) + .15 * maxi(n - 15, 0) # 기본 능력치 배수
 static func plus_col(n: int) -> Color: return Color("ffe070") if n < 10 else Color("ffb040") if n < 15 else Color("ff9cf0") if n < 20 else Color("a8fff4")
 const SIP := [.012, .03] # 처치·베기로 되찾는 생명력은 1초에 이만큼, 한꺼번에는 이만큼까지
 const FEAST := .006
-const FIT := 60.0 # 레벨 맞추기: 다섯 레벨(난이도 하나)을 올리는 값의 바탕
-const FIT_PLUS := .35 # 제때 맞추면 강화 값의 차이는 이만큼만 낸다. 오래 미룬 것(20레벨)은 전부 낸다
 const PRICE := [30, 70, 160, 300, 480, 850, 1500, 2800, 5000]
 
 static func grow(ilv: int) -> float: return pow(GROW, mini(ilv, KNEE) - 1) * pow(SLOW, clampi(ilv - KNEE, 0, EVEN - KNEE)) * (1 + .02 * maxi(0, ilv - EVEN))
 static func grew(ilv: int, kneed := true) -> float: # 성장을 늦추기 전의 셈. 옛 저장을 옮길 때만 쓴다
 	return pow(1.09, mini(ilv, KNEE) - 1) * pow(1.03, clampi(ilv - KNEE, 0, EVEN - KNEE)) * (1 + .03 * maxi(0, ilv - EVEN)) if kneed else pow(1.09, ilv - 1)
 static func ilv(tier: int, act: int) -> int: return (tier - 1) * 5 + act + 1 # act는 0부터
-static func leg_mul(tier: int) -> float: return 1.0 + .05 * mini(tier - 1, 20) + .02 * maxi(0, tier - 21) # 높은 난이도일수록 좋은 것이 잘 나온다. 끝이 없다
+static func leg_mul(tier: int) -> float: return 1.0 + .03 * mini(tier - 1, 20) + .01 * maxi(0, tier - 21) # 높은 난이도일수록 좋은 것이 잘 나온다. 끝이 없다
 # 난이도에는 끝이 없다. 10까지는 규칙이 하나씩 늘며 가파르고, 그 뒤로는 장비가 자라는 만큼에 조금 더 얹는다.
 # 얹는 몫은 레벨, 숙련, 토벌, 더 좋은 등급과 품질로 메운다 (tests/farm.gd로 잰다)
 static func tier_hp(tier: int) -> float: return climb(tier, TIER_HP, FAR_HP) * (GEARED if tier > 1 else FRESH)[0]
@@ -642,7 +646,7 @@ static func foe_dmg(tier: int, act: int) -> float: return ACT_DMG[act] * tier_dm
 const DEEP_ROOMS := 2
 const DEEP_HP := 1.5
 const DEEP_DMG := 1.3
-const DEEP_GIFT := 5 # 이만큼 새 기록을 세울 때마다 유니크 이상 장비
+const DEEP_GIFT := 5 # 이만큼 새 기록을 세울 때마다 전설 이상 장비
 static func rooms(run: Dictionary) -> int: return DEEP_ROOMS if run.get("deep", 0) else ROOMS
 static func lv(run: Dictionary) -> int: return ilv(run.base, 0) + roundi((run.deep - 1) * 1.7) if run.get("deep", 0) else ilv(run.tier, run.act)
 static func hp(run: Dictionary) -> float: return foe_hp(run.base, 0) * pow(DEEP_HP, run.deep - 1) if run.get("deep", 0) else foe_hp(run.tier, run.act)
@@ -664,8 +668,9 @@ const QUEST := {
 	"meet": {"n": "길 위의 인연", "d": "수상한 만남 %d번 겪기", "k": "room_event", "g": [1, 3], "z": .9, "ic": "u_event"},
 	"relic": {"n": "유물 수집가", "d": "유물 %d개 고르기", "k": "picks", "g": [10, 18], "z": 1.0, "ic": "u_chest"},
 	"combo": {"n": "맛의 조화", "d": "유물 시너지 %d번 깨우기", "k": "combos", "g": [1, 3], "z": 1.5, "ic": "u_stamp"},
-	"shiny": {"n": "반짝이는 것", "d": "전설 이상 장비 %d개 줍기", "k": "legends", "g": [1, 3], "z": 1.5, "ic": "u_stamp"},
+	"shiny": {"n": "반짝이는 것", "d": "영웅 이상 장비 %d개 줍기", "k": "legends", "g": [1, 3], "z": 1.5, "ic": "u_stamp"},
 	"forge": {"n": "단단하게 굽기", "d": "강화 %d번 성공하기", "k": "forged", "g": [4, 8], "z": 1.0, "ic": "u_s_atk"},
+	"join": {"n": "셋이 하나로", "d": "장비 %d번 합성하기", "k": "joined", "g": [2, 4], "z": 1.0, "ic": "u_join"},
 	"sell": {"n": "가게 돕기", "d": "장비 %d개 팔기", "k": "sold", "g": [6, 12], "z": .8, "ic": "u_shop"},
 	"ult": {"n": "화려한 솜씨", "d": "궁극기 %d번 쓰기", "k": "ults", "g": [8, 15], "z": 1.0, "ic": "u_stamp"},
 	"full": {"n": "끝까지 가 보자", "d": "모험 %d번 완주하기", "k": "clears", "g": [1, 1], "z": 2.4, "ic": "u_boss"},
@@ -766,14 +771,14 @@ const PET := {
 	"dough": {"n": "태초의 반죽", "r": 8, "d": "모든 피해 +%s%%. 최대 생명력도 늘고, 1.6초마다 커다란 빛의 고리를 터뜨린다", "s": {"all": [34, 6], "hpp": [20, 4]}, "act": "nova", "pow": [420, 86], "cd": 1.6, "say": "all"},
 	"cosmos": {"n": "태초의 별알", "r": 8, "d": "모든 피해 +%s%%. 행운도 늘고, 1초마다 별똥별 셋을 떨어뜨린다", "s": {"all": [34, 6], "luck": [40, 8]}, "act": "stars3", "pow": [320, 66], "cd": 1.0, "fly": true, "say": "all"},
 }
-const PET_ODDS := [30.0, 28.0, 22.0, 12.0, 5.4, 1.9, .55, .13, .02] # 알에서 나올 등급. 장비·유물과 같은 아홉 등급
+const PET_ODDS := [46.0, 33.0, 16.0, 4.0, .76, .19, .04, .008, .002] # 알에서 나올 등급. 장비·유물과 같은 아홉 등급
 const PET_LV := 50 # 펫이 자라는 끝
 const PET_SOFT := .25 # 10단계부터는 한 단계가 이만큼씩만 는다
 static var PET_XP := range(PET_LV).map(func(l): return roundi(2.2 * l * l + 6 * l)) # 단계마다 필요한 경험
 const PET_ROOM := 1        # 방 하나를 끝내면
 const PET_BOSS := 5        # 보스를 잡으면
-const EGG := 25.0          # 보스가 알을 떨어뜨릴 확률(%)
-const EGG_UP := 12.0       # 못 얻을 때마다 더해지는 확률
+const EGG := 6.0           # 보스가 알을 떨어뜨릴 확률(%)
+const EGG_UP := 3.0        # 못 얻을 때마다 더해지는 확률
 static func pet_lv(xp: int) -> int: return PET_XP.filter(func(x): return xp >= x).size()
 static func pet_num(l: Array, lv_: int) -> float: return l[0] + l[1] * (mini(lv_, 10) - 1 + PET_SOFT * maxi(0, lv_ - 10))
 static func pet_say(id: String, lv_: int) -> String: # 지금 단계의 설명

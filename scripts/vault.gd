@@ -92,7 +92,7 @@ func reseat() -> void: # 등급이 늘기 전의 저장: 이름 있는 장비의
 	for it in save.items + (run.bag if run else []) + (save.run.bag if save.run else []) + save.market.get("shop", []) + run.get("shop", []) + save.run.get("shop", []):
 		if not it: continue
 		if it.get("u", "") and D.UNIQ.has(it.u):
-			it.r = D.UNIQ[it.u].r
+			it.r = mini(8, D.UNIQ[it.u].r + int(it.get("up", 0))) # 합성으로 오른 만큼
 			it.n = D.UNIQ[it.u].n
 		it.q = clampi(D.q(it), 0, D.QUAL.size() - 1)
 func reckon() -> void: # 성장이 가파르던 때의 저장: 장비와 골드를 지금 잣대로. 적도 같은 만큼 낮아져 세기는 그대로다
@@ -352,6 +352,15 @@ func drill(k: String, n := 1) -> bool: # 점수를 쓴다
 	save.train[k] = int(save.train.get(k, 0)) + n
 	write()
 	return true
+func spread() -> bool: # 남은 점수를 싸움에 쓰는 다섯 가지에 고르게 나눈다. 가장 적은 것부터 채운다
+	var n := points()
+	if run or n < 1: return false
+	var l := ["power", "body", "craft", "edge", "swift"]
+	for i in n:
+		var k: String = l.reduce(func(x, y): return y if int(save.train.get(y, 0)) < int(save.train.get(x, 0)) else x)
+		save.train[k] = int(save.train.get(k, 0)) + 1
+	write()
+	return true
 func forget() -> bool: # 모두 거두어 다시 나눈다
 	if run or save.train.is_empty(): return false
 	save.train = {}
@@ -391,7 +400,7 @@ func take(it: Dictionary) -> void:
 	run.bag.append(it)
 	seen(it)
 func seen(it: Dictionary) -> void:
-	if it.r >= 4: count("legends")
+	if it.r >= 3: count("legends")
 	save.codex[D.page(it)] = int(save.codex.get(D.page(it), 0)) + 1
 
 # 자동 정리: 줍자마자 골드로 바꿀 장비인가. 전설부터와 지금보다 강한 것은 언제나 남긴다
@@ -520,7 +529,7 @@ func climbed() -> Dictionary: # 탑 한 층을 끝냈다. 새 기록이면 알�
 	if run.deep <= int(save.deep.get(k, 0)): return {"record": false}
 	save.deep[k] = run.deep
 	if run.deep % D.DEEP_GIFT: return {"record": true}
-	var r := 5 + int(rng.randf() < .25)
+	var r := 4 + int(rng.randf() < .2)
 	var it := Loot.unique(Loot.pick_unique("elite", r, run.tier, D.land(run), rng), D.lv(run), rng, Loot.quality(rng, true))
 	own(it)
 	run.won.append(it.id)
@@ -871,17 +880,13 @@ static func spent(it: Dictionary, n: int) -> float: # 이 장비를 +n까지 올
 func reroll_cost(it: Dictionary) -> int: return roundi(110 * D.grow(it.ilv) * (1 + .5 * it.r) * pow(1.35, mini(it.rr, 12)))
 
 func risky(it: Dictionary) -> bool: return it.plus < D.PLUS.size() and D.PLUS[it.plus][1] > 0
-func misses(it: Dictionary) -> int: return int(save.n.get("miss", 0)) if int(save.n.get("miss_id", -1)) == it.id else 0 # 이 장비로 잇달아 실패한 횟수
-func charmed(it: Dictionary) -> bool: return misses(it) >= 3 # 찬스 타임: 세 번 잇달아 실패하면 다음은 반드시 성공
 func enhance(id: int) -> int: # 1 성공, 0 실패(그대로), -1 불가, -2 파괴. 잠근 장비는 부서질 수 있는 강화를 하지 않는다
 	var it := find(id)
-	if run or not it or it.plus >= D.PLUS.size() or save.gold < plus_cost(it) or (it.lock and risky(it) and not charmed(it)): return -1
+	if run or not it or it.plus >= D.PLUS.size() or save.gold < plus_cost(it) or (it.lock and risky(it)): return -1
 	save.gold -= plus_cost(it)
 	var p: Array = D.PLUS[it.plus]
 	var x := rng.randf() * 100
-	var o := 1 if charmed(it) or x < p[0] else -2 if x >= 100 - p[1] else 0
-	save.n.miss = misses(it) + 1 if o == 0 else 0
-	save.n.miss_id = it.id
+	var o := 1 if x < p[0] else -2 if x >= 100 - p[1] else 0
 	if o == 1:
 		it.plus += 1
 		if it.slot == "weapon": save.n.edge = maxi(int(save.n.get("edge", 0)), it.plus)
@@ -906,30 +911,95 @@ func shatter(it: Dictionary) -> void: # 부서진 장비. 몸값은 건지고, �
 	l.sort_custom(func(a, b): return force(stats(a)) > force(stats(b)))
 	if l: save.equip[it.slot] = l[0].id
 
-# 레벨 맞추기: 아끼는 장비를 지금 난이도의 레벨로 끌어올린다
-func fit_lv() -> int: return D.ilv(save.tier, 1)
-func fit_cost(it: Dictionary) -> int: # 레벨 값에 더해, 낮은 레벨에서 싸게 한 강화와 오르는 몸값만큼 받는다
-	var new := it.duplicate(true)
-	new.ilv = fit_lv()
-	var free := int(it.get("free", 0))
-	var forged := maxf(0, spent(new, it.plus) - spent(new, free)) - maxf(0, spent(it, it.plus) - spent(it, free))
-	var gap: int = new.ilv - it.ilv
-	var c: float = D.FIT * D.grow(new.ilv) * (1 + .5 * it.r) * clampf(gap / 5.0, .4, 3) + forged * clampf(gap / 20.0, D.FIT_PLUS, 1)
-	return roundi(maxf(c, (value(new) - value(it)) * 1.1)) # 맞춰서 팔아도 남는 것이 없게
-func can_fit(it: Dictionary) -> bool: return not run and it.ilv < fit_lv()
-func fitted(it: Dictionary) -> Dictionary: # 맞추고 난 모습
-	var o := it.duplicate(true)
-	rescale(o, D.grow(fit_lv()) / D.grow(it.ilv))
-	o.ilv = fit_lv()
-	return o
-func fit(id: int) -> bool:
+# ---------- 합성: 같은 장비를 모아 한 등급 위의 같은 장비로 ----------
+static func twin(it: Dictionary) -> String: # 같은 장비인가. 이름 있는 것은 이름이, 아닌 것은 부위(무기는 종류)와 등급이 같으면
+	return "%s %d" % [it.u if it.u else it.kind if it.slot == "weapon" else it.slot, it.r]
+func kin(it: Dictionary) -> Array: # 합칠 수 있는 같은 장비들. 첫째가 남을 것: 입은 것, 많이 강화한 것, 좋은 것부터
+	var k := twin(it)
+	return ranked(save.items.filter(func(i): return twin(i) == k and (not i.lock or i.id == it.id)), it.id)
+func like(it: Dictionary) -> int: # 가진 것을 통틀어 같은 장비가 몇 개인가
+	var k := twin(it)
+	return all().filter(func(i): return twin(i) == k and not i.lock).size()
+func ranked(l: Array, first := -1) -> Array:
+	var on: Array = save.equip.values()
+	l.sort_custom(func(a, b):
+		if (a.id in on) != (b.id in on): return a.id in on
+		if (a.id == first) != (b.id == first): return a.id == first
+		if a.plus != b.plus: return a.plus > b.plus
+		return better_made(a, b))
+	return l
+static func better_made(a: Dictionary, b: Dictionary) -> bool:
+	var x: float = D.grow(a.ilv) * D.QUAL[D.q(a)][1]
+	var y: float = D.grow(b.ilv) * D.QUAL[D.q(b)][1]
+	return x > y if x != y else a.id > b.id
+func picks_of(l: Array) -> Array: # 남을 것 하나와 재료들. 재료는 가장 아쉽지 않은 것부터
+	return [l[0]] + l.slice(1 - D.JOIN[l[0].r]) if l.size() >= D.JOIN[l[0].r] else []
+func joinable(it: Dictionary) -> bool: return not run and it.r < 8 and kin(it).size() >= D.JOIN[it.r]
+func joined(l: Array) -> Dictionary: # 합친 모습. 레벨, 품질, 강화는 그 가운데 가장 높은 것
+	var it: Dictionary = l[0].duplicate(true)
+	var was: Dictionary = l[0]
+	for o in l:
+		it.ilv = maxi(it.ilv, o.ilv)
+		it.q = maxi(D.q(it), D.q(o))
+		it.plus = maxi(it.plus, o.plus)
+	it.free = it.plus # 되팔 때 강화 값을 두 번 받지 못하게
+	it.r += 1
+	if it.u: it.up = int(it.get("up", 0)) + 1
+	var k: float = D.grow(it.ilv) / D.grow(was.ilv) * D.RAR_MUL[it.r] / D.RAR_MUL[was.r] * D.QUAL[D.q(it)][1] / D.QUAL[D.q(was)][1]
+	var p: float = (1 + .07 * maxi(0, it.r - 3)) / (1 + .07 * maxi(0, was.r - 3)) * D.QUAL[D.q(it)][1] / D.QUAL[D.q(was)][1]
+	for b in it.base: it.base[b] = maxi(it.base[b] + 1, roundi(it.base[b] * k))
+	for a in it.aff: a[1] = maxi(a[1], roundi(a[1] * (p if D.STAT[a[0]][1] else k)))
+	return it
+func join(id: int, keep := true) -> Dictionary: # 합친다. {k, r, it, new}. 못 하면 빈 것
 	var it := find(id)
-	if not it or not can_fit(it) or save.gold < fit_cost(it): return false
-	save.gold -= fit_cost(it)
-	it.merge(fitted(it), true)
-	count("fitted")
-	write()
-	return true
+	if not it or not joinable(it): return {}
+	var l := picks_of(kin(it))
+	var o := joined(l)
+	if not o.u and o.r >= 3: # 영웅부터는 이름 있는 장비로 깨어난다
+		var c := D.UNIQ.keys().filter(func(u): return D.UNIQ[u].r == 3 and D.UNIQ[u].src == "any" and D.UNIQ[u].slot == o.slot and D.UNIQ[u].get("k", "") == o.kind)
+		o.u = c[rng.randi() % c.size()]
+		o.n = D.UNIQ[o.u].n
+		o.erase("x")
+	elif not o.u: o.n = (D.PRE[o.aff[0][0]] + " " if o.aff else "") + D.NAMES[o.kind if o.slot == "weapon" else o.slot][mini(o.r, 2)][o.get("x", 0)]
+	while o.aff.size() < D.AFF_N[o.r]: o.aff.append(Loot.affix(o, rng))
+	for i in range(1, l.size()): drop_item(l[i])
+	l[0].clear()
+	l[0].merge(o)
+	var fresh: bool = not save.codex.has(D.page(l[0]))
+	note_got(l[0])
+	count("joined")
+	if keep: write()
+	return {"k": "gear", "r": l[0].r, "it": l[0], "new": fresh, "join": true}
+func drop_item(it: Dictionary) -> void:
+	save.items.erase(it)
+	if save.equip.get(it.slot, -1) == it.id: save.equip.erase(it.slot)
+func note_got(it: Dictionary) -> void: # 만들어 얻은 것도 도감과 기록에 남는다
+	save.codex[D.page(it)] = int(save.codex.get(D.page(it), 0)) + 1
+	if it.r >= 3: count("legends")
+	for o in [["myth", 6], ["antique", 7], ["genesis", 8]]: if it.r >= o[1]: count(o[0])
+func recipes() -> Array: # 둘 이상 모인 같은 장비들 [[장비...], ...]. 합칠 수 있는 것, 높은 등급부터
+	var g := {}
+	for i in save.items: if not i.lock and i.r < 8: g.get_or_add(twin(i), []).append(i)
+	var l: Array = g.values().filter(func(x): return x.size() > 1).map(func(x): return ranked(x))
+	l.sort_custom(func(a, b):
+		if ready(a) != ready(b): return ready(a)
+		if a[0].r != b[0].r: return a[0].r > b[0].r
+		return a.size() > b.size() if a.size() != b.size() else twin(a[0]) < twin(b[0]))
+	return l
+static func ready(l: Array) -> bool: return l.size() >= D.JOIN[l[0].r] if l else false
+func cheap(l: Array) -> bool: return picks_of(l).slice(1).all(func(i): return i.plus == 0) # 재료에 강화한 것이 없다
+func join_all() -> Array: # 레어까지는 낮은 등급부터 한꺼번에. 강화한 것이 재료로 쓰이는 일은 없다
+	var out := []
+	for r in 3: for x in recipes():
+		if x[0].r != r: continue
+		while ready(x) and cheap(x):
+			out.append(join(x[0].id, false))
+			x = kin(x[1]) if x.size() > D.JOIN[r] else []
+	if out: write()
+	var last := [] # 더 높은 것의 재료가 되었거나 또 오른 것은 한 번만
+	for i in out.size(): if save.items.any(func(x): return is_same(x, out[i].it)) and not out.slice(i + 1).any(func(x): return is_same(x.it, out[i].it)): last.append(out[i])
+	return last
+func join_count() -> int: return recipes().filter(func(x): return ready(x) and x[0].r < 3 and cheap(x)).size()
 
 func reroll(id: int, i: int) -> bool:
 	var it := find(id)
@@ -1227,7 +1297,7 @@ func pull(k: String, n := 1) -> Array: # 뽑은 것들 [{k, r, it | id, new, lv,
 				if run: take(o.it)
 				else:
 					own(o.it)
-					if o.r >= 4: count("legends")
+					if o.r >= 3: count("legends")
 		if o.r >= g.top: save.pulls[k] = 0
 		count("pulled")
 		out.append(o)

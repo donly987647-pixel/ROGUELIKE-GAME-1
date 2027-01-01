@@ -30,7 +30,8 @@ var zones := []
 var drops := []
 var rocks := []       # [자리, 반지름, 그림]
 var waves := []
-var gates := []       # [종류, 자리]
+var gates := []       # [종류, 자리, 솟은 때]
+var door_at := Vector2.ZERO # 들어가는 문
 var events := []      # [남은 시간, 할 일]
 var bodies := []      # 날아가는 몸 {id p v h vh t rot flip z}
 var pots := []        # 부서지는 병과 상자 [자리, 그림]
@@ -58,6 +59,8 @@ var paused := true
 var stop := 0.0
 var slow_foes := 0.0
 var slowmo := 0.0
+var hush := 0.0       # 전설을 보여 주느라 멈춘 시간
+var showy := true      # 전설이 나오면 멈출지. 봇은 멈추지 않는다
 var rate := 1.0
 var heal_mul := 1.0
 var look := Vector2.ZERO
@@ -206,6 +209,7 @@ func wipe() -> void:
 	stop = 0
 	slow_foes = 0
 	slowmo = 0
+	hush = 0
 
 func start() -> void:
 	wipe()
@@ -285,7 +289,7 @@ func build(rng: RandomNumberGenerator, kind: String) -> void:
 		var same := rng.randi() % 3
 		for q in l:
 			if rocks.size() >= 8: break
-			if plan.deep(q) < 3.4 or q.distance_to(plan.into) < 4 or q.length() < 2.5 or rocks.any(func(o): return o[0].distance_to(q) < 4): continue
+			if plan.deep(q) < 3.4 or q.distance_to(plan.into) < 4 or q.length() < 2.5 or rocks.any(func(o): return o[0].distance_to(q) < 4.3): continue
 			var tall := rng.randf() < .55 if l.size() == 40 else true
 			rocks.append([q, .7 if tall else .9, ("big%d_%d" % [skin, rng.randi() % 3 if l.size() == 40 else same]) if tall else "rock%d_%d" % [skin, rng.randi() % 2]])
 	if kind == "boss": rigs.set_up(D.boss(v.run))
@@ -390,7 +394,7 @@ func town() -> void:
 # 가게가 두 줄로 나란히 서고, 줄마다 앞으로 곧은 길이 지난다. 왼쪽은 장비, 오른쪽은 준비, 아래는 쉬는 공원. 순서는 바로 가기 줄의 순서다
 const PLACES := {
 	"gate": {"p": Vector2(0, -6.6), "w": 4.7, "h": 8.6, "n": "디저트 던전", "s": "던전", "i": "q_gate", "d": "모험을 떠난다", "who": "", "say": ["보라색 문 너머가 던전이에요"]},
-	"smith": {"p": Vector2(-8.5, 3.1), "w": 3.1, "h": 6.4, "n": "대장간", "s": "강화", "i": "u_hammer", "d": "강화 · 옵션 · 팔기", "who": "brownie", "say": ["단단하게 구워 줄게!", "+10까지는 안 부서져", "그 위로는 각오해야 해!", "골드만 있으면 옵션도 바꿔 줄게"]},
+	"smith": {"p": Vector2(-8.5, 3.1), "w": 3.1, "h": 6.4, "n": "대장간", "s": "강화", "i": "u_hammer", "d": "강화 · 합성 · 팔기", "who": "brownie", "say": ["단단하게 구워 줄게!", "같은 장비를 모으면 한 등급 위로!", "+10까지는 안 부서져", "그 위로는 각오해야 해!", "골드만 있으면 옵션도 바꿔 줄게"]},
 	"sell": {"p": Vector2(-8.5, -6.6), "w": 3.1, "h": 5.8, "n": "상점", "s": "상점", "i": "u_shop", "d": "장비와 물건 사기", "who": "lamb", "say": ["새 물건 들어왔어!", "필요 없는 장비는 내가 살게", "뽑기 한번 해 볼래?"]},
 	"codex": {"p": Vector2(-15.6, 3.1), "w": 3.1, "h": 6.0, "n": "도감관", "s": "도감", "i": "q_codex", "d": "수집 기록과 확률표", "who": "espresso", "say": ["쉿, 도서관이에요", "아직 못 본 건 ???로 남아요"]},
 	"board": {"p": Vector2(8.5, -6.6), "w": 2.9, "h": 4.7, "n": "의뢰 게시판", "s": "의뢰", "i": "u_board", "d": "부탁을 들어주고 보상 받기", "who": "choco", "say": ["부탁이 새로 붙었어!", "도장 다섯 개면 특별 상자!"]},
@@ -482,10 +486,48 @@ func open_gates() -> void:
 	if gates: return
 	if v.run.phase != "camp": sfx.play("gate", 1.2)
 	var ks := Run.doors(v.run, v.rng)
+	frame() # 배율과 화면이 지금 것이어야 한다
+	var at := spots(ks.size())
 	for i in ks.size():
-		var q := plan.top(plan.out + (0.0 if ks.size() == 1 else (i * 2 - 1) * plan.gap))
-		gates.append([ks[i], q])
-		fx.puff(q, Color.WHITE, 8, 1.2)
+		gates.append([ks[i], at[i], clock])
+		pots = pots.filter(func(o): return o[0].distance_to(at[i]) > 1.9)
+		fx.puff(at[i], Color.WHITE, 12, 1.4)
+func spots(n: int) -> Array: # 문이 솟을 자리. 지금 보이는 화면 안, 주인공 앞쪽에 나란히 선다. 문을 찾아 걸어 다니지 않게
+	var view := get_viewport().get_visible_rect().size / kl / Art.U
+	var slim := view.x < view.y
+	var eye := gaze(hero.p)
+	var px := 1 / kl / Art.U
+	var lo := eye - view / 2 + Vector2(3.2, (300 if slim else 150) * px + 3.6) # 위쪽 계기판과 문 이름표만큼 비운다
+	var hi := eye + view / 2 - Vector2(3.2, 8.0 if slim else 4.5) # 아래쪽은 단추 자리
+	var map := eye + Vector2(view.x / 2 - 210 * px, -view.y / 2 + (340 if slim else 330) * px + 3) # 미니맵에 가리지 않게
+	var thumb := eye + view / 2 - Vector2(450, 380 + (60 if slim else 0)) * px # 손가락 단추가 모인 오른쪽 아래
+	var l := []
+	for loose in [0.0, 1.0]: # 좁은 구석이라 자리가 없으면 조금 너그럽게 다시 찾는다
+		var best := {}
+		for y in range(ceili(lo.y - loose * 2), floori(hi.y + loose * 2) + 1): for x in range(ceili(lo.x - loose), floori(hi.x + loose) + 1):
+			var q := Vector2(x, y)
+			if plan.deep(q) < 1.5 - loose * .5 or plan.free and not plan.free[plan.cell(q)]: continue
+			if q.distance_to(hero.p) < 3.6 - loose * .8 or thing and absf(x) < 4.5 and y > -6 and y < 7: continue # 좌판과 그 앞길은 비운다
+			if rocks.any(func(o): return o[0].distance_to(q) < o[1] + 1.8 - loose) or toys.list.any(func(o): return o.p.distance_to(q) < 2.6 - loose): continue
+			best[Vector2i(x, y)] = absf(x - hero.p.x) * .5 + absf(y - hero.p.y + 5) + (4.0 if y > hero.p.y - 1 else 0.0) + (0.0 if plan.clear(hero.p, q) else 5.0) + (6.0 if q.x > map.x and q.y < map.y else 0.0) + (14.0 if (touch or slim) and q.x > thumb.x and q.y > thumb.y else 0.0)
+		var top := INF
+		for k in best:
+			if n == 1:
+				if best[k] < top:
+					top = best[k]
+					l = [Vector2(k)]
+				continue
+			for g in [8, 10, 7, 6] if loose == 0 else [8, 6, 5, 4, 3, 0]: for dy in [0, -1, 1, -2, 2, -4, 4] if loose == 0 else [0, -2, 2, -4, 4, -6, 6, 8]: # 왼쪽 문에서 오른쪽 문까지
+				if g * g + dy * dy < 30: continue
+				var e: Vector2i = k + Vector2i(g, dy)
+				if not best.has(e): continue
+				var s: float = best[k] + best[e] + absi(dy) * .8 + absi(g - (8 if slim and not thing else 10)) * .9
+				if s < top:
+					top = s
+					l = [Vector2(k), Vector2(e)]
+		if l: return l
+	for i in n: l.append(plan.top(plan.out + (0.0 if n == 1 else (i * 2 - 1) * minf(plan.gap, 4.5)))) # 설 자리가 없으면 벽에
+	return l
 
 func spawn(id: String, q: Vector2, elite := false) -> Foe:
 	var f := Foe.new()
@@ -561,9 +603,10 @@ func next_wave() -> void:
 					far = d
 					q = c
 		elif not D.BOSS.has(e[0]):
-			for i in 12:
+			for i in 16:
 				q = room_for(1.2)
-				if q.distance_to(hero.p) > 7: break
+				var d := q.distance_to(hero.p)
+				if d > 7 and d < 18: break # 넓은 방에서 찾아다니지 않게 멀지 않은 곳에서 나온다
 		var f := spawn(e[0], q, e[1])
 		if e[0] == "smore" and not e[1]: # 늘 둘이서 다닌다
 			var g := spawn("smore", fit(q + Vector2(2.5, 0), .6))
@@ -952,7 +995,7 @@ func spill(f: Foe) -> void:
 	var g: float = D.grow(D.lv(v.run)) * (1.0 + hero.st.gold / 100.0)
 	if f.boss:
 		for i in 18: put({"gold": roundi(randf_range(10, 16) * g)}, f.p, 6)
-		for i in 3: put({"it": v.drop("boss")}, f.p, 5)
+		for i in D.BOSS_DROP: put({"it": v.drop("boss")}, f.p, 5)
 	elif f.id == "thief":
 		for i in 12: put({"gold": roundi(randf_range(7, 12) * g)}, f.p, 4)
 		put({"it": v.drop("chest")}, f.p, 3)
@@ -963,7 +1006,7 @@ func spill(f: Foe) -> void:
 		timer = 0
 	elif f.elite:
 		for i in 7: put({"gold": roundi(randf_range(6, 10) * g)}, f.p, 4)
-		put({"it": v.drop("elite")}, f.p, 3)
+		if randf() < D.ELITE_DROP: put({"it": v.drop("elite")}, f.p, 3)
 	else:
 		if randf() < .44: put({"gold": roundi(randf_range(3, 7) * g)}, f.p, 2.5)
 		if randf() < D.MOB_DROP: put({"it": v.drop("mob")}, f.p, 2.5)
@@ -979,7 +1022,10 @@ func put(o: Dictionary, q: Vector2, wide: float) -> void:
 		var c: Color = D.tint(o.it)
 		var e := r - 1
 		if r >= 4: # 전설부터는 온 세상이 잠깐 멈춘다
-			slowmo = maxf(slowmo, .5 + .15 * e)
+			if showy and live and (foes or shots or zones): # 싸우는 중이면 다 보여 줄 때까지 멈춘다. 대시를 누르면 바로 이어진다
+				hush = maxf(hush, 1.0 + .2 * (r - 4))
+				hero.want.erase("dash")
+			else: slowmo = maxf(slowmo, .5 + .15 * e)
 			fx.ring(q, 7 + e, c, .9)
 			fx.ring(q, 4 + e, Color.WHITE, .6)
 			fx.disc(q, 5, c, .5)
@@ -1130,7 +1176,13 @@ func _process(dt: float) -> void:
 	elif hero:
 		if not paused:
 			fx.tick(dt)
-			if stop > 0: stop -= dt
+			if hush > 0:
+				hush -= dt
+				if hero.want.get("dash", 0.0) > 0: hush = 0
+				if hush <= 0: # 다시 움직일 때 바로 맞지 않게
+					hero.safe = maxf(hero.safe, .9)
+					slowmo = maxf(slowmo, .3)
+			elif stop > 0: stop -= dt
 			else:
 				if slowmo > 0:
 					slowmo -= dt
@@ -1221,7 +1273,7 @@ func step(dt: float) -> void:
 		o.at = o.p
 		o.h = .12 + sin(o.t * 4) * .1
 	ticking(dt)
-	if live and foes.size() <= (0 if not waves else 14 if v.run.kind == "horde" else 9 if v.run.kind == "hold" else 3): # 소굴은 다 잡기 전에 다음 떼가 온다
+	if live and foes.size() <= (0 if not waves else 14 if v.run.kind == "horde" else 9 if v.run.kind == "hold" else 5): # 소굴은 다 잡기 전에 다음 떼가 온다
 		rest -= dt
 		if rest <= 0:
 			if waves:
@@ -1249,12 +1301,13 @@ func step(dt: float) -> void:
 		pad.hold = false
 	if out > 0: # 문 안으로 걸어 들어간다
 		out -= dt
-		pad.move = Vector2(0, -1)
+		pad.move = (door_at - hero.p).limit_length(1)
 		pad.hold = false
 		if out <= 0: enter.emit(going)
 		return
 	for g in gates:
-		if hero.p.distance_to(g[1]) < 1.5 and not hero.dead:
+		if hero.p.distance_to(g[1]) < 1.5 and not hero.dead and clock - g[2] > .5:
+			door_at = g[1] - Vector2(0, .4)
 			sweep()
 			going = g[0]
 			out = EXIT
@@ -1346,13 +1399,17 @@ func visit() -> void: # 상인·상자·샘에 다가감
 					opened.emit()
 	thing_near = near
 
+func gaze(to: Vector2) -> Vector2: # 방 밖이 너무 많이 보이지 않게 잡은 화면 가운데
+	var room := (half + (Vector2(0, 1) if home else Vector2(2, 2.5)) - get_viewport().get_visible_rect().size / kl / Art.U / 2).max(Vector2.ZERO)
+	var far := room
+	var view := get_viewport().get_visible_rect().size
+	if not home and (touch or view.x < view.y): far.y = maxf(far.y, half.y - (view.y / 2 - (480 if view.x < view.y else 250)) / kl / Art.U) # 아래쪽에 서도 손가락 단추에 가리지 않게
+	return to.clamp(-room, far)
 func follow(dt: float) -> void:
 	var to := hero.p
 	for f in foes: if f.boss: to = hero.p.lerp(f.p - Vector2(0, 1.2), lerpf(.3, .5, smoothstep(5, 9, absf(f.p.y - hero.p.y))) if f.born <= 0 else .75) # 보스가 나타날 때는 보스를 비춘다
-	var room := (half + (Vector2(0, 1) if home else Vector2(2, 2.5)) - get_viewport().get_visible_rect().size / kl / Art.U / 2).max(Vector2.ZERO)
 	if home: to.y -= 2.0
-	to = to.clamp(-room, room)
-	look = look.lerp(to, minf(1, dt * 7))
+	look = look.lerp(gaze(to), minf(1, dt * 7))
 	jab = jab.lerp(Vector2.ZERO, minf(1, dt * 11))
 	shown += dt
 
@@ -1487,6 +1544,7 @@ func weather() -> void: # 꽃잎, 눈, 재
 		over.draw_rect(Rect2(q.round(), Vector2(2, 2) if i % 3 == 0 else Vector2.ONE), Color([Color("fffbe0"), Color.WHITE, Color("e8c090"), [Color("fff09a"), Color("c8f0ff"), Color("e8d0ff")][i % 3], Color("e8e4ff")][place], .35 + .35 * s))
 
 const SIGN := {"fight": "u_fight", "elite": "u_elite", "shop": "u_shop", "chest": "u_chest", "spring": "u_spring", "horde": "u_horde", "altar": "u_altar", "boss": "u_boss", "hold": "u_hold", "thief": "u_thief", "trap": "u_trap", "event": "u_event"}
+const DULL := Color(.74, .74, .82)
 func draw_actors() -> void:
 	var c := actors
 	if home: return draw_home()
@@ -1494,13 +1552,17 @@ func draw_actors() -> void:
 	var l := [] # [발 높이, 그리기]
 	for o in rocks: if o[2]: l.append([o[0].y, func():
 		Art.put(c, "shade", o[0] * Art.U + Vector2(3, 0), Vector2.ONE * (o[1] * 1.9), 0, Color(.2, .05, .25, .26))
-		Art.put(c, o[2], o[0] * Art.U)])
+		Art.put(c, o[2], o[0] * Art.U, Vector2.ONE, 0, DULL)]) # 장애물은 가라앉은 빛깔로
 	for o in rigs.list: l.append([o[0].y, func(): rigs.draw(c, o)])
 	for o in toys.list: l.append([o.p.y, func(): toys.draw(c, o)])
 	for o in pots: l.append([o[0].y, func(): Art.put(c, o[1], o[0] * Art.U)])
 	for g in gates: l.append([g[1].y - .7, func():
 		var q: Vector2 = g[1] * Art.U
-		Art.put(c, "door", q + Vector2(0, 4))
+		var up := minf(1, (clock - g[2]) * 3.4) # 바닥에서 쑥 솟는다
+		up = 1 + 2.2 * pow(up - 1, 3) + 1.2 * pow(up - 1, 2)
+		Art.put(c, "shade", q + Vector2(0, 2), Vector2(3.2, 2.2) * up, 0, Color(.2, .05, .25, .3))
+		Art.put(c, "door", q + Vector2(0, 4), Vector2(1, up))
+		if up < .9: return
 		Art.put(c, SIGN[g[0]], q + Vector2(0, -26 + sin(clock * 4) * 2))])
 	if thing: l.append([-1.2, func(): Art.put(c, thing, Vector2(0, -1.5) * Art.U + Vector2(0, 10))])
 	for f in foes: l.append([f.p.y, f.draw.bind(c)])

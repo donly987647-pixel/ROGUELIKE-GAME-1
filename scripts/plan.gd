@@ -25,6 +25,8 @@ const SMALL := { # 쉬어 가는 방
 	"flower": {"l": [[0, 0, 9, 7, 6], [-7, -4, 6, 5.5, 5.5], [7, -4, 6, 5.5, 5.5], [-7, 4, 6, 5.5, 5.5], [7, 4, 6, 5.5, 5.5]]},
 	"cross": {"l": [[0, 0, 13, 5, 2.5], [0, 0, 7.5, 9.5, 2.5]]},
 }
+const WIDE := 1.15 # 싸우는 방의 크기. 위 표의 숫자에 곱한다
+const ROOMY := 1.1 # 쉬어 가는 방
 const TRAP := ["plate", "ponds", "flower", "river"] # 사탕이 굴러오는 방은 가로막는 곳이 적어야 한다
 const EXTRA := { # 보스 무대는 넓은 바탕(20 x 14)의 테두리만 저마다 다르다. 장치 넷의 자리는 늘 안쪽이다
 	"cake": [[0, 0, 20, 14, 9]], "mole": [[0, 0, 17, 14, 6], [0, 0, 20, 9.5, 5]], "sundae": [[0, -2, 20, 12, 9], [0, 4, 15.5, 10, 9]],
@@ -65,13 +67,14 @@ static func make(name: String, small: bool, flip: bool) -> Plan:
 	p.id = name
 	var o: Dictionary = {"l": EXTRA[name]} if EXTRA.has(name) else SMALL[name] if small and SMALL.has(name) else BIG.get(name, {"l": [[0, 0, 19, 13, 0]]})
 	var s := -1.0 if flip else 1.0
-	for e in o.l: p.parts.append([Vector2(e[0] * s, e[1]), Vector2(e[2], e[3]), float(e[4])])
-	for e in o.get("pit", []): p.pits.append([Vector2(e[0] * s, e[1]), Vector2(e[2], e[3]), float(e[4])])
+	var big := 1.0 if EXTRA.has(name) else ROOMY if small and SMALL.has(name) else WIDE
+	for e in o.l: p.parts.append([Vector2(e[0] * s, e[1]) * big, Vector2(e[2], e[3]) * big, e[4] * big])
+	for e in o.get("pit", []): p.pits.append([Vector2(e[0] * s, e[1]) * big, Vector2(e[2], e[3]) * big, e[4] * big])
 	p.half = Vector2.ZERO
 	for e in p.parts: p.half = p.half.max(e[0].abs() + e[1])
-	p.out = o.get("out", 0.0) * s
-	p.gap = o.get("gap", 5.0)
-	var x: float = o.get("in", 0.0) * s
+	p.out = o.get("out", 0.0) * s * big
+	p.gap = o.get("gap", 5.0) * big
+	var x: float = o.get("in", 0.0) * s * big
 	var y := p.half.y
 	while y > 0 and p.ground(Vector2(x, y)) < 2.4: y -= .25
 	p.into = Vector2(x, y)

@@ -60,4 +60,5 @@ for i, n in enumerate(('scene0', 'scene1', 'scene2')): out(n, world.scene(i, got
 [out('stage_' + n, f()) for n, f in fourth.STAGE.items()]
 for i in (3, 4): out(f'scene{i}', fifth.scene(i, got))
 out('town', town.ground()); out('title', tenth.day(640, 360, got)); out('title_tall', tenth.day(360, 640, got))
+[out('run_' + k, tenth.strip(k, got)) for k in ('cloud', 'far', 'mid', 'road')]
 print(len(got), '장', sheet.shape)

@@ -1,6 +1,7 @@
 class_name Opening
-extends RefCounted
-# 첫 화면의 작은 연극: 적을 베면 장비가 쏟아지고, 주워 입을 때마다 모습과 전투력이 달라진다. 시간만으로 그린다
+extends Control
+# 첫 화면의 행진: 용사가 흐르는 왕국을 달리며 적을 쓸어 버리고 전리품을 줍는다.
+# 처음 온 사람에게는 주워 입으며 강해지는 모습을, 기록이 있으면 지금 내 용사와 펫을 그대로 보여 준다
 # [적, 크기, [[부위, 그림]…], 등급, 이름, 전투력]
 const ACT := [
 	["jelly", 4, [["weapon", "sword1"]], 1, "딸기 막대 검", 340],
@@ -9,134 +10,295 @@ const ACT := [
 	["macaron", 4, [["helm", "popcornhat"]], 5, "팝콘 통 모자", 14900],
 	["donut", 4, [["armor", "a_armor"], ["cape", "a_cape"]], 7, "고대 황금 누가 갑옷", 48200],
 	["cake", 4, [["helm", "o_helm"], ["weapon", "o_sword"], ["armor", "o_armor"], ["cape", "o_cape"]], 8, "태초의 장비", 999999]]
-const LEN := 2.15  # 적 하나에 드는 시간
-const LAST := 6.0  # 보스와 마무리
-const IN := .6     # 용사가 달려 들어오는 시간
-static func total() -> float: return IN + LEN * (ACT.size() - 1) + LAST
+const SKY := [ # 낮, 노을, 밤, 새벽: 하늘 여섯 줄과 땅에 입히는 빛깔
+	["7cc8ee", "98d6f2", "b6e4f4", "d4f0f2", "f0f8e4", "fff6d6", "ffffff"],
+	["5a78c8", "8a8cd4", "c8a0c8", "f4b48c", "ffc878", "ffe09a", "ffdcb0"],
+	["141a44", "1e2860", "2c3c80", "3c5498", "5070ac", "7094bc", "7484c8"],
+	["6a90d8", "8cb0e4", "b0cced", "d4dcec", "f4e4dc", "ffeec8", "e8e6fa"]]
+const DAY := 9.0     # 하늘빛 하나가 머무는 시간
+const PACE := 330.0  # 달리는 빠르기
+const GROUP := ["jelly", "cookie", "cone", "macaron", "donut"]
+var u: Ui
+var tall := false
+var mine := false    # 내 용사로 달린다
+var t := 0.0
+var far := 0.0       # 달려온 거리
+var pace := PACE
+var hx := 420.0
+var look := {}
+var gear := {"weapon": "sword0"}
+var step_ := 0       # 몇 번째 장비까지 입었나
+var power := 187.0
+var power_to := 187.0
+var foes := []       # {k, x, y, z, hp, boss, hit, out, v, rot}
+var bits := []       # 금화와 장비 {p, v, t, it}
+var dust := []       # 조각 {p, v, t, all, c, z}
+var says := []       # 떠오르는 글씨 {p, t, s, z, c}
+var rings := []      # {p, t, c, r}
+var bolts := []      # 멀리 쏘는 무기의 탄 {p, v}
+var wait := .4
+var wave := 0
+var cool := 0.0
+var swing := 9.0
+var side := 1.0
+var hop := 0.0
+var hop_v := 0.0
+var rush := 0.0
+var slow := 0.0
+var flash := 0.0
+var jolt := 0.0
+var combo := 0
+var combo_t := 0.0
+var glee := 0.0      # 좋은 것을 주워 신난 시간
 
-static func road(z: Vector2, tall: bool) -> float: # 화면을 꽉 채운 배경 그림에서 길이 놓인 높이 (web/shell.html의 로딩 화면도 같은 셈)
-	return z.y / 2 + (176 * maxf(z.x / 720, z.y / 1280) if tall else 152 * maxf(z.x / 1280, z.y / 720))
+static func make(ui: Ui) -> Opening:
+	var o := Opening.new()
+	o.u = ui
+	o.tall = ui.tall
+	o.mine = ui.v.had
+	o.look = Hero.dress(ui.v) if o.mine else Hero.outfit(o.gear)
+	o.hx = 196.0 if o.tall else 560.0 if o.mine else 400.0
+	o.t = 3.0 if OS.has_feature("web") else 0.0 # 웹에서는 로딩 화면의 제목이 그대로 이어진다
+	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	o.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return o
+static func road(z: Vector2, up: bool) -> float: # 길이 놓인 높이 (web/shell.html의 로딩 화면도 같은 셈)
+	return z.y / 2 + (176 * maxf(z.x / 720, z.y / 1280) if up else 152 * maxf(z.x / 1280, z.y / 720))
 
-static func draw(c: Control, t: float, tall: bool) -> void:
-	var g := fmod(t, total())
-	var n := clampi(int((g - IN) / LEN), 0, ACT.size() - 1) if g > IN else 0
-	var u := g - IN - n * LEN # 이 적과 마주한 지 몇 초
-	var boss := n == ACT.size() - 1
-	var left := total() - g
-	var y := road(c.size, tall)
-	var hx := 204.0 if tall else 420.0
-	var fx := 530.0 if tall else 850.0
-	var mid := (hx + fx) / 2 + (0.0 if tall else -10.0)
-	var die := 1.25 if boss else .55
-	var pick := die + (1.7 if boss else 1.05)
-	var on := pick + .2 # 몸에 걸치는 순간
-	var o: Array = ACT[n]
-	# 차림새와 전투력
-	var gear := {"weapon": "sword0"}
-	for i in n + int(u >= on): for k in ACT[i][2]: gear[k[0]] = k[1]
-	var was: float = ACT[n - 1][5] if n else 187.0
-	var power := lerpf(was, o[5], smoothstep(0, 1, clampf((u - on) / (.9 if boss else .35), 0, 1)))
-	# 쌓이는 금화
-	var heap := n * 7 + (7 if u > on else 0) + (14 if boss and u > on else 0)
-	for i in heap:
-		var row := 0
-		var k := i
-		while k >= 11 - row and row < 10:
-			k -= 11 - row
-			row += 1
-		Art.put(c, "coin", Vector2(hx - 190 + k * 15 + row * 7.5, y + 8 - row * 11), Vector2(2, 2), 0, Color(1, 1, 1, minf(1, left * 2)))
-	# 기다리는 적들
-	for i in range(mini(ACT.size() - 1, n + 3), n, -1):
-		var gap := (118.0 if tall else 132.0)
-		var q := Vector2(fx + (i - n) * gap + (90 if i == ACT.size() - 1 else 0) + gap * (1 - smoothstep(0, 1, clampf(u / .3, 0, 1))), y)
-		foe(c, ACT[i], q, t + i * .6, Color.WHITE, 3.0 if tall and i == ACT.size() - 1 else 4.0)
-	# 용사
-	var run := g < IN or left < .8 or (u < .3 and not boss and n > 0)
-	var hits := [.3, .5] if not boss else [.3, .5, .7, .9, 1.1]
-	var swing := -1.0
-	var side := 1.0
-	for i in hits.size(): if u >= hits[i] - .06 and u < hits[i] + .14:
-		swing = (u - hits[i] + .06) / .2
-		side = 1.0 if i % 2 == 0 else -1.0
-	var x := hx
-	if g < IN: x = lerpf(-90, hx, g / IN)
-	elif left < .8: x = lerpf(c.size.x + 140, hx, left / .8)
-	elif u < die + .1: x = hx + (fx - hx - (190 if boss and not tall else 150 if boss else 105)) * smoothstep(0, 1, clampf(u / .28, 0, 1))
-	elif u < die + .4: x = lerpf(hx + fx - hx - (190 if boss and not tall else 150 if boss else 105), hx, smoothstep(0, 1, (u - die - .1) / .3))
-	# 마주한 적
-	if u < die and g > IN * .4:
-		var hurt := hits.any(func(h): return u > h and u < h + .09)
-		var q := Vector2(fx + (10 if hurt else 0), y)
-		foe(c, o, q, t, Color(2.2, 2.2, 2.2) if hurt else Color.WHITE, 3.0 if tall and boss else 4.0)
-	elif u >= die and u < die + .5: # 펑
-		var e := (u - die) / .5
-		for i in (22 if boss else 12):
-			var d := Vector2.from_angle(i * 2.4) * (30 + (i * 37) % 60) * (2.2 if boss else 1.3) * sqrt(e)
-			c.draw_rect(Rect2(Vector2(fx, y - 50) + d, Vector2.ONE * (1 - e) * 16), [Color("fff6d0"), Color("ffd24a"), Color.WHITE][i % 3])
-	# 쏟아지는 금화
-	if u >= die and u < on:
-		for i in (20 if boss else 7):
-			var e := clampf((u - die - i * .015) / .45, 0, 1)
-			var at := Vector2(lerpf(fx, mid + (i * 53 % 21 - 10) * (15.0 if boss else 9.0), e), y + 10 + i * 7 % 18 - sin(e * PI) * (90 + i * 31 % 90))
-			if u > pick - .1: at = at.lerp(Vector2(hx, y - 50), smoothstep(0, 1, clampf((u - pick + .1 - i * .006) / .22, 0, 1)))
-			Art.put(c, "coin", at, Vector2(2, 2))
-	# 장비와 빛기둥
-	var col: Color = D.RCOL[o[3]]
-	if u >= die and u < on:
-		var h: float = (70 + o[3] * 24) * minf(1, maxf(0, u - die - .3) * 6) * (1 - clampf((u - pick) / .2, 0, 1))
-		for i in o[2].size():
-			var dx: float = (i - (o[2].size() - 1) / 2.0) * (84.0 if tall else 100.0)
-			var e := clampf((u - die) / .38, 0, 1)
-			var at := Vector2(lerpf(fx, mid + dx, e), y - 20 - sin(e * PI) * 130 - absf(sin(u * 4 + i)) * 8 * int(e >= 1))
-			if h > 1:
-				for j in 3:
-					var w: float = (16 + o[3] * 3) * [1.0, .6, .25][j]
-					var k: Color = [col, col.lightened(.35), Color("fffbe6")][j]
-					c.draw_polygon(PackedVector2Array([Vector2(mid + dx - w, y + 10), Vector2(mid + dx + w, y + 10), Vector2(mid + dx + w * .7, y - h), Vector2(mid + dx - w * .7, y - h)]), PackedColorArray([Color(k, .75), Color(k, .75), Color(k, 0), Color(k, 0)]))
-				for j in 6:
-					var r := fmod(t * .8 + j * .17, 1.0)
-					Art.put(c, "spark", Vector2(mid + dx + sin(t * 3 + j * 2) * 24, y - r * h), Vector2.ONE * 3 * (1 - r), t * 3, Color(col.lightened(.6), 1 - r))
-			if u > pick: at = at.lerp(Vector2(hx, y - 60), smoothstep(0, 1, (u - pick) / .2))
-			Art.fit(c, "i_" + o[2][i][1], at, 76.0 if boss else 68.0)
-	# 입은 순간의 빛
-	var wear := u - on
-	if wear >= 0 and boss: # 태초의 빛살
-		for i in 12:
-			var d := Vector2.from_angle(t * .5 + i * TAU / 12)
-			var s := d.orthogonal() * 20
-			var r := 230 * minf(1, wear * 5)
-			c.draw_polygon(PackedVector2Array([Vector2(x, y - 62), Vector2(x, y - 62) + d * r + s, Vector2(x, y - 62) + d * r - s]), PackedColorArray([Color(1, .96, .7, .75 * minf(1, left)), Color(1, .9, .4, 0), Color(1, .9, .4, 0)]))
-	Art.put(c, "shade", Vector2(x, y + 2), Vector2(4, 4), 0, Color(.15, .2, .1, .3))
-	var look := Hero.outfit(gear)
-	var i_ := 2 + int(t * 11) % 4 if run else 6 if swing >= 0 and swing < .4 else 7 if swing >= 0 or (boss and wear > 0 and wear < 1.1) else 9 if fmod(t, 2.9) < .13 else int(t * 2.4) % 2
-	var hop := sin(clampf(wear / (.5 if boss else .3), 0, 1) * PI) * (46 if boss else 22) if wear > 0 else 0.0
-	var q := Vector2(x, y - hop)
-	var sq := Vector2(1 + .18 * (1 - wear / .2), 1 - .14 * (1 - wear / .2)) if wear > 0 and wear < .2 else Vector2.ONE
-	Hero.doll(c, q, i_, false, look, 4.0, Color(1.9, 1.9, 1.9) if wear > 0 and wear < .1 else Color.WHITE, sq)
-	var turn := -1.05 + sin(t * 3) * .05
-	if swing >= 0: turn = lerpf(-1.9, 1.3, smoothstep(0, 1, swing)) * side
-	elif boss and wear > 0 and left > .8: turn = -PI / 2
-	Art.put(c, look.arm, q + Vector2(24, -32), Vector2(4, 4 * (side if swing >= 0 else 1.0)), turn)
-	if swing >= 0: # 베는 자국
-		for j in 3: c.draw_arc(q + Vector2(30, -44), 104 - j * 9, -1.5 * side + 2.6 * side * maxf(0, swing - .35), -1.5 * side + 2.8 * side * swing, 18, Color([Color.WHITE, Color("fff0b0"), (D.RCOL[ACT[n - 1][3]] as Color).lightened(.3) if n else Color("ffe070")][j], .9 * (1 - swing * .6)), 11 - j * 2)
-	if wear >= 0 and wear < .5:
-		var r := 70 + wear * 260
-		c.draw_arc(Vector2(x, y - 60), r, 0, TAU, 40, Color(col.lightened(.4), 1 - wear * 2), 9 * (1 - wear * 2) + 1)
-		for j in 10: Art.put(c, "star", Vector2(x, y - 60) + Vector2.from_angle(j * TAU / 10) * r * .9, Vector2.ONE * 1.6 * (1 - wear * 2), t * 4, col.lightened(.5))
-	# 글씨
-	var big: Font = Ui.LOGO
-	if left > .8 and g > IN:
-		var bump := 1 + .35 * (1 - clampf(wear / .3, 0, 1)) if wear >= 0 else 1.0
-		say(c, big, Vector2(x, y - 178 - hop), "전투력 " + Ui.num(power), roundi(28 * bump), Color("ffe680") if wear >= 0 else Color("fffaf0"))
-		if wear >= 0 and wear < 1.2: say(c, big, Vector2(hx, y - 214 - hop - wear * 26), "▲ " + Ui.num(o[5] - was), 24, Color(Color("a8f080"), minf(1, (1.2 - wear) * 3)))
-	if u >= die + .3 and u < pick + .15:
-		var pop := 1 + .5 * (1 - clampf((u - die - .3) / .14, 0, 1))
-		say(c, big, Vector2(mid, y - (230 if not tall else 268)), D.RAR[o[3]] + "!", roundi((52 if boss else 32 + o[3] * 1.5) * pop), col.lightened(.25))
-		say(c, big, Vector2(mid, y - (194 if not tall else 228)), o[4], 26, Color("fffaf0"))
+# ---------- 움직임 ----------
+func _process(real: float) -> void:
+	t += real
+	slow = maxf(0, slow - real)
+	var dt := minf(real, .05) * (.25 if slow > 0 else 1.0)
+	act(dt)
+	queue_redraw()
+func far_hand() -> bool: return mine and look.get("kind", "sword") in D.FAR
+func act(dt: float) -> void:
+	var y := road(size, tall)
+	var boss: Dictionary = {}
+	for f in foes: if f.boss and not f.out: boss = f
+	var edge: float = hx + (230 if far_hand() else 150) + (30 if not tall else 0)
+	var held: bool = not boss.is_empty() and boss.x <= edge + 2
+	rush = maxf(0, rush - dt)
+	pace = move_toward(pace, 0.0 if held else 1150.0 if rush > 0 else PACE, dt * (4200 if held or rush > 0 else 1500))
+	far += pace * dt
+	flash = maxf(0, flash - dt * 2.5)
+	jolt = maxf(0, jolt - dt * 2.2)
+	glee = maxf(0, glee - dt)
+	combo_t = maxf(0, combo_t - dt)
+	if combo_t <= 0: combo = 0
+	swing += dt
+	cool -= dt
+	hop_v += 2300 * dt
+	hop = minf(0, hop + hop_v * dt)
+	if hop >= 0: hop_v = 0
+	power = lerpf(power, power_to, minf(1, dt * 7))
+	# 나타나는 적
+	wait -= dt * (1.0 if pace > 60 else 0.0)
+	if wait <= 0 and boss.is_empty():
+		wave += 1
+		if wave % 6 == 0:
+			foes.append({"k": "cake", "x": size.x + 190, "y": 0.0, "z": 3.0 if tall else 4.0, "hp": 11, "boss": true, "hit": 0.0, "out": false, "v": Vector2.ZERO, "rot": 0.0, "at": t})
+			wait = 1.6
+		else:
+			var k: String = GROUP[randi() % GROUP.size()]
+			var high := randf() < .25
+			for i in randi_range(2, 4): foes.append({"k": k, "x": size.x + 80 + i * 92, "y": -120.0 if high else 0.0, "z": 4.0, "hp": 1, "boss": false, "hit": 0.0, "out": false, "v": Vector2.ZERO, "rot": 0.0, "at": t + i * .3})
+			wait = randf_range(1.0, 1.5)
+			if wave % 6 == 3: rush = .55 # 바람처럼 꿰뚫고 지나간다
+	var near: Dictionary = {}
+	for f in foes:
+		f.hit = maxf(0, f.hit - dt)
+		if f.out:
+			f.v.y += 1900 * dt
+			f.x += (f.v.x - pace) * dt
+			f.y += f.v.y * dt
+			f.rot += dt * 13
+			continue
+		f.x = maxf(edge, f.x - (pace + 60) * dt) if f.boss else f.x - (pace + 50) * dt
+		if near.is_empty() or f.x < near.x: near = f
+	foes = foes.filter(func(f): return f.x > -160 and f.y < 500 and f.x < size.x + 1200)
+	# 베기
+	var reach := 470.0 if far_hand() else 190.0 if not boss.is_empty() else 150.0
+	if near and near.x - hx < reach and near.x < size.x + 20 and cool <= 0:
+		if near.y < -50 and hop >= 0 and not far_hand():
+			hop_v = -720
+			hop = -1
+		swing = 0
+		side = -side
+		cool = .13 if near.boss or rush > 0 else .17
+		if far_hand(): bolts.append({"p": Vector2(hx + 50, y - 46 + hop), "to": near})
+		else: strike(near, y)
+	for b in bolts.duplicate():
+		var to := Vector2(b.to.x, y - 50 + b.to.y)
+		b.p = b.p.move_toward(to, 1700 * dt)
+		if b.p.distance_to(to) < 30 or b.to.out:
+			bolts.erase(b)
+			if not b.to.out: strike(b.to, y)
+	# 금화와 장비
+	for b in bits.duplicate():
+		b.t += dt
+		var rest: float = .5 if b.it.is_empty() else 1.0
+		if b.t < rest:
+			b.v.y += 1700 * dt
+			b.p += (b.v - Vector2(pace * (.0 if b.it else .35), 0)) * dt
+			if b.p.y > y - 12 + b.low: b.p.y = y - 12 + b.low; b.v *= Vector2(.6, -.45)
+		else:
+			b.p = b.p.move_toward(Vector2(hx, y - 54 + hop), (500 + (b.t - rest) * 3600) * dt)
+			if b.p.distance_to(Vector2(hx, y - 54 + hop)) < 26:
+				bits.erase(b)
+				if b.it: got(b.it, y)
+	for l in [dust, says, rings]:
+		for o in l:
+			o.t += dt
+			if o.has("v"):
+				o.v.y += 1100 * dt
+				o.p += (o.v - Vector2(pace * .5, 0)) * dt
+	dust = dust.filter(func(o): return o.t < o.all)
+	says = says.filter(func(o): return o.t < .8)
+	rings = rings.filter(func(o): return o.t < .45)
+	if pace > 200 and hop >= 0 and randf() < dt * 14: dust.append({"p": Vector2(hx - 20, y), "v": Vector2(-60, -130 * randf()), "t": 0.0, "all": .35, "c": Color("fff6dc"), "z": 9.0})
+func strike(f: Dictionary, y: float) -> void:
+	var at := Vector2(f.x, y - 46 * f.z / 4 * (2.2 if f.boss else 1.0) + f.y)
+	f.hp -= 1
+	f.hit = .09
+	combo += 1
+	combo_t = 1.6
+	jolt = maxf(jolt, .2)
+	says.append({"p": at + Vector2(randf_range(-26, 26), -44), "t": 0.0, "s": Ui.num(roundi(power_to * randf_range(.8, 1.6) * (3 if f.hp <= 0 else 1))), "z": 34 if f.hp <= 0 else 26, "c": Color("ffe34a") if f.hp <= 0 else Color.WHITE})
+	for i in 6: dust.append({"p": at, "v": Vector2(randf_range(40, 420), randf_range(-420, 160)), "t": 0.0, "all": .4, "c": [Color("fff6d0"), Color("ffd24a"), Color.WHITE][i % 3], "z": 12.0})
+	if f.hp > 0: return
+	f.out = true
+	f.v = Vector2(randf_range(620, 980) + pace, randf_range(-880, -560)) if not f.boss else Vector2(pace + 380, -900)
+	rings.append({"p": at, "t": 0.0, "c": Color("fff0b0"), "r": 260.0 if f.boss else 90.0})
+	for i in 26 if f.boss else 4: bits.append({"p": at, "v": Vector2(randf_range(-160, 420), randf_range(-760, -260)), "t": randf() * .1, "low": randf() * 26, "it": {}})
+	if f.boss:
+		slow = .5
+		flash = .7
+		jolt = 1
+		rush = .9
+		for i in 40: dust.append({"p": at, "v": Vector2.from_angle(randf() * TAU) * randf_range(200, 760), "t": 0.0, "all": .8, "c": [Color("ffe070"), Color("8cf0c8"), Color.WHITE, Color("ff9a4a")][i % 4], "z": 16.0})
+	if f.boss or combo % 9 == 0: loot(at, f.boss)
+func loot(at: Vector2, big: bool) -> void:
+	var l := []
+	if not mine: l = ACT[step_ % ACT.size()][2].map(func(k): return {"ic": k[1], "slot": k[0]})
+	else:
+		for i in 3 if big else 1:
+			var r: int = [3, 4, 4, 5, 6, 7, 8][randi() % 7] if big else [2, 3, 3, 4][randi() % 4]
+			var ids := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].r == maxi(3, r))
+			var id: String = ids[randi() % ids.size()]
+			l.append({"ic": id, "r": D.UNIQ[id].r, "n": D.UNIQ[id].n})
+	for i in l.size():
+		if not mine: l[i].merge({"r": ACT[step_ % ACT.size()][3], "n": ACT[step_ % ACT.size()][4] if i == 0 else "", "last": i == l.size() - 1})
+		bits.append({"p": at, "v": Vector2((i - (l.size() - 1) / 2.0) * 190 + 60, -640), "t": 0.0, "low": 0.0, "it": l[i]})
+func got(it: Dictionary, y: float) -> void: # 주웠다
+	var c: Color = D.RCOL[it.r]
+	rings.append({"p": Vector2(hx, y - 54 + hop), "t": 0.0, "c": c.lightened(.35), "r": 110.0 + it.r * 14})
+	glee = .5
+	if it.n: says.append({"p": Vector2(hx, y - 190), "t": -.5, "s": "%s! %s" % [D.RAR[it.r], it.n], "z": 30, "c": c.lightened(.3)})
+	if hop >= 0:
+		hop_v = -430
+		hop = -1
+	if mine: return
+	if step_ % ACT.size() == 0 and it.slot == "weapon": gear = {} # 처음부터 다시 자란다
+	gear[it.slot] = it.ic
+	look = Hero.outfit(gear)
+	if it.last:
+		power_to = ACT[step_ % ACT.size()][5]
+		step_ += 1
 
-static func foe(c: Control, o: Array, q: Vector2, t: float, col: Color, z: float) -> void:
-	Art.put(c, "shade", q, Vector2(z, z) * (1.0 if o[0] != "cake" else 2.0), 0, Color(.15, .2, .1, .28))
-	Art.put(c, "%s_%d" % [o[0], int(t * 4) % 2], q - Vector2(0, maxf(0, sin(t * 5)) * 10), Vector2(-z, z), 0, col)
+# ---------- 그리기 ----------
+func sky_at(i: int) -> Color:
+	var w := fmod(t / DAY, SKY.size())
+	return Color(SKY[int(w)][i]).lerp(Color(SKY[(int(w) + 1) % SKY.size()][i]), smoothstep(.55, 1, fmod(w, 1)))
+func band(n: String, top: float, rate: float, col: Color, drift := 0.0) -> void: # 옆으로 끝없이 이어지는 띠
+	var tex := Ui.art(n)
+	var z := tex.get_size() * 2
+	var x := -fposmod(far * rate + t * drift, z.x)
+	while x < size.x:
+		draw_texture_rect(tex, Rect2(Vector2(floorf(x), roundf(top)), z + Vector2(1, 0)), false, col)
+		x += z.x
+func _draw() -> void:
+	var y := road(size, tall)
+	var mood := sky_at(6)
+	var w := fmod(t / DAY, SKY.size())
+	var night := 1 - clampf(absf(w - 2.3) * 1.6 - .5, 0, 1)
+	for i in 15: # 하늘
+		var k := i / 14.0 * 5
+		draw_rect(Rect2(0, i * (y - 60) / 15 - 1, size.x, (y - 60) / 15 + 2), sky_at(int(k)).lerp(sky_at(mini(5, int(k) + 1)), fmod(k, 1)))
+	if night > 0:
+		for i in 46: draw_rect(Rect2(fposmod(i * 197.3 - far * .006, size.x), i * 83 % int(y - 200), 4 if i % 5 else 6, 4 if i % 5 else 6), Color(1, 1, .9, night * (.5 + .5 * sin(t * 3 + i * 1.7))))
+		var s := fmod(t, 2.6) / .6 # 별똥별
+		if s < 1: for i in 9: draw_rect(Rect2(Vector2(size.x * (.95 - .2 * (int(t / 2.6) % 3)), 40) + Vector2(-420, 210) * (s - i * .035), Vector2.ONE * (8 - i * .7)), Color(1, 1, .8, night * (1 - i / 9.0)))
+	var orb := Vector2(size.x * (.84 if not tall else .82), (150 if not tall else 640) + 46 * sin(w * PI / 2)) # 해와 달
+	for i in 3: draw_circle(orb, 74 - i * 14, Color(Color("fff4b0").lerp(Color("e8ecff"), night), [.18, .35, 1.0][i]))
+	if night > 0: draw_circle(orb + Vector2(18, -10), 36, Color(sky_at(1), night))
+	for i in 14: # 제목 뒤의 햇살
+		var a := i * TAU / 14 + t * .12
+		var m := Vector2(size.x / 2, 96 if not tall else 260)
+		draw_polygon(PackedVector2Array([m, m + Vector2.from_angle(a - .12) * 620, m + Vector2.from_angle(a + .12) * 620]), PackedColorArray([Color(1, 1, .9, .5 - night * .3), Color(1, 1, .9, 0), Color(1, 1, .9, 0)]))
+	band("run_cloud", 16, .05, Color(mood, .96), 9)
+	if tall: band("run_cloud", y - 560, .08, Color(mood, .96), 14)
+	var shake := Vector2(sin(t * 71), cos(t * 57)) * jolt * 9
+	band("run_far", y - 286 + shake.y * .3, .14, mood)
+	band("run_mid", y - 206 + shake.y * .6, .42, mood)
+	band("run_road", y - 60 + shake.y, 1.0, mood)
+	if rush > 0 or pace > 600: for i in 12: # 바람줄기
+		var x := fposmod(i * 311.0 - far * 2.2, size.x + 400) - 200
+		draw_rect(Rect2(x, y - 190 + i * 53 % 190, 190, 4), Color(1, 1, 1, .5))
+	draw_set_transform(Vector2.ZERO)
+	for b in bits: if b.it and b.t < 1.0: beam(b, y)
+	for f in foes:
+		var q := Vector2(f.x, y + f.y) + shake
+		if not f.out: Art.put(self, "shade", Vector2(f.x, y + 2), Vector2(f.z, f.z) * (2.0 if f.boss else 1.0), 0, Color(.15, .2, .1, .28))
+		Art.put(self, "%s_%d" % [f.k, int((t + f.at) * 5) % 2], q - Vector2(0, 0.0 if f.out else absf(sin((t + f.at) * 6)) * 12), Vector2(-f.z, f.z) * (1.06 if f.hit > 0 else 1.0), f.rot, Color(2.4, 2.4, 2.4) if f.hit > 0 else Color.WHITE)
+		if f.boss and not f.out:
+			var r := Rect2(f.x - 90, y - 262 * f.z / 4, 180, 16)
+			draw_rect(r.grow(4), Color("2a1c38"))
+			draw_rect(Rect2(r.position, Vector2(r.size.x * f.hp / 11.0, r.size.y)), Color("ff8a3c"))
+	hero_(y, shake)
+	for b in bolts:
+		Art.fit(self, "glow", b.p, 60, Color(1, .9, .5, .8))
+		Art.put(self, "star", b.p, Vector2.ONE * 3, t * 12)
+	for b in bits:
+		if b.it: Art.fit(self, "i_" + b.it.ic, b.p + Vector2(0, -24), 76)
+		else: Art.put(self, "coin", b.p, Vector2(2.4, 2.4))
+	for o in rings: draw_arc(o.p, o.r * (.3 + o.t / .45 * .9), 0, TAU, 40, Color(o.c, 1 - o.t / .45), 12 * (1 - o.t / .45) + 1)
+	for o in dust: draw_rect(Rect2(o.p, Vector2.ONE * o.z * (1 - o.t / o.all)), o.c)
+	for o in says: if o.t > -.5: say(self, Ui.LOGO, o.p - Vector2(0, maxf(0, o.t) * 70), o.s, o.z, Color(o.c, minf(1, (.8 - o.t) * 4)))
+	if combo > 4:
+		var pop := 1 + .35 * clampf((combo_t - 1.45) / .15, 0, 1)
+		say(self, Ui.LOGO, Vector2(hx + (150 if tall else 170), y - 226), "%d연타!" % combo, roundi(36 * pop), Color("ffb03c") if combo < 20 else Color("7cf0d0"))
+	if not mine: say(self, Ui.LOGO, Vector2(hx, y - 150 + hop), "전투력 " + Ui.num(power), 28, Color("ffe680") if power_to - power > 5 else Color("fffaf0"))
+	if flash > 0: draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, .94, flash * .7))
+	Ui.logo(self, t, tall, 168.0 if mine and not tall else 0.0)
+func beam(b: Dictionary, y: float) -> void: # 등급 빛기둥
+	var col: Color = D.RCOL[b.it.r]
+	var h: float = (80 + b.it.r * 26) * clampf((b.t - .2) * 6, 0, 1) * clampf((1.0 - b.t) * 8, 0, 1)
+	if h < 2: return
+	for j in 3:
+		var w: float = (16 + b.it.r * 3) * [1.0, .6, .25][j]
+		var k: Color = [col, col.lightened(.35), Color("fffbe6")][j]
+		draw_polygon(PackedVector2Array([Vector2(b.p.x - w, y + 10), Vector2(b.p.x + w, y + 10), Vector2(b.p.x + w * .7, y - h), Vector2(b.p.x - w * .7, y - h)]), PackedColorArray([Color(k, .75), Color(k, .75), Color(k, 0), Color(k, 0)]))
+func hero_(y: float, shake: Vector2) -> void:
+	var q := Vector2(hx, y + hop)
+	Art.put(self, "shade", Vector2(hx, y + 2), Vector2(4, 4) * (1 + hop / 400), 0, Color(.15, .2, .1, .3))
+	if mine and u.v.save.pet: Art.put(self, "p_%s_%d" % [u.v.save.pet, int(t * 6) % 2], Vector2(hx - (104 if tall else 124), y + 4 - absf(sin(t * 7)) * 16), Vector2(3, 3))
+	var hit := swing < .16
+	var i := 2 + int(t * 13) % 4 if pace > 40 and not hit else (6 if swing < .07 else 7) if hit else 7 if glee > 0 else int(t * 2.4) % 2
+	if rush > 0 or pace > 500: for k in [3, 2, 1]: Hero.doll(self, q - Vector2(k * 44, 0), i, false, look, 4.0, Color(.6, .95, 1, .5 - k * .12), Vector2.ONE, false)
+	if far_hand():
+		Hero.armed(self, q - Vector2(8 if hit else 0, 0), i, false, look, 4.0)
+		return
+	var turn := lerpf(-1.9, 1.3, smoothstep(0, 1, swing / .16)) * side if hit else -PI / 2 if glee > 0 and pace < 60 else -1.05 + sin(t * 13) * .08
+	var long: float = Hero.GRIP[look.get("kind", "sword")][3] if mine else 1.0
+	Hero.doll(self, q, i, false, look, 4.0)
+	Art.put(self, look.arm, q + Vector2(24, -32), Vector2(4, 4 * (side if hit else 1.0)) * long, turn)
+	if mine and look.get("kind", "") == "dual": Art.put(self, look.arm, q + Vector2(-20, -32), Vector2(4, 4), turn + PI * .6 if not hit else -turn)
+	if swing < .2:
+		var e := swing / .2
+		for j in 3: draw_arc(q + Vector2(30, -46), 116 - j * 10, -1.6 * side + 2.6 * side * maxf(0, e - .35), -1.6 * side + 3.0 * side * e, 20, Color([Color.WHITE, Color("fff0b0"), Color("ffe070")][j], .95 * (1 - e * .6)), 13 - j * 3)
+
 static func say(c: Control, f: Font, at: Vector2, t: String, z: int, col: Color) -> void:
 	if z < 34: f = Ui.BIG # 작은 글씨는 또렷한 쪽으로
 	var p := at - Vector2(f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x / 2, 0)

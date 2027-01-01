@@ -29,8 +29,8 @@ func go() -> void:
 	for r in [a[0]] if a else ["1280x720", "720x1280", "720x1560"]:
 		await process_frame # 창이 뜬 다음이라야 크기가 먹는다
 		root.size = Vector2i(int(r.split("x")[0]), int(r.split("x")[1]))
-		var f := "user://menus.json"
-		if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
+		var f := "user://menus%s.json" % r # 크기마다 따로라서 나란히 돌려도 섞이지 않는다
+		for x in DirAccess.get_files_at("user://"): if x.begins_with(f.get_file()): DirAccess.remove_absolute("user://" + x)
 		m = load("res://scripts/main.gd").new(); m.bot = true; m.file = f; root.add_child(m)
 		await wait(20)
 		ok(root.get_visible_rect().size.x >= 700, "화면 크기 %s" % root.get_visible_rect().size)
@@ -57,13 +57,21 @@ func go() -> void:
 		ui.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("옵션 뽑기"))[0].pressed.emit(); await wait(3)
 		ok(it.aff[1][0] != o[0] and v.save.gold < gold and it.aff[0][0] != o[0], "고른 줄만 다른 옵션으로 바뀐다")
 		await inside(ui, "옵션 뽑은 뒤")
-		var low_: Dictionary = {}
-		for i in v.save.items: if low_.is_empty() and i.aff.size() > 3: low_ = i
-		Vault.rescale(low_, D.grow(20) / D.grow(low_.ilv)); low_.ilv = 20
-		ui.gear(m.resume, "bag"); ui.pick = low_.id; ui.redo(); await inside(ui, "낮은 레벨의 장비")
-		ui.find_child("fit", true, false).pressed.emit(); await inside(ui, "레벨 맞추기")
-		ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "레벨 맞추기")[0].pressed.emit(); await wait(3)
-		ok(low_.ilv == D.ilv(40, 1) and ui.find_child("fit", true, false) == null, "누르면 지금 난이도의 레벨이 된다")
+		var two_: Array = [] # 합성: 모자라면 단추가 잠기고, 다 모으면 장비창에서도 합성 쪽에서도 오른다
+		for i in 2: two_.append(Loot.plain("glove", 2, 190, v.rng, "", 7)); v.own(two_[i])
+		ui.gear(m.resume, "bag"); ui.pick = two_[0].id; ui.redo(); await inside(ui, "합성 전의 장비")
+		var has_: int = v.kin(two_[0]).size()
+		ok(ui.find_child("join", true, false).text == "합성 %d/%d" % [has_, D.JOIN[2]] and ui.find_child("join", true, false).disabled == (has_ < D.JOIN[2]), "같은 장비가 몇 개인지 보인다")
+		for i in D.JOIN[2]: v.own(Loot.plain("glove", 2, 190, v.rng, "", 7))
+		var heroes_ := func() -> int: return v.save.items.filter(func(x): return x.slot == "glove" and x.r == 3 and x.u != "").size()
+		var was_: int = heroes_.call(); ui.redo(); await wait(2); ui.find_child("join", true, false).pressed.emit(); await inside(ui, "합성할까요")
+		ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "합성")[0].pressed.emit(); await inside(ui, "합성 결과")
+		ok(heroes_.call() == was_ + 1, "누르면 이름 있는 영웅 장비로 태어난다")
+		for i in 7: v.own(Loot.plain("boot", i % 2, 190, v.rng)); v.own(Loot.unique("doom", 190, v.rng))
+		ui.gear(m.resume, "fuse"); await inside(ui, "합성 쪽"); ui.find_child("all", true, false).pressed.emit(); await inside(ui, "한꺼번에 합성")
+		ok(v.join_count() == 0, "한꺼번에 합친다"); ui.redo(); await wait(2); ui.intro(); await inside(ui, "첫 화면")
+		var card: Control = ui.find_child("passport", true, false); v.had = true; ui.intro(); await wait(60); card = ui.find_child("passport", true, false)
+		ok(card and root.get_visible_rect().grow(2).encloses(card.get_global_rect().grow(-2)) and not ui.find_children("*", "Button", true, false).any(func(b): return b.is_visible_in_tree() and not card.is_ancestor_of(b) and b.get_global_rect().intersects(card.get_global_rect())), "첫 화면의 내 정보가 화면 안에 있고 단추를 가리지 않는다 %s" % [card.get_global_rect() if card else "없음"])
 		ui.gear(m.resume, "bag"); await inside(ui, "장비창")
 		var few: Array = v.save.items.duplicate() # 끝없는 가방: 천 개가 넘어도 보이는 만큼만 만들고, 내리면 이어진다
 		for i in 1200: v.own(Loot.plain("ring", i % 4, 1 + i % 60, v.rng))
@@ -73,7 +81,7 @@ func go() -> void:
 		for i in 30:
 			var sb: ScrollBar = ui.find_child("grid", true, false).get_v_scroll_bar()
 			sb.value = sb.max_value; await wait(2)
-		ok(n0 < 400 and count_.call() == v.save.items.size(), "큰 가방: 처음에는 %d칸, 끝까지 내리면 %d칸 모두" % [n0, count_.call()])
+		ok(n0 < 400 and count_.call() == v.save.items.size(), "큰 가방: 처음에는 %d칸, 끝까지 내리면 %d칸 모두 (%d개)" % [n0, count_.call(), v.save.items.size()])
 		v.save.items = few; ui.gear(m.resume, "bag"); await wait(2)
 		ui.only = "weapon"; ui.redo(); await inside(ui, "무기 모아 보기")
 		for k in D.KINDS:

@@ -33,7 +33,7 @@ var card := 9.0          # 방 이름표가 나온 뒤 지난 시간
 var ping := {}           # 기술 → 다시 쓸 수 있게 된 뒤 지난 시간
 var was := {}
 const FEST := ["축제다! 오늘은 다 같이 놀자!", "왕국을 구해 줘서 고마워요!", "케이크 먹고 가!", "보스들도 사과하러 왔대요", "불꽃놀이 좀 봐!"]
-const FULL := ["gear", "wear", "codex", "shop", "gacha", "ranch", "dojo", "board", "drops", "help"] # 화면을 다 덮는 메뉴
+const FULL := ["gear", "wear", "codex", "shop", "gacha", "join", "ranch", "dojo", "board", "drops", "help"] # 화면을 다 덮는 메뉴
 var bump := {}           # 방금 얻은 유물 → 남은 시간
 const INK := Color("4a2036")
 const CREAM := Color("fff6ea")
@@ -51,8 +51,9 @@ func shore() -> float: # 카드가 쌓이기 시작하는 높이. 주인공이 �
 	return size.y * .53 if touch or at.x < 540 and at.y > size.y * .55 else size.y - 100
 func gift(id: String) -> void: note({"ic": "r_" + id, "n": D.RELIC[id].n, "s": D.RAR[D.RELIC[id].r] + " 유물", "c": D.RCOL[D.RELIC[id].r], "r": D.RELIC[id].r})
 func toast(it: Dictionary, up: bool, gain := 0) -> void: # gain: 자동으로 입어 오른 전투력
+	var same := 0 if it.r > 7 else v.like(it) # 같은 장비가 모이고 있으면 알려 준다
 	note({"ic": Icon.of(it), "n": it.n, "s": "%s · 품질 %s" % [D.rank(it), D.QUAL[D.q(it)][0]], "c": D.tint(it), "r": it.r, "big": it.r >= 3 or gain > 0, "all": 5.0 if gain else 4.0 if it.r >= 3 else 2.6,
-		"tag": ["착용 ▲" + Ui.num(gain), Notice.GREEN] if gain else ["더 강함 ▲", Notice.BLUE] if up else []})
+		"tag": ["착용 ▲" + Ui.num(gain), Notice.GREEN] if gain else ["더 강함 ▲", Notice.BLUE] if up else ["합성 준비!", Color("d86a00")] if same >= D.JOIN[it.r] else ["합성 %d/%d" % [same, D.JOIN[it.r]], Color("b08a60")] if same > 1 else []})
 func junk(it: Dictionary, n: int) -> void: # 자동 정리. 잇달아 팔면 한 장에 더한다
 	for o in toasts: if o.has("sold") and o.t < o.all - .3:
 		o.sold[0] += 1
@@ -66,7 +67,9 @@ func level_up(n: int) -> void:
 	lv_pop = 1.0
 	note({"ic": "u_xp", "n": "레벨 %d 달성!" % v.save.level, "s": "공격력 +%s%% · 생명력 +%s%% · 점수 %d점" % [("%.1f" % (D.GROWN.atkp * n)).trim_suffix(".0"), ("%.1f" % (D.GROWN.hpp * n)).trim_suffix(".0"), n], "c": Notice.BLUE, "all": 5.0})
 func say(t: String, s: String, ic := "", c := Color("2aa09a")) -> void: banner = [t, s, 2.4, ic, c]
-func wow(it: Dictionary) -> void: jack = [it, 2.0]
+func wow(it: Dictionary) -> void: # 멈춘 동안만 화면을 가린다
+	var t := a.hush + .1 if a.hush > 0 else 2.0
+	jack = [it, t, t]
 
 func buttons() -> Dictionary: # 이름 → [가운데, 반지름]
 	var s := size - Vector2(0, 60 if tall else 0)
@@ -90,6 +93,7 @@ var map_r := Rect2()
 func minimap() -> void: # 방의 생김새와 적, 문의 자리
 	var z := 4.0 if tall or touch else 5.0 # 바닥 한 칸의 크기
 	var h: Vector2 = a.plan.half + Vector2(1, 1)
+	z = minf(z, (176 if tall or touch else 216) / h.x / 2) # 넓은 방이라고 지도가 화면을 더 가리지 않게
 	if map_of != a.plan: # 방마다 한 번만 그려 둔다
 		map_of = a.plan
 		var m := Image.create(ceili(h.x * 4), ceili(h.y * 4), false, Image.FORMAT_RGBA8)
@@ -226,7 +230,7 @@ func guide(dt: float) -> void:
 			v.save.seen = true
 			v.write()
 func tip_text() -> String:
-	if v.save.seen or a.paused: return ""
+	if v.save.seen or a.paused or a.gates: return ""
 	return [["WASD로 움직이고, 왼클릭을 누르고 있으면 공격합니다", "왼쪽 스틱으로 움직이고, X를 누르고 있으면 공격합니다", "왼쪽 화면을 끌어 움직이세요. 공격은 저절로 합니다" if v.save.opt.auto else "왼쪽 화면을 끌어 움직이고, 분홍 단추로 공격하세요"],
 		["빨간 바닥은 위험! Space로 피하세요", "빨간 바닥은 위험! A로 피하세요", "빨간 바닥은 위험! 파란 단추로 피하세요"],
 		["떨어진 건 다 주우세요. 보스를 잡으면 모두 내 것이 됩니다", "떨어진 건 다 주우세요. 보스를 잡으면 모두 내 것이 됩니다", "떨어진 건 다 주우세요. 보스를 잡으면 모두 내 것이 됩니다"]][tip][2 if touch else 1 if a.pad.joy else 0]
@@ -276,7 +280,7 @@ func _process(dt: float) -> void:
 		if banner[2] <= 0: banner = []
 	if jack:
 		jack[1] -= dt
-		if jack[1] <= 0: jack = []
+		if jack[1] <= 0 or a.hush <= 0 and jack[2] < 2.0: jack = []
 	for k in bump.keys():
 		bump[k] -= dt
 		if bump[k] <= 0: bump.erase(k)
@@ -376,7 +380,7 @@ func _draw() -> void:
 	if h.look.hat: pic("i_" + h.look.hat, Vector2(48, 30), 46)
 	gauge(Rect2(80, 16, 272, 34), u, lag, Color("ff4f7a") if u >= .3 else Color("ff2a3a"))
 	pic("u_heart", Vector2(84, 33), 36)
-	txt(Vector2(80, 42), "%d / %d" % [ceili(h.hp), roundi(h.st.hp)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 272)
+	txt(Vector2(80, 42), "%d / %d" % [mini(ceili(h.hp), roundi(h.st.hp)), roundi(h.st.hp)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 272)
 	var full: bool = h.ult >= 100
 	gauge(Rect2(80, 50, 226, 26), h.ult / 100.0, 0, Color("ffb62e") if not full or fmod(a.clock, .4) < .2 else Color("fff09a"))
 	txt(Vector2(80, 72), "궁극기 준비!" if full else "궁극기 %d%%" % int(h.ult), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 226)
@@ -430,9 +434,9 @@ func _draw() -> void:
 		if touch: skills(h)
 		return
 	var tip_ := tip_text()
-	if not tip_ and a.hint[1] > 0: tip_ = a.hint[0]
+	if not tip_ and a.hint[1] > 0 and not a.gates: tip_ = a.hint[0] # 문이 열리면 문 이름표가 먼저다
 	if tip_ and not banner and not jack:
-		Notice.tip(self, tip_, size.y * .7 if not touch and not tall else 200.0 if not tall else 354.0)
+		Notice.tip(self, tip_, 200.0 if not tall else 354.0)
 	if card < 1.7 and not banner: room_card()
 	# 미확정 전리품
 	if run.gold != gold_was:
@@ -564,7 +568,7 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 
 func wow_draw() -> void: # 전설 이상이 나온 순간: 번쩍, 돌아가는 햇살, 아이템 그림과 이름
 	var it: Dictionary = jack[0]
-	var t: float = 2.0 - jack[1]
+	var t: float = jack[2] - jack[1]
 	var k := clampf(minf(t * 7, jack[1] * 4), 0, 1)
 	var c: Color = D.tint(it)
 	if it.r >= 6: c = Color.from_hsv(fmod(a.clock * .9, 1), .6, 1)
@@ -581,12 +585,25 @@ static func rays(c: CanvasItem, o: Vector2, r: float, k: Color, spin: float, n: 
 		var g := spin + TAU * i / n
 		c.draw_polygon(PackedVector2Array([o, o + Vector2.from_angle(g) * r, o + Vector2.from_angle(g + PI / n * .9) * r]), PackedColorArray([k, Color(k, 0), Color(k, 0)]))
 
-func doors() -> void: # 문 이름표
+const DOOR := {"elite": Color("e09a10"), "shop": Color("2f9a48"), "chest": Color("e09a10"), "spring": Color("e8508a"), "altar": Color("8a4ad8"), "event": Color("8a4ad8"), "horde": Color("d8402c"), "boss": Color("d8402c")}
+func doors() -> void: # 문 이름표: 종류와 얻는 것
 	for g in a.gates:
+		var u := clampf((a.clock - g[2] - .2) * 5, 0, 1)
+		if u <= 0: continue
 		var p := a.to_screen(g[1], 3.9)
-		p.y = maxf(p.y, 150 if not tall else 300)
-		txt(p - Vector2(150, 24), D.ROOM_KO[g[0]], 24, Color("ffe070"), HORIZONTAL_ALIGNMENT_CENTER, 300)
-		txt(p - Vector2(150, 0), D.ROOM_GIFT[g[0]], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 300)
+		var k: Color = DOOR.get(g[0], Color("2f7de8"))
+		var n: String = D.ROOM_KO[g[0]]
+		var s: String = D.ROOM_GIFT[g[0]]
+		var w := maxf(Notice.wide(Ui.B11, n, 24), Notice.wide(Ui.F9, s, 20)) + 26
+		var r := Rect2(roundf(clampf(p.x - w / 2, 8, size.x - w - 8)), roundf(maxf(p.y, 158 if not tall else 306) - 58 + (1 - u) * 14), w, 58)
+		if r.intersects(map_r.grow(6)): r.position.x = map_r.position.x - w - 8 # 미니맵에 가리지 않게
+		Notice.stairs(self, Rect2(r.position + Vector2(0, 4), r.size), Color(.2, .06, .14, .3 * u))
+		Notice.stairs(self, r, Color(INK, u))
+		Notice.stairs(self, r.grow(-3), Color(Notice.CREAM, u), 2.0)
+		var head := Rect2(r.position + Vector2(5, 3), Vector2(w - 10, 28))
+		draw_rect(head, Color(k, u))
+		draw_string(Ui.B11, Vector2(r.position.x, Ui.base(head, 24)), n, HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color(1, 1, 1, u))
+		draw_string(Ui.F9, Vector2(r.position.x, r.end.y - 7), s, HORIZONTAL_ALIGNMENT_CENTER, w, 20, Color(INK, u))
 
 func loot() -> void: # 바닥 장비의 이름표. 겹치면 위로 쌓는다
 	var put: Array[Rect2] = []

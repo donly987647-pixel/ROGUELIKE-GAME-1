@@ -122,6 +122,9 @@ def u_parfait(s): s.fill(s.poly((-8, -4), (8, -4), (4, 8), (-4, 8)), 'ffc0d8', g
 def u_cookie(s): s.fill(s.el(0, 0, 11), '5ab0f0', gloss=True); s.fill(s.el(0, 0, 8), 'd89c58', gloss=True); s.fill(s.star(0, 0, 5.4), 'e8f8ff', flat=True)
 def u_lock(s): s.fill(s.ring(0, -4, 6, 2.4) & (s.y < -2), 'c0c8d8'); s.fill(s.rect(-8, -3, 8, 10, 2.5), 'ffc040', gloss=True); s.fill(s.el(0, 2, 2) | s.rect(-1, 2, 1, 7), '6a3a18', flat=True)
 def q_gacha(s): s.fill(s.rect(-7, 3, 7, 11, 2), 'f04a6a', gloss=True); s.fill(s.el(0, -4, 9), 'dff6ff', gloss=True); [s.fill(s.el(x, y, 2.6), c, gloss=True) for x, y, c in ((-4, -2, 'ff8ab0'), (1, 1, STAR), (4, -4, '58c8f8'), (-1, -7, '9ae070'))]; s.fill(s.el(0, 7, 2.2), STAR); s.fill(s.el(0, -12.6, 2), STAR)
+def u_join(s): # 셋이 모여 하나의 별로
+    [s.fill(s.line(2.2, (x, y), (0, 3)), 'ffd24a', flat=True) for x, y in ((-9, -7), (0, -11), (9, -7))]
+    [s.fill(s.el(x, y, 3.8), c, gloss=True) for x, y, c in ((-9, -7, '4fbb62'), (0, -10.4, '3f92f2'), (9, -7, '9a5cf5'))]; s.fill(s.star(0, 5, 9), 'ff9a3c', gloss=True)
 def bread(s): s.fill(s.rect(-7, -4, 7, 8, 2) | s.el(-3.6, -4, 4.4) | s.el(3.6, -4, 4.4), 'b87434', gloss=True); s.fill(s.rect(-4.6, -3, 4.6, 5.6, 1.5), 'f4d49c', flat=True, edge=False)
 def capsule(c): # 리본을 두른 사탕 알
     def f(s): b = s.el(0, 0, 11, 13); s.fill(b, c, gloss=True); s.fill(s.rect(-12, 3, 12, 6) & b, 'ffe9a8', flat=True, edge=False); s.fill(s.star(0, -4, 5), 'fffbe0', flat=True, edge=False); s.fill(s.el(-3.6, 4.5, 3.4, 2.6) | s.el(3.6, 4.5, 3.4, 2.6), 'ff6a8c'); s.fill(s.el(0, 4.5, 1.8), 'ffd24a')
@@ -129,7 +132,7 @@ def capsule(c): # 리본을 두른 사탕 알
 HERO_R = 'metronome candyrain starshard tremor banquet bowling braveheart giantfork bathbomb fireflies tiramisu rainbowcake diamondsugar royaltea fortress wingedshoe honeypot treasuremap dynamite frostlamp stormjar donutmoon shadowcookie pianocake'.split()
 def extra(add):
     for n in HERO_R: s = S(30, 30, 15, 15); globals()[n](s); add('r_' + n, s.outline())
-    for n in 'u_xp u_ticket u_parfait u_cookie u_lock q_gacha bread'.split(): s = S(30, 30, 15, 15); globals()[n](s); add(n, s.outline())
+    for n in 'u_xp u_ticket u_parfait u_cookie u_lock q_gacha u_join bread'.split(): s = S(30, 30, 15, 15); globals()[n](s); add(n, s.outline())
     for i, c in enumerate('a8989c 4fbb62 3f92f2 9a5cf5 f58a1e f048b8 f0302c 00a8c8 d49a00'.split()): s = S(30, 30, 15, 15); capsule(c)(s); add('cap%d' % i, s.outline())
 if __name__ == '__main__':
     import sys

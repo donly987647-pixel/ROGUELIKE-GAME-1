@@ -44,6 +44,7 @@ func _ready() -> void:
 	hud.visit.connect(visit)
 	arena.got.connect(got)
 	arena.jackpot.connect(hud.wow)
+	arena.showy = not bot
 	arena.cleared.connect(on_clear)
 	arena.falling.connect(func(): if not bot:
 		var t := create_tween() # 쓰러지면 주인공만 남기고 어두워진다

@@ -131,7 +131,11 @@ static func levels(u: Ui, all: Node, keep: int) -> void:
 	var hd := u.row(s, 8)
 	u.label(hd, "남은 점수 %d" % v.points(), 24, Ui.GOOD if v.points() else Ui.DIM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	u.gap(hd)
-	u.button(hd, "되돌리기 (공짜)", func():
+	u.button(hd, "알아서 나누기", func():
+		if v.spread(): u.sfx.play("stamp", 1.1)
+		u.act.emit("wear", null)
+		u.dojo(), true, v.points() < 1, 20).custom_minimum_size.y = 44
+	u.button(hd, "되돌리기", func():
 		u.ask("나눠 준 점수를 모두 거두어 다시 나눌까요?", "되돌리기", func():
 			v.forget()
 			u.act.emit("wear", null)
@@ -298,7 +302,7 @@ static func boss(u: Ui, s: Node, back: Callable) -> void:
 		u.button(h, "노리기 그만" if on else "이 보스 노리기", func():
 			if v.aim(foe): u.sfx.play("stamp")
 			drops(u, back), not on, land == D.SKY and not v.sky_open(), 22).custom_minimum_size = Vector2(190, 60)
-	u.rich(s, "노리는 보스는 다음 모험부터 그 지역을 꼭 지킵니다. 보스는 장비를 3개씩 떨어뜨립니다." if land < D.NIGHT else "달빛 조각 %d개를 모으면 만나는 숨은 보스입니다. 전용 신화 장비를 반드시 줍니다." % D.MOON, 20, Ui.TXT, false)
+	u.rich(s, "노리는 보스는 다음 모험부터 그 지역을 꼭 지킵니다. 보스는 장비를 %d개씩 떨어뜨립니다." % D.BOSS_DROP if land < D.NIGHT else "달빛 조각 %d개를 모으면 만나는 숨은 보스입니다. 전용 신화 장비를 반드시 줍니다." % D.MOON, 20, Ui.TXT, false)
 	var mine := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == ("night" if land == D.NIGHT else "b_" + foe))
 	if mine: batch(u, s, "%s 전용" % D.BOSS_KO[foe], mine, foe)
 	if land < D.NIGHT:
@@ -349,7 +353,7 @@ static func batch(u: Ui, s: Node, t: String, l: Array, b: String) -> void: # 장
 static func common(u: Ui, s: Node) -> void:
 	var v := u.v
 	u.title(s, "어디서 얼마나 나오나", 29)
-	u.table(s, [["작은 적 (장비 %d%%)" % roundi(D.MOB_DROP * 100), "mob"], ["정예", "elite"], ["보물 상자", "chest"], ["마법 솥 (살짝)", "altar"], ["마법 솥 (푹)", "altar2"], ["마법 솥 (바닥까지)", "altar3"], ["막 보스 (3개)", "boss"], ["상점", "shop"]].map(func(o): return [o[0], Loot.odds(o[1], u.tier, v.stats().luck, 0 if o[1] == "shop" else v.save.pity)]))
+	u.table(s, [["작은 적 (장비 %d%%)" % roundi(D.MOB_DROP * 100), "mob"], ["정예 (장비 %d%%)" % roundi(D.ELITE_DROP * 100), "elite"], ["보물 상자", "chest"], ["마법 솥 (살짝)", "altar"], ["마법 솥 (푹)", "altar2"], ["마법 솥 (바닥까지)", "altar3"], ["막 보스 (3개)", "boss"], ["상점", "shop"]].map(func(o): return [o[0], Loot.odds(o[1], u.tier, v.stats().luck, 0 if o[1] == "shop" else v.save.pity)]))
 	var of := func(src: String): return D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == src)
 	batch(u, s, "태초: 누구도 본 적 없는 것", of.call("origin"), "")
 	batch(u, s, "고대: 전설보다 오래된 것", of.call("ancient"), "")

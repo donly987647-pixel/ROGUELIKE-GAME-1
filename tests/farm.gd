@@ -11,7 +11,7 @@ func log_(v: Vault, k: String) -> void: # 지난번 뒤로 늘거나 준 골드�
 	else: b[1][k] = b[1].get(k, 0.0) + (v.save.gold - was) / unit
 	was = v.save.gold
 var since := {}   # 부위마다 [장비 번호, 낀 모험, 등급]
-var fits := 0
+var made := [0, 0, 0, 0, 0, 0, 0, 0, 0] # 합성으로 얻은 등급마다의 수
 var still := false
 var worn_ := {}   # 아직 끼고 있는 것
 var lived := {}   # 등급마다 [낀 모험 수의 합, 바꾼 횟수] (난이도 1~10)
@@ -54,7 +54,7 @@ func _initialize() -> void:
 		for act in 3:
 			v.run.act = act
 			for j in 72 + act * 8: if v.rng.randf() < D.MOB_DROP: v.take(v.drop("mob"))
-			for src in ["elite", "elite", "chest"]: v.take(v.drop(src))
+			for src in ["elite", "elite", "chest"]: if src == "chest" or v.rng.randf() < D.ELITE_DROP: v.take(v.drop(src))
 			for r in ["fight", "elite", "horde", "event"]: v.jot(r)
 			v.learn(roundi(110 * D.lesson(tier)))
 			v.run.gold += roundi(900 * D.grow(D.lv(v.run)) * (1 + v.stats().gold / 100.0))
@@ -64,7 +64,7 @@ func _initialize() -> void:
 				v.lose()
 				won = false
 				break
-			for j in 3: v.take(v.drop("boss"))
+			for j in D.BOSS_DROP: v.take(v.drop("boss"))
 			v.secure()
 			v.run.hp = 1
 		log_(v, "주움")
@@ -89,7 +89,7 @@ func _initialize() -> void:
 	for r in lived: print("수명 %s %.1f판 (%d번)" % [D.RAR[r], lived[r][0] / float(lived[r][1]), lived[r][1]])
 	for b in book: print("장부 난이도 %d~ 모험 %d: %s" % [b, book[b][0], ", ".join(book[b][1].keys().map(func(k): return "%s %.0f" % [k, book[b][1][k] / book[b][0]]))])
 	print("남은 골드 %.0f" % (v.save.gold / D.grow(D.ilv(v.save.tier, 1))))
-	print("레벨 맞추기 %d번" % fits)
+	print("맞추기 대신 합성: %s" % [made.map(func(x): return snappedf(x / float(n), .01))])
 	print("끝 %d번 | 난이도 %d 레벨 %d 골드 %s 강화 %s 등급 %s" % [n, v.save.tier, v.save.level, Ui.num(v.save.gold), v.save.equip.values().map(func(x): return v.find(x).plus), v.save.equip.values().map(func(x): return D.RAR[v.find(x).r] + D.QUAL[D.q(v.find(x))][0])])
 	quit()
 func part(v: Vault, tier: int, act: int) -> Array:
@@ -112,18 +112,17 @@ func wear(v: Vault) -> void:
 				v.equip(it.id)
 func town(v: Vault) -> void:
 	v.best_set()
-	v.sell_all(4)
+	for o in v.join_all(): made[o.r] += 1
+	for x in v.recipes(): if Vault.ready(x) and x[0].r >= 3: made[v.join(x[0].id).r] += 1
+	v.best_set()
+	var new := D.ilv(v.save.tier, 0) - 10
+	for it in v.heap(3): if it.ilv < new: v.sell(it.id, false) # 재료로 모으다가 낡으면 판다
 	log_(v, "팔기")
 	while v.points() > 0: v.drill(["power", "body", "edge", "craft", "rich"][v.rng.randi() % 5], mini(v.points(), 3))
 	v.hatch_all()
 	log_(v, "펫")
 	if v.save.pets:
 		for p in v.save.pets: if not v.save.pet or D.PET[p].r > D.PET[v.save.pet].r: v.save.pet = p
-	if "old" not in OS.get_cmdline_user_args(): # 아끼는 장비(전설 이상)를 지금 난이도에 맞춘다
-		var keep: Array = v.save.equip.values().map(func(x): return v.find(x)).filter(func(x): return x and x.r >= 4 and v.can_fit(x))
-		keep.sort_custom(func(x, y): return x.r * 10 + D.q(x) > y.r * 10 + D.q(y))
-		for it in keep: if v.fit(it.id): fits += 1
-	log_(v, "레벨맞춤")
 	for turn in 400: # 가장 싼 강화부터. +10 뒤로는 부서질 수 있어 조심한다
 		var l: Array = v.save.equip.values().map(func(x): return v.find(x)).filter(func(x): return x and x.plus < (10 if x.r < 5 else 15) and not x.lock)
 		if l.is_empty(): break

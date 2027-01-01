@@ -101,7 +101,7 @@ static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 		return o
 	for i in (2 if run.kind in ["thief", "trap"] else 3):
 		var w := []
-		for j in rng.randi_range(13, 16) + run.room + mini(6, run.tier / 2):
+		for j in rng.randi_range(15, 18) + run.room + mini(6, run.tier / 2):
 			w.append([one.call(rng.randf()), false])
 		if run.kind == "elite" and i == 2:
 			w.resize(w.size() - 3)

@@ -221,7 +221,7 @@ func base() -> void:
 	a.set_process(false)
 	print("전투 규칙")
 	stage("earthrend", [F]); h.want.s1 = .2; run(.05); h.want.dash = .2; run(.05); ok(h.cd[0] == 0 and lost() == 0, "나가기 전에 대시로 끊은 기술은 돌려받음")
-	stage("", []); m.v.run.kind = "altar"; m.play(); a = m.arena; h = a.hero; var hp0 := h.hp; a.offer(1); ok(is_equal_approx(h.hp, hp0 - h.st.hp * D.POT[1].hp) and a.drops.size() == 1 and a.drops[0].it.r >= 4, "마법 솥: 생명력을 바치고 푹 끓이면 전설 이상")
+	stage("", []); m.v.run.kind = "altar"; m.play(); a = m.arena; h = a.hero; var hp0 := h.hp; a.offer(1); ok(is_equal_approx(h.hp, hp0 - h.st.hp * D.POT[1].hp) and a.drops.size() == 1 and a.drops[0].it.r >= 3, "마법 솥: 생명력을 바치고 푹 끓이면 영웅 이상")
 	m.reward("room", m.resume); ok(m.ui.shut and m.ui.get_child(-1).mouse_filter == Control.MOUSE_FILTER_STOP, "유물 화면은 잠깐 눌리지 않음"); m.ui.clear()
 	stage("", [F]); a.zone({"p": Vector2.ZERO, "r": 3.0, "t": .3, "dmg": 10.0, "src": a.foes[0]}); a.kill(a.foes[0]); run(.5); ok(h.hp == h.st.hp, "죽은 적의 공격은 취소")
 	stage("", []); a.zone({"p": Vector2.ZERO, "r": 9.0, "t": .1, "dmg": 10.0}); h.want.dash = .2; run(.13); ok(h.hp == h.st.hp, "대시 중 무적")
