@@ -81,7 +81,7 @@ func got(it: Dictionary) -> void: # 장비를 주웠거나 샀다. 더 강하면
 		arena.fx.text(arena.hero.p, "장비 교체 ▲%s" % Ui.num(n), Color("9cf0a0"), 30, 3.4)
 		sfx.play("rare", 1.4)
 	gifts()
-	hud.toast(it, n == 0 and v.better(it, v.kit(), Vault.power(v.stats())), "", n)
+	hud.toast(it, n == 0 and v.better(it, v.kit(), v.force(v.stats())), "", n)
 func gifts() -> void: # 유물이 데려온 유물
 	for id in v.extra: hud.gift(id)
 	v.extra.clear()

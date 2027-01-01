@@ -99,11 +99,26 @@ static func dress(v: Vault) -> Dictionary: # 지금 찬 장비가 그대로 겉�
 	var o := {}
 	for s in D.SLOTS: if v.at(s): o[s] = D.page(v.at(s))
 	return outfit(o)
-static func outfit(o: Dictionary) -> Dictionary: # {부위: 그림 이름} → 그릴 빛깔들
-	var b: Array = Atlas.WEAR.get(o.get("armor", ""), ["tunic", "4a9cf0", "ffd860", ""])
-	var hue := func(s: String, c: String) -> Color: return Color(Atlas.WEAR.get(o.get(s, ""), [c])[0])
-	return {"hat": o.get("helm", ""), "cut": b[0], "main": Color(b[1]), "trim": Color(b[2]), "cape": Color(b[3]) if b[3] else Color.TRANSPARENT,
-		"boot": hue.call("boot", "9a5c38"), "hand": hue.call("glove", "ffe3c8"), "scarf": hue.call("neck", "f04a5c"), "arm": "w_" + o.get("weapon", "sword0")}
+static func outfit(o: Dictionary) -> Dictionary: # {부위: 그림 이름} → 그릴 모양과 빛깔
+	var b: Array = Atlas.WEAR.get(o.get("armor", ""), ["tunic", "4a9cf0", "ffd860", "", "button"])
+	var two := func(s: String, c: String) -> Array: # 바탕과 단
+		var l: Array = Atlas.WEAR.get(o.get(s, ""), [c])
+		return [Color(l[0]), Color(l[1]) if l.size() > 1 else Color(l[0]).darkened(.25)]
+	var boot: Array = two.call("boot", "9a5c38")
+	var hand: Array = two.call("glove", "ffe3c8")
+	var belt: Array = two.call("belt", "") if o.get("belt", "") else []
+	var cape := [] # 망토를 걸치지 않았으면 옷에 달린 것
+	if o.get("cape", ""):
+		var l: Array = Atlas.WEAR[o.cape]
+		cape = [l[0], Color(l[1]), Color(l[2])]
+	elif b[3]: cape = ["flow", Color(b[3]), Color(b[3]).darkened(.2)]
+	var arm: String = o.get("weapon", "sword0")
+	return {"hat": o.get("helm", ""), "cut": b[0], "main": Color(b[1]), "trim": Color(b[2]), "badge": b[4], "cape": cape, "belt": belt,
+		"boot": boot, "hand": hand, "scarf": two.call("neck", "f04a5c")[0], "arm": "w_" + arm, "kind": kind_of(arm)}
+static func kind_of(page: String) -> String: # 그림 이름으로 무기 종류를 안다
+	if D.UNIQ.has(page): return D.UNIQ[page].get("k", "sword")
+	for k in D.KINDS: if page.begins_with(k): return k
+	return "sword"
 func fx(id: String) -> bool: return st.fx.has(id)
 func max_charges() -> int: return 2 + mini(2, st.fx.get("dash1", 0))
 func rate() -> float: return 1.0 + (st.aspd + (60.0 * (1.0 - hp / st.hp) if fx("rage") else 0.0) + (40.0 if buzz > 0 else 0.0) + (20.0 if hurry > 0 else 0.0)) / 100.0
@@ -533,7 +548,7 @@ func relics(dt: float) -> void:
 		if t:
 			pet_t = .9
 			var o := p + Vector2(-1.1 if not left else 1.1, -.6)
-			a.shot({"p": o, "v": (t.p - o).normalized() * 16, "r": .4, "m": .9, "life": 1.6, "mesh": "candy", "homing": 9.0, "sec": true, "push": 1.0})
+			a.shot({"p": o, "v": (t.p - o).normalized() * 16, "r": .4, "m": 2.0, "life": 1.6, "mesh": "candy", "homing": 9.0, "sec": true, "push": 1.0})
 	if crew: Moves.aid(self, dt)
 	if fx("orbit"):
 		spin += dt * 3.6
@@ -595,14 +610,40 @@ static func doll(c: CanvasItem, q: Vector2, i: int, flip: bool, o: Dictionary, z
 	if rim:
 		Art.put(c, "hero_back%s_%d" % [face_, i], q, s, 0, col)
 		if o.hat: Art.put(c, "hat_" + o.hat, top, s, 0, col)
-	if o.cape.a: Art.put(c, "hero_cape_%d" % i, q, s, 0, col * o.cape)
-	Art.put(c, "hero_legs_%d" % i, q, s, 0, col * o.boot)
-	Art.put(c, "hero_%s_%s_%d" % [o.cut, "b" if o.cut in UNDER else "a", i], q, s, 0, col * (o.trim if o.cut in UNDER else o.main))
-	Art.put(c, "hero_%s_%s_%d" % [o.cut, "a" if o.cut in UNDER else "b", i], q, s, 0, col * (o.main if o.cut in UNDER else o.trim))
-	Art.put(c, "hero_hand_%d" % i, q, s, 0, col * o.hand)
-	Art.put(c, "hero_scarf_%d" % i, q, s, 0, col * o.scarf)
+	var lay := func(n: String, k: Color): Art.put(c, "hero_%s_%d" % [n, i], q, s, 0, col * k)
+	if o.cape and o.cape[0] != "short":
+		lay.call("cape_%s_a" % o.cape[0], o.cape[1])
+		lay.call("cape_%s_b" % o.cape[0], o.cape[2])
+	lay.call("legs", o.boot[0])
+	lay.call("legs_b", o.boot[1])
+	var under: bool = o.cut in UNDER
+	lay.call("%s_%s" % [o.cut, "b" if under else "a"], o.trim if under else o.main)
+	lay.call("%s_%s" % [o.cut, "a" if under else "b"], o.main if under else o.trim)
+	lay.call("emb_" + o.badge, o.trim if not under else o.main)
+	if o.belt:
+		lay.call("belt", o.belt[0])
+		lay.call("buckle", o.belt[1])
+	lay.call("hand", o.hand[0])
+	lay.call("hand_b", o.hand[1])
+	if o.cape and o.cape[0] != "wing": lay.call("mantle", o.cape[1] if o.cape[0] != "short" else o.cape[2])
+	if o.cape and o.cape[0] == "short": lay.call("capelet", o.cape[1])
+	lay.call("scarf", o.scarf)
 	Art.put(c, "hero_%s_%d" % [face_, i], q, s, 0, col)
 	if o.hat: Art.put(c, "i_" + o.hat, top, s, 0, col)
+# 쉬는 자세로 무기를 든 모습: 마을, 내 정보, 이야기. 대검은 어깨에 메고, 활은 옆에 들고, 쌍단검은 두 손에
+const GRIP := {"sword": [-.75, 7.5, -7.0, 1.1], "great": [-2.25, 5.5, -8.0, 1.35], "bow": [.15, 7.5, -7.5, 1.15], "wand": [-1.35, 7.5, -7.0, 1.15], "dual": [-.55, 8.0, -6.5, 1.0]}
+static func armed(c: CanvasItem, q: Vector2, i: int, flip: bool, o: Dictionary, z := 1.0, col := Color.WHITE, sq := Vector2.ONE) -> void:
+	var g: Array = GRIP[o.kind]
+	var w := -1.0 if flip else 1.0
+	var sway := .04 if i == 1 else 0.0
+	var hand := q + Vector2(g[1] * w, g[2] + (1 if i == 1 else 0)) * z * sq
+	var turn: float = g[0] + sway
+	if flip: turn = PI - turn
+	var put := func(at: Vector2, a: float, back: bool): Art.put(c, o.arm, at, Vector2(1, -1 if flip != back else 1) * z * g[3], a, col)
+	if o.kind == "great": put.call(hand, turn, false) # 어깨 너머로 넘긴 날은 몸 뒤에
+	if o.kind == "dual": put.call(q + Vector2(-8 * w, g[2]) * z * sq, PI - turn, true)
+	doll(c, q, i, flip, o, z, col, sq)
+	if o.kind != "great": put.call(hand, turn, false)
 const UNDER := ["vest", "suit"] # 셔츠를 먼저 그리고 그 위에 걸치는 옷
 const HEAD := [-30, -29, -28, -32, -28, -32, -26, -34, -28, -30] # 자세마다 모자가 얹히는 높이
 
@@ -627,7 +668,7 @@ func draw(c: CanvasItem) -> void:
 	for g in ghosts: doll(c, g[0] * Art.U, 3, left, look, 1.0, Color(.7, .85, 1, g[1] * 1.6), Vector2.ONE, false)
 	Art.put(c, "shade", q, Vector2.ONE * 1.15, 0, Color(.16, .03, .2, .46))
 	q.y -= up()
-	if a.home: return doll(c, q, i, left, look) # 마을에서는 무기를 넣어 둔다
+	if a.home: return armed(c, q, i, left, look)
 	if dead: 
 		doll(c, q, 8, left, look)
 		for k in 3: Art.put(c, "star", q + Vector2(cos(clock * 5 + k * 2.1) * 13, -32 + sin(clock * 5 + k * 2.1) * 4), Vector2.ONE * .6)
@@ -664,7 +705,7 @@ func weapon(c: CanvasItem, q: Vector2, w: Array) -> void:
 	if kind == "dual": # 왼손의 단검은 거울처럼 움직인다
 		var b: float = 2 * face.angle() - w[0] if act else PI - w[0]
 		Art.put(c, look.arm, q + Vector2(-w[2].x, w[2].y) if not act else q + Vector2(-6 if not left else 6, -8) + face * 4, Vector2(1, 1 if w[1] else -1), b)
-	Art.put(c, look.arm, q + w[2], Vector2(1, -1 if w[1] else 1), w[0])
+	Art.put(c, look.arm, q + w[2], Vector2(1, -1 if w[1] else 1) * GRIP[kind][3], w[0])
 func draw_clone(c: CanvasItem, o: Array) -> void:
 	var q: Vector2 = o[0] * Art.U
 	Art.put(c, "shade", q, Vector2.ONE * 1.15, 0, Color(.16, .03, .2, .46))

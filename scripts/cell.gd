@@ -7,6 +7,7 @@ var unsafe := false  # 미확정
 var sel := false
 var gain := 0        # 바꿔 입으면 오르는 전투력
 var slot := ""
+var plain := false   # 곁에 품질 딱지가 있을 때: 글자 없이 그림만
 
 static func make(i: Dictionary, z: float, s := "") -> Cell:
 	var c := Cell.new()
@@ -34,7 +35,7 @@ static func frame(c: CanvasItem, r: Rect2, col: Color, rank: int, lit := true) -
 			c.draw_rect(Rect2(m - Vector2(5, 5), Vector2(10, 10)), Color("4a2036"))
 			c.draw_rect(Rect2(m - Vector2(3, 3), Vector2(6, 6)), col.lightened(.45))
 
-const EMPTY := {"weapon": "i_sword0", "helm": "i_helm0", "armor": "i_armor0", "glove": "i_glove0", "boot": "i_boot0", "ring": "i_ring0", "neck": "i_neck0"}
+const EMPTY := {"weapon": "i_sword0", "helm": "i_helm0", "armor": "i_armor0", "cape": "i_cape0", "belt": "i_belt0", "glove": "i_glove0", "boot": "i_boot0", "ring": "i_ring0", "neck": "i_neck0"}
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var z := minf(size.x, size.y)
@@ -44,10 +45,15 @@ func _draw() -> void:
 	if sel: draw_rect(r.grow(-1), Color("ff4a78"), false, 4)
 	if not it: return
 	var f: Font = Ui.F11
+	if plain: return
 	if it.plus:
-		draw_string_outline(f, Vector2(8, 24), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color("4a2036"))
-		draw_string(f, Vector2(8, 24), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, D.plus_col(it.plus))
-	if it.lock: Art.fit(self, "u_lock", Vector2(size.x - 16, 17), 24)
+		var py := 24.0 if size.x > 64 else size.y - 8 # 작은 칸에서는 품질과 겹치지 않게 아래로
+		draw_string_outline(f, Vector2(8, py), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color("4a2036"))
+		draw_string(f, Vector2(8, py), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, D.plus_col(it.plus))
+	var ql: Array = D.QUAL[D.q(it)] # 품질은 오른쪽 위
+	draw_string_outline(f, Vector2(0, 24), ql[0], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 24, 8, Color("fffbee"))
+	draw_string(f, Vector2(0, 24), ql[0], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 24, ql[3])
+	if it.lock: Art.fit(self, "u_lock", Vector2(size.x - 15, size.y * .56), 22)
 	if on:
 		draw_rect(Rect2(3, size.y - 25, size.x - 6, 22), Color("2a9440"))
 		draw_string(Ui.F9, Vector2(0, size.y - 7), "착용", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)

@@ -178,34 +178,70 @@ func _init() -> void:
 		if v.value(w1) - v.value(w0) >= Vault.fee(w0, n) * 100.0 / D.PLUS[n][0]: bad += 1
 	var old: Array = v.find(top.id).aff[1].duplicate()
 	ok(v.reroll(top.id, 1) and v.find(top.id).aff[1][0] != old[0], "옵션 하나만 다시 뽑기")
-	v.begin(1); v.leave()
+	v.begin(1); v.leave(); v.save.n.edge = 0 # 강화 나눔이 섞이지 않게
 	var nw := Loot.unique("doom", 6, rng); v.own(nw); v.equip(top.id)
 	ok(v.move_plus(nw.id) and nw.plus == 10 and v.find(top.id).plus == 0 and not v.move_plus(nw.id), "강화 옮기기: 새 장비 +10, 원래 것 +0")
 	top.plus = 17; v.equip(top.id); g0 = v.save.gold
 	ok(v.move_plus(nw.id) and nw.plus == 15 and v.save.gold < g0 and Vault.moved(11) == 10 and Vault.moved(7) == 7, "+10을 넘으면 옮길 때 두 단계 깎인다")
 	var toy := Loot.plain("weapon", 0, 1, rng, "great"); toy.plus = 20; var lux := Loot.unique("doom", 40, rng)
 	ok(v.move_cost(lux, toy) > .95 * Vault.spent(lux, 18), "싸구려로 올려 옮겨도 값은 다 낸다"); nw.plus = 10
-	var pw := Vault.power(v.stats()); v.best_set()
-	ok(Vault.power(v.stats()) > pw and v.best_set() == 0 and v.at("weapon").kind == "great", "가장 강하게 입기: 무기 종류는 그대로")
+	var pw := v.force(v.stats()); v.best_set()
+	ok(v.force(v.stats()) > pw and v.best_set() == 0 and v.at("weapon").kind == "great", "가장 강하게 입기: 무기 종류는 그대로")
 	v.save.gold = 0
 	ok(v.enhance(v.save.items[0].id) == -1 and v.save.gold == 0, "돈이 없으면 강화 불가")
 	ok(v.salvage(v.save.equip.weapon) == 0, "착용 장비는 분해 불가")
+
+	print("품질과 무기 돌려 쓰기")
+	var qn := [0, 0, 0, 0, 0, 0, 0, 0]
+	for i in 20000: qn[Loot.quality(rng)] += 1
+	ok(range(8).all(func(i): return absf(qn[i] / 200.0 - D.QUAL[i][2]) < 1.2), "품질 확률이 적힌 대로 나온다 %s" % [qn])
+	var f0 := Loot.unique("bloodhelm", 20, rng, 0); var ss := Loot.unique("bloodhelm", 20, rng, 7)
+	ok(ss.base.hp > f0.base.hp * 1.6 and v.value(ss) > v.value(f0) * 2, "같은 장비라도 SS급이 F급보다 세고 비싸다")
+	v = fresh()
+	var old_it := Loot.unique("bloodhelm", 9, rng); old_it.erase("q"); var hp9: int = old_it.base.hp; v.own(old_it); v.reseat()
+	ok(D.quality(old_it) == "C급" and old_it.base.hp == hp9, "품질이 없던 때의 장비는 C급이고 그대로다")
+	v = fresh(); v.arm("bow"); v.begin(1)
+	ok(v.run.rested == 0, "처음에는 쉰 기운이 없다")
+	v.run.banked = 1; v.leave()
+	ok(v.rested("bow") == 0 and v.rested("sword") == 1 and v.rested("wand") == 1, "쓴 무기 말고 모두 기운이 쌓인다")
+	var all0: float = v.stats().all
+	v.arm("wand"); v.begin(1)
+	ok(v.stats().all == all0 + D.REST_UP.all and v.stats().luck >= D.REST_UP.luck, "쉰 무기를 들면 그 모험 동안 세다")
+	v.leave()
+	ok(v.rested("wand") == 1, "보스를 못 잡고 나오면 기운이 줄지 않는다")
+	var atk1: float = v.stats().atk
+	v.save.skilled.great = 3
+	ok(v.master("great") == 1 and v.stats().atk > atk1 and D.mastery(9999) == D.MASTERY.size(), "대검 숙련이 마법봉을 들 때도 통한다")
+	var hi := Loot.plain("weapon", 2, 5, rng, "great"); hi.plus = 10; v.own(hi); v.save.n.edge = 10
+	var lo := Loot.plain("weapon", 2, 5, rng, "bow"); v.own(lo); var price := v.value(lo)
+	ok(v.plus_of(lo) == 7, "강화 나눔: +10이면 다른 무기도 +7만큼 낸다")
+	v.equip(lo.id)
+	ok(lo.plus == 7 and absi(v.value(lo) - price) <= 1, "거저 오른 강화는 팔 때 쳐주지 않는다")
+	v = fresh()
+	for i in 60: v.own(Loot.roll("boss", 2, i % 3, 0, 0, rng))
+	var mi := {}
+	for how in D.AIM: mi[how] = Vault.might(v.stats({}, v.best_kit(how)))
+	ok(mi.fight[0] >= mi.even[0] and mi.even[0] >= mi.live[0] and mi.live[1] >= mi.even[1] and mi.even[1] >= mi.fight[1], "공격형은 더 때리고 생존형은 더 버틴다")
+	var eb := v.best_kit("even"); var ep := Vault.power(v.stats({}, eb))
+	var beat := 0
+	for i in v.save.items: if not (i.slot == "weapon" and i.kind != eb.weapon.kind) and Vault.power(v.stats(i, eb)) > ep: beat += 1
+	ok(beat == 0, "추천한 한 벌은 어느 하나를 바꿔도 더 세지지 않는다")
 
 	print("세트")
 	for k in D.SETS:
 		v = fresh()
 		var ids: Array = D.UNIQ.keys().filter(func(i): return D.UNIQ[i].get("set", "") == k)
-		var pow0 := Vault.power(v.stats())
+		var pow0 := v.force(v.stats())
 		var on := []
 		for i in ids:
 			var it := Loot.unique(i, 1, rng); it.aff = []; v.own(it); v.equip(it.id)
 			var st := v.stats()
 			on.append(D.SETS[k][2].s.keys().all(func(x): return st[x] >= D.SETS[k][2].s[x]) and D.SETS[k][4].fx.all(func(x): return st.fx.has(x)))
-		ok(ids.size() == 4 and on == [false, false, false, true] and v.stats().sets[k] == 4 and Vault.power(v.stats()) > pow0, "%s: 네 개를 모으면 깨어난다" % D.SETS[k].n)
+		ok(ids.size() == 5 and on == [false, false, false, true, true] and v.stats().sets[k] == 5 and v.force(v.stats()) > pow0, "%s: 네 개를 모으면 깨어난다" % D.SETS[k].n)
 	v = fresh()
 	for i in D.UNIQ: if D.UNIQ[i].get("set", "") == "berry": v.own(Loot.unique(i, 9, rng))
 	v.best_set()
-	ok(v.stats().sets.get("berry", 0) == 4, "가장 강하게 입기가 세트를 맞춘다")
+	ok(v.stats().sets.get("berry", 0) >= 4, "가장 강하게 입기가 세트를 맞춘다")
 	print("유물과 도감")
 	v = fresh(); v.begin(1)
 	var clean := true

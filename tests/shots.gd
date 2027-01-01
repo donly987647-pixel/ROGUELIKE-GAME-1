@@ -68,7 +68,7 @@ func _process(_d: float) -> bool:
 			v.save.gold = 45210; v.save.mats = 238
 			for i in ["choco_helm", "choco_armor", "choco_glove"]: v.own(Loot.unique(i, 9, v.rng)); v.equip(v.save.items[-1].id)
 			for s in D.SLOTS.slice(0, 5): # 반지·목걸이는 비워 더 강한 것 표시를 본다
-				for it in v.save.items: if it.slot == s and it.r >= 2 and Vault.power(v.stats(it)) > Vault.power(v.stats()): v.equip(it.id)
+				for it in v.save.items: if it.slot == s and it.r >= 2 and v.force(v.stats(it)) > v.force(v.stats()): v.equip(it.id)
 			m.ui.pick = v.save.equip.glove
 			m.ui.gear(m.resume); wait = 3
 		3:
@@ -210,7 +210,7 @@ func _process(_d: float) -> bool:
 		232: snap("fell"); quit(); return true
 		400: fake(110); v.save.gold = 1234567; v.save.mats = 800; v.best_set(); m.ui.gear(m.resume, "bag"); wait = 4
 		401: snap("bag"); m.ui.pick = v.save.items.filter(func(i): return not v.safe(i))[2].id; m.ui.gear(m.resume, "bag"); wait = 4
-		402: snap("bagpick"); m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "~레어")[0].pressed.emit(); wait = 4
+		402: snap("bagpick"); m.ui.pick = -1; m.ui.redo(); m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "~레어")[0].pressed.emit(); wait = 4
 		403: snap("bulk"); m.ui.tidy(m.resume); wait = 4
 		404: snap("tidy"); m.ui.pick = v.save.equip.weapon; v.at("weapon").plus = 8; m.ui.gear(m.resume, "smith"); wait = 4
 		405: snap("smith8"); v.at("weapon").plus = 14; v.save.items[7].plus = 17; v.save.items[8].plus = 20; m.ui.gear(m.resume, "smith"); wait = 4

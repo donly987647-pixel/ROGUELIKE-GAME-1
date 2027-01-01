@@ -205,13 +205,13 @@ func base() -> void:
 	var tap := func(w: String): u.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with(w) and not b.disabled and not b.is_queued_for_deletion())[0].pressed.get_connections().map(func(c): return c.callable)[0].call()
 	var put := func() -> Dictionary:
 		var new_ := Loot.plain("armor", 0, 3, m.v.rng); m.v.own(new_); m.v.save.gold = 99999; u.pick = new_.id; u.redo(); return new_
-	var got: Dictionary = put.call(); tap.call("강화하기")
+	var got: Dictionary = put.call(); tap.call("강화")
 	var fg: Forge = u.find_child("forge", false, false); fg.hit()
 	for i in 200: fg._process(1 / 60.0) # 망치질이 끝나야 붙는다
 	ok(got.plus == 1, "강화 창에서 두드린다"); fg.close.call(); fg.free(); u.redo()
 	tap.call("창고로"); ok(got in m.v.save.stash, "한 화면에서 창고로"); u.side = "stash"; u.pick = got.id; u.redo(); tap.call("꺼내기"); ok(got in m.v.save.items and u.side == "bag", "꺼내면 바로 손볼 수 있게 가방 쪽으로")
-	tap.call("팔기  "); ok(m.v.seek(got.id).is_empty() and m.v.save.gold > 90000, "한 화면에서 팔기")
-	got = put.call(); var mats: int = m.v.save.mats; tap.call("분해  "); ok(m.v.seek(got.id).is_empty() and m.v.save.mats > mats, "한 화면에서 분해")
+	tap.call("팔기 "); ok(m.v.seek(got.id).is_empty() and m.v.save.gold > 90000, "한 화면에서 팔기")
+	got = put.call(); var mats: int = m.v.save.mats; tap.call("분해 "); ok(m.v.seek(got.id).is_empty() and m.v.save.mats > mats, "한 화면에서 분해")
 	got = put.call(); tap.call("착용"); ok(m.v.save.equip.armor == got.id, "한 화면에서 입기"); m.v.save.equip.erase("armor"); m.v.save.items.erase(got); m.v.sold.clear()
 	m.ui.clear()
 	a.set_process(false)

@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pix
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import numpy as np
 from PIL import Image
-import cast, icons, world, more, town, land, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, lib
+import cast, icons, world, more, town, land, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, lib
 from lib import S
 from scipy.ndimage import binary_dilation
 got = {}
@@ -43,12 +43,13 @@ Image.fromarray(sheet, 'RGBA').save('art/atlas.png', optimize=True)
 with open('scripts/atlas.gd', 'w') as f:
     f.write('class_name Atlas\nextends RefCounted\n# tools/make_pixels.py가 만든다. 이름 → [x, y, 너비, 높이, 원점 x, 원점 y]\nconst AT := {\n')
     for n in sorted(at): a, ox, oy = got[n]; f.write(f'\t"{n}": [{at[n][0]}, {at[n][1]}, {a.shape[1]}, {a.shape[0]}, {ox:g}, {oy:g}],\n')
-    f.write('}\n# 장비를 걸친 모습: 갑옷은 [모양, 바탕, 테두리, 망토], 나머지는 [빛깔]\nconst WEAR := {\n')
+    f.write('}\n# 장비를 걸친 모습: 옷은 [모양, 바탕, 테두리, 망토, 무늬], 망토는 [모양, 바탕, 단], 나머지는 [빛깔, 단]\nconst WEAR := {\n')
     for n, c in icons.WEAR.items():
         c = sixth.PAINT.get(n, c)
         if not c: continue
-        if len(c) > 1 and ('armor' in n or n in ARMOR or n in sixth.CUT): c = [sixth.CUT.get(n, 'tunic'), c[0], c[1], sixth.CAPE.get(n, '')]
-        else: c = c[:1]
+        if n in fourteenth.SHAPE: c = fourteenth.SHAPE[n]
+        elif len(c) > 1 and ('armor' in n or n in ARMOR or n in sixth.CUT): c = [sixth.CUT.get(n, 'tunic'), c[0], c[1], sixth.CAPE.get(n, ''), sixth.BADGE.get(n) or list(sixth.EMB)[sum(map(ord, n)) % 9]]
+        else: c = c[:2]
         f.write(f'\t"{n}": {c},\n'.replace("'", '"'))
     f.write('}\n')
 if os.environ.get('ATLAS'): sys.exit()  # 작은 그림만 다시 만들 때

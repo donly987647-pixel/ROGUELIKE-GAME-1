@@ -4,8 +4,8 @@ extends RefCounted
 
 const RAR := ["일반", "희귀", "레어", "영웅", "전설", "유니크", "신화", "고대", "태초"]
 const RCOL := [Color("a8989c"), Color("4fbb62"), Color("3f92f2"), Color("9a5cf5"), Color("f58a1e"), Color("f048b8"), Color("f0302c"), Color("00a8c8"), Color("d49a00")]
-const SLOTS := ["weapon", "helm", "armor", "glove", "boot", "ring", "neck"]
-const SLOT_KO := {"weapon": "무기", "helm": "모자", "armor": "옷", "glove": "장갑", "boot": "장화", "ring": "반지", "neck": "목걸이"}
+const SLOTS := ["weapon", "helm", "armor", "cape", "glove", "belt", "boot", "ring", "neck"]
+const SLOT_KO := {"weapon": "무기", "helm": "모자", "armor": "옷", "cape": "망토", "belt": "허리띠", "glove": "장갑", "boot": "장화", "ring": "반지", "neck": "목걸이"}
 const KINDS := ["sword", "great", "bow", "wand", "dual"]
 const KIND_KO := {"sword": "검", "great": "대검", "bow": "활", "wand": "마법봉", "dual": "쌍단검"}
 const FAR := ["bow", "wand"] # 멀리서 싸우는 무기
@@ -23,6 +23,7 @@ const BASE := {
 	"sword": {"atk": 12}, "great": {"atk": 15}, "bow": {"atk": 10}, "wand": {"atk": 9}, "dual": {"atk": 9},
 	"helm": {"hp": 22, "armor": 5}, "armor": {"hp": 30, "armor": 10}, "glove": {"atk": 3, "armor": 4},
 	"boot": {"armor": 5, "hp": 12}, "ring": {"atk": 4}, "neck": {"hp": 16, "atk": 2},
+	"cape": {"armor": 5, "hp": 10}, "belt": {"hp": 16, "armor": 3},
 }
 # 무작위 옵션 [최소, 최대]. 퍼센트가 아닌 것은 아이템 레벨에 따라 커진다
 const AFFIX := {
@@ -42,7 +43,7 @@ const DROP := {
 }
 # 유물 등급표 (%). room 보통 방, elite 정예·소굴, boss 막 보스
 const RELIC_DROP := {"room": [43.0, 26.0, 14.0, 8.0, 5.3, 2.7, .95, .045, .005], "elite": [0.0, 42.0, 28.0, 12.0, 10.3, 5.2, 2.35, .13, .02], "boss": [0.0, 0.0, 42.0, 21.0, 20.0, 12.0, 4.6, .35, .05]}
-const MOB_DROP := .056
+const MOB_DROP := .064
 const PITY_STEP := .1
 const PITY_MAX := 5.0
 const BOSS_OWN := .5  # 보스의 전설 이상 중 전용템 비율
@@ -66,6 +67,45 @@ const GACHA := {
 }
 const SELL := .3      # 상점 값의 이만큼에 판다
 
+# ---------- 품질 ----------
+# 같은 장비라도 만듦새가 다르다. 기본 능력치와 옵션 모두에 곱한다 [이름, 배율, 나올 확률(%), 빛깔]
+const QUAL := [["F", .8, 8.0, Color("8a7a80")], ["E", .87, 14.0, Color("7a8a6a")], ["D", .94, 20.0, Color("3a9a58")], ["C", 1.0, 24.0, Color("2a82d8")], ["B", 1.08, 18.0, Color("7a50e0")], ["A", 1.17, 10.5, Color("e07a10")], ["S", 1.28, 4.4, Color("e8308a")], ["SS", 1.45, 1.1, Color("e02030")]]
+const FINE := ["boss", "altar", "altar2", "altar3", "fine"] # 여기서 나온 것은 두 번 뽑아 좋은 쪽을 갖는다
+static func q(it: Dictionary) -> int: return int(it.get("q", 3)) # 품질이 없던 때의 장비는 C
+static func quality(it: Dictionary) -> String: return QUAL[q(it)][0] + "급"
+static func kind_ko(it: Dictionary) -> String: return KIND_KO[it.kind] if it.slot == "weapon" else SLOT_KO[it.slot]
+
+# ---------- 무기 돌려 쓰기 ----------
+# 숙련: 무기마다 따로 오르고, 오를 때마다 어떤 무기를 들어도 통하는 힘을 준다. 낮은 단계일수록 빨리 올라 여러 무기를 쓰는 쪽이 이득이다
+const MASTERY := [3, 5, 8, 12, 17, 24, 33, 45, 60, 80] # 다음 단계까지 드는 숙련도. 방 하나에 1, 막 보스에 4
+const MASTER_UP := [{"atkp": 1.5}, {"hpp": 1.5}] # 홀수 단계, 짝수 단계
+const RESTED := 3     # 다른 무기를 쓰는 동안 이만큼까지 기운이 쌓인다
+const REST_UP := {"all": 6, "luck": 15, "gold": 15} # 기운 하나마다 그 모험 동안
+const SHARE := .7     # 가장 높이 강화해 본 무기의 강화가 다른 무기에도 이만큼 통한다
+static func mastery(n: int) -> int: # 숙련도 → 단계
+	var l := 0
+	while l < MASTERY.size() and n >= MASTERY[l]:
+		n -= MASTERY[l]
+		l += 1
+	return l
+static func mastery_left(n: int) -> Array: # [이 단계에서 모은 것, 이 단계에 드는 것]
+	for k in MASTERY:
+		if n < k: return [n, k]
+		n -= k
+	return [1, 1]
+
+# ---------- 전투력 ----------
+# 효과 하나의 값어치 [공격이 이만큼 세진 셈, 이만큼 더 버티는 셈]. 공격은 tests/worth.gd로 잰 값을 바탕으로, 조건이 붙거나 잴 수 없는 것은 어림한 값이다
+const WORTH := {
+	"aura": [0.3, .04], "barrier": [0, .3], "burn": [0.1, 0], "candy": [0.16, 0], "chain": [0.5, 0], "clone": [0.35, 0], "combo": [0.3, 0], "critarrow": [0.25, 0], "critboom": [1.0, 0], "crusher": [0.1, 0], "dash1": [.03, .15], "dashatk": [0.25, 0],
+	"dashbolt": [0.12, 0], "double": [0.1, 0], "encore": [0.08, 0], "enter": [0.08, .06], "erase": [0, .1], "execute": [0.15, 0], "feast": [0, .25], "first": [0.08, 0], "frost": [.03, .2], "fury": [0.08, 0], "gamble": [0.34, 0], "giant": [0.15, 0], "goldkill": [0, 0],
+	"grazeheal": [0, .1], "grit": [0, .3], "haggle": [0, 0], "hoard": [0.15, 0], "hole": [0.55, .08], "homing": [0.06, .03], "infinity": [0.33, 0], "meteor": [0.28, 0], "midas": [0.1, 0], "mines": [0.18, 0], "orbit": [0.32, .05], "pet": [0.1, 0], "plate": [0, .2], "popkill": [0.1, 0],
+	"pulse": [0.4, 0], "quake": [0.2, 0], "rage": [0.15, 0], "reset": [0.1, 0], "revive": [0, .35], "roomult": [0.06, 0], "skillnova": [0.08, .08], "skillreset": [0.05, 0], "slowfield": [0, .18], "souls": [0.1, 0], "stand": [0, .08], "starfall": [0.65, 0], "thorns": [.05, .05],
+	"timeslow": [.03, .1], "trophy": [0.2, 0], "ult": [0.13, 0], "ultnova": [0.03, .1], "wave": [0.1, 0],
+}
+const CRITTY := ["critarrow", "critboom"] # 치명타가 나야 터지는 효과
+const AIM := {"fight": [.85, "공격형", "빨리 잡는 데 몰아 준다"], "even": [.6, "균형형", "공격과 버티기를 고루"], "live": [.3, "생존형", "잘 안 죽는 데 몰아 준다"]} # 공격을 얼마나 높이 치는가
+
 const NAMES := { # 부위 → 등급 → 생김새 셋
 	"sword": [["와플 단검", "바게트 검", "쿠키 나이프"], ["막대사탕 검", "민트바 검", "딸기우유 검"], ["설탕유리 세검", "커스터드 검", "포도 소다 검"]],
 	"great": [["밀대", "꽈배기 몽둥이", "나무 주걱"], ["초코바 대검", "딸기바 대검", "생크림 대검"], ["케이크칼", "빙수 대검", "와플 메이스"]],
@@ -74,6 +114,8 @@ const NAMES := { # 부위 → 등급 → 생김새 셋
 	"dual": [["와플 쌍단검", "꼬마 포크 한 쌍", "아몬드 쌍단검"], ["막대사탕 쌍단검", "민트초코 쌍단검", "딸기우유 쌍단검"], ["소다 유리 쌍단검", "포도 젤리 쌍단검", "멜론 크림 쌍단검"]],
 	"helm": [["종이 고깔", "밀짚 두건", "호두 베레모"], ["제빵사 모자", "딸기 베레모", "민트 비니"], ["컵케이크 모자", "별사탕 중절모", "하트 크림 모자"]],
 	"armor": [["밀가루 앞치마", "쌀겨 조끼", "줄무늬 앞치마"], ["솜사탕 조끼", "민트칩 조끼", "망고 조끼"], ["와플 갑옷", "포도 별 갑옷", "소다 하트 갑옷"]],
+	"cape": [["밀가루 포대 망토", "빵 봉투 망토", "은박지 망토"], ["딸기우유 망토", "민트초코 망토", "레몬 망토"], ["포도 별 망토", "소다 거품 망토", "휘핑크림 날개"]],
+	"belt": [["비스킷 허리띠", "끈 허리띠", "병뚜껑 허리띠"], ["딸기 리본 허리띠", "민트 허리띠", "귤 하트 허리띠"], ["포도 별 허리띠", "체리 보석 허리띠", "소다 하트 허리띠"]],
 	"glove": [["주방 장갑", "빵 장갑", "고무장갑"], ["오븐 장갑", "민트 오븐장갑", "별점 장갑"], ["은박 장갑", "포도 별 장갑", "딸기 하트 장갑"]],
 	"boot": [["밀가루 장화", "호밀 장화", "양은 장화"], ["민트 장화", "귤 장화", "딸기우유 장화"], ["딸기초코 장화", "포도 장화", "소다 하트 장화"]],
 	"ring": [["캐러멜 반지", "올리브 반지", "설탕 반지"], ["블루베리 반지", "민트 살구 반지", "노란 별 반지"], ["하트 사탕 반지", "보라 하트 반지", "소다 보석 반지"]],
@@ -127,7 +169,7 @@ const UNIQ := {
 	"mintsaber": {"n": "민트초코 쌍날검", "slot": "weapon", "k": "sword", "r": 5, "src": "any", "fx": "double", "d": "공격이 25% 확률로 한 번 더 때린다"},
 	"jellobow": {"n": "꼬마 젤리 활", "slot": "weapon", "k": "bow", "r": 5, "src": "any", "fx": "pet", "d": "활에 사는 젤리가 0.9초마다 가까운 적에게 사탕을 쏜다"},
 	"popcornhat": {"n": "팝콘 통 모자", "slot": "helm", "r": 5, "src": "any", "fx": "combo", "d": "처치할 때마다 그 방에서 모든 피해 +2%, 최대 50%"},
-	"candyvest": {"n": "사탕 껍질 망토", "slot": "armor", "r": 5, "src": "any", "fx": "fury", "d": "맞으면 4초 동안 모든 피해 +50%"},
+	"candyvest": {"n": "사탕 껍질 외투", "slot": "armor", "r": 5, "src": "any", "fx": "fury", "d": "맞으면 4초 동안 모든 피해 +50%"},
 	"prismring": {"n": "무지개 사탕 반지", "slot": "ring", "r": 5, "src": "any", "fx": "candy", "d": "공격 3번마다 사탕 4발이 적을 쫓아간다"},
 	"sodaboot": {"n": "소다 제트 장화", "slot": "boot", "r": 5, "src": "any", "fx": "mines", "d": "대시한 자리에 톡톡 폭탄을 두고 간다"},
 	"sugarcrown": {"n": "설탕 왕관", "slot": "helm", "r": 6, "src": "any", "fx": "execute", "d": "생명력 25% 아래의 일반 적을 바로 처치한다"},
@@ -159,7 +201,7 @@ const UNIQ := {
 	"moonhammer": {"n": "달토끼 절굿공이", "slot": "weapon", "k": "great", "r": 5, "src": "boss4", "fx": ["quake", "first"], "d": "마지막 타격이 땅을 갈라 폭발시키고, 생명력이 가득한 적에게 피해 +80%"},
 	"whalewand": {"n": "별고래 요술봉", "slot": "weapon", "k": "wand", "r": 6, "src": "boss4", "fx": ["homing", "critarrow", "roomult"], "d": "마법이 적을 쫓아 휘고, 치명타가 나면 3발이 더 날아간다. 방에 들어설 때마다 궁극기가 35% 찬다"},
 	"cloud_helm": {"n": "구름 베레모", "slot": "helm", "r": 4, "src": "set6", "set": "cloud", "d": "솜사탕 구름 세트"},
-	"cloud_armor": {"n": "구름 망토", "slot": "armor", "r": 4, "src": "set6", "set": "cloud", "d": "솜사탕 구름 세트"},
+	"cloud_armor": {"n": "구름 외투", "slot": "armor", "r": 4, "src": "set6", "set": "cloud", "d": "솜사탕 구름 세트"},
 	"cloud_glove": {"n": "구름 장갑", "slot": "glove", "r": 4, "src": "set6", "set": "cloud", "d": "솜사탕 구름 세트"},
 	"cloud_boot": {"n": "구름 장화", "slot": "boot", "r": 4, "src": "set6", "set": "cloud", "d": "솜사탕 구름 세트"},
 	"nighthat": {"n": "밤의 파티셰 모자", "slot": "helm", "r": 6, "src": "night", "fx": ["timeslow", "combo"], "s": {"all": 15}, "d": "공격을 대시로 피하면 적이 느려지고, 처치할 때마다 그 방에서 모든 피해 +2%, 최대 50%. 모든 피해 +15%"},
@@ -191,7 +233,7 @@ const UNIQ := {
 	"t_bow": {"n": "태초의 해와 달 활", "slot": "weapon", "k": "bow", "r": 8, "src": "origin", "fx": ["homing", "starfall", "double"], "s": {"all": 30}, "d": "쏜 것이 적을 쫓아 휜다. 0.4초마다 별똥별이 쏟아진다. 공격이 25% 확률로 한 번 더 때린다. 모든 피해 +30%"},
 	"t_great": {"n": "태초의 천지 국자", "slot": "weapon", "k": "great", "r": 8, "src": "origin", "fx": ["quake", "pulse", "starfall"], "s": {"all": 30}, "d": "마지막 타격이 땅을 갈라 폭발시킨다. 12번째 타격마다 커다란 파동이 둘레를 휩쓴다. 0.4초마다 별똥별이 쏟아진다. 모든 피해 +30%"},
 	"t_helm": {"n": "태초의 별무리 투구", "slot": "helm", "r": 8, "src": "origin", "fx": ["hoard", "combo", "encore"], "s": {"crit": 15}, "d": "지닌 유물 하나마다 모든 피해 +2%, 최대 60%. 처치할 때마다 그 방에서 모든 피해 +2%, 최대 50%. 궁극기를 쓰면 게이지 35%를 돌려받는다. 치명타 확률 +15%"},
-	"t_armor": {"n": "태초의 밤하늘 망토", "slot": "armor", "r": 8, "src": "origin", "fx": ["plate", "grit", "aura"], "s": {"guard": 15}, "d": "적 12마리를 처치할 때마다 다음 피해를 1번 막아 준다. 방마다 1번, 쓰러질 피해를 생명력 1로 버틴다. 몸을 감싼 불길이 가까운 적을 태운다. 받는 피해 -15%"},
+	"t_armor": {"n": "태초의 밤하늘 예복", "slot": "armor", "r": 8, "src": "origin", "fx": ["plate", "grit", "aura"], "s": {"guard": 15}, "d": "적 12마리를 처치할 때마다 다음 피해를 1번 막아 준다. 방마다 1번, 쓰러질 피해를 생명력 1로 버틴다. 몸을 감싼 불길이 가까운 적을 태운다. 받는 피해 -15%"},
 	"t_boot": {"n": "태초의 무지개 날개", "slot": "boot", "r": 8, "src": "origin", "fx": ["erase", "dashatk", "mines"], "s": {"mspd": 12}, "d": "대시가 지나간 자리의 적 탄이 사라진다. 대시한 뒤 1.5초 동안 모든 피해 +60%. 대시한 자리에 폭탄을 두고 간다. 이동 속도 +12%"},
 	"t_ring": {"n": "태초의 세 소원 반지", "slot": "ring", "r": 8, "src": "origin", "fx": ["trophy", "chain", "reset"], "s": {"atkp": 40}, "d": "정예와 보스를 처치할 때마다 이번 판 동안 공격력 +4%, 최대 80%. 5번째 타격마다 번개가 적 4명을 잇는다. 처치할 때마다 스킬 재사용 시간이 1초 준다. 공격력 +40%"},
 	"t_neck": {"n": "태초의 눈물", "slot": "neck", "r": 8, "src": "origin", "fx": ["ultnova", "encore", "roomult"], "s": {"hpp": 40}, "d": "궁극기를 쓰면 생명력 20% 회복, 둘레의 적이 2초 기절한다. 궁극기를 쓰면 게이지 35%를 돌려받는다. 방에 들어설 때마다 궁극기가 35% 찬다. 최대 생명력 +40%"},
@@ -257,7 +299,7 @@ const UNIQ := {
 	"taro_glove": {"n": "타로 장갑", "slot": "glove", "r": 4, "src": "set8", "set": "taro", "d": "보라 타로 세트"},
 	"taro_boot": {"n": "타로 장화", "slot": "boot", "r": 4, "src": "set8", "set": "taro", "d": "보라 타로 세트"},
 	"unicorn_helm": {"n": "유니콘 뿔 머리띠", "slot": "helm", "r": 4, "src": "set9", "set": "unicorn", "d": "무지개 유니콘 세트"},
-	"unicorn_armor": {"n": "무지개 갈기 망토", "slot": "armor", "r": 4, "src": "set9", "set": "unicorn", "d": "무지개 유니콘 세트"},
+	"unicorn_armor": {"n": "무지개 갈기 외투", "slot": "armor", "r": 4, "src": "set9", "set": "unicorn", "d": "무지개 유니콘 세트"},
 	"unicorn_glove": {"n": "유니콘 장갑", "slot": "glove", "r": 4, "src": "set9", "set": "unicorn", "d": "무지개 유니콘 세트"},
 	"unicorn_boot": {"n": "유니콘 말굽 장화", "slot": "boot", "r": 4, "src": "set9", "set": "unicorn", "d": "무지개 유니콘 세트"},
 	# 영웅: 능력치가 고르게 붙는 이름난 장비
@@ -300,6 +342,44 @@ const UNIQ := {
 	"keyneck": {"n": "비밀 열쇠 목걸이", "slot": "neck", "r": 3, "src": "any", "s": {"luck": 25}, "d": "행운 +25%"},
 	"candleneck": {"n": "향초 목걸이", "slot": "neck", "r": 3, "src": "any", "s": {"cdr": 8}, "d": "재사용 시간 -8%"},
 	"lockneck": {"n": "하트 자물쇠 목걸이", "slot": "neck", "r": 3, "src": "any", "s": {"atkp": 12}, "d": "공격력 +12%"},
+	# 망토와 허리띠
+	"towelcape": {"n": "목욕 수건 망토", "slot": "cape", "r": 3, "src": "any", "s": {"hpp": 8, "guard": 4}, "d": "최대 생명력 +8%, 받는 피해 -4%"},
+	"leafcape": {"n": "깻잎 망토", "slot": "cape", "r": 3, "src": "any", "s": {"mspd": 6, "luck": 12}, "d": "이동 속도 +6%, 행운 +12%"},
+	"bluecape": {"n": "별사탕 영웅 망토", "slot": "cape", "r": 3, "src": "any", "s": {"all": 8}, "d": "모든 피해 +8%"},
+	"gumcape": {"n": "풍선껌 망토", "slot": "cape", "r": 4, "src": "any", "fx": ["popkill"], "d": "처치한 적이 폭발한다"},
+	"batcape": {"n": "박쥐 젤리 날개", "slot": "cape", "r": 4, "src": "any", "fx": ["feast"], "s": {"mspd": 4}, "d": "처치하면 최대 생명력의 0.6%를 회복한다. 이동 속도 +4%"},
+	"umbrella": {"n": "우산 망토", "slot": "cape", "r": 4, "src": "shop", "fx": ["erase"], "s": {"guard": 5}, "d": "대시가 지나간 자리의 적 탄이 사라진다. 받는 피해 -5%"},
+	"candlecape": {"n": "촛불 망토", "slot": "cape", "r": 5, "src": "any", "fx": ["burn"], "s": {"atkp": 14}, "d": "공격이 적을 불태운다. 공격력 +14%"},
+	"moonfeather": {"n": "달빛 깃털 날개", "slot": "cape", "r": 5, "src": "any", "fx": ["dash1"], "s": {"mspd": 6}, "d": "대시 횟수 +1. 이동 속도 +6%"},
+	"stagecape": {"n": "마술사의 커튼 망토", "slot": "cape", "r": 5, "src": "shop", "fx": ["clone"], "s": {"luck": 30}, "d": "대시할 때마다 분신이 남아 함께 싸운다. 행운 +30%"},
+	"jellyveil": {"n": "해파리 젤리 망토", "slot": "cape", "r": 5, "src": "deep", "fx": ["slowfield"], "s": {"cdr": 10}, "d": "가까운 적이 늘 느려진다. 재사용 시간 -10%"},
+	"auroracape": {"n": "오로라 망토", "slot": "cape", "r": 6, "src": "any", "fx": ["barrier", "reset"], "d": "9초마다 피해를 1번 막아 준다. 처치할 때마다 스킬 재사용 시간이 1초 준다"},
+	"dragonwing": {"n": "아기 용의 날개", "slot": "cape", "r": 6, "src": "deep", "fx": ["aura", "fury"], "s": {"hpp": 15}, "d": "몸을 감싼 불길이 가까운 적을 계속 태운다. 맞으면 4초 동안 모든 피해 +50%. 최대 생명력 +15%"},
+	"a_cape": {"n": "고대 별지기의 망토", "slot": "cape", "r": 7, "src": "ancient", "fx": ["meteor", "plate"], "s": {"atkp": 22}, "d": "1초마다 별똥별이 떨어진다. 적 12마리를 처치할 때마다 다음 피해를 1번 막아 준다. 공격력 +22%"},
+	"o_cape": {"n": "태초의 무지개 날개옷", "slot": "cape", "r": 8, "src": "origin", "fx": ["dash1", "starfall", "erase"], "s": {"guard": 12}, "d": "대시 횟수 +1. 0.4초마다 별똥별이 쏟아진다. 대시가 지나간 자리의 적 탄이 사라진다. 받는 피해 -12%"},
+	"whiskbelt": {"n": "거품기 허리띠", "slot": "belt", "r": 3, "src": "any", "s": {"skill": 12, "cdr": 4}, "d": "스킬 피해 +12%, 재사용 시간 -4%"},
+	"applebelt": {"n": "사과 허리띠", "slot": "belt", "r": 3, "src": "any", "s": {"hpp": 13}, "d": "최대 생명력 +13%"},
+	"pouchbelt": {"n": "과자 주머니 허리띠", "slot": "belt", "r": 3, "src": "any", "s": {"gold": 25, "luck": 12}, "d": "골드 획득 +25%, 행운 +12%"},
+	"sodabelt": {"n": "소다 펌프 허리띠", "slot": "belt", "r": 4, "src": "any", "fx": ["roomult"], "s": {"aspd": 8}, "d": "방에 들어설 때마다 궁극기가 35% 찬다. 공격 속도 +8%"},
+	"drumbelt": {"n": "북소리 허리띠", "slot": "belt", "r": 4, "src": "any", "fx": ["pulse"], "d": "12번째 타격마다 커다란 파동이 둘레를 휩쓴다"},
+	"coinbelt": {"n": "금화 주머니 허리띠", "slot": "belt", "r": 4, "src": "shop", "fx": ["goldkill"], "s": {"gold": 30}, "d": "처치하면 15% 확률로 골드가 쏟아진다. 골드 획득 +30%"},
+	"ropebelt": {"n": "줄다리기 밧줄", "slot": "belt", "r": 5, "src": "any", "fx": ["enter"], "s": {"hpp": 12}, "d": "싸움이 시작되면 4초 동안 적이 느려지고 모든 피해 +60%. 최대 생명력 +12%"},
+	"gearbelt": {"n": "태엽 허리띠", "slot": "belt", "r": 5, "src": "any", "fx": ["double"], "d": "공격이 25% 확률로 한 번 더 때린다"},
+	"championbelt": {"n": "챔피언 허리띠", "slot": "belt", "r": 5, "src": "deep", "fx": ["giant"], "s": {"atkp": 12}, "d": "정예와 보스에게 주는 피해 35% 증가. 공격력 +12%"},
+	"thornbelt": {"n": "선인장 사탕 허리띠", "slot": "belt", "r": 5, "src": "shop", "fx": ["thorns"], "s": {"guard": 8, "hpp": 8}, "d": "맞으면 충격파가 터져 주변 적을 밀어낸다. 받는 피해 -8%, 최대 생명력 +8%"},
+	"galaxybelt": {"n": "은하수 허리띠", "slot": "belt", "r": 6, "src": "any", "fx": ["orbit", "skillnova"], "d": "도넛 3개가 주위를 돈다. 스킬을 쓰면 얼음 폭발이 일어난다"},
+	"lavabelt": {"n": "용암 심장 허리띠", "slot": "belt", "r": 6, "src": "deep", "fx": ["rage", "grit"], "s": {"atkp": 15}, "d": "생명력이 낮을수록 공격 속도가 최대 60% 오른다. 방마다 1번, 쓰러질 피해를 생명력 1로 버틴다. 공격력 +15%"},
+	"a_belt": {"n": "고대 천하장사 허리띠", "slot": "belt", "r": 7, "src": "ancient", "fx": ["crusher", "grit"], "s": {"hpp": 22}, "d": "8초마다 다음 기본 공격이 4배로 꽂힌다. 방마다 1번, 쓰러질 피해를 생명력 1로 버틴다. 최대 생명력 +22%"},
+	"o_belt": {"n": "태초의 일곱 보석", "slot": "belt", "r": 8, "src": "origin", "fx": ["double", "candy", "feast"], "s": {"atkp": 32}, "d": "공격이 25% 확률로 한 번 더 때린다. 공격 3번마다 사탕 4발이 적을 쫓아간다. 처치하면 최대 생명력의 0.6%를 회복한다. 공격력 +32%"},
+	"berry_cape": {"n": "딸기밭 망토", "slot": "cape", "r": 4, "src": "set1", "set": "berry", "d": "딸기 크림 세트"},
+	"mint_cape": {"n": "눈보라 망토", "slot": "cape", "r": 4, "src": "set2", "set": "mint", "d": "민트 빙수 세트"},
+	"choco_belt": {"n": "용암 띠", "slot": "belt", "r": 4, "src": "set3", "set": "choco", "d": "용암 초코 세트"},
+	"honey_belt": {"n": "꿀벌 줄무늬 허리띠", "slot": "belt", "r": 4, "src": "set4", "set": "honey", "d": "꿀벌 세트"},
+	"star_cape": {"n": "밤하늘 망토", "slot": "cape", "r": 4, "src": "set5", "set": "star", "d": "별빛 마도사 세트"},
+	"cloud_cape": {"n": "뭉게구름 날개", "slot": "cape", "r": 4, "src": "set6", "set": "cloud", "d": "솜사탕 구름 세트"},
+	"crunch_belt": {"n": "바삭 기사 허리띠", "slot": "belt", "r": 4, "src": "set7", "set": "crunch", "d": "바삭 기사단 세트"},
+	"taro_cape": {"n": "타로 안개 망토", "slot": "cape", "r": 4, "src": "set8", "set": "taro", "d": "보라 타로 세트"},
+	"unicorn_belt": {"n": "유니콘 허리띠", "slot": "belt", "r": 4, "src": "set9", "set": "unicorn", "d": "무지개 유니콘 세트"},
 }
 # 세트: 네 부위(모자·옷·장갑·장화). 2개와 4개를 맞추면 힘이 깨어난다. s 능력치, fx 효과
 const SETS := {
@@ -518,8 +598,11 @@ const PRICE := [30, 70, 160, 300, 480, 900, 1700, 4200, 12000]
 static func grow(ilv: int) -> float: return pow(GROW, ilv - 1)
 static func ilv(tier: int, act: int) -> int: return (tier - 1) * 5 + act + 1 # act는 0부터
 static func leg_mul(tier: int) -> float: return minf(3.0, 1.0 + .15 * (tier - 1))
-static func foe_hp(tier: int, act: int) -> float: return ACT_HP[act] * pow(TIER_HP, tier - 1)
-static func foe_dmg(tier: int, act: int) -> float: return ACT_DMG[act] * pow(TIER_DMG, tier - 1)
+# 망토와 허리띠, 품질, 숙련으로 늘어난 힘만큼 난이도 2부터 조금 더 단단하다 (봇으로 잰 값)
+static func tier_hp(tier: int) -> float: return pow(TIER_HP, tier - 1) * (1 + .09 * clampi(tier - 1, 0, 2))
+static func tier_dmg(tier: int) -> float: return pow(TIER_DMG, tier - 1) * (1 + .06 * clampi(tier - 1, 0, 2))
+static func foe_hp(tier: int, act: int) -> float: return ACT_HP[act] * tier_hp(tier)
+static func foe_dmg(tier: int, act: int) -> float: return ACT_DMG[act] * tier_dmg(tier)
 # 끝없는 탑: 층마다 방 둘과 보스. 세 층마다 난이도 규칙이 하나씩 는다. run.deep은 1부터 세는 층
 const DEEP_ROOMS := 2
 const DEEP_HP := 1.75

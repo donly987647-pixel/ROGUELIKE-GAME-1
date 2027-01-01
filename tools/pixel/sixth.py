@@ -94,6 +94,8 @@ def mop(s, cap):  # 푸딩처럼 동그란 머리. cap은 모자를 쓸 때: 새
         s.fill((s.el(0, -18.6, 11.6, 10) & ~s.rect(-20, -23, 20, 9)) | s.el(-7.4, -22.6, 2.6, 2.6) | s.el(-2.2, -22.8, 2.4, 1.8) | s.el(2.8, -22.4, 2.4, 3) | s.el(7.6, -22.8, 2.4, 2.2), BOY, shade=1)
         s.a[s.el(-4, -25.6, 3.4, 1.1, -.25), :3] = rgb('ffe2a8')
         s.fill(s.line(1.4, (0, -27), (.4, -30.4 - u)), '5a9a44', edge=False, flat=True); s.fill(s.el(-2.6, -31.6 - u, 3, 1.8, .45), '8ad868', shade=1); s.fill(s.el(3.4, -32 - u, 3, 1.8, -.45), '8ad868', shade=1)
+EMB = {'heart': ((-1.8, -8.8), ['X.X', 'XXX', '.X.']), 'star': ((-1.8, -9), ['.X.', 'XXX', 'X.X']), 'dots': ((-3.4, -8.8), ['X..X..X', '.......', '..X..X.']), 'stripe': ((-4, -8.6), ['XXXXXXXX', '........', 'XXXXXXXX']),
+    'button': ((-.4, -8.8), ['X', '.', 'X']), 'cross': ((-1.8, -9), ['.X.', 'XXX', '.X.']), 'bolt': ((-1.8, -9), ['.XX', '.X.', 'XX.']), 'check': ((-3.4, -9), ['X.X.X.X', '.X.X.X.', 'X.X.X.X']), 'sash': ((-3.4, -9), ['XX.....', '.XXX...', '...XXX.'])}
 def hero(s, part):
     c, a, f = 'f0f0f0', s.leg * 1.6, s.leg * 1.6 - s.up * .7; x = 6.6 + max(0, -s.arm) * 1.5; y = -7.2 - a - s.arm * 2; s.hat = False
     torso = s.el(0, -6, 6.2, 4.6) | s.poly((-4.4, -11), (4.4, -11), (6, -4), (-6, -4))
@@ -103,7 +105,30 @@ def hero(s, part):
     if part == 'hand': s.fill(s.el(-6.9, -4.6 + a, 2.1, 1.9), c, shade=1); s.fill(s.el(x + .3, y + 2.6, 2.1, 1.9), c, shade=1); return
     if part == 'scarf':
         s.fill(s.poly((-4, -11.6), (-12, -11.4 + f), (-14.6, -7.4 + f), (-10, -8 + f), (-4, -9)), c, shade=1); s.fill(s.el(0, -10, 6, 1.9), c, shade=1); return
-    if part == 'cape': s.fill(s.poly((-5, -12), (5, -12), (9, -1.6 - s.leg), (4, -.6), (-2, -1.4), (-9, -.4 + f * .4), (-15, -3 + f)), c); return
+    if part.startswith('cape_'):  # 등 뒤: a 바탕, b 단
+        kind, lay = part[5:].split('_'); A = lay == 'a'
+        if kind == 'flow': m = s.poly((-5, -12), (5, -12), (9, -1.6 - s.leg), (4, -.6), (-2, -1.4), (-9, -.4 + f * .4), (-15, -3 + f))
+        if kind == 'long': m = s.poly((-6, -12.5), (6, -12.5), (12.4, -1.4 - s.leg), (9, .2), (6, -1.6), (2, .2), (-3, -1.6), (-8, .4), (-12, -1.4), (-16.5, -.6 + f * .6))
+        if kind == 'wing': m = s.poly((-3, -11), (-11, -19 + f), (-18, -17 + f), (-16.6, -12 + f), (-18, -9 + f), (-13.4, -7), (-13, -4), (-7, -4.4), (-3, -7)) | s.poly((3, -11), (10.6, -18 - f), (16.4, -15.6 - f), (15, -11.6), (16, -8.4), (11.6, -6.6), (7, -5), (3, -7))
+        if A: s.fill(m, c, shade=2); return
+        ys, xs = np.nonzero(m); low = np.zeros_like(m)
+        for q in np.unique(xs): z = ys[xs == q].max(); low[max(0, z - 1):z + 1, q] = m[max(0, z - 1):z + 1, q]
+        if kind == 'wing': low |= m & (s.line(1, (-5, -9), (-15, -15 + f)) | s.line(1, (-5, -8), (-14, -9.5 + f)) | s.line(1, (5, -9), (13.6, -14 - f)) | s.line(1, (5, -8), (13, -9.6)))
+        s.a[low, :3] = rgb(c); s.a[low, 3] = 255; return
+    if part == 'mantle':  # 어깨에 걸친 자락
+        s.fill(s.poly((-4, -11.4), (4, -11.4), (7.6, -8.4), (6.6, -6.8), (3, -8.4), (-3, -8.4), (-6.6, -6.6), (-8, -8.2)), c, shade=1); return
+    if part == 'capelet':  # 어깨와 가슴을 덮는 짧은 망토
+        s.fill(s.poly((-4, -11.6), (4, -11.6), (8.6, -6.4), (6.4, -5), (3.4, -6.2), (0, -5), (-3.4, -6.2), (-6.6, -4.8), (-9, -6.2)), c, shade=1); return
+    if part == 'belt': s.fill(s.rect(-6.4, -5.4, 6.4, -2.9), c, shade=1); return
+    if part == 'buckle': s.bit(-1.6, -5.9, ['.YYY.', 'YYDYY', 'YDDDY', '.YYY.'], {'Y': 'ffffff', 'D': 'a8a0b0'}); return
+    if part == 'legs_b':
+        was = s.up; s.up = 0
+        for k in (-1, 1): q = k * 2.7 + s.leg * k * 1.6; s.a[s.rect(q - 2.4, -4.4 - max(0, s.leg * k) * 2 - was * .5, q + 2.4, -3.2 - max(0, s.leg * k) * 2 - was * .5), :] = (240, 240, 240, 255)
+        s.up = was; return
+    if part == 'hand_b':
+        for q, r in ((-6.9, -6.6 + a), (x + .3, y + .7)): s.a[s.rect(q - 2, r, q + 2, r + 1.2), :] = (240, 240, 240, 255)
+        return
+    if part.startswith('emb_'): s.bit(*EMB[part[4:]][0], EMB[part[4:]][1], {'X': 'ffffff'}); return
     if part in ('head', 'cap'): s.up += 2.2; mop(s, part == 'cap'); return look(s)
     cut, lay = part.split('_'); A = lay == 'a'
     if cut == 'tunic': A and (arms(), s.fill(torso, c, shade=2)) or A or (belt(), s.fill(s.poly((-3, -11), (3, -11), (0, -7.6)), c, shade=1))
@@ -126,6 +151,8 @@ CUTS = ('tunic', 'plate', 'robe', 'vest', 'suit', 'fur')
 CUT = {n: k for k, l in {'plate': 'mirror gravemail armor2 armor2b armor2c cookievest crunch_armor choco_armor a_armor o_armor phoenix meltarmor', 'robe': 'armor0c star_armor taro_armor cloud_armor t_armor armor1b candyvest', 'vest': 'haggle armor0b tigervest honey_armor armor1c',
     'suit': 'balloonsuit berry_armor', 'fur': 'yetiarmor unicorn_armor mint_armor'}.items() for n in l.split()}
 CAPE = {'phoenix': 'ff9a30', 'star_armor': '2c2a78', 't_armor': '2a2a70', 'o_armor': 'ffb8d8', 'a_armor': '207880', 'unicorn_armor': 'd0b0ff', 'gravemail': 'e84860', 'cloud_armor': 'b8c8ff', 'crunch_armor': 'c04848', 'mirror': '6ab0f0', 'choco_armor': '5a2c22', 'armor2b': '7a48c0'}  # 망토가 달린 갑옷
+BADGE = {'armor0': 'button', 'armor1': 'heart', 'armor2': 'check', 'armor0b': 'button', 'armor0c': 'stripe', 'armor2b': 'star', 'armor2c': 'heart', 'mirror': 'bolt', 'gravemail': 'cross', 'haggle': 'button', 'phoenix': 'bolt', 'berry_armor': 'heart', 'mint_armor': 'cross',
+    'choco_armor': 'bolt', 'honey_armor': 'stripe', 'star_armor': 'star', 'cloud_armor': 'dots', 'crunch_armor': 'check', 'taro_armor': 'dots', 'unicorn_armor': 'star', 'o_armor': 'star', 't_armor': 'star', 'a_armor': 'cross', 'cookievest': 'dots', 'tigervest': 'stripe', 'sweater': 'cross', 'raincoat': 'button', 'hanbok': 'sash', 'overall': 'button', 'sumobelt': 'sash', 'balloonsuit': 'dots'}  # 가슴의 무늬
 PAINT = {'sumobelt': ['ffe3c8', '3a78c8'], 'scarfneck': ['48b878'], 'golemcore': ['c88050'], 'whistle': ['ffd040'], 'gearneck': ['d0dcec'], 'owlneck': ['d88838'], 'sunneck': ['5cc85a'], 't_neck': ['ffe0f4'], 'balletshoe': ['d8c0ff']}  # 틀을 안 쓰고 그린 장비의 빛깔
 
 class Pen(S):  # 몬스터와 보스도 같은 명암으로, 눈은 크고 반짝이게
@@ -144,11 +171,11 @@ class Pen(S):  # 몬스터와 보스도 같은 명암으로, 눈은 크고 반�
             for k in (-1, 1): s.bit(x + (gap + (3.4 if big else 2.2)) * k - 1, y + 2, ['BBB', 'BBB'] if big else ['BB'], pal)
 cast.Pen = Pen
 def sheets(add):
-    parts = ['cape', 'legs', 'hand', 'scarf', 'head', 'cap'] + [f'{c}_{l}' for c in CUTS for l in 'ab']
+    parts = ['legs', 'hand', 'scarf', 'head', 'cap', 'mantle', 'capelet', 'belt', 'buckle', 'legs_b', 'hand_b'] + [f'cape_{k}_{l}' for k in ('flow', 'long', 'wing') for l in 'ab'] + ['emb_' + k for k in EMB] + [f'{c}_{l}' for c in CUTS for l in 'ab']
     for i in range(10):
         back = {}
         for part in parts:
-            s = H(48, 48); pose(s, i); s.up += 0 if part == 'legs' else 1.5; hero(s, part); add(f'hero_{part}_{i}', s.outline()); back[part] = s.a[..., 3] > 0
+            s = H(48, 48); pose(s, i); s.up += 0 if part == 'legs' else 1.5; hero(s, part); add(f'hero_{part}_{i}', s if part[:3] in ('emb', 'buc') or part[-2:] == '_b' and part[:4] in ('legs', 'hand', 'cape') else s.outline()); back[part] = s.a[..., 3] > 0
         for n in ('head', 'cap'):  # 바탕과 구분되는 크림색 테두리
             m = back['legs'] | back['hand'] | back['tunic_a'] | back['scarf'] | back[n]; s = H(48, 48); s.a[binary_dilation(m, iterations=1), :] = (*rgb('fffbee'), 255); add(f'hero_back{n}_{i}', s)
 def pose(s, i):  # 9는 눈 깜빡임

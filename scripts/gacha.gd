@@ -271,7 +271,7 @@ func spot(i: int) -> Rect2: # 여러 개일 때 카드 자리
 static func pic(o: Dictionary) -> String: return Icon.of(o.it) if o.k == "gear" else "r_" + o.id if o.k == "relic" else "p_%s_0" % o.id
 static func name_of(o: Dictionary) -> String: return o.it.n if o.k == "gear" else D.RELIC[o.id].n if o.k == "relic" else D.PET[o.id].n
 func under(o: Dictionary) -> String: # 이름 밑의 한 줄
-	if o.k == "gear": return "%s %s" % [D.rank(o.it), D.KIND_KO[o.it.kind] if o.it.slot == "weapon" else D.SLOT_KO[o.it.slot]]
+	if o.k == "gear": return "%s %s %s" % [D.quality(o.it), D.rank(o.it), D.kind_ko(o.it)]
 	if o.k == "relic": return "%s 유물" % D.RAR[o.r]
 	return "%s 펫" % D.RAR[o.r] if o.new else "골드 +%s" % Ui.num(o.gold) if o.has("gold") else "레벨 %d → %d!" % [o.was, o.lv]
 func say(c: Control, s: String, at: Vector2, z: int, col: Color, w := 1400.0, out := 12) -> void:

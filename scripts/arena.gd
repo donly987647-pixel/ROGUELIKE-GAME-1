@@ -745,7 +745,7 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 		fx.burst(f.p, Color("bfeeff"), 10, 6)
 	if o.get("main") and hero.fx("double") and randf() < .25:
 		var twin := f.get_instance_id()
-		later(.09, func(): if is_instance_id_valid(twin): hurt(instance_from_id(twin), m * .7, {"sec": true}, d))
+		later(.09, func(): if is_instance_id_valid(twin): hurt(instance_from_id(twin), m, {"sec": true}, d))
 	if not o.get("sec") and not o.get("dot"):
 		hits += 1
 		Quirk.hit(self, f, o, crit)

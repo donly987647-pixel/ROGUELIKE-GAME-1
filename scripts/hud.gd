@@ -39,7 +39,7 @@ func _ready() -> void:
 
 func gift(id: String) -> void: toasts.push_front([D.RELIC[id].n, D.RCOL[D.RELIC[id].r], 4.0, "r_" + id])
 func toast(it: Dictionary, up: bool, junk := "", gain := 0) -> void: # gain: 자동으로 입어 오른 전투력
-	toasts.push_front([it.n + (" ▲" if up else " → " + junk if junk else ""), D.tint(it), 4.0 if not gain else 5.0, Icon.of(it), gain])
+	toasts.push_front([D.quality(it) + " " + it.n + (" ▲" if up else " → " + junk if junk else ""), D.tint(it), 4.0 if not gain else 5.0, Icon.of(it), gain])
 	if toasts.size() > 5: toasts.pop_back()
 func say(t: String, s: String) -> void: banner = [t, s, 2.4]
 func wow(it: Dictionary) -> void: jack = [it, 2.0]
@@ -478,7 +478,7 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 	txt(Vector2(238, 50), Ui.num(v.save.mats), 24, Color("a0f0dc"))
 	pic("u_ticket", Vector2(334, 42), 36)
 	txt(Vector2(358, 50), Ui.num(v.save.ticket), 24, Color("ffe0b0"))
-	txt(Vector2(34, 86), "전투력 %s · 난이도 %d" % [Ui.num(Vault.power(h.st)), v.save.tier], 20, Color.WHITE)
+	txt(Vector2(34, 86), "전투력 %s · 난이도 %d" % [Ui.num(v.force(h.st)), v.save.tier], 20, Color.WHITE)
 	for k in corner():
 		plate("btn", corner()[k])
 		pic("u_" + k, corner()[k].get_center() - Vector2(0, 2), 36)
@@ -533,7 +533,7 @@ func wow_draw() -> void: # 전설 이상이 나온 순간: 번쩍, 돌아가는 
 	pic("glow", o, z * 1.5, Color(c.lightened(.3), .8 * k))
 	pic(Icon.of(it), o, snappedf(z, 24) if t > .3 else z, Color(1, 1, 1, k))
 	txt(Vector2(0, o.y - 98), D.rank(it) + "!", 72 if it.r >= 5 else 60, Color(c.lightened(.25), k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	txt(Vector2(0, o.y + 128), it.n, 36, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	txt(Vector2(0, o.y + 128), D.quality(it) + " " + it.n, 36, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 static func rays(c: CanvasItem, o: Vector2, r: float, k: Color, spin: float, n: int) -> void:
 	for i in n:
 		var g := spin + TAU * i / n
@@ -551,7 +551,9 @@ func loot() -> void: # 바닥 장비의 이름표. 겹치면 위로 쌓는다
 	for o in a.drops:
 		if not o.has("it") or o.t < .45: continue
 		var p := a.to_screen(o.at, 1.5)
-		var w := Ui.F9.get_string_size(o.it.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 20
+		var ql: Array = D.QUAL[D.q(o.it)]
+		var qw := Ui.F9.get_string_size(ql[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 12
+		var w := Ui.F9.get_string_size(o.it.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 20 + qw
 		var r := Rect2(p.x - w / 2, p.y - 28, w, 28)
 		for k in 8:
 			var hit := put.filter(func(q): return q.intersects(r))
@@ -561,8 +563,24 @@ func loot() -> void: # 바닥 장비의 이름표. 겹치면 위로 쌓는다
 		var c: Color = D.tint(o.it)
 		draw_rect(r, Color(INK, .85))
 		draw_rect(r, c, false, 2)
-		draw_string(Ui.F9, r.position + Vector2(0, 21), o.it.n, HORIZONTAL_ALIGNMENT_CENTER, w, 20, c.lightened(.4))
+		draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(qw, 24)), ql[3])
+		draw_string(Ui.F9, r.position + Vector2(8, 21), ql[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
+		draw_string(Ui.F9, r.position + Vector2(qw, 21), o.it.n, HORIZONTAL_ALIGNMENT_CENTER, w - qw, 20, c.lightened(.4))
 
+const KNOB := {"sword": Color("ff7a9a"), "great": Color("ff9a44"), "bow": Color("62c878"), "wand": Color("a884ff"), "dual": Color("44c0d8")}
+func candy(p: Vector2, r: float, c: Color, kind: String) -> void: # 검 동그라미, 대검 네모, 활 나뭇잎, 마법봉 꽃, 쌍단검 땅콩
+	if kind == "sword": return draw_circle(p, r, c)
+	var l := PackedVector2Array()
+	for i in 64:
+		var g := TAU * i / 64
+		var z := 1.0
+		match kind:
+			"great": z = 1.0 / pow(pow(absf(cos(g)), 5) + pow(absf(sin(g)), 5), .2) * .92
+			"bow": z = 1.0 / pow(pow(absf(cos(g)), 1.45) + pow(absf(sin(g)), 1.45), 1 / 1.45) * 1.12
+			"wand": z = .98 + .08 * cos(g * 7 + PI / 2)
+			"dual": z = .94 + .13 * cos(g * 2 - .9)
+		l.append(p + Vector2.from_angle(g) * r * z)
+	draw_colored_polygon(l, c)
 func skills(h: Hero) -> void:
 	var keys := {"atk": "J", "dash": "Space", "s1": "K", "s2": "L", "ult": "I"} if not a.pad.joy else {"atk": "X", "dash": "A", "s1": "Y", "s2": "B", "ult": "RB"}
 	var bs := buttons()
@@ -571,7 +589,7 @@ func skills(h: Hero) -> void:
 		var r: float = bs[k][1]
 		var on: bool = k in held.values() or (k == "atk" and h.act.get("id", "") == "atk")
 		var cd := 0.0
-		var ic: String = "u_s_" + (k if k in ["atk", "dash"] else "ult_" + h.kind if k == "ult" else h.own[int(k == "s2")])
+		var ic: String = "i_" + h.look.arm.substr(2) if k == "atk" and not a.home else "u_s_" + (k if k in ["atk", "dash"] else "ult_" + h.kind if k == "ult" else h.own[int(k == "s2")])
 		var ready := true
 		if k == "s1" or k == "s2":
 			var i := 0 if k == "s1" else 1
@@ -584,11 +602,13 @@ func skills(h: Hero) -> void:
 		var hit: float = tapped.get(k, 9.0)
 		if touch and hit < .25: r *= 1.0 - .12 * (1 - hit * 4)
 		var c: Color = {"atk": Color("ff7a9a"), "dash": Color("6ac8ff"), "ult": Color("ffc23a")}.get(k, Color("b890ff"))
-		if touch: # 동글동글한 사탕 단추
-			draw_circle(p + Vector2(0, 6), r + 4, Color(INK, .5))
-			draw_circle(p, r + 4, Color(INK, .85))
-			draw_circle(p, r - 2, Color(c if ready else Color("a08898"), .8))
-			draw_circle(p - Vector2(0, r * .12), r * .82, Color(c.lightened(.3) if ready else Color("b8a4b0"), .75))
+		var form: String = h.kind if k == "atk" and not a.home else "sword"
+		if k == "atk" and not a.home: c = KNOB[h.kind]
+		if touch: # 동글동글한 사탕 단추. 공격 단추는 무기마다 모양과 빛깔이 다르다
+			candy(p + Vector2(0, 6), r + 4, Color(INK, .5), form)
+			candy(p, r + 4, Color(INK, .85), form)
+			candy(p, r - 2, Color(c if ready else Color("a08898"), .8), form)
+			candy(p - Vector2(0, r * .12), r * .82, Color(c.lightened(.3) if ready else Color("b8a4b0"), .75), form)
 			if cd > .02 and k != "atk": draw_arc(p, r + 1, -PI / 2, -PI / 2 + TAU * (1 - minf(cd, 1)), 48, Color("ffe070"), 7)
 		else:
 			var q := Rect2(p - Vector2(r, r), Vector2(r, r) * 2)

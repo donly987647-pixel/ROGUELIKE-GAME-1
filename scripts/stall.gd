@@ -135,7 +135,7 @@ func good(r: int, i: int, n: int) -> void: # 선반 위 물건 하나. 값표까
 	var left: bool = not it.is_empty() if r == 0 else it.n > 0
 	var cost := 0 if not left else v.price(it) if r == 0 else v.ware_cost(it)
 	var gain := 0
-	if left and r == 0 and v.better(it, v.kit(), Vault.power(v.stats())): gain = Vault.power(v.stats(it)) - Vault.power(v.stats())
+	if left and r == 0 and v.better(it, v.kit(), v.force(v.stats())): gain = v.force(v.stats(it)) - v.force(v.stats())
 	var b := Button.new()
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
@@ -286,9 +286,9 @@ func purchase() -> void:
 	if v.run: ui.act.emit("wear", null)
 	build()
 func worn(it: Dictionary) -> void: # 산 장비가 더 강하면 바로 입는다
-	var n := Vault.power(v.stats())
+	var n := v.force(v.stats())
 	ui.act.emit("bought", it)
-	n = Vault.power(v.stats()) - n
+	n = v.force(v.stats()) - n
 	cheer("%s 착용! 전투력 ▲ %s" % [it.n, Ui.num(n)] if n > 0 else "%s 획득! 가방에 넣었습니다" % it.n, Ui.GOOD if n > 0 else D.tint(it).darkened(.15))
 func cheer(t: String, c: Color) -> void:
 	won = t

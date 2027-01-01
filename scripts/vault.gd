@@ -15,10 +15,10 @@ func _init(file := "") -> void:
 
 static func blank() -> Dictionary:
 	return {"v": VER, "gold": 0, "mats": 0, "items": [], "equip": {}, "tier": 1, "last": 1, "pity": 0, "codex": {}, "relics": {}, "next": 1, "run": {},
-		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": true, "melt": -1, "weak": false, "cash": true, "wear": true}, "seen": false,
+		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": true, "melt": -1, "weak": false, "cash": true, "wear": true, "aim": "even"}, "seen": false,
 		"stash": [], "stash_up": 0, "costume": "chef", "costumes": {"chef": 1}, "n": {}, "ticket": 0, "pulls": {}, "pack": "", "skill": {}, "pair": {}, "combo": {}, "quest": [], "stamps": 0, "deep": {}, "bag_up": 0, "won": {}, "fest": 0,
 		"market": {}, "mild": 1, "xp": 0, "level": 1, "train": {}, "wanted": {}, "aim": "",
-		"egg": 0, "egg_pity": 0, "pet": "", "pets": {}}
+		"egg": 0, "egg_pity": 0, "pet": "", "pets": {}, "skilled": {}, "rested": {}}
 
 # ---------- 파일 ----------
 func load_file() -> void:
@@ -36,12 +36,14 @@ func load_file() -> void:
 			save.merge(d, true)
 			save.opt = opt
 			run = save.run.duplicate(true)
-			if run: run.merge({"arm": at("weapon").get("kind", ""), "met": [], "event": "", "mod": {}, "again": 0, "lunch": 0, "boss": [0, 0, 0], "deep": 0, "base": 1, "land": [0, 1, 2], "moon": 0, "good": 0, "secret": false, "done": false, "wares": [], "sale": -1, "xp": 0, "trophy": 0}) # 옛 저장의 모험
+			if run: run.merge({"arm": at("weapon").get("kind", ""), "met": [], "event": "", "mod": {}, "again": 0, "lunch": 0, "boss": [0, 0, 0], "deep": 0, "base": 1, "land": [0, 1, 2], "moon": 0, "good": 0, "secret": false, "done": false, "wares": [], "sale": -1, "xp": 0, "trophy": 0, "rested": 0, "mast": 0, "banked": 0}) # 옛 저장의 모험
 			for i in 3: # 첫 보스를 따로 세지 않던 옛 기록
 				if not save.n.has("b_" + D.ACT[i].boss[0]) and save.n.has("boss%d" % i): save.n["b_" + D.ACT[i].boss[0]] = maxi(0, int(save.n["boss%d" % i]) - int(save.n.get("b_" + D.ACT[i].boss[1], 0)))
 			if not d.has("stash"): upgrade()
 			if not d.has("mild"): soften()
 			reseat()
+			if not d.has("skilled"): for k in D.KINDS: save.skilled[k] = tally("k_" + k) * 8 # 숙련이 없던 때의 저장: 잡은 보스만큼 인정한다
+			for it in save.items + save.stash: if it.slot == "weapon": save.n.edge = maxi(int(save.n.get("edge", 0)), it.plus)
 			retire()
 			got = true
 			had = true
@@ -79,7 +81,11 @@ func soften() -> void: # 처치 회복을 줄이기 전에 얻은 장비도 같�
 		for a in it.aff: if a[0] == "heal": a[1] = maxi(1, roundi(a[1] * .5))
 func reseat() -> void: # 등급이 늘기 전의 저장: 이름 있는 장비의 등급은 언제나 지금 표를 따른다
 	for it in save.items + save.stash + (run.bag if run else []) + (save.run.bag if save.run else []) + save.market.get("shop", []) + run.get("shop", []) + save.run.get("shop", []):
-		if it and it.get("u", "") and D.UNIQ.has(it.u): it.r = D.UNIQ[it.u].r
+		if not it: continue
+		if it.get("u", "") and D.UNIQ.has(it.u):
+			it.r = D.UNIQ[it.u].r
+			it.n = D.UNIQ[it.u].n
+		it.q = clampi(D.q(it), 0, D.QUAL.size() - 1)
 func retire() -> void: # 레시피 조각이 있던 때의 저장: 배운 것과 남은 조각을 모두 경험으로 바꿔 준다
 	for q in save.quest: if q is Dictionary and q.has("note") and not q.has("xp"): q.xp = int(q.note) * 6
 	if not save.market.get("wares", []).all(func(w): return D.WARE.has(w.k)): save.market = {}
@@ -124,13 +130,13 @@ func brief() -> Dictionary: # 마스터가 명단에서 볼 요약
 	var gear := []
 	for k in D.SLOTS:
 		var it := at(k)
-		if it: gear.append({"slot": D.SLOT_KO[k], "n": it.n, "r": it.r, "rank": D.rank(it), "plus": it.plus, "lv": it.ilv})
+		if it: gear.append({"slot": D.SLOT_KO[k], "n": it.n, "r": it.r, "rank": D.quality(it) + " " + D.rank(it), "plus": it.plus, "lv": it.ilv})
 	var now := [["난이도", save.tier], ["레벨", save.level], ["전투력", power(s)], ["골드", save.gold], ["재료", save.mats], ["뽑기권", save.ticket], ["칭호", D.COSTUME[save.costume].n],
 		["모험", "%s %d번째 방 (난이도 %d)" % [D.where(save.run), int(save.run.get("room", 0)) + 1, save.run.get("tier", 1)] if save.run else "마을에서 쉬는 중"]]
 	var all: Array = save.items + save.stash
 	return {"lv": save.level, "tier": save.tier, "power": power(s), "now": now, "gear": gear,
 		"stats": ["atk", "hp", "armor", "crit", "critd", "aspd", "skill", "luck"].map(func(k): return [D.STAT[k][0], "%s%s" % [roundi(s[k]), "%" if D.STAT[k][1] else ""]]),
-		"log": [["모험", save.runs], ["3막 완주", save.wins], ["처치", save.kills], ["잡은 보스", D.BOSS.keys().reduce(func(a, b): return a + beat(b), 0)], ["모은 장비", save.codex.size()], ["만난 유물", save.relics.size()], ["가진 장비", all.size()], ["신화 이상", all.filter(func(i): return i.r >= 6).size()]],
+		"log": [["모험", save.runs], ["3막 완주", save.wins], ["처치", save.kills], ["잡은 보스", D.BOSS.keys().reduce(func(a, b): return a + beat(b), 0)], ["모은 장비", save.codex.size()], ["만난 유물", save.relics.size()], ["가진 장비", all.size()], ["신화 이상", all.filter(func(i): return i.r >= 6).size()], ["S급 이상", all.filter(func(i): return D.q(i) >= 6).size()], ["무기 숙련", ", ".join(D.KINDS.map(func(k): return "%s %d" % [D.KIND_KO[k], master(k)]))]],
 		"pets": save.pets.keys().map(func(p): return "%s 레벨 %d" % [D.PET[p].n, pet_level(p)])}
 
 # ---------- 저장 옮기기 ----------
@@ -165,6 +171,8 @@ static func sound(d: Dictionary) -> bool: # 이 게임이 읽을 수 있는 저�
 	for i in d.items + d.get("stash", []):
 		if not i is Dictionary or not i.has_all(["id", "slot", "kind", "r", "ilv", "u", "plus", "lock", "rr", "n", "base", "aff"]): return false
 		if i.slot not in D.SLOTS or i.slot == "weapon" and i.kind not in D.KINDS or i.u and not D.UNIQ.has(i.u) or not Atlas.AT.has(Icon.of(i)): return false
+		if i.has("q") and not (i.q is int or i.q is float): return false
+	for k in ["skilled", "rested"]: if not d.get(k, {}).keys().all(func(x): return x in D.KINDS and (d[k][x] is int or d[k][x] is float)): return false
 	if d.get("run") and not d.run.get("relics", {}).keys().all(func(k): return D.RELIC.has(k)): return false
 	if not d.get("pets", {}).keys().all(func(k): return D.PET.has(k)) or d.get("pet", "") and not D.PET.has(d.pet): return false
 	if not d.get("train", {}).keys().all(func(k): return D.TRAIN.has(k)) or d.get("aim", "") and not D.BOSS.has(d.aim): return false
@@ -210,7 +218,7 @@ func begin(tier: int, tower := false) -> void:
 	save.fest = 0
 	run = {"tier": tier, "act": 0, "room": 0, "kind": "fight", "phase": "room", "gold": 0, "mats": 0, "bag": [], "worn": save.equip.duplicate(), "relics": {}, "hp": 0.0, "ult": 0.0,
 		"pity": save.pity, "shop": [], "shops": 0, "once": {}, "revived": false, "kills": 0, "time": 0.0, "won": [], "wong": 0, "arm": at("weapon").get("kind", ""), "met": [], "event": "", "mod": {}, "again": perk("again"), "lunch": perk("lunch"), "boss": [0, 0, 0], "deep": int(tower), "base": tier,
-		"land": [0, 1, 2], "moon": 0, "good": 0, "secret": false, "done": false, "wares": [], "sale": -1, "xp": 0, "trophy": 0}
+		"land": [0, 1, 2], "moon": 0, "good": 0, "secret": false, "done": false, "wares": [], "sale": -1, "xp": 0, "trophy": 0, "rested": rested(at("weapon").get("kind", "")), "mast": 0, "banked": 0}
 	route()
 	if save.pack: # 유물 도시락
 		if D.RELIC.has(save.pack): relic(save.pack)
@@ -262,6 +270,9 @@ func study_up() -> int: # 이번 판에서 쌓은 경험을 내 것으로. 오�
 	if not run: return 0
 	var n := int(run.get("xp", 0))
 	run.xp = 0
+	var k: String = run.get("arm", "")
+	if k: save.skilled[k] = int(save.skilled.get(k, 0)) + int(run.get("mast", 0))
+	run.mast = 0
 	return grow(n)
 func grow(n: int) -> int: # 경험을 얻는다. 레벨마다 뽑기권이 따라온다
 	save.xp += n
@@ -277,7 +288,18 @@ func perk(k: String) -> int: # 레벨로 열린 것: 도시락은 가장 좋은 
 func jot(kind: String) -> int: # 방을 깨고 얻은 경험. 판이 끝날 때 내 것이 되고, 져도 잃지 않는다
 	var n := roundi((D.GAIN[kind] + run.act * 2) * (1 + .25 * (run.tier - 1)))
 	run.xp = int(run.get("xp", 0)) + n
+	run.mast = int(run.get("mast", 0)) + 1
 	return n
+# 무기 돌려 쓰기
+func master(k: String) -> int: return D.mastery(int(save.skilled.get(k, 0)))
+func masters() -> int: return D.KINDS.reduce(func(a, k): return a + master(k), 0)
+func rested(k: String) -> int: return clampi(int(save.rested.get(k, 0)), 0, D.RESTED)
+func edge() -> int: return floori(int(save.n.get("edge", 0)) * D.SHARE) # 다른 무기에도 통하는 강화
+func plus_of(it: Dictionary) -> int: return maxi(it.plus, edge()) if it.slot == "weapon" else it.plus # 실제로 힘을 내는 강화
+func lift(it: Dictionary) -> void: # 손에 쥔 무기는 강화 나눔만큼 정말로 올라간다. 거저 오른 만큼(free)은 팔 때 쳐주지 않는다
+	if it and it.slot == "weapon" and it.plus < edge():
+		it.plus = edge()
+		it.free = it.plus
 func points() -> int: return save.level - 1 - save.train.values().reduce(func(a, b): return a + b, 0)
 func drill(k: String, n := 1) -> bool: # 점수를 쓴다
 	n = mini(n, points())
@@ -303,12 +325,13 @@ func shelf(k: String) -> Array: # [모은 가짓수, 전체]
 var grown_ := {} # 셈해 둔 영구 능력치
 var grown_key := []
 func grown() -> Dictionary: # 레벨, 메달, 도감이 주는 것
-	var key := [save.codex.size(), save.relics.size(), save.combo.size(), save.pets.size(), save.n.get("bosses", 0), save.train.hash(), save.level]
+	var key := [save.codex.size(), save.relics.size(), save.combo.size(), save.pets.size(), save.n.get("bosses", 0), save.train.hash(), save.level, save.skilled.hash()]
 	if key == grown_key: return grown_
 	grown_key = key
 	grown_ = {"all": medals() * D.MEDAL_UP}
 	for k in D.TRAIN: for s in D.TRAIN[k].s: grown_[s] = grown_.get(s, 0.0) + D.TRAIN[k].s[s] * int(save.train.get(k, 0))
 	for s in D.GROWN: grown_[s] = grown_.get(s, 0.0) + D.GROWN[s] * (save.level - 1)
+	for k in D.KINDS: for i in master(k): for s in D.MASTER_UP[i % 2]: grown_[s] = grown_.get(s, 0.0) + D.MASTER_UP[i % 2][s]
 	for k in D.SHELF: for s in D.SHELF[k].s: grown_[s] = grown_.get(s, 0.0) + D.SHELF[k].s[s] * int(shelf(k)[0] / D.SHELF[k].each)
 	return grown_
 func drop(src: String) -> Dictionary: # 추첨과 불운 보정
@@ -330,7 +353,7 @@ func seen(it: Dictionary) -> void:
 func junk(it: Dictionary) -> bool:
 	var o: Dictionary = save.opt
 	if it.r >= 4 or (it.r > o.melt and not o.weak): return false
-	if better(it, kit(), power(stats())): return false
+	if better(it, kit(), force(stats())): return false
 	if it.r <= o.melt: return true
 	return it.slot != "weapon" or it.kind == at("weapon").get("kind", "") # 약한 것만 정리할 때 다른 종류의 무기는 견줄 수 없으니 남긴다
 func mince(it: Dictionary) -> int: # 정리해서 얻은 골드나 재료. 정리할 것이 아니면 0
@@ -424,7 +447,12 @@ func secure() -> Dictionary:
 	count("k_" + at("weapon").get("kind", "sword"))
 	if run.get("deep", 0): got.merge(climbed())
 	got.boss = D.boss(run)
+	var k: String = run.get("arm", "")
+	var skill := master(k) if k else 0
+	run.mast = int(run.get("mast", 0)) + 4
+	run.banked = int(run.get("banked", 0)) + 1
 	got.level = study_up()
+	if k and master(k) > skill: got.master = [k, master(k)]
 	for o in [["myth", 6], ["antique", 7], ["genesis", 8]]: if got.items.any(func(i): return i.r >= o[1]): count(o[0])
 	got.merge(settle(), true)
 	return got
@@ -462,6 +490,8 @@ func leave() -> void:
 	if run:
 		study_up()
 		save.kills += run.kills
+		if run.get("banked", 0) and run.get("arm", ""): # 보스를 하나라도 잡았으면 쓴 무기는 지치고 쉰 무기에는 기운이 쌓인다
+			for k in D.KINDS: save.rested[k] = 0 if k == run.arm else mini(D.RESTED, rested(k) + 1)
 		run = {}
 		save.market = {}
 	save.run = {}
@@ -474,7 +504,7 @@ func climbed() -> Dictionary: # 탑 한 층을 끝냈다. 새 기록이면 알�
 	save.deep[k] = run.deep
 	if run.deep % D.DEEP_GIFT: return {"record": true}
 	var r := 5 + int(rng.randf() < .25)
-	var it := Loot.unique(Loot.pick_unique("elite", r, run.tier, D.land(run), rng), D.lv(run), rng)
+	var it := Loot.unique(Loot.pick_unique("elite", r, run.tier, D.land(run), rng), D.lv(run), rng, Loot.quality(rng, true))
 	keep(it)
 	run.won.append(it.id)
 	return {"record": true, "gift": it}
@@ -494,7 +524,7 @@ func moon_gift() -> Dictionary: # 숨은 보스는 전용 신화를 반드시 �
 	var l := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == "night")
 	var least: int = l.map(func(k): return int(save.codex.get(k, 0))).min()
 	l = l.filter(func(k): return int(save.codex.get(k, 0)) == least)
-	var it := Loot.unique(l[rng.randi() % l.size()], D.lv(run) + 1, rng)
+	var it := Loot.unique(l[rng.randi() % l.size()], D.lv(run) + 1, rng, Loot.quality(rng, true))
 	stamp(it)
 	take(it)
 	return it
@@ -605,6 +635,7 @@ func equip(id: int) -> void:
 	if not it or barred(it): return
 	var before: float = stats().hp
 	worn()[it.slot] = id
+	lift(it)
 	if run: run.hp = clampf(run.hp / before, 0, 1) * stats().hp
 	else: write()
 
@@ -626,14 +657,14 @@ func arm(kind: String) -> void: # 모험에 들고 갈 무기 종류를 고른�
 func barred(it: Dictionary) -> bool: return run and it.slot == "weapon" and run.get("arm", "") not in ["", it.kind] # 모험 중에는 들고 온 종류의 무기만 쓴다
 func wear(it: Dictionary) -> int: # 자동 장착: 지금 것보다 강하면 바로 입고 오른 전투력을 준다. 잠근 장비는 벗지 않는다. 모험 중의 무기는 자동 장착을 꺼 두어도 바꿔 든다
 	if not it or not save.opt.get("wear", true) and not (run and it.slot == "weapon") or it.id in worn().values() or at(it.slot).get("lock", false): return 0
-	var was := power(stats())
+	var was := force(stats())
 	if not better(it, kit(), was): return 0
 	equip(it.id)
-	return power(stats()) - was
+	return force(stats()) - was
 
 func gear(it: Dictionary) -> Dictionary: # 강화까지 더한 장비 한 점의 능력치
 	var o := {}
-	for k in it.base: o[k] = roundi(it.base[k] * D.plus(it.plus))
+	for k in it.base: o[k] = roundi(it.base[k] * D.plus(plus_of(it)))
 	for a in it.aff: o[a[0]] = o.get(a[0], 0) + a[1]
 	return o
 
@@ -644,32 +675,65 @@ func kit() -> Dictionary: # 부위 → 낀 장비
 
 func better(it: Dictionary, k: Dictionary, now: int) -> bool: # 바꿔 끼면 강해지는가. 무기는 같은 종류끼리만 견준다
 	if it.slot == "weapon" and k.weapon and k.weapon.kind != it.kind: return false
-	return power(stats(it, k)) > now
+	return force(stats(it, k)) > now
 
 func all() -> Array: return (run.bag + save.items) if run else save.items
 
 func stronger() -> bool: # 가장 강하게 입으면 지금보다 나아지는가
-	return power(stats({}, climb(kit().duplicate()))) > power(stats())
-func best_set() -> int: # 가장 강한 조합으로 갈아입고 바꾼 개수를 준다. 세트를 맞춘 경우도 견준다
-	var now := kit()
-	var top := climb(now.duplicate())
-	for k in D.SETS:
-		var o := now.duplicate()
-		for s in D.SLOTS:
-			var l := all().filter(func(i): return i.slot == s and not barred(i) and i.u and D.UNIQ[i.u].get("set", "") == k)
-			l.sort_custom(func(a, b): return power(stats(a, now)) > power(stats(b, now)))
-			if l: o[s] = l[0]
-		o = climb(o)
-		if power(stats({}, o)) > power(stats({}, top)): top = o
+	return force(stats({}, best_kit(aim_()))) > force(stats())
+func best_set(how := "") -> int: # 가장 강한 조합으로 갈아입고 바꾼 개수를 준다
+	if how: save.opt.aim = how
+	return put_all(best_kit(aim_()))
+func put_all(top: Dictionary) -> int:
 	var n := 0
 	for s in D.SLOTS:
-		if top[s] and top[s].id != now[s].get("id", -1):
+		if top[s] and top[s].id != worn().get(s, -1):
 			equip(top[s].id)
 			n += 1
 	return n
-func climb(k: Dictionary) -> Dictionary: # 한 점씩 더 나은 것으로 바꿔 올라간다
-	for turn in 2:
-		for it in all(): if better(it, k, power(stats({}, k))): k[it.slot] = it
+func best_kit(how: String) -> Dictionary: # 더 나아지지 않을 때까지 되풀이한다
+	var top := kit()
+	for i in 4:
+		var o := kit_from(top, how)
+		if o == top: break
+		top = o
+	return top
+func kit_from(now: Dictionary, how: String) -> Dictionary: # 세트와 효과까지 셈한 가장 강한 한 벌. 잠근 채 입은 것과 무기 종류는 그대로 둔다
+	var w: float = D.AIM[how][0]
+	var pool := {}
+	var sets := {}
+	for s in D.SLOTS:
+		var l: Array = all().filter(func(i): return i.slot == s and not barred(i) and not (now[s] and now[s].lock and at(s) == now[s]) and (s != "weapon" or not now[s] or i.kind == now[s].kind))
+		var at_ := {}
+		for i in l: at_[i.id] = power(stats(i, now), w)
+		l.sort_custom(func(a, b): return at_[a.id] > at_[b.id])
+		var best := {}
+		for i in l: # 부위마다 좋은 것 다섯과, 세트마다 가장 좋은 하나
+			var k: String = D.UNIQ[i.u].get("set", "") if i.u else ""
+			if k and not best.has(k):
+				best[k] = i
+				sets[k] = sets.get(k, 0) + 1
+		pool[s] = l.slice(0, 5) + best.values().filter(func(i): return i not in l.slice(0, 5))
+	var top := climb(now.duplicate(), pool, w)
+	for k in sets:
+		if sets[k] < 2: continue
+		var o := top.duplicate()
+		for s in D.SLOTS: for i in pool[s]: if i.u and D.UNIQ[i.u].get("set", "") == k:
+			o[s] = i
+			break
+		o = climb(o, pool, w)
+		if power(stats({}, o), w) > power(stats({}, top), w): top = o
+	return top
+func climb(k: Dictionary, pool: Dictionary, w: float) -> Dictionary: # 한 점씩 더 나은 것으로 바꿔 올라간다
+	var now := power(stats({}, k), w)
+	for turn in 3:
+		var was := now
+		for s in D.SLOTS: for it in pool[s]:
+			var x := power(stats(it, k), w)
+			if x > now:
+				k[s] = it
+				now = x
+		if now == was: break
 	return k
 
 func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 낄 장비, eq: 미리 찾아 둔 kit()
@@ -696,6 +760,7 @@ func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 �
 			gift(s, o, run.relics[b])
 		for k in combos(): gift(s, D.COMBO[k])
 		for k in run.mod: s[k] += run.mod[k]
+		for k in D.REST_UP: s[k] += D.REST_UP[k] * int(run.get("rested", 0)) # 푹 쉰 무기
 	gift(s, D.COSTUME[save.costume])
 	var up := grown()
 	for k in up: s[k] += up[k]
@@ -712,10 +777,22 @@ static func gift(s: Dictionary, o: Dictionary, n := 1) -> void: # 유물·장비
 	for k in o.get("s", {}): s[k] += o.s[k] * n
 	for k in D.powers(o): s.fx[k] = s.fx.get(k, 0) + 1
 
-static func power(s: Dictionary) -> int: # 한눈에 견주는 전투력
-	var dps: float = s.atk * (1 + s.crit / 100.0 * s.critd / 100.0) * (1 + s.aspd / 100.0) * (1 + s.skill / 300.0 + s.cdr / 200.0)
-	dps *= 1 + s.all / 100.0
-	return roundi(dps * 6 + s.hp * .6 + s.armor * 2.0 + s.fx.size() * dps * .8)
+# 전투력: 공격(초당 피해 × 효과의 값어치)과 버티기(생명력 × 효과의 값어치)를 곱해서 견준다. 한쪽만 키우면 덜 오른다. w가 크면 공격을 높이 친다
+static func might(s: Dictionary) -> Array: # [공격의 힘, 버티는 힘]
+	var off := 0.0
+	var tough := 0.0
+	for k in s.fx:
+		var o: Array = D.WORTH.get(k, [0, 0])
+		off += o[0] * (s.crit / 100.0 if k in D.CRITTY else 1.0) * (s.fx[k] if k == "dash1" else 1)
+		tough += o[1]
+	tough += minf(.35, s.heal / s.hp * 40 + s.kill * .4) + s.mspd / 250.0 + s.dashr / 500.0 + s.rest / 40.0
+	var dps: float = s.atk * (1 + s.crit / 100.0 * s.critd / 100.0) * (1 + s.aspd / 100.0) * (1 + s.skill / 300.0 + s.cdr / 200.0) * (1 + s.all / 100.0)
+	return [dps * (1 + off), (s.hp + s.armor * 2.0) / (1 - s.guard / 100.0) * (1 + tough)]
+static func power(s: Dictionary, w := .6) -> int:
+	var o := might(s)
+	return roundi(5.0 * pow(o[0], w) * pow(o[1], 1 - w))
+func aim_() -> String: return save.opt.get("aim", "even") if D.AIM.has(save.opt.get("aim", "even")) else "even"
+func force(s: Dictionary) -> int: return power(s, D.AIM[aim_()][0]) # 고른 입는 방식으로 잰 전투력
 
 func combos() -> Array: return D.COMBO.keys().filter(func(k): return D.COMBO[k].r.all(func(x): return run.relics.has(x))) if run else []
 func would(id: String) -> Array: # 이 유물을 고르면 새로 깨어날 조합
@@ -788,6 +865,7 @@ func enhance(id: int) -> int: # 1 성공, 0 실패(그대로), -1 불가, -2 파
 	save.n.miss_id = it.id
 	if o == 1:
 		it.plus += 1
+		if it.slot == "weapon": save.n.edge = maxi(int(save.n.get("edge", 0)), it.plus)
 		save.n.top_plus = maxi(int(save.n.get("top_plus", 0)), it.plus)
 		count("forged")
 	elif o == -2: shatter(it)
@@ -806,7 +884,7 @@ func shatter(it: Dictionary) -> void: # 부서진 장비. 재료는 건지고, �
 			own(w)
 			l.append(w)
 		l = l.filter(func(i): return i.kind == it.kind)
-	l.sort_custom(func(a, b): return power(stats(a)) > power(stats(b)))
+	l.sort_custom(func(a, b): return force(stats(a)) > force(stats(b)))
 	if l: save.equip[it.slot] = l[0].id
 
 static func moved(n: int) -> int: return mini(n, maxi(10, n - 2)) # +10을 넘는 강화는 옮기면 두 단계까지 깎인다
@@ -820,7 +898,9 @@ func move_plus(id: int) -> bool: # 낀 장비의 강화를 새 장비로 옮긴�
 	if not old or old.id == id or moved(old.plus) <= it.plus or save.gold < move_cost(it, old): return false
 	save.gold -= move_cost(it, old)
 	it.plus = moved(old.plus)
+	it.free = mini(it.plus, maxi(it.get("free", 0), old.get("free", 0)))
 	old.plus = 0
+	old.free = 0
 	write()
 	return true
 
@@ -834,7 +914,7 @@ func reroll(id: int, i: int) -> bool:
 	write()
 	return true
 
-func scrap(it: Dictionary) -> int: return D.MATS[it.r] + it.plus * (it.r + 1)
+func scrap(it: Dictionary) -> int: return D.MATS[it.r] + maxi(0, it.plus - int(it.get("free", 0))) * (it.r + 1)
 func salvage(id: int) -> int: # 착용·잠금 장비는 분해하지 않는다
 	for i in save.items.size():
 		var it: Dictionary = save.items[i]
@@ -854,21 +934,21 @@ func salvage_all(r: int) -> int: # r 등급 이하 모두
 
 # ---------- 팔기 ----------
 var sold := [] # 되살 수 있는 최근 물건 [장비, 값]
-func value(it: Dictionary) -> int: return roundi(D.PRICE[it.r] * D.SELL * D.grow(it.ilv) + D.SELL * spent(it, it.plus))
+func value(it: Dictionary) -> int: return roundi(D.PRICE[it.r] * D.SELL * D.grow(it.ilv) * pow(D.QUAL[D.q(it)][1], 2) + D.SELL * maxi(0, spent(it, it.plus) - spent(it, int(it.get("free", 0)))))
 func safe(it: Dictionary) -> bool: # 잠갔거나 입은 것. 던전에서는 방에 들어설 때 입고 있던 것도 (꺼졌다 켜지면 그때로 돌아간다)
 	return it.lock or it.id in save.equip.values() or it.id in worn().values() or (run and it.id in save.run.get("worn", {}).values())
 func heap(r: int) -> Array: # 한꺼번에 치울 것: r 등급 이하. 입거나 잠근 것, 강화한 것은 남기고, 갈아입을 것도 부위와 무기 종류마다 가장 좋은 하나씩 남긴다
 	var k := kit()
-	var now := power(stats())
+	var now := force(stats())
 	var best := {}
 	for i in all():
 		var other: bool = i.slot == "weapon" and i.kind != k.weapon.get("kind", "")
 		if i.id in worn().values() or not other and not better(i, k, now): continue
 		var g: String = i.kind if other else i.slot
-		var p := power(stats(i, k))
+		var p := force(stats(i, k))
 		if p > best.get(g, [-1])[0]: best[g] = [p, i.id]
 	var stay := best.values().map(func(x): return x[1])
-	return all().filter(func(i): return i.r <= r and not i.plus and i.id not in stay and not safe(i))
+	return all().filter(func(i): return i.r <= r and i.plus <= i.get("free", 0) and i.id not in stay and not safe(i))
 func sell(id: int, keep := true) -> int: # 여러 개를 팔 때는 저장을 마지막에 한 번만 한다
 	var it := find(id)
 	if not it or safe(it): return 0
@@ -1030,7 +1110,7 @@ func lv_() -> int: return D.lv(run) if run else D.ilv(save.tier, 1)
 func price(it: Dictionary) -> int:
 	var o := stand() if run or save.market.has("shop") else {}
 	var half: bool = it and o.get("sale", -1) >= 0 and o.sale < o.shop.size() and o.shop[o.sale].get("id", -1) == it.get("id", -2)
-	return roundi(D.PRICE[it.r] * D.SHOP_UP * D.grow(it.ilv) * (.7 if stats().fx.has("haggle") else 1.0) * (.5 if half else 1.0))
+	return roundi(D.PRICE[it.r] * D.SHOP_UP * D.grow(it.ilv) * pow(D.QUAL[D.q(it)][1], 2) * (.7 if stats().fx.has("haggle") else 1.0) * (.5 if half else 1.0))
 func purse() -> int: return save.gold + (run.gold if run else 0)
 func spend(n: int) -> bool: # 미확정 골드부터 쓴다
 	if purse() < n: return false

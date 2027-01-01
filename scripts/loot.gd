@@ -38,8 +38,13 @@ static func rarity(src: String, tier: int, luck: float, pity: int, rng: RandomNu
 static func roll(src: String, tier: int, act: int, luck: float, pity: int, rng: RandomNumberGenerator, lv := 0, land := -1, boss := "") -> Dictionary:
 	var r := rarity(src, tier, luck, pity, rng)
 	if lv == 0: lv = D.ilv(tier, act)
-	if r >= 3: return unique(pick_unique(src, r, tier, act if land < 0 else land, rng, boss), lv, rng)
-	return plain(D.SLOTS[rng.randi() % 7], r, lv, rng)
+	var q := quality(rng, src in D.FINE)
+	if r >= 3: return unique(pick_unique(src, r, tier, act if land < 0 else land, rng, boss), lv, rng, q)
+	return plain(D.SLOTS[rng.randi() % D.SLOTS.size()], r, lv, rng, "", q)
+static func quality(rng: RandomNumberGenerator, twice := false) -> int: # 만듦새 추첨
+	var o := 0
+	for i in 2 if twice else 1: o = maxi(o, pull(D.QUAL.map(func(x): return x[2]), rng))
+	return o
 
 static func pick_unique(src: String, r: int, tier: int, land: int, rng: RandomNumberGenerator, boss := "") -> String:
 	var pool := "any"
@@ -65,8 +70,8 @@ static func own_pool(r: int, land: int, boss: String) -> String: # 그 보스만
 	var mine := "b_" + boss
 	return mine if D.UNIQ.values().any(func(u): return u.src == mine and u.r == r) else "boss%d" % (land + 1)
 static var arm := "" # 이 종류의 무기가 더 자주 나온다 (모험 중)
-static func plain(slot: String, r: int, ilv: int, rng: RandomNumberGenerator, kind := "") -> Dictionary:
-	var it := {"slot": slot, "kind": kind, "r": r, "ilv": ilv, "u": "", "plus": 0, "lock": false, "rr": 0, "x": rng.randi() % 3 if kind == "" else 0}
+static func plain(slot: String, r: int, ilv: int, rng: RandomNumberGenerator, kind := "", q := 3) -> Dictionary:
+	var it := {"slot": slot, "kind": kind, "q": q, "r": r, "ilv": ilv, "u": "", "plus": 0, "lock": false, "rr": 0, "x": rng.randi() % 3 if kind == "" else 0}
 	if slot == "weapon" and kind == "": it.kind = arm if arm and rng.randf() < .6 else D.KINDS[rng.randi() % D.KINDS.size()]
 	fill(it, rng)
 	var l: Array = D.NAMES[it.kind if slot == "weapon" else slot]
@@ -74,16 +79,16 @@ static func plain(slot: String, r: int, ilv: int, rng: RandomNumberGenerator, ki
 	if it.aff: it.n = D.PRE[it.aff[0][0]] + " " + it.n
 	return it
 
-static func unique(id: String, ilv: int, rng: RandomNumberGenerator) -> Dictionary:
+static func unique(id: String, ilv: int, rng: RandomNumberGenerator, q := 3) -> Dictionary:
 	var u: Dictionary = D.UNIQ[id]
-	var it := {"slot": u.slot, "kind": u.get("k", ""), "r": u.r, "ilv": ilv, "u": id, "plus": 0, "lock": false, "rr": 0, "n": u.n}
+	var it := {"slot": u.slot, "kind": u.get("k", ""), "q": q, "r": u.r, "ilv": ilv, "u": id, "plus": 0, "lock": false, "rr": 0, "n": u.n}
 	fill(it, rng)
 	return it
 
 static func fill(it: Dictionary, rng: RandomNumberGenerator) -> void:
 	it.base = {}
 	var b: Dictionary = D.BASE[it.kind if it.slot == "weapon" else it.slot]
-	for k in b: it.base[k] = maxi(1, roundi(b[k] * D.grow(it.ilv) * D.RAR_MUL[it.r] * rng.randf_range(.92, 1.08)))
+	for k in b: it.base[k] = maxi(1, roundi(b[k] * D.grow(it.ilv) * D.RAR_MUL[it.r] * D.QUAL[D.q(it)][1] * rng.randf_range(.97, 1.03)))
 	it.aff = []
 	for i in D.AFF_N[it.r]: it.aff.append(affix(it, rng))
 
@@ -94,4 +99,4 @@ static func affix(it: Dictionary, rng: RandomNumberGenerator, skip := "") -> Arr
 	var v := rng.randf_range(D.AFFIX[k][0], D.AFFIX[k][1])
 	if D.STAT[k][1]: v *= 1.0 + .1 * maxi(0, it.r - 3) * .7
 	else: v *= D.grow(it.ilv) * D.RAR_MUL[it.r]
-	return [k, maxi(1, roundi(v))]
+	return [k, maxi(1, roundi(v * D.QUAL[D.q(it)][1]))]

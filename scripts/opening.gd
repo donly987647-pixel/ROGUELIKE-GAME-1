@@ -7,8 +7,8 @@ const ACT := [
 	["cookie", 4, [["armor", "armor2c"]], 2, "소다 갑옷", 1280],
 	["cone", 4, [["weapon", "windblade"]], 4, "솜사탕 바람검", 5600],
 	["macaron", 4, [["helm", "popcornhat"]], 5, "팝콘 통 모자", 14900],
-	["donut", 4, [["armor", "a_armor"]], 7, "고대 황금 누가 갑옷", 48200],
-	["cake", 4, [["helm", "o_helm"], ["weapon", "o_sword"], ["armor", "o_armor"]], 8, "태초의 장비", 999999]]
+	["donut", 4, [["armor", "a_armor"], ["cape", "a_cape"]], 7, "고대 황금 누가 갑옷", 48200],
+	["cake", 4, [["helm", "o_helm"], ["weapon", "o_sword"], ["armor", "o_armor"], ["cape", "o_cape"]], 8, "태초의 장비", 999999]]
 const LEN := 2.15  # 적 하나에 드는 시간
 const LAST := 6.0  # 보스와 마무리
 const IN := .6     # 용사가 달려 들어오는 시간
