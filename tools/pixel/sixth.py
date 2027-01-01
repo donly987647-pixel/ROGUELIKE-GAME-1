@@ -72,32 +72,31 @@ def bare(s, hair):  # 뒷머리, 얼굴, 앞머리, 윤기
     ring = s.el(-1, -20.6, 8.6, 4.6) & ~s.el(-.4, -19.2, 9, 4.6) & top
     s.a[ring, :3] = mix(rgb(hair), rgb('fff4d8'), .55); s.hat = True
 
-# ---------------- 주인공: 남자 용사. 옷·장갑·장화·목도리는 회색으로 그려 두고 장비 빛깔로 물들인다 ----------------
-BOY, BAND = 'c8743a', '4a90f0'
-def look(s, blush='ffb4a4'):  # 굵은 눈썹, 또렷한 눈
-    k = {'!': '!', 'x': 'x', '-': '-'}.get(s.eye, 'o'); was, s.hat = s.hat, False; pal = {'D': EYE, 'W': 'ffffff', 'I': '4a7ac8', 'H': '8a4a24', 'B': blush}
+# ---------------- 주인공: 푸딩머리 꼬마 용사. 옷·장갑·장화·목도리는 회색으로 그려 두고 장비 빛깔로 물들인다 ----------------
+BOY, CUST = 'd07a34', 'ffd778'  # 캐러멜 정수리, 커스터드 머리칼
+def look(s, blush='ff9a94'):  # 낮고 넓게 놓인 까만 콩눈과 발그레한 볼
+    k = {'!': '!', 'x': 'x', '-': '-'}.get(s.eye, 'o'); was, s.hat = s.hat, False; pal = {'D': '3a1a2c', 'W': 'ffffff', 'I': '8a4a3c', 'B': blush}
     for q in (-1, 1):
-        X = 1.4 + 4.4 * q - 1.5
-        if k == 'x': s.bit(X, -15.8, ['D..', '.D.', 'D..'] if q < 0 else ['..D', '.D.', '..D'], pal)
-        elif k == '-': s.bit(X, -13.8, ['D.D', '.D.'], pal)
-        else: s.bit(X, -16.8, ['.D.', 'DWD', 'DDD', 'IDI'] if k == 'o' else ['DDD', 'DWD', 'IDI'], pal)
-        if k != 'x': s.bit(X, -19 + (k == '!'), ['HH.', '.HH'] if (q < 0) == (k == '!') else ['.HH', 'HH.'], pal)
-        s.bit(1.4 + 6 * q - 1, -12, ['BB'], pal)
-    s.hat = was; s.mouth(1.6, -11.8, s.mou)
-def mop(s, cap):  # 삐죽삐죽한 머리. cap은 모자를 쓸 때: 위로 솟은 머리가 없다
-    s.hat = False; g = s.leg * .6; u = s.up * .25
-    back = s.el(0, -18.4, 11.2, 9.2) | s.poly((-10, -20), (-14.6, -15 + g), (-10, -14), (-12.4, -10.4 + g), (-6, -11)) | s.poly((9, -18), (13, -13.6 - g), (8, -12))
-    if not cap: back |= s.poly((-10, -22), (-14, -27 - u), (-5, -26), (-5.4, -32 - u), (1, -27), (4, -32.6 - u), (6.4, -26.4), (12.6, -28 - u), (10.6, -20))
-    s.fill(back, BOY); skin(s)
-    top = s.el(0, -18.8, 11, 9) & ~s.rect(-20, -18.8, 20, 9)
-    s.fill(top | s.poly((-11, -19), (-5, -19), (-8.6, -12.6), (-10.8, -13)) | s.poly((-7.6, -19), (-1, -19), (-5.4, -15)) | s.poly((-2, -19), (4.4, -19), (2, -16)) | s.poly((3.6, -19), (9, -19), (7.8, -15.4)) | s.poly((7.6, -19), (11, -19), (10.8, -14)), BOY, shade=1)
-    s.a[s.el(-1, -21, 8.4, 4.4) & ~s.el(-.4, -19.6, 8.8, 4.4) & top, :3] = mix(rgb(BOY), rgb('fff0c0'), .55)
+        X = 1.2 + 4.9 * q - 1.5
+        if k == 'x': s.bit(X, -15.2, ['D..', '.D.', 'D..'] if q < 0 else ['..D', '.D.', '..D'], pal)
+        elif k == '-': s.bit(X, -13.6, ['D.D', '.D.'], pal)
+        else: s.bit(X, -16.4 + (k == '!'), ['.D.', 'DWD', 'DDD', 'DDD', 'DID'] if k == 'o' else ['DWD', 'DDD', 'DDD', 'DID'], pal)
+        if k == '!': s.bit(X, -17.4, ['D..', '.DD'] if q < 0 else ['..D', 'DD.'], pal)
+        s.bit(1.2 + 7.4 * q - 1.5, -11.8, ['BBB', '.B.'], pal)
+    s.bit(-.6, -11.6, {'u': ['M..M', '.MM.'], 'o': ['.MM.', '.MM.'], 'D': ['MMMM', 'MRRM', '.MM.']}.get(s.mou, ['.MM.']), {'M': '8a3048', 'R': 'ff6a7a'}); s.hat = was
+def mop(s, cap):  # 푸딩처럼 동그란 머리. cap은 모자를 쓸 때: 새싹이 없다
+    s.hat = False; g = s.leg * .5; u = s.up * .25
+    s.fill(s.el(0, -17.6, 12.6, 10.4) | s.el(-9.6, -11.4 + g, 3.6, 3.6) | s.el(9.8, -11.6 - g, 3.4, 3.4), CUST, shade=2)
+    s.fill(s.el(1.2, -13.6, 10.2, 6.8), SKIN, shade=1)
+    f = s.el(0, -17.8, 12.4, 10.2) & ~s.rect(-20, -18.6, 20, 9)
+    s.fill(f | s.el(-9.6, -17, 2.8, 3.6, .2) | s.el(-4.6, -18, 3.4, 2.8) | s.el(1.4, -18.4, 3.4, 2.4) | s.el(6.8, -18, 3, 2.8) | s.el(10.6, -16.6, 2, 3.4, -.2), CUST, shade=1)
     if not cap:
-        s.fill(s.el(0, -18.6, 11.4, 9.2) & (abs(s.y + 21.4 * (1 - s.sq) + s.up) < 1.6), BAND, shade=1); s.fill(s.el(2, -21.4, 2.2), 'ffe060', shade=1)
-        s.fill(s.poly((-10, -21), (-17, -19 + g - u), (-15.4, -16 + g - u), (-10, -19)), BAND, shade=1)
+        s.fill((s.el(0, -18.6, 11.6, 10) & ~s.rect(-20, -23, 20, 9)) | s.el(-7.4, -22.6, 2.6, 2.6) | s.el(-2.2, -22.8, 2.4, 1.8) | s.el(2.8, -22.4, 2.4, 3) | s.el(7.6, -22.8, 2.4, 2.2), BOY, shade=1)
+        s.a[s.el(-4, -25.6, 3.4, 1.1, -.25), :3] = rgb('ffe2a8')
+        s.fill(s.line(1.4, (0, -27), (.4, -30.4 - u)), '5a9a44', edge=False, flat=True); s.fill(s.el(-2.6, -31.6 - u, 3, 1.8, .45), '8ad868', shade=1); s.fill(s.el(3.4, -32 - u, 3, 1.8, -.45), '8ad868', shade=1)
 def hero(s, part):
     c, a, f = 'f0f0f0', s.leg * 1.6, s.leg * 1.6 - s.up * .7; x = 6.6 + max(0, -s.arm) * 1.5; y = -7.2 - a - s.arm * 2; s.hat = False
-    torso = s.poly((-4.6, -11), (4.6, -11), (6.2, -3.4), (5, -2.2), (-5, -2.2), (-6.2, -3.4))
+    torso = s.el(0, -6, 6.2, 4.6) | s.poly((-4.4, -11), (4.4, -11), (6, -4), (-6, -4))
     def arms(r=2.3): s.fill(s.el(-6.6, -7.2 + a, r, r + .6), c, shade=1); s.fill(s.el(x, y, r, r + .6), c, shade=1)
     def belt(): s.fill(s.rect(-5.8, -5.6, 5.8, -3.8), c, shade=1); s.bit(-.4, -5.6, ['YYY', 'YYY'], {'Y': 'ffffff'})
     if part == 'legs': return feet(s, c, r=2.7)
@@ -105,7 +104,7 @@ def hero(s, part):
     if part == 'scarf':
         s.fill(s.poly((-4, -11.6), (-12, -11.4 + f), (-14.6, -7.4 + f), (-10, -8 + f), (-4, -9)), c, shade=1); s.fill(s.el(0, -10, 6, 1.9), c, shade=1); return
     if part == 'cape': s.fill(s.poly((-5, -12), (5, -12), (9, -1.6 - s.leg), (4, -.6), (-2, -1.4), (-9, -.4 + f * .4), (-15, -3 + f)), c); return
-    if part in ('head', 'cap'): s.up += 2.4; mop(s, part == 'cap'); return look(s)
+    if part in ('head', 'cap'): s.up += 2.2; mop(s, part == 'cap'); return look(s)
     cut, lay = part.split('_'); A = lay == 'a'
     if cut == 'tunic': A and (arms(), s.fill(torso, c, shade=2)) or A or (belt(), s.fill(s.poly((-3, -11), (3, -11), (0, -7.6)), c, shade=1))
     if cut == 'plate':

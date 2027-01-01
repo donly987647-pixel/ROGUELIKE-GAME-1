@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pix
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import numpy as np
 from PIL import Image
-import cast, icons, world, more, town, land, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, lib
+import cast, icons, world, more, town, land, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, lib
 from lib import S
 from scipy.ndimage import binary_dilation
 got = {}
@@ -29,7 +29,7 @@ def add(n, s):  # 빈 가장자리를 잘라 낸다
     if n.startswith('u_s_'): b = tile(n[4:], a[y0:ys.max() + 1, x0:xs.max() + 1]); got[n] = (b, b.shape[1] / 2, b.shape[0] / 2); return
     if n.rsplit('_', 1)[0] in STICK: a, ox, oy = sticker(a[y0:ys.max() + 1, x0:xs.max() + 1]), s.ox - x0 + 1, s.oy - y0 + 1; got[n] = (a, ox, oy); return
     got[n] = (a[y0:ys.max() + 1, x0:xs.max() + 1], s.ox - x0, s.oy - y0)
-cast.sheets(add); sixth.sheets(add); icons.icons(add); world.fx_(add); land.land(add); second.extra(add); third.extra(add); fourth.extra(add); fifth.extra(add); seventh.extra(add); ninth.extra(add)
+cast.sheets(add); sixth.sheets(add); icons.icons(add); world.fx_(add); land.land(add); second.extra(add); third.extra(add); fourth.extra(add); fifth.extra(add); seventh.extra(add); ninth.extra(add); twelfth.extra(add); thirteenth.extra(add)
 for n, (f, w, h) in {**world.PROP, **town.PROP}.items(): s = S(w, h); f(s); add(n, s.outline())
 os.makedirs('art', exist_ok=True)
 W = 1024; x = y = mh = 0; at = {}
@@ -47,7 +47,7 @@ with open('scripts/atlas.gd', 'w') as f:
     for n, c in icons.WEAR.items():
         c = sixth.PAINT.get(n, c)
         if not c: continue
-        if len(c) > 1 and ('armor' in n or n in ARMOR): c = [sixth.CUT.get(n, 'tunic'), c[0], c[1], sixth.CAPE.get(n, '')]
+        if len(c) > 1 and ('armor' in n or n in ARMOR or n in sixth.CUT): c = [sixth.CUT.get(n, 'tunic'), c[0], c[1], sixth.CAPE.get(n, '')]
         else: c = c[:1]
         f.write(f'\t"{n}": {c},\n'.replace("'", '"'))
     f.write('}\n')

@@ -26,6 +26,7 @@ var x0 := 0.0
 var late := 0
 var seen := false
 var hitx := false
+var tale := false
 func _process(_d: float) -> bool:
 	n += 1
 	if n == 5: ok(m.ui.now == "intro", "첫 화면이 뜬다")
@@ -34,7 +35,13 @@ func _process(_d: float) -> bool:
 	if n == 9 and (m.arena.paused or m.ui.now) and late < 200: # 마을로 넘어갈 때까지
 		n = 8
 		late += 1
-	if n == 10: late = 0
+		if m.ui.now == "story" and late % 12 == 0: # 시작 이야기도 A로 넘긴다
+			tale = true
+			hit(JOY_BUTTON_A)
+			hit(JOY_BUTTON_A, false)
+	if n == 10:
+		late = 0
+		ok(tale, "시작 이야기를 A로 넘긴다")
 	if n == 59 and (m.arena.home or m.arena.paused or m.arena.into > 0) and late < 600: # 막 소개를 A로 넘기고 방에 들어설 때까지
 		n = 58
 		late += 1

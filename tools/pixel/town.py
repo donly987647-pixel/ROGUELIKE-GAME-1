@@ -43,12 +43,13 @@ def book(s):  # 도감관: 와플 도서관
     s.fill(s.poly((-54, -48), (0, -88), (54, -48)), '58c0a8', gloss=True); drips(s, -54, 54, -48, W, 5)
     [s.fill(s.rect(x - 4, -44, x + 4, 0, 1.5), W) for x in (-38, 38)]; door(s, 0, 13, 27, '3a7a70'); window(s, -24, -24, 5, 9); window(s, 24, -24, 5, 9)
     sign(s, 0, -66, lambda a: (a.fill(a.poly((0, -5), (-9, -7), (-9, 5), (0, 7)), B), a.fill(a.poly((0, -5), (9, -7), (9, 5), (0, 7)), 'fff8e8'), a.dot(5, -1, C, 4, 1), a.dot(5, 2, C, 4, 1)))
-def kitchen(s):  # 비밀 주방: 커다란 솥 지붕
-    s.fill(s.rect(-44, -48, 44, 0, 3), 'fff0d8'); [s.tone(s.rect(x, y, x + 9, y + 1), 'e8c898', .8) for x in range(-44, 44, 12) for y in range(-44, 0, 9)]
-    s.fill(s.rect(22, -108, 32, -76), 'c86a4a'); s.fill(s.rect(19, -112, 35, -105, 2), W); [s.fill(s.el(x, y, r), 'fff8f0', flat=True) for x, y, r in ((29, -120, 5), (24, -127, 3.6))]
-    s.fill(s.el(0, -52, 52, 36) & ~s.rect(-60, -52, 60, 0), 'e8485e', gloss=True); s.fill(s.rect(-54, -56, 54, -46, 4), W); s.fill(s.rect(-7, -94, 7, -86, 3), GOLD, gloss=True); drips(s, -50, 50, -46, 'ffd878', 8)
-    window(s, 25, -22, 10, 10, 'ffd890'); s.fill(s.el(25, -16, 7, 4), '5a6078'); s.fill(s.el(23, -23, 2), W, flat=True, edge=False); s.fill(s.el(27, -27, 1.6), W, flat=True, edge=False)
-    door(s, -16, 11, 26, 'a04a30'); sign(s, 0, -68, lambda a: (a.fill(a.rect(-5, -7, 5, 7, 1), 'fff4d8'), a.fill(a.rect(-7, -9, 7, -6, 1.4), 'f0b860'), a.fill(a.rect(-7, 6, 7, 9, 1.4), 'f0b860'), a.fill(a.heart(0, 0, 3), R, flat=True)))
+def gacha(s):  # 두근두근 뽑기방: 커다란 캡슐 뽑기 기계
+    s.fill(s.rect(-40, -46, 40, 0, 5), 'f04a6a', gloss=True); s.fill(s.rect(-44, -6, 44, 0, 2), 'b8284a'); s.fill(s.rect(-44, -52, 44, -43, 4), 'ffd860', gloss=True)
+    s.fill(s.el(0, -84, 40, 38) & (s.y < -50), 'c8ecfa', gloss=True); m = s.el(0, -84, 36, 34) & (s.y < -53); r = np.random.default_rng(5)
+    for y in (-58, -66, -74, -82):
+        for x in range(-34, 36, 12): s.fill(s.el(x + (y // 8 % 2) * 6, y + r.integers(-2, 3), 6.4) & m, ['ff8ab0', Y, '58c8f8', G, P, O][r.integers(6)], gloss=True)
+    s.tone(s.el(-16, -96, 10, 14, .5) & ~s.el(-12, -93, 10, 14, .5), 'ffffff', .8); s.fill(s.rect(-12, -126, 12, -118, 3), 'f04a6a', gloss=True); s.fill(s.el(0, -128, 5), Y, gloss=True)
+    door(s, -20, 11, 24, 'a02040', 'ffe8a0'); s.fill(s.el(20, -28, 11), W); s.fill(s.el(20, -28, 8), 'ffd860', gloss=True); s.fill(s.rect(12, -30, 28, -26, 1.5), 'c87820'); s.fill(s.rect(10, -13, 32, -5, 2), '5a1830', flat=True); s.fill(s.el(21, -9, 4), '58c8f8', gloss=True)
 def castle(s):  # 디저트 던전 입구: 케이크 성
     for k in (-1, 1): s.fill(s.rect(k * 56 - 14, -84, k * 56 + 14, 0, 3), 'fff0dc'); drips(s, k * 56 - 14, k * 56 + 14, -80, K, 4 + k, 3); s.fill(s.poly((k * 56 - 18, -84), (k * 56 + 18, -84), (k * 56, -116)), P, gloss=True); s.fill(s.el(k * 56, -118, 4), Y, gloss=True); window(s, k * 56, -52, 5, 8)
     s.fill(s.rect(-50, -62, 50, 0, 3), 'ffd8a0'); drips(s, -50, 50, -58, 'ff8ab0', 2); s.fill(s.rect(-38, -92, 38, -60, 3), 'fff0dc'); drips(s, -38, 38, -88, M, 6); s.fill(s.rect(-24, -114, 24, -90, 3), 'ffc0d4'); drips(s, -24, 24, -111, W, 7)
@@ -65,7 +66,7 @@ def table(s): s.fill(s.rect(-2, -12, 2, 0), W); s.fill(s.el(0, -13, 17, 6), 'fff
 def hedge(s): s.fill(s.el(-11, -8, 9, 8) | s.el(0, -10, 10, 10) | s.el(11, -8, 9, 8), '58b868', gloss=True); [s.dot(x, y, c, 2, 2) for x, y, c in ((-12, -10, 'ffb0d0'), (-2, -14, 'fff0a0'), (6, -7, 'ffb0d0'), (13, -11, 'ffffff'))]
 def post(s): s.fill(s.rect(-1.6, -26, 1.6, 0), CARA); s.fill(s.poly((-14, -28), (10, -28), (15, -23), (10, -18), (-14, -18)), WAF); s.fill(s.heart(-1, -24, 3), R, flat=True)
 def flag(s): [s.fill(s.poly((-48 + i * 16, -3 - 5 * math.sin(i / 5 * math.pi) * -1), (-36 + i * 16, -3 - 5 * math.sin((i + .8) / 5 * math.pi) * -1), (-42 + i * 16, 12 + 5 * math.sin((i + .4) / 5 * math.pi))), [R, Y, B, G, K, P][i]) for i in range(6)]
-PROP = {'b_cook': (kitchen, 116, 134), 'b_smith': (smith, 120, 108), 'b_sell': (shop, 112, 100), 'b_stash': (store, 100, 100), 'b_wear': (fame, 118, 112), 'b_codex': (book, 116, 96), 'b_gate': (castle, 156, 140), 'fountain': (fountain, 88, 80), 'lamp': (lamp, 20, 54), 'bench': (bench, 36, 22), 'table': (table, 40, 30), 'hedge': (hedge, 46, 24), 'post': (post, 34, 34)}
+PROP = {'b_gacha': (gacha, 100, 142), 'b_smith': (smith, 120, 108), 'b_sell': (shop, 112, 100), 'b_stash': (store, 100, 100), 'b_wear': (fame, 118, 112), 'b_codex': (book, 116, 96), 'b_gate': (castle, 156, 140), 'fountain': (fountain, 88, 80), 'lamp': (lamp, 20, 54), 'bench': (bench, 36, 22), 'table': (table, 40, 30), 'hedge': (hedge, 46, 24), 'post': (post, 34, 34)}
 
 def carousel(s):  # 회전목마: 마카롱 지붕, 줄무늬 기둥
     s.fill(s.el(0, -8, 40, 11), 'ffe0ec', gloss=True); s.fill(s.el(0, -11, 35, 8), 'fff6ea', flat=True)

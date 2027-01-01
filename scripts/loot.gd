@@ -2,19 +2,19 @@ class_name Loot
 extends RefCounted
 # 등급 추첨과 아이템 생성. 화면도 저장도 모른다.
 
-# 전설 이상을 m배로, 전설에 add를 더하고 늘어난 몫은 가장 낮은 등급부터 뺀다
+# 영웅부터는 이름 있는 장비다. 전설 이상을 m배로, 전설에 add를 더하고 늘어난 몫은 가장 낮은 등급부터 뺀다
 static func lift(o: Array, m: float, add := 0.0) -> Array:
 	var over := add
-	for i in range(3, o.size()):
+	for i in range(4, o.size()):
 		over += o[i] * (m - 1)
 		o[i] *= m
-	o[3] += add
-	for i in 3:
+	o[4] += add
+	for i in 4:
 		var cut := minf(o[i], over)
 		o[i] -= cut
 		over -= cut
 	if over > 0: # 낮은 등급이 바닥나면 전설부터 100%에 맞춘다
-		for i in range(3, o.size()):
+		for i in range(4, o.size()):
 			var cut := minf(o[i], over)
 			o[i] -= cut
 			over -= cut
@@ -43,25 +43,31 @@ static func roll(src: String, tier: int, act: int, luck: float, pity: int, rng: 
 
 static func pick_unique(src: String, r: int, tier: int, land: int, rng: RandomNumberGenerator, boss := "") -> String:
 	var pool := "any"
-	if r >= 6: pool = ["ancient", "origin"][r - 6]
+	if r == 3: pool = "any" # 영웅은 어디서나
+	elif r >= 7: pool = ["ancient", "origin"][r - 7]
 	elif src == "boss" and rng.randf() < own_rate(r, land, boss): pool = own_pool(r, land, boss)
 	elif src == "shop" and rng.randf() < D.SHOP_OWN: pool = "shop"
-	elif src != "shop" and r == 3 and rng.randf() < D.SET_OWN: 
+	elif src != "shop" and r == 4 and rng.randf() < D.SET_OWN: 
 		var sets := [land + 1 if land < D.SKY else 6]
 		for k in D.SET_TIER: if tier >= D.SET_TIER[k]: sets.append(k)
 		pool = "set%d" % sets[rng.randi() % sets.size()]
 	elif tier >= D.DEEP_TIER and rng.randf() < D.DEEP_OWN: pool = "deep"
 	var c := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == pool and D.UNIQ[k].r == r)
-	return c[rng.randi() % c.size()]
+	var id: String = c[rng.randi() % c.size()]
+	if arm and pool in ["any", "shop", "deep"] and D.UNIQ[id].slot == "weapon" and D.UNIQ[id].k != arm and rng.randf() < .6:
+		var mine := c.filter(func(k): return D.UNIQ[k].get("k", "") == arm)
+		if mine: return mine[rng.randi() % mine.size()]
+	return id
 
-static func own_rate(r: int, land: int, boss: String) -> float: return D.LAND_OWN if r == 3 and own_pool(r, land, boss).begins_with("boss") else D.BOSS_OWN
+static func own_rate(r: int, land: int, boss: String) -> float: return D.LAND_OWN if r == 4 and own_pool(r, land, boss).begins_with("boss") else D.BOSS_OWN
 static func own_pool(r: int, land: int, boss: String) -> String: # 그 보스만 주는 것, 없는 등급이면 그 지역 것
-	if land >= D.NIGHT: return "night" if r == 5 else "any"
+	if land >= D.NIGHT: return "night" if r == 6 else "any"
 	var mine := "b_" + boss
 	return mine if D.UNIQ.values().any(func(u): return u.src == mine and u.r == r) else "boss%d" % (land + 1)
+static var arm := "" # 이 종류의 무기가 더 자주 나온다 (모험 중)
 static func plain(slot: String, r: int, ilv: int, rng: RandomNumberGenerator, kind := "") -> Dictionary:
 	var it := {"slot": slot, "kind": kind, "r": r, "ilv": ilv, "u": "", "plus": 0, "lock": false, "rr": 0, "x": rng.randi() % 3 if kind == "" else 0}
-	if slot == "weapon" and kind == "": it.kind = D.KINDS[rng.randi() % D.KINDS.size()]
+	if slot == "weapon" and kind == "": it.kind = arm if arm and rng.randf() < .6 else D.KINDS[rng.randi() % D.KINDS.size()]
 	fill(it, rng)
 	var l: Array = D.NAMES[it.kind if slot == "weapon" else slot]
 	it.n = l[mini(r, 2)][it.x]
@@ -86,6 +92,6 @@ static func affix(it: Dictionary, rng: RandomNumberGenerator, skip := "") -> Arr
 	var free := D.AFFIX.keys().filter(func(k): return k not in used and k != skip)
 	var k: String = free[rng.randi() % free.size()]
 	var v := rng.randf_range(D.AFFIX[k][0], D.AFFIX[k][1])
-	if D.STAT[k][1]: v *= 1.0 + .1 * maxi(0, it.r - 2) * .7
+	if D.STAT[k][1]: v *= 1.0 + .1 * maxi(0, it.r - 3) * .7
 	else: v *= D.grow(it.ilv) * D.RAR_MUL[it.r]
 	return [k, maxi(1, roundi(v))]

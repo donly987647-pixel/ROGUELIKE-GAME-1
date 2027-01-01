@@ -1,7 +1,7 @@
 class_name Hall
 extends RefCounted
 # 명예의 전당(칭호, 수련, 현상수배, 수집 보상)과 던전의 전리품 표
-const TABS := {"title": "칭호", "level": "용사 수련", "medal": "현상수배", "shelf": "수집 보상"}
+const TABS := {"title": "칭호", "medal": "현상수배", "shelf": "수집 보상"}
 static var tab := "title"
 static var suit := ""     # 보고 있는 칭호
 static var land := 0      # 전리품 표에서 보고 있는 지역. 4는 공통
@@ -19,17 +19,15 @@ static func open(u: Ui) -> void:
 	if not u.tall: u.money(u.panel(head, 12, "card"), v.save.gold, v.save.mats)
 	u.helper(head, "wear")
 	u.button(head, "닫기", func(): u.act.emit("close", null)).custom_minimum_size.x = 110
-	bar(u, all)
 	var tabs := u.row(all, 8)
 	for k in TABS:
-		var b := u.button(tabs, TABS[k] + ("  !" if k == "level" and v.points() > 0 else ""), func():
+		var b := u.button(tabs, TABS[k], func():
 			tab = k
 			open(u), k == tab, false, 22 if not u.tall else 20)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 50
 	match tab:
 		"title": titles(u, all, keep)
-		"level": levels(u, all)
 		"medal": posters(u, all, keep)
 		"shelf": rewards(u, all)
 
@@ -121,40 +119,71 @@ static func plain(to: Node, z: Vector2) -> Button: # 직접 그리는 단추
 	to.add_child(b)
 	return b
 
-# ---------- 용사 수련 ----------
-static func levels(u: Ui, all: Node) -> void:
+# ---------- 레벨업 (수련장의 한 쪽) ----------
+static func levels(u: Ui, all: Node, keep: int) -> void:
 	var v := u.v
-	var p := u.panel(all, 20)
-	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var s := u.col(u.scroll(p), 12)
-	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	u.rich(s, "모험에서 얻은 경험은 쓰러져도 잃지 않습니다. 레벨이 오를 때마다 점수 1점을 얻어 영원한 힘으로 바꿉니다. 레벨에는 끝이 없습니다.", 20, Ui.TXT, false)
+	bar(u, all)
+	var r: BoxContainer = u.col(all, 10) if u.tall else u.row(all, 12)
+	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# 왼쪽: 점수 나누기
+	var p := u.panel(r, 14)
+	for k in ["size_flags_horizontal", "size_flags_vertical"]: p.set(k, Control.SIZE_EXPAND_FILL)
+	var s := u.col(p, 6)
+	var hd := u.row(s, 8)
+	u.label(hd, "남은 점수 %d" % v.points(), 24, Ui.GOOD if v.points() else Ui.DIM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	u.gap(hd)
+	u.button(hd, "되돌리기 (공짜)", func():
+		u.ask("나눠 준 점수를 모두 거두어 다시 나눌까요?", "되돌리기", func():
+			v.forget()
+			u.act.emit("wear", null)
+			u.dojo(), u.dojo), false, v.save.train.is_empty(), 20).custom_minimum_size.y = 44
+	var sc := u.scroll(s)
+	var q := u.col(sc, 6)
+	q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for k in D.TRAIN:
 		var o: Dictionary = D.TRAIN[k]
 		var n := int(v.save.train.get(k, 0))
-		var per: float = o.s.values()[0]
-		var c := u.panel(s, 12, "card", Color.WHITE.lerp(Color(o.c), .14))
+		var c := u.panel(q, 6, "card", Color.WHITE.lerp(Color(o.c), .14))
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var w := u.row(c, 14)
-		w.add_child(Icon.make(o.ic, 56, Color.WHITE))
-		var t := u.col(w, 2)
+		var w := u.row(c, 10)
+		w.add_child(Icon.make(o.ic, 40, Color.WHITE))
+		var t := u.col(w, 0)
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		t.alignment = BoxContainer.ALIGNMENT_CENTER
-		u.label(t, "%s  %d" % [o.n, n], 24, Color(o.c))
-		u.rich(t, o.d % tidy(per * n), 20, Ui.TXT, false)
+		u.label(t, "%s  %d" % [o.n, n], 20, Color(o.c))
+		u.rich(t, o.d % tidy(o.s.values()[0] * n), 20, Ui.TXT, false)
 		for i in [1, 10]:
 			var b := u.button(w, "+%d" % i, func():
 				if v.drill(k, i): u.sfx.play("stamp", 1.1)
 				u.act.emit("wear", null)
-				open(u), i == 1, v.points() < 1)
-			b.custom_minimum_size = Vector2(76, 56)
-	var b2 := u.button(s, "점수 모두 되돌리기 (공짜)", func():
-		u.ask("나눠 준 점수를 모두 거두어 다시 나눌까요?", "되돌리기", func():
-			v.forget()
-			u.act.emit("wear", null)
-			open(u), func(): open(u)), false, v.save.train.is_empty(), 20)
-	b2.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	b2.custom_minimum_size.x = 320
+				u.dojo(), i == 1, v.points() < 1)
+			b.custom_minimum_size = Vector2(68, 48)
+	# 오른쪽: 레벨로 열리는 것
+	var p2 := u.panel(r, 14)
+	for k in ["size_flags_horizontal", "size_flags_vertical"]: p2.set(k, Control.SIZE_EXPAND_FILL)
+	var s2 := u.col(p2, 6)
+	u.label(s2, "레벨 선물", 24, Ui.ROSE)
+	u.rich(s2, "레벨마다 공격력 +%s%%, 생명력 +%s%%, 점수 1점, 뽑기권 1장. 5레벨마다 뽑기권 3장 더!" % [D.GROWN.atkp, D.GROWN.hpp], 20, Ui.TXT, false)
+	var sc2 := u.scroll(s2)
+	sc2.name = "moves"
+	var g := u.col(sc2, 6)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var at := 0
+	for o in D.STEP:
+		var got: bool = v.save.level >= o.lv
+		if got: at += 1
+		var c := u.panel(g, 6, "card", Color("fff4c0") if got else Color("e4d4d8"))
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.custom_minimum_size.y = 62
+		var w := u.row(c, 10)
+		w.add_child(Icon.make(o.ic, 40, Color.WHITE if got else Icon.DARK))
+		var t := u.col(w, 0)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.alignment = BoxContainer.ALIGNMENT_CENTER
+		u.label(t, "레벨 %d  %s" % [o.lv, o.n], 20, Color("c87400") if got else Ui.DIM)
+		u.rich(t, o.d, 20, Ui.TXT if got else Ui.DIM, false)
+		if got: u.label(w, "얻음", 20, Ui.GOOD).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sc2.set_deferred("scroll_vertical", keep if keep else maxi(0, at - 2) * 68) # 다음에 열릴 것이 보이게
 static func tidy(x: float) -> String: return str(roundi(x)) if absf(x - roundf(x)) < .05 else "%.1f" % x
 
 # ---------- 현상수배 ----------
@@ -168,7 +197,7 @@ static func posters(u: Ui, all: Node, keep: int) -> void:
 	var w := v.wanted()
 	var top := u.panel(all, 12, "card", Color("fff0c0") if w else Color.WHITE)
 	u.rich(top, "오늘의 수배범: %s. 오늘 처음 잡으면 행운 %d%%가 실린 상자를 하나 더 줍니다." % [D.BOSS_KO[w], D.WANTED_LUCK] if w else "오늘의 수배범을 이미 잡았습니다. 내일 새 얼굴이 걸립니다." if v.save.wanted.get("day", "") == Vault.today() else "보스를 3번 잡으면 날마다 새 수배범이 걸립니다.", 20, Ui.TXT)
-	u.label(all, "메달 %d개: 모든 피해 +%s%%" % [v.medals(), tidy(v.medals() * D.MEDAL_UP)], 24, Color("ffe070"), HORIZONTAL_ALIGNMENT_CENTER)
+	u.label(all, "토벌 보너스: 모든 피해 +%s%%" % tidy(v.medals() * D.MEDAL_UP), 24, Color("ffe070"), HORIZONTAL_ALIGNMENT_CENTER)
 	var p := u.panel(all, 16)
 	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var sc := u.scroll(p)
@@ -186,7 +215,7 @@ static func posters(u: Ui, all: Node, keep: int) -> void:
 			o.draw_string(Ui.F11, Vector2(4, 132), D.BOSS_KO[b] if n else "???", HORIZONTAL_ALIGNMENT_CENTER, z.x - 8, 24, Ui.ROSE if n else Ui.DIM)
 			medal_row(o, Vector2(z.x / 2 - 50, 152), v.medal(b))
 			var to := D.MEDAL.filter(func(x): return x > n)
-			o.draw_string(Ui.F9, Vector2(4, 184), "%d번 잡음%s" % [n, " · 다음 %d" % to[0] if to else ""], HORIZONTAL_ALIGNMENT_CENTER, z.x - 8, 20, Ui.DIM)
+			o.draw_string(Ui.F9, Vector2(4, 184), "%d회 토벌%s" % [n, " · 다음 %d" % to[0] if to else ""], HORIZONTAL_ALIGNMENT_CENTER, z.x - 8, 20, Ui.DIM)
 			if b == w: Stall.tag(o, Vector2(46, 20), "수배!", Color("ffe070")))
 		o.pressed.connect(func():
 			u.sfx.play("tap")
@@ -228,7 +257,7 @@ static func chance(u: Ui, id: String, b: String) -> float: # 이 보스를 한 �
 	var mates := D.UNIQ.values().filter(func(q): return q.src == x.src and q.r == x.r).size()
 	var p: float = o[x.r] / 100.0 / mates
 	var own := Loot.own_rate(x.r, D.region(b), b) if b else 0.0
-	if x.r < 6 and b != "": p *= own if x.src.begins_with("b") or x.src == "night" else (1 - own) * (D.SET_OWN / (1.0 + D.SET_TIER.values().filter(func(t): return u.tier >= t).size()) if x.src.begins_with("set") else 1.0)
+	if x.r < 7 and x.r > 3 and b != "": p *= own if x.src.begins_with("b") or x.src == "night" else (1 - own) * (D.SET_OWN / (1.0 + D.SET_TIER.values().filter(func(t): return u.tier >= t).size()) if x.src.begins_with("set") else 1.0)
 	return (1 - pow(1 - p, 3)) * 100
 static func drops(u: Ui, back: Callable) -> void:
 	u.again = func(): drops(u, back)
@@ -264,7 +293,7 @@ static func drops(u: Ui, back: Callable) -> void:
 				var z := c.size
 				Cell.frame(c, Rect2(Vector2.ZERO, z), Color("ff8ab0"), 1, true)
 				face(c, b, Vector2(z.x / 2, z.y / 2 - 6), 80 if not u.tall else 66, Color.WHITE if v.beat(b) else Color(.45, .3, .42))
-				medal_row(c, Vector2(z.x / 2 - 38, z.y - 15), v.medal(b), 18)
+				c.draw_string(Ui.F9, Vector2(0, z.y - 8), "%d회 토벌" % v.beat(b), HORIZONTAL_ALIGNMENT_CENTER, z.x, 20, Ui.ROSE if v.beat(b) else Ui.DIM)
 				if v.save.aim == b: Stall.tag(c, Vector2(z.x / 2, 16), "노리는 중", Color("ffe070"))
 				elif v.wanted() == b: Stall.tag(c, Vector2(z.x / 2, 16), "수배!", Color("ffe070"))
 				if b == foe: c.draw_rect(Rect2(Vector2(2, 2), z - Vector2(4, 4)), Color("ff4a78"), false, 5))

@@ -161,15 +161,18 @@ func go() -> void:
 	var st := v.stand()
 	var half: int = v.price(st.shop[st.sale])
 	var full: int = st.shop[st.sale].ilv
-	ok(st.shop.size() == 5 and half < roundi(D.PRICE[st.shop[st.sale].r] * D.grow(full)), "마을 상점: 다섯 벌, 하나는 반값")
+	ok(st.shop.size() == 3 and st.shop.all(func(i): return i.r >= 3) and half < roundi(D.PRICE[st.shop[st.sale].r] * D.SHOP_UP * D.grow(full) * .51), "마을 상점: 영웅 이상 세 벌, 하나는 반값")
 	var paid: int = v.save.gold
 	ok(v.buy(st.sale) and v.save.gold == paid - half and v.save.items.size() == had + 1 and st.shop[st.sale].is_empty(), "마을 상점: 산 값만큼 줄고 가방에 들어온다")
-	var cost := v.ware_cost(st.wares[0])
-	ok(v.buy_ware(0).has("it") and v.ware_cost(st.wares[0]) > cost, "뽑기: 장비가 나오고 다음 값은 오른다")
-	for i in 5: v.buy_ware(0)
-	ok(st.wares[0].n == 0 and v.save.items.size() == had + 4, "뽑기는 세 번까지")
+	v.save.gold = 10000000
+	for k in D.WARE: # 물건마다 정말로 무언가를 준다
+		st.wares = [{"k": k, "n": 2}]
+		var cost := v.ware_cost(st.wares[0]); var purse: int = v.save.gold
+		if k in D.TREATS or k == "snack": continue
+		var gain_ := v.buy_ware(0)
+		ok(not gain_.is_empty() and v.save.gold <= purse - cost + 1 and st.wares[0].n == 1, "마을 물건: " + D.WARE[k].n)
 	v.save.gold = 0
-	ok(not v.buy((st.sale + 1) % 5) and v.buy_ware(1).is_empty(), "골드가 없으면 사지 못한다")
+	ok(not v.buy((st.sale + 1) % 3) and v.buy_ware(0).is_empty(), "골드가 없으면 사지 못한다")
 	var h: Dictionary = v.save.items[0]
 	h.aff = [["heal", 6]]
 	v.soften()

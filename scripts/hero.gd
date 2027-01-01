@@ -20,6 +20,19 @@ var boost := 0.0      # 대시 뒤에 세진 시간
 var jam := 0.0        # 딸기잼을 바른 시간
 var mad := 0.0        # 맞고 화난 시간
 var stack := 0        # 이 방에서 처치한 수
+var hurry := 0.0      # 처치하고 신난 시간
+var buzz := 0.0       # 커피로 빨라진 시간
+var star := 0.0       # 궁극기 뒤에 세진 시간
+var sneak := 0.0      # 반드시 치명타가 나는 시간
+var around := 0       # 가까운 적의 수
+var taps := 0         # 기본 공격을 맞힌 횟수
+var casts := 0        # 기술을 쓴 횟수
+var capped := false   # 이 방에서 첫 피해를 이미 막았다
+var aided := false    # 이 방에서 응급 처치를 받았다
+var cut := []         # 이번 대시로 벤 적
+var beat := {}        # 저절로 움직이는 유물의 남은 시간
+var cloud := Vector2.INF # 먹구름의 자리
+var ball := {}        # 벽에 튕기는 왕사탕
 var crush := 0.0      # 다음 호두까기 한 방까지
 var plates := 0       # 쿠키 방패 겹
 var gritted := false  # 이 방에서 이미 버텼다
@@ -93,7 +106,7 @@ static func outfit(o: Dictionary) -> Dictionary: # {부위: 그림 이름} → �
 		"boot": hue.call("boot", "9a5c38"), "hand": hue.call("glove", "ffe3c8"), "scarf": hue.call("neck", "f04a5c"), "arm": "w_" + o.get("weapon", "sword0")}
 func fx(id: String) -> bool: return st.fx.has(id)
 func max_charges() -> int: return 2 + mini(2, st.fx.get("dash1", 0))
-func rate() -> float: return 1.0 + (st.aspd + (60.0 * (1.0 - hp / st.hp) if fx("rage") else 0.0)) / 100.0
+func rate() -> float: return 1.0 + (st.aspd + (60.0 * (1.0 - hp / st.hp) if fx("rage") else 0.0) + (40.0 if buzz > 0 else 0.0) + (20.0 if hurry > 0 else 0.0)) / 100.0
 
 func aim(reach: float) -> Vector2: # 마우스 방향, 아니면 가까운 적
 	if a.pad.mouse and a.pad.aim.length() > .3: return a.pad.aim.normalized()
@@ -190,6 +203,7 @@ func tick(dt: float) -> void:
 	if dash > 0:
 		dash -= dt
 		p += dash_dir * dash_v * dt
+		Quirk.rush(self)
 		if fx("erase"): # 바람 장화가 탄을 쓸어 낸다
 			for s in a.shots.duplicate(): if s.has("dmg") and not s.has("roll") and s.p.distance_to(p) < 1.9:
 				a.shots.erase(s)
@@ -204,7 +218,7 @@ func tick(dt: float) -> void:
 			elif want.s1 > 0 and cd[0] <= 0: skill(0)
 			elif want.s2 > 0 and cd[1] <= 0: skill(1)
 			elif want.atk > 0 or a.pad.hold: attack()
-		var sp: float = 6.6 * (1.0 + st.mspd / 100.0)
+		var sp: float = 6.6 * (1.0 + st.mspd / 100.0) * (1.2 if hurry > 0 else 1.0)
 		if act: sp *= act.get("mv", .25)
 		elif a.goo.any(func(o): return p.distance_to(o[0]) < o[1]): sp *= .55 # 끈적한 자국
 		p += mv * sp * dt + slip * dt
@@ -252,6 +266,7 @@ func start_dash(mv: Vector2) -> void:
 	dash_v = 27.0
 	safe = maxf(safe, .26)
 	evade = .26
+	Quirk.dash(self)
 	if fx("dashatk"): boost = 1.5
 	if fx("mines"):
 		var g := p
@@ -322,6 +337,7 @@ func skill(i: int) -> void:
 
 func perform() -> void:
 	var w: Dictionary = D.WEAPON[kind]
+	if act.id in ["s1", "s2"]: Quirk.skill(self, int(act.id == "s2"))
 	if act.id in ["s1", "s2"] and fx("skillnova"):
 		a.fx.ring(p, 5, Color(.6, .9, 1, .9), .4)
 		a.strike(p, 5, 1.2, {"sec": true, "ice": 3, "skill": true})
@@ -400,6 +416,8 @@ func harm(dmg: float, from: Vector2, by := "", how := "") -> void: # 적에게 �
 		a.fx.text(p, "막았다!", Color("ffb0d8"), 40, 2.2)
 		a.sfx.play("crack", 1.4)
 		return
+	dmg = Quirk.soften(self, dmg)
+	if dmg <= 0: return
 	var ar: float = st.armor
 	dmg *= 1.0 - ar / (ar + 130.0 * D.grow(D.lv(a.v.run)))
 	dmg *= 1.0 - st.guard / 100.0
@@ -413,6 +431,7 @@ func harm(dmg: float, from: Vector2, by := "", how := "") -> void: # 적에게 �
 	hit_t = .5
 	hit_m = clampf(dmg / st.hp * 3, .35, 1)
 	if fx("fury"): mad = 4.0
+	Quirk.hurt(self)
 	slip = (p - from).normalized() * 9
 	a.fx.text(p, str(roundi(dmg)), Color("ff5a4a"), 50)
 	a.fx.burst(p, Color("ffffff"), 12, 7)
@@ -500,6 +519,7 @@ func graze() -> void: # 아슬아슬하게 피하면 스킬이 빨리 돌아온�
 func relics(dt: float) -> void:
 	barrier = maxf(0, barrier - dt)
 	crush = maxf(0, crush - dt)
+	Quirk.tick(self, dt)
 	if fx("stand"):
 		rest_t = 0.0 if a.pad.move.length() > .1 or dash > 0 or act else rest_t + dt
 		if rest_t >= 1:
@@ -627,6 +647,7 @@ func draw(c: CanvasItem) -> void:
 	doll(c, q, i, left, look, 1.0, g if hurt_t < .25 else Color(2.2, 1.2, 1.2), z)
 	if not behind: weapon(c, q, w)
 	if parry > 0: Art.put(c, "shield", q + Vector2(0, -14), Vector2.ONE * (1.15 + .06 * sin(clock * 30)), 0, Color(.7, .95, 1))
+	Quirk.draw(c, self, q)
 	if fx("barrier") and barrier <= 0: Art.put(c, "shield", q + Vector2(0, -14), Vector2.ONE * (1.05 + .04 * sin(clock * 5)))
 	for k in plates: Art.put(c, "r_platecookie", q + Vector2((k - (plates - 1) / 2.0) * 11, 11), Vector2.ONE * .5)
 	if fx("crusher") and crush <= 0: Art.put(c, "glow", q - Vector2(0, 12), Vector2.ONE * 1.5, 0, Color(1, .8, .2, .35 + .15 * sin(clock * 8)))

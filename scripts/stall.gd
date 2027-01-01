@@ -7,7 +7,6 @@ const HI_TOWN := ["어서 와! 오늘 들어온 물건이야", "모험을 다녀
 const THANKS := ["고마워! 잘 쓰면 좋겠다", "좋은 눈이야!", "헤헤, 또 와 줘!"]
 const POOR := ["앗, 골드가 모자라…", "조금만 더 모아 올래?"]
 const RARE := ["그건 정말 귀한 거야!", "나도 아끼던 물건인데…"]
-const WARE := {"snack": ["솜사탕 컵케이크", "u_snack"], "box": ["두근두근 뽑기", "u_gacha"], "mats": ["재료 꾸러미", "u_pack"], "egg": ["펫의 알", "egg0"]}
 var ui: Ui
 var v: Vault
 var pick := [-1, -1]   # [장비 칸, 물건 칸]
@@ -17,8 +16,6 @@ var mood_t := 0.0
 var clock := 0.0
 var sparks := []       # [자리, 속도, 색, 남은 시간]
 var flies := []        # [그림, 떠난 자리, 흐른 시간]
-var popped := {}       # 뽑기에서 나온 것
-var pop_t := 0.0
 var won := ""          # 산 뒤 한 줄
 var won_col := Color.WHITE
 # 자리
@@ -41,7 +38,6 @@ func _process(dt: float) -> void:
 	clock += dt
 	mood_t -= dt
 	if mood_t <= 0: mood = 0
-	if popped: pop_t += dt
 	for s in sparks:
 		s[1].y += 900 * dt
 		s[0] += s[1] * dt
@@ -98,7 +94,13 @@ func build() -> void:
 		b.position = Vector2(C.position.x, C.end.y + 14)
 		b.size = Vector2(C.size.x, 56)
 	var rc := v.restock_cost()
-	ui.button(b, "다시 진열  %s" % Ui.num(rc), func():
+	var b0 := b
+	if ui.tall: # 세로에서는 뽑기를 윗줄에 크게
+		b0 = ui.row(self, 0)
+		b0.position = Vector2(300, 222)
+		b0.size = Vector2(s.x - 316, 56)
+	ui.button(b0, "두근두근 뽑기!", func(): ui.gacha(func(): ui.shop()), true, false, 24).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ui.button(b, "다시 진열 %s" % short(rc), func():
 		if v.restock():
 			pick = [-1, -1]
 			won = ""
@@ -119,14 +121,13 @@ func build() -> void:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.draw.connect(over)
 	add_child(top)
-	if popped: unwrap()
 	if ui.pad: ui.focus.call_deferred(-1)
 
 func spot(r: int, i: int, n: int) -> Vector2: # 물건이 놓인 자리 (밑면 가운데)
 	var w := C.size.x - 24
 	return Vector2(C.position.x + 12 + w * (i + .5) / n, rows[r])
-func name_of(w: Dictionary) -> String: return D.RELIC[w.id].n if w.k == "relic" else WARE[w.k][0]
-func pic_of(w: Dictionary) -> String: return "r_" + w.id if w.k == "relic" else WARE[w.k][1]
+func name_of(w: Dictionary) -> String: return D.RELIC[w.id].n if w.k == "relic" else D.WARE[w.k].n
+func pic_of(w: Dictionary) -> String: return "r_" + w.id if w.k == "relic" else D.WARE[w.k].ic
 
 func good(r: int, i: int, n: int) -> void: # 선반 위 물건 하나. 값표까지 통째로 누를 수 있다
 	var o := v.stand()
@@ -155,7 +156,7 @@ func good(r: int, i: int, n: int) -> void: # 선반 위 물건 하나. 값표까
 		b.draw_rect(Rect2(m + Vector2(-33, -17), Vector2(66, 4)), col.lightened(.4))
 		if left:
 			var up := absf(sin(clock * 3.4)) * 7 if sel else 0.0
-			var hot: bool = r == 0 and it.r >= 3 or r == 1 and it.k == "relic" and D.RELIC[it.id].r >= 3
+			var hot: bool = r == 0 and it.r >= 4 or r == 1 and it.k == "relic" and D.RELIC[it.id].r >= 4
 			if hot:
 				for k in 8: # 귀한 것은 빛살이 돈다
 					var a := k * TAU / 8 + clock * .5
@@ -192,12 +193,11 @@ func good(r: int, i: int, n: int) -> void: # 선반 위 물건 하나. 값표까
 		pick[r] = i
 		won = ""
 		ui.sfx.play("tap")
-		var fine: bool = r == 0 and it.r >= 3 or r == 1 and it.k == "relic" and D.RELIC[it.id].r >= 3
+		var fine: bool = r == 0 and it.r >= 4 or r == 1 and it.k == "relic" and D.RELIC[it.id].r >= 4
 		if poor: speak(POOR, 3)
 		elif fine: speak(RARE, 2)
 		elif r == 0 and o.sale == i: speak(["그건 오늘만 반값!"], 2)
 		elif gain: speak(["너한테 딱이야!", "입으면 훨씬 세지겠는걸"], 2)
-		elif r == 1 and it.k == "box": speak(["뭐가 나올지 나도 몰라!"], 2)
 		build(), CONNECT_DEFERRED)
 	b.set_meta("good", true)
 	add_child(b)
@@ -223,7 +223,7 @@ func paper(d: VBoxContainer) -> void: # 고른 물건의 설명과 사기 단추
 		var s := ui.col(ui.scroll(d), 6)
 		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ui.label(s, "물건을 눌러 살펴보세요", 24, Ui.ROSE, mid, true)
-		ui.label(s, "여기서 산 장비도 보스를 잡아야 내 것이 됩니다. 유물은 바로 힘을 냅니다." if v.run else "산 물건은 바로 내 것입니다. 모험을 다녀오면 물건이 새로 들어옵니다.", 20, Ui.DIM, mid, true)
+		ui.label(s, "영웅 등급부터만 팝니다. 여기서 산 장비도 보스를 잡아야 내 것이 됩니다." if v.run else "영웅 등급부터만 팝니다. 모험을 다녀오면 물건이 새로 들어옵니다.", 20, Ui.DIM, mid, true)
 		ui.rule(s)
 		ui.label(s, "진열 장비가 나올 확률", 20, Ui.ROSE)
 		odds(s, Loot.odds("shop", v.run.tier if v.run else v.save.tier, v.stats().luck, 0))
@@ -238,19 +238,17 @@ func paper(d: VBoxContainer) -> void: # 고른 물건의 설명과 사기 단추
 		cost = v.ware_cost(it)
 		if it.k == "relic": ui.relic_info(s, it.id)
 		else:
-			var ic := Icon.make(WARE[it.k][1], 120, Color.WHITE, Color(1, .8, .4, .5))
+			var w: Dictionary = D.WARE[it.k]
+			var ic := Icon.make(w.ic, 120, Color.WHITE, Color(1, .8, .4, .5))
 			ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			s.add_child(ic)
-			ui.label(s, WARE[it.k][0], 24, Ui.ROSE, mid, true).add_theme_font_override("font", Ui.B11)
-			ui.rich(s, {"snack": "먹는 즉시 생명력 %d%% 회복" % (20 if v.run and v.run.tier >= 5 else 40), "box": "무엇이 나올지 모르는 장비 1개.\n뽑을 때마다 값이 오릅니다.", "mats": "대장간에서 쓰는 재료 10개", "egg": "펫 목장에서 깨우면 새 친구가 나옵니다"}[it.k])
-			if it.k == "box":
-				ui.rule(s)
-				odds(s, Loot.odds("chest", v.run.tier if v.run else v.save.tier, v.stats().luck, 0))
-			if it.k == "snack" and v.run and v.run.hp >= v.stats().hp - 1: ui.label(s, "지금은 배가 부릅니다", 20, Ui.DIM, mid)
-	var full: bool = not v.run and v.save.items.size() >= v.pocket() and (pick[0] >= 0 or it.k == "box")
+			ui.label(s, w.n, 24, Ui.ROSE, mid, true).add_theme_font_override("font", Ui.B11)
+			ui.rich(s, w.d % (20 if v.run and v.run.tier >= 5 else 40) if it.k == "snack" else w.d % D.COOKIE if it.k == "cookie" else w.d)
+			if v.stuffed(it): ui.label(s, "도시락을 이미 싸 두었습니다" if it.k == "pack" else "지금은 배가 부릅니다", 20, Ui.DIM, mid)
+	var full: bool = not v.run and v.save.items.size() >= v.pocket() and pick[0] >= 0
 	if full: ui.label(d, "가방이 가득 찼습니다", 20, Ui.BAD, mid)
-	var off: bool = full or v.purse() < cost or it.get("k", "") == "snack" and v.run and v.run.hp >= v.stats().hp - 1
-	ui.button(d, "%s  %s 골드" % ["뽑기" if it.get("k", "") == "box" else "사기", Ui.num(cost)], purchase, true, off, 24)
+	var off: bool = full or v.purse() < cost or it.has("k") and v.stuffed(it)
+	ui.button(d, "사기  %s 골드" % Ui.num(cost), purchase, true, off, 24)
 func odds(to: Node, l: Array) -> void:
 	for i in range(l.size() - 1, -1, -1): if l[i] > 0: ui.line(to, D.RAR[i], ui.pct(l[i]), D.RCOL[i].darkened(.12), 20, D.RCOL[i].darkened(.12))
 
@@ -270,20 +268,21 @@ func purchase() -> void:
 		var w := v.buy_ware(i)
 		if w.is_empty(): return
 		match w.k:
-			"box": popped = w.it
 			"relic": cheer("%s 획득!" % D.RELIC[w.id].n + (" 시너지 %s 완성!" % D.COMBO[w.woke[0]].n if w.woke else ""), D.RCOL[D.RELIC[w.id].r].darkened(.15))
-			"snack": cheer("냠냠! 생명력을 채웠습니다", Ui.GOOD)
+			"snack", "parfait": cheer("냠냠! 생명력을 채웠습니다", Ui.GOOD)
 			"mats": cheer("재료 10개를 얻었습니다", Ui.JADE)
 			"egg": cheer("알을 얻었습니다. 펫 목장에서 깨워 주세요", Ui.JADE)
+			"ticket": cheer("뽑기권 5장을 얻었습니다", Ui.GOLD)
+			"dice": cheer("유물 다시 뽑기 +2번", Ui.JADE)
+			"cookie": cheer("경험 %d을 얻었습니다%s" % [D.COOKIE, ". 레벨 %d!" % v.save.level if w.get("level") else ""], Ui.JADE)
+			"pack": cheer("다음 모험은 %s와 함께합니다" % D.RELIC[w.id].n, D.RCOL[D.RELIC[w.id].r].darkened(.15))
+			_: cheer("냠냠! 이번 모험 동안 힘이 납니다", Ui.GOOD)
 	ui.sfx.play("coin")
 	flies.append([id, at, 0.0])
 	burst(at, 16)
 	speak(THANKS, 2)
 	if r == 0: pick = [-1, -1]
-	if popped:
-		pop_t = 0
-		ui.sfx.play("gate")
-	elif got: worn(got)
+	if got: worn(got)
 	if v.run: ui.act.emit("wear", null)
 	build()
 func worn(it: Dictionary) -> void: # 산 장비가 더 강하면 바로 입는다
@@ -297,54 +296,12 @@ func cheer(t: String, c: Color) -> void:
 func burst(q: Vector2, n: int) -> void:
 	for i in n: sparks.append([q, Vector2(randf_range(-260, 260), randf_range(-460, -120)), [Color("ffd23f"), Color("ff8ab8"), Color("8ae0ff"), Color("fff6ea")].pick_random(), randf_range(.5, .9)])
 
-func unwrap() -> void: # 뽑기 결과: 캡슐이 흔들리다 열린다
-	var c := Button.new()
-	c.flat = true
-	c.focus_mode = Control.FOCUS_NONE
-	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	c.set_meta("main", true)
-	c.pressed.connect(func():
-		if pop_t < 1.1:
-			pop_t = 1.1
-			return
-		if popped.is_empty(): return
-		var it := popped
-		popped = {}
-		worn(it)
-		build(), CONNECT_DEFERRED)
-	add_child(c)
-	move_child(top, -1)
-var rang := false
-func over() -> void: # 맨 위: 날아가는 물건, 금화, 뽑기 연출
+func over() -> void: # 맨 위: 날아가는 물건, 금화
 	for f in flies:
 		var u: float = f[2] / .6
 		var q: Vector2 = f[1].lerp(Vector2(140, 40), u * u) - Vector2(0, sin(u * PI) * 110)
 		Art.fit(top, f[0], q, 72 * (1 - u * .6))
 	for s in sparks: top.draw_rect(Rect2(s[0].round() - Vector2(4, 4), Vector2(8, 8)), Color(s[2], minf(1, s[3] * 4)))
-	if popped.is_empty():
-		rang = false
-		return
-	top.draw_rect(Rect2(Vector2.ZERO, size), Color(.2, .06, .18, .82))
-	var m := size / 2 - Vector2(0, 30)
-	var col := D.tint(popped)
-	if pop_t < 1.1: # 등급 색이 새어 나오며 흔들린다
-		var k := pop_t / 1.1
-		Art.fit(top, "glow", m, 200 + k * 160, Color(col, k))
-		Art.fit(top, "u_gacha", m + Vector2(sin(pop_t * 50) * (3 + k * 12), 0), 192)
-		return
-	if not rang:
-		rang = true
-		ui.sfx.play("jackpot" if popped.r >= 3 else "rare")
-		burst(m, 30 + popped.r * 20)
-	for k in 14:
-		var a := k * TAU / 14 + clock * .4
-		top.draw_colored_polygon(PackedVector2Array([m, m + Vector2.from_angle(a - .1) * 1500, m + Vector2.from_angle(a + .1) * 1500]), Color(col, .16 + .05 * popped.r))
-	var z := 144.0 * (1 + maxf(0, 1.35 - pop_t) * 2)
-	Cell.frame(top, Rect2(m - Vector2(z, z) / 2, Vector2(z, z)), col, popped.r)
-	Art.fit(top, Icon.of(popped), m, 120 if z < 146 else z * .8)
-	for l in [[popped.n, 128, 36, col.lightened(.25)], ["%s %s" % [D.rank(popped), D.KIND_KO[popped.kind] if popped.slot == "weapon" else D.SLOT_KO[popped.slot]], 170, 24, Color("fff6ea")], ["눌러서 받기", 230, 24, Color(1, .95, .85, .5 + .5 * absf(sin(clock * 3)))]]:
-		top.draw_string_outline(Ui.BIG, Vector2(0, m.y + l[1]), l[0], HORIZONTAL_ALIGNMENT_CENTER, size.x, l[2], 10, INK)
-		top.draw_string(Ui.BIG, Vector2(0, m.y + l[1]), l[0], HORIZONTAL_ALIGNMENT_CENTER, size.x, l[2], l[3])
 
 func _draw() -> void: # 천막 안: 줄무늬 천, 마루, 주인, 진열장
 	var s := size

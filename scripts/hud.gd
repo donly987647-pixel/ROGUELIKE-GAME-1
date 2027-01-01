@@ -28,7 +28,7 @@ var card := 9.0          # 방 이름표가 나온 뒤 지난 시간
 var ping := {}           # 기술 → 다시 쓸 수 있게 된 뒤 지난 시간
 var was := {}
 const FEST := ["축제다! 오늘은 다 같이 놀자!", "왕국을 구해 줘서 고마워요!", "케이크 먹고 가!", "보스들도 사과하러 왔대요", "불꽃놀이 좀 봐!"]
-const FULL := ["gear", "wear", "codex", "shop", "reroll", "cook", "board", "drops", "help"] # 화면을 다 덮는 메뉴
+const FULL := ["gear", "wear", "codex", "shop", "reroll", "gacha", "ranch", "dojo", "board", "drops", "help"] # 화면을 다 덮는 메뉴
 var bump := {}           # 방금 얻은 유물 → 남은 시간
 const INK := Color("4a2036")
 const CREAM := Color("fff6ea")
@@ -86,7 +86,7 @@ func minimap() -> void: # 방의 생김새와 적, 문의 자리
 		draw_rect(Rect2(p - Vector2(s, s) / 2 - Vector2(2, 2), Vector2(s + 4, s + 4)), Color(INK, veil))
 		draw_rect(Rect2(p - Vector2(s, s) / 2, Vector2(s, s)), Color(col, maxf(veil, .6)))
 	if a.thing and not a.thing_used: dot.call(Vector2(0, -1.5), 8, Color("c080ff"))
-	for o in a.drops: if o.get("it") and o.it.r >= 3: dot.call(o.p, 6, D.RCOL[o.it.r])
+	for o in a.drops: if o.get("it") and o.it.r >= 4: dot.call(o.p, 6, D.RCOL[o.it.r])
 	for g in a.gates: dot.call(g[1], 10, Color("ffe070"))
 	for f in a.foes: if f.born <= 0: dot.call(f.p, 14 if f.boss else 8 if f.elite else 4, Color("ffe070") if f == a.thief else Color("ffb030") if f.elite and not f.boss else Color("ff4060"))
 	dot.call(a.hero.p, 8, Color("58e070") if fmod(a.clock, .8) < .6 else Color.WHITE)
@@ -174,38 +174,24 @@ func _input(e: InputEvent) -> void:
 				emit_signal(k)
 				return
 
-# 처음 하는 사람에게 하나씩 알려 준다. 해 보면 다음으로 넘어간다
+# 처음 하는 사람에게 딱 세 가지만 알려 준다. 해 보면 다음으로 넘어간다
 var tip := 0
 var tip_t := 0.0
 func guide(dt: float) -> void:
 	if v.save.seen or not a.hero or a.paused or a.home: return
 	var h := a.hero
-	var did := false
-	match tip:
-		0: did = a.pad.move.length() > .3
-		1: did = h.act.get("id", "") == "atk"
-		2: did = h.dash > 0 and h.evade > 0
-		3: did = h.act.get("id", "") in ["s1", "s2"]
-		4: did = v.run.bag.size() > 0 and tip_t > 6
-		5: did = tip_t > 7
-	if tip == 4 and v.run.bag.is_empty(): tip_t = 0
-	else: tip_t += dt
-	if did and tip_t > (1.2 if tip < 4 else 0.0):
+	tip_t += dt
+	if [a.pad.move.length() > .3, h.dash > 0, tip_t > 6][tip] and tip_t > 1.5:
 		tip += 1
 		tip_t = 0
-		if tip > 5:
+		if tip > 2:
 			v.save.seen = true
 			v.write()
 func tip_text() -> String:
 	if v.save.seen or a.paused: return ""
-	match tip:
-		0: return "왼쪽 화면을 끌어 움직이세요" if touch else "왼쪽 스틱으로 움직이세요" if a.pad.joy else "WASD로 움직이세요"
-		1: return ("적에게 다가가면 저절로 공격합니다. 분홍 단추로도 공격합니다" if v.save.opt.auto else "분홍 단추를 누르고 있으면 계속 공격합니다") if touch else "X를 누르고 있으면 계속 공격합니다" if a.pad.joy else "J나 왼클릭을 누르고 있으면 계속 공격합니다"
-		2: return "빨간 바닥은 파란 단추로 피하세요. 아슬아슬하면 기술이 빨리 돌아와요" if touch else "빨간 바닥은 A로 피하세요. 아슬아슬하면 기술이 빨리 돌아와요" if a.pad.joy else "빨간 바닥은 Space로 피하세요. 아슬아슬하면 기술이 빨리 돌아와요"
-		3: return "보라색 단추 둘은 기술입니다" if touch else "Y와 B는 기술입니다" if a.pad.joy else "K와 L은 기술입니다"
-		4: return "" if v.run.bag.is_empty() else "주운 장비는 오른쪽 위 가방을 열어 바로 낄 수 있습니다"
-		5: return "막 보스를 잡아야 미확정 전리품이 내 것이 됩니다"
-	return ""
+	return [["WASD로 움직이고, 왼클릭을 누르고 있으면 공격합니다", "왼쪽 스틱으로 움직이고, X를 누르고 있으면 공격합니다", "왼쪽 화면을 끌어 움직이세요. 공격은 저절로 합니다" if v.save.opt.auto else "왼쪽 화면을 끌어 움직이고, 분홍 단추로 공격하세요"],
+		["빨간 바닥은 위험! Space로 피하세요", "빨간 바닥은 위험! A로 피하세요", "빨간 바닥은 위험! 파란 단추로 피하세요"],
+		["떨어진 건 다 주우세요. 보스를 잡으면 모두 내 것이 됩니다", "떨어진 건 다 주우세요. 보스를 잡으면 모두 내 것이 됩니다", "떨어진 건 다 주우세요. 보스를 잡으면 모두 내 것이 됩니다"]][tip][2 if touch else 1 if a.pad.joy else 0]
 
 func under(p: Vector2, slack: float) -> String: # 손가락 밑의 단추. 어중간하면 가장 가까운 것
 	var best := ""
@@ -391,9 +377,9 @@ func _draw() -> void:
 	txt(r.position + Vector2(101, 27), Ui.num(run.gold), 20, Color("ffe070"))
 	pic("u_mats", r.position + Vector2(24, 46), 24)
 	txt(r.position + Vector2(38, 53), str(int(run.mats)), 20, Color("a0f0dc"))
-	var n := [0, 0, 0, 0, 0, 0, 0, 0]
+	var n := D.RAR.map(func(_r): return 0)
 	for it in run.bag: n[it.r] += 1
-	var show := range(7, -1, -1).filter(func(i): return n[i]).slice(0, 3 if tall else 4) # 주운 장비는 귀한 등급부터
+	var show := range(D.RAR.size() - 1, -1, -1).filter(func(i): return n[i]).slice(0, 3 if tall else 4) # 주운 장비는 귀한 등급부터
 	for i in show.size():
 		var q := r.position + Vector2(90 + i * 38, 46)
 		draw_rect(Rect2(q - Vector2(8, 8), Vector2(16, 16)), INK)
@@ -440,7 +426,7 @@ func boss_card() -> void: # 위아래가 좁아지고 보스 이름이 미끄러
 	var e := 1 - pow(1 - clampf((t - .35) * 3, 0, 1), 3)
 	var y := size.y * (.72 if not tall else .68)
 	draw_polygon(PackedVector2Array([Vector2(0, y - 56), Vector2(size.x * e, y - 72), Vector2(size.x * e, y + 48), Vector2(0, y + 60)]), PackedColorArray([Color(INK, .9 * k)]))
-	for i in 2: draw_line(Vector2(0, y - 56 + i * 116), Vector2(size.x * e, y - 72 + i * 120), Color(D.RCOL[4], k), 6)
+	for i in 2: draw_line(Vector2(0, y - 56 + i * 116), Vector2(size.x * e, y - 72 + i * 120), Color(D.RCOL[5], k), 6)
 	txt(Vector2((1 - e) * -500, y + 6), D.BOSS_KO[D.boss(v.run)], 72 if not tall else 60, Color(1, .9, .6, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	txt(Vector2((1 - e) * 500, y + 40), D.BOSS_SAY[D.boss(v.run)], 24, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	txt(Vector2((1 - e) * -500, y + 94), D.RIG[D.boss(v.run)][1], 24, Color(1, .9, .45, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
@@ -490,8 +476,8 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 	txt(Vector2(68, 50), Ui.num(v.save.gold), 24, Color("ffe070"))
 	pic("u_mats", Vector2(214, 42), 36)
 	txt(Vector2(238, 50), Ui.num(v.save.mats), 24, Color("a0f0dc"))
-	pic("u_note", Vector2(334, 42), 36)
-	txt(Vector2(358, 50), Ui.num(v.save.note), 24, Color("ffe0b0"))
+	pic("u_ticket", Vector2(334, 42), 36)
+	txt(Vector2(358, 50), Ui.num(v.save.ticket), 24, Color("ffe0b0"))
 	txt(Vector2(34, 86), "전투력 %s · 난이도 %d" % [Ui.num(Vault.power(h.st)), v.save.tier], 20, Color.WHITE)
 	for k in corner():
 		plate("btn", corner()[k])
@@ -530,7 +516,7 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 			draw_rect(r.grow(4), INK)
 			draw_rect(r, CREAM)
 			draw_string(Ui.F9, r.position + Vector2(0, 24), s, HORIZONTAL_ALIGNMENT_CENTER, w, 20, INK)
-	elif v.save.kills == 0: t = "위쪽 단추를 누르면 어디든 바로 갑니다" if touch else "Y를 누르면 어디든 바로 갑니다" if a.pad.joy else "위쪽 단추를 누르면 어디든 바로 갑니다"
+	else: t = v.todo()
 	if t: speak(t, size.y * (.74 if tall else .64 if touch else .86), Ui.F11.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 60)
 
 func wow_draw() -> void: # 전설 이상이 나온 순간: 번쩍, 돌아가는 햇살, 아이템 그림과 이름
@@ -538,15 +524,15 @@ func wow_draw() -> void: # 전설 이상이 나온 순간: 번쩍, 돌아가는 
 	var t: float = 2.0 - jack[1]
 	var k := clampf(minf(t * 7, jack[1] * 4), 0, 1)
 	var c: Color = D.tint(it)
-	if it.r >= 5: c = Color.from_hsv(fmod(a.clock * .9, 1), .6, 1)
+	if it.r >= 6: c = Color.from_hsv(fmod(a.clock * .9, 1), .6, 1)
 	if t < .16: draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, .75 * (1 - t / .16)))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(.2, .05, .18, .5 * k))
 	var o := Vector2(size.x / 2, size.y * .36)
-	rays(self, o, 420 + 60 * it.r, Color(c, .5 * k), a.clock * .7, 9 + it.r)
+	rays(self, o, 360 + 60 * it.r, Color(c, .5 * k), a.clock * .7, 8 + it.r)
 	var z := 144.0 * (1 + .7 * pow(1 - minf(1, t * 4), 2))
 	pic("glow", o, z * 1.5, Color(c.lightened(.3), .8 * k))
 	pic(Icon.of(it), o, snappedf(z, 24) if t > .3 else z, Color(1, 1, 1, k))
-	txt(Vector2(0, o.y - 98), D.rank(it) + "!", 72 if it.r >= 4 else 60, Color(c.lightened(.25), k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	txt(Vector2(0, o.y - 98), D.rank(it) + "!", 72 if it.r >= 5 else 60, Color(c.lightened(.25), k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	txt(Vector2(0, o.y + 128), it.n, 36, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 static func rays(c: CanvasItem, o: Vector2, r: float, k: Color, spin: float, n: int) -> void:
 	for i in n:

@@ -205,9 +205,10 @@ func base() -> void:
 	var tap := func(w: String): u.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with(w) and not b.disabled and not b.is_queued_for_deletion())[0].pressed.get_connections().map(func(c): return c.callable)[0].call()
 	var put := func() -> Dictionary:
 		var new_ := Loot.plain("armor", 0, 3, m.v.rng); m.v.own(new_); m.v.save.gold = 99999; u.pick = new_.id; u.redo(); return new_
-	var got: Dictionary = put.call(); tap.call("+1 강화")
-	for tw in get_processed_tweens(): tw.custom_step(.01) # 망치질이 끝나야 붙는다
-	ok(got.plus == 1, "한 화면에서 강화")
+	var got: Dictionary = put.call(); tap.call("강화하기")
+	var fg: Forge = u.find_child("forge", false, false); fg.hit()
+	for i in 200: fg._process(1 / 60.0) # 망치질이 끝나야 붙는다
+	ok(got.plus == 1, "강화 창에서 두드린다"); fg.close.call(); fg.free(); u.redo()
 	tap.call("창고로"); ok(got in m.v.save.stash, "한 화면에서 창고로"); u.side = "stash"; u.pick = got.id; u.redo(); tap.call("꺼내기"); ok(got in m.v.save.items and u.side == "bag", "꺼내면 바로 손볼 수 있게 가방 쪽으로")
 	tap.call("팔기  "); ok(m.v.seek(got.id).is_empty() and m.v.save.gold > 90000, "한 화면에서 팔기")
 	got = put.call(); var mats: int = m.v.save.mats; tap.call("분해  "); ok(m.v.seek(got.id).is_empty() and m.v.save.mats > mats, "한 화면에서 분해")
@@ -216,7 +217,7 @@ func base() -> void:
 	a.set_process(false)
 	print("전투 규칙")
 	stage("earthrend", [F]); h.want.s1 = .2; run(.05); h.want.dash = .2; run(.05); ok(h.cd[0] == 0 and lost() == 0, "나가기 전에 대시로 끊은 기술은 돌려받음")
-	stage("", []); m.v.run.kind = "altar"; m.play(); a = m.arena; h = a.hero; var hp0 := h.hp; a.offer(1); ok(is_equal_approx(h.hp, hp0 - h.st.hp * D.POT[1].hp) and a.drops.size() == 1 and a.drops[0].it.r >= 3, "마법 솥: 생명력을 바치고 푹 끓이면 전설 이상")
+	stage("", []); m.v.run.kind = "altar"; m.play(); a = m.arena; h = a.hero; var hp0 := h.hp; a.offer(1); ok(is_equal_approx(h.hp, hp0 - h.st.hp * D.POT[1].hp) and a.drops.size() == 1 and a.drops[0].it.r >= 4, "마법 솥: 생명력을 바치고 푹 끓이면 전설 이상")
 	m.reward("room", m.resume); ok(m.ui.shut and m.ui.get_child(-1).mouse_filter == Control.MOUSE_FILTER_STOP, "유물 화면은 잠깐 눌리지 않음"); m.ui.clear()
 	stage("", [F]); a.zone({"p": Vector2.ZERO, "r": 3.0, "t": .3, "dmg": 10.0, "src": a.foes[0]}); a.kill(a.foes[0]); run(.5); ok(h.hp == h.st.hp, "죽은 적의 공격은 취소")
 	stage("", []); a.zone({"p": Vector2.ZERO, "r": 9.0, "t": .1, "dmg": 10.0}); h.want.dash = .2; run(.13); ok(h.hp == h.st.hp, "대시 중 무적")
@@ -358,7 +359,7 @@ func rooms() -> void:
 		most = maxi(most, a.foes.size())
 		if i == 60 * (D.HOLD - 4): for f in a.foes.duplicate(): a.kill(f, true)
 		if i == 60 * (D.HOLD - 3): kinds = int(a.live)
-	ok(most > 9 and most < 40 and kinds == 1 and m.ui.now == "relics" and a.foes.is_empty() and m.v.run.note > 0, "버티기: 시간이 다 돼야 끝나고 유물이 나온다 (한때 %d마리)" % most)
+	ok(most > 9 and most < 40 and kinds == 1 and m.ui.now == "relics" and a.foes.is_empty() and m.v.run.xp > 0, "버티기: 시간이 다 돼야 끝나고 유물이 나온다 (한때 %d마리)" % most)
 	room.call("horde"); var most_ := 0; var nest_ := []
 	for i in 60 * 20: h.hp = h.st.hp; h.safe = 1; h.p = Vector2.ZERO; a.paused = false; a.step(1 / 60.0); most_ = maxi(most_, a.foes.size()); if i == 90: nest_ = a.foes.filter(func(f): return f.kind == "nest")
 	ok(nest_.size() == 3 and most_ > 25 and most_ < 60 and nest_.all(func(f): return f.p == f.home_), "소굴: 둥지 셋이 제자리에서 적을 쏟아 낸다 (한때 %d마리)" % most_)
@@ -400,16 +401,16 @@ func rooms() -> void:
 			for j in 200: if m.ui.now == "": a.paused = false; a.step(1 / 60.0)
 			if m.ui.now == "relics": m.on_act("relic", "honey")
 			ok(open and a.thing_used and a.gates.size() == 2 and not h.dead and h.hp <= h.st.hp + .01, "%s: %s%s" % [D.EVENT[k].n, D.EVENT[k].o[i][0], " (싸움)" if fight else ""])
-	m.v.save.cook = {"lunch": 1, "taste": 2}; stage("", []); m.v.save.cook = {}
+	m.v.save.level = 12; stage("", []); m.v.save.level = 1
 	ok(m.ui.now == "relics" and m.v.run.again == 2, "모험 도시락: 출발하며 유물을 고른다"); m.on_act("again", null); ok(m.ui.now == "relics" and m.v.run.again == 1, "유물 다시 뽑기"); m.on_act("relic", "honey"); ok(m.ui.now == "" and m.v.run.relics.has("honey"), "고르면 이어진다")
 	stage("", []); m.v.save.opt.melt = 2; m.v.save.opt.weak = true; var junk := Loot.plain("weapon", 0, 1, m.v.rng, m.v.at("weapon").get("kind", "sword")); junk.base = {"atk": 1}; junk.aff = []; m.v.save.equip.weapon = m.v.save.items[0].id; m.v.run.worn.weapon = m.v.save.items[0].id; a.put({"it": junk}, h.p, 1); a.sweep(); ok(m.v.run.bag.is_empty() and m.v.run.gold > 0, "자동 정리: 주우면 골드"); m.v.save.opt.melt = -1; m.v.save.opt.weak = false
 	stage("", []); m.v.save.items.clear(); m.v.run.worn = {}; m.v.save.items = []; var best := Loot.plain("armor", 3, 9, m.v.rng); m.v.own(best)
-	m.ui.secured({"gold": 1, "mats": 1, "note": 1, "items": [best], "melted": 0, "boss": "cake"}, 0, false)
+	m.ui.secured({"gold": 1, "mats": 1, "xp": 1, "items": [best], "melted": 0, "boss": "cake"}, 0, false)
 	var wb: Array = m.ui.find_children("*", "Button", true, false).filter(func(b): return "바로 입기" in b.text)
 	for c in wb[0].pressed.get_connections(): c.callable.call()
 	ok(wb[0].disabled and m.v.at("armor").id == best.id and not m.v.stronger(), "보스를 잡은 화면에서 바로 입기"); m.ui.clear()
-	stage("", []); var n0: int = m.v.save.note; h.harm(1e6, F, "딸기 젤리", "몸통 박치기"); var st: Dictionary = m.v.run; a.fx.wipe(); for i in 90: if m.ui.now != "fallen": a.step(1 / 60.0)
+	stage("", []); m.v.jot("fight"); var n0: int = m.v.save.xp; h.harm(1e6, F, "딸기 젤리", "몸통 박치기"); var st: Dictionary = m.v.run; a.fx.wipe(); for i in 90: if m.ui.now != "fallen": a.step(1 / 60.0)
 	ok(m.ui.find_children("*", "Label", true, false).any(func(l): return "쓰러졌습니다" in l.text.replace("\u2060", "")) == (h.last[1] != ""), "쓰러진 까닭 표시")
 	var rt: Array = m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "바로 다시 도전"); ok(rt.size() == 1, "다시 도전 단추")
-	ok(m.ui.now == "fallen" and m.v.run.is_empty() and m.v.save.note >= n0 + D.NOTE_FALL, "사망 정산 화면, 첫 방에서 져도 조각이 남는다")
+	ok(m.ui.now == "fallen" and m.v.run.is_empty() and m.v.save.xp + m.v.save.level * 100 > n0 + 100, "사망 정산 화면, 첫 방에서 져도 경험이 남는다")
 	m.bot = true; m.on_act("retry", [2, false]); ok(m.v.run.tier == 2 and m.ui.now == "", "바로 다시 도전")

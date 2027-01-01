@@ -36,11 +36,10 @@ func go() -> void:
 	await snap("town2")
 	st.purchase()
 	await snap("town3", 5)
-	st.pick = [-1, 0]
-	st.purchase()
+	ui.gacha(func(): ui.shop())
 	await snap("gacha", 24)
-	st.pop_t = 1.1
-	await snap("gacha2", 16)
+	(ui.find_child("gacha", false, false) as Gacha).go(1, false)
+	await snap("gacha2", 50)
 	press("")
 	ui.gear(m.resume, "bag")
 	await snap("bag")

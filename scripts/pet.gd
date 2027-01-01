@@ -20,7 +20,7 @@ func set_up() -> void: # 방에 들어서거나 펫을 바꿨을 때
 	id = new
 	bag = null
 	cool = minf(cool, 1.0)
-func power() -> float: return D.pet_num(D.PET[id].pow, lv) / 100.0
+func power() -> float: return D.pet_num(D.PET[id].pow, lv) / 100.0 * (2.0 if a.hero.fx("petpow") else 1.0)
 
 func tick(dt: float) -> void:
 	if not id: return

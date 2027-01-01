@@ -154,7 +154,7 @@ func _ready() -> void:
 		vp.add_child(o[0])
 		o[0].draw.connect(o[1])
 
-const BEAM := [0, 26, 48, 110, 150, 200, 280, 360] # 등급마다 떨어진 장비의 빛기둥 높이
+const BEAM := [0, 26, 48, 76, 110, 150, 200, 280, 360] # 등급마다 떨어진 장비의 빛기둥 높이
 const FAR := .86        # 싸울 때는 마을보다 조금 멀리서 본다
 func frame() -> void: # 화면 크기에 맞는 배율과 카메라
 	var win := Vector2(get_window().size)
@@ -237,6 +237,7 @@ func start() -> void:
 	if run.phase == "camp": return
 	if hero.fx("roomult"): hero.ult = minf(100, hero.ult + 35)
 	if hero.st.rest: hero.heal(hero.st.hp * hero.st.rest / 100.0)
+	Quirk.room(self)
 	opening = 4.0 if hero.fx("enter") and (kind in D.FIGHTS or kind == "boss") else 0.0
 	if kind != "boss": clutter(rng)
 	if kind == "boss":
@@ -392,9 +393,9 @@ const PLACES := {
 	"stash": {"p": Vector2(-15.6, -6.6), "w": 2.9, "h": 6.1, "n": "창고", "s": "창고", "i": "q_stash", "d": "장비 보관", "who": "waffle", "say": ["내가 지키면 안전해", "칸은 골드로 넓힐 수 있어"]},
 	"codex": {"p": Vector2(-15.6, 3.1), "w": 3.1, "h": 6.0, "n": "도감관", "s": "도감", "i": "q_codex", "d": "수집 기록과 확률표", "who": "espresso", "say": ["쉿, 도서관이에요", "아직 못 본 건 ???로 남아요"]},
 	"board": {"p": Vector2(8.5, -6.6), "w": 2.9, "h": 4.7, "n": "의뢰 게시판", "s": "의뢰", "i": "u_board", "d": "부탁을 들어주고 보상 받기", "who": "choco", "say": ["부탁이 새로 붙었어!", "도장 다섯 개면 특별 상자!"]},
-	"dojo": {"p": Vector2(8.5, 3.1), "w": 3.6, "h": 4.9, "n": "수련장", "s": "기술", "i": "q_dojo", "d": "기술 배우기 · 고르기", "who": "mochi", "say": ["하나, 둘, 쫀득!", "기술은 둘까지 가져간다", "무기마다 필살기가 달라"]},
-	"cook": {"p": Vector2(15.6, 3.1), "w": 3.0, "h": 7.2, "n": "비밀 주방", "s": "요리", "i": "q_cook", "d": "레시피로 영원히 강해지기", "who": "donut", "say": ["져도 레시피는 남는단다", "배운 요리는 평생 가지!"]},
-	"wear": {"p": Vector2(15.6, -6.6), "w": 3.0, "h": 6.8, "n": "명예의 전당", "s": "명예", "i": "q_wear", "d": "칭호 · 레벨 · 현상수배", "who": "macaron", "say": ["용사님의 업적을 새겨 드려요!", "레벨 점수는 나누셨나요?", "오늘의 수배범을 확인하세요"]},
+	"dojo": {"p": Vector2(8.5, 3.1), "w": 3.6, "h": 4.9, "n": "수련장", "s": "기술", "i": "q_dojo", "d": "레벨업 · 무기 기술", "who": "mochi", "say": ["하나, 둘, 쫀득!", "기술은 둘까지 가져간다", "무기마다 필살기가 달라"]},
+	"gacha": {"p": Vector2(15.6, 3.1), "w": 3.0, "h": 7.2, "n": "두근두근 뽑기방", "s": "뽑기", "i": "q_gacha", "d": "장비 뽑기 · 펫 알 뽑기", "who": "donut", "say": ["돌리면 나온다! 뭐가?", "색이 바뀌면 숨 참아!", "오늘은 느낌이 좋은걸?"]},
+	"wear": {"p": Vector2(15.6, -6.6), "w": 3.0, "h": 6.8, "n": "명예의 전당", "s": "명예", "i": "q_wear", "d": "칭호 · 현상수배 · 수집", "who": "macaron", "say": ["용사님의 업적을 새겨 드려요!", "오늘의 수배범을 확인하세요"]},
 	"pet": {"p": Vector2(0, 11), "w": 2.4, "h": 4.6, "n": "펫 목장", "s": "펫", "i": "q_pet", "d": "알 깨우기 · 펫 고르기", "who": "lamb", "say": ["메에~ 다들 착해요", "보스가 알을 떨어뜨린대요", "같이 다니면 쑥쑥 커요"]},
 }
 const POND := [Vector2(-11.6, 11.8), Vector2(5.2, 2.5)] # town.py의 POND와 같다
@@ -685,8 +686,9 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 	if hero.fx("gamble"): x *= randf_range(.6, 2.2)
 	x *= 1.0 + st.all / 100.0
 	if opening > 0: x *= 1.6
-	if hero.fx("hoard"): x *= 1.0 + minf(.6, .02 * v.run.relics.values().reduce(func(p, n): return p + n, 0))
+	if hero.fx("hoard"): x *= 1.0 + minf(.6, .02 * v.run.relics.size())
 	if hero.fx("trophy"): x *= 1.0 + minf(.8, .04 * v.run.get("trophy", 0))
+	x *= Quirk.power(self, f, o)
 	if hero.fx("crusher") and hero.crush <= 0 and o.get("main") and not o.get("sec"): # 호두까기
 		hero.crush = 8.0
 		x *= 4
@@ -695,7 +697,7 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 		fx.jolt(.4)
 		sfx.play("punch", .7)
 	if hero.fx("berserk") and hero.hp < st.hp * .4: x *= 2
-	var crit: bool = not o.get("dot") and randf() * 100 < st.crit
+	var crit: bool = not o.get("dot") and (randf() * 100 < st.crit or hero.sneak > 0 and o.get("main", false))
 	if crit: x *= 1.0 + st.critd / 100.0
 	if f.shield > 0:
 		f.shield -= x
@@ -746,6 +748,7 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 		later(.09, func(): if is_instance_id_valid(twin): hurt(instance_from_id(twin), m * .7, {"sec": true}, d))
 	if not o.get("sec") and not o.get("dot"):
 		hits += 1
+		Quirk.hit(self, f, o, crit)
 		if hero.fx("chain") and hits % 5 == 0: chain(f)
 		if hero.fx("pulse") and hits % 12 == 0: # 북소리
 			fx.ring(hero.p, 5.2, Color("ffd860"), .4)
@@ -818,6 +821,7 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 	if not own:
 		hero.feed(hero.st.heal + hero.st.hp * (hero.st.kill / 100.0 + (D.FEAST if hero.fx("feast") else 0.0)))
 		hero.stack += 1
+		Quirk.kill(self, f)
 		if hero.fx("plate") and hero.stack % 12 == 0 and hero.plates < 3:
 			hero.plates += 1
 			fx.text(hero.p, "방패 +1", Color("ffe0a0"), 40, 2.4)
@@ -966,17 +970,23 @@ func put(o: Dictionary, q: Vector2, wide: float) -> void:
 	if o.has("it"):
 		var r: int = o.it.r
 		var c: Color = D.tint(o.it)
-		if r >= 3: # 전설부터는 온 세상이 잠깐 멈춘다
-			slowmo = maxf(slowmo, .5 + .15 * r)
-			fx.ring(q, 7 + r, c, .9)
-			fx.ring(q, 4 + r, Color.WHITE, .6)
+		var e := r - 1
+		if r >= 4: # 전설부터는 온 세상이 잠깐 멈춘다
+			slowmo = maxf(slowmo, .5 + .15 * e)
+			fx.ring(q, 7 + e, c, .9)
+			fx.ring(q, 4 + e, Color.WHITE, .6)
 			fx.disc(q, 5, c, .5)
 			fx.burst(q, c, 40, 14, 1, 3, 1.0)
-			fx.candy(q, 20 * (r - 2), 13)
-			fx.jolt(.4 + .15 * r)
-			buzz(60 * r)
-			sfx.play(["legend", "unique", "mythic", "mythic", "mythic"][r - 3], .8 if r == 6 else .65 if r == 7 else 1.0)
+			fx.candy(q, 20 * (e - 2), 13)
+			fx.jolt(.4 + .15 * e)
+			buzz(60 * e)
+			sfx.play(["legend", "unique", "mythic", "mythic", "mythic"][r - 4], .8 if r == 7 else .65 if r == 8 else 1.0)
 			jackpot.emit(o.it)
+		elif r == 3: # 영웅: 멈추지는 않지만 반짝 터진다
+			sfx.play("legend", 1.5)
+			fx.ring(q, 5, c, .6)
+			fx.burst(q, c, 22, 10)
+			fx.candy(q, 14, 9)
 		elif r == 2:
 			sfx.play("rare")
 			fx.ring(q, 3, c, .5)
@@ -1518,7 +1528,7 @@ func draw_shine() -> void: # 전리품 빛기둥
 		for j in (2 if r < 3 else 3):
 			var x: float = w * [1.0, .5, .2][j]
 			shine.draw_polygon(PackedVector2Array([q + Vector2(-x, 0), q + Vector2(x, 0), q + Vector2(x * .7, -h), q + Vector2(-x * .7, -h)]), PackedColorArray([Color(k, .55), Color(k, .55), Color(k, 0), Color(k, 0)]))
-		if r >= 3:
+		if r >= 4:
 			for j in 5: # 기둥을 따라 오르는 별
 				var u := fmod(clock * .7 + j * .2, 1.0)
 				Art.put(shine, "spark", q + Vector2(sin(clock * 3 + j * 2) * w, -u * h * .8), Vector2.ONE * (1.2 - u), clock * 3, Color(k.lightened(.5), 1 - u))

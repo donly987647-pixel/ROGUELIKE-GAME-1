@@ -72,6 +72,8 @@ func nearest(q: Vector2) -> Vector2: # 마디까지 쳐서 가장 가까운 몸
 	var best := p
 	for g in tail: if g.distance_to(q) < best.distance_to(q): best = g
 	return best
+var scar := 0         # 이 적이 맞은 횟수
+var primed := false   # 사탕 폭탄이 붙었다
 var kid := false      # 갈라져 나온 작은 찰떡
 func halve(f: Foe) -> void:
 	kid = true

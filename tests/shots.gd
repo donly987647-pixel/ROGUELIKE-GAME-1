@@ -123,16 +123,16 @@ func _process(_d: float) -> bool:
 		66: snap("hold"); go(1, 1, "thief"); wait = 110
 		67: snap("thief"); go(2, 1, "trap"); wait = 72
 		68: snap("trap"); v.run.event = "twins"; m.hold(m.ui.event); wait = 5
-		69: snap("event2"); m.resume(); v.lose(); m.town(); m.ui.clear(); a.paused = false; v.save.note = 47; v.save.cook = {"rice": 2, "hand": 1, "lunch": 1}; a.hero.p = a.door("cook"); wait = 20
-		70: snap("town4"); m.ui.kitchen(); wait = 4
-		71: snap("cook"); m.ui.tidy(m.resume); wait = 4
+		69: snap("event2"); m.resume(); v.lose(); m.town(); m.ui.clear(); a.paused = false; v.save.ticket = 12; a.hero.p = a.door("gacha"); wait = 20
+		70: snap("town4"); m.ui.gacha(); wait = 4
+		71: snap("gacha"); m.ui.tidy(m.resume); wait = 4
 		72: snap("tidy"); m.ui.move(m.resume, "읽을 수 없는 코드입니다. 처음부터 끝까지 모두 복사했는지 확인해 주세요.", Ui.BAD); wait = 4
 		73: snap("move"); m.ui.moving(Vault.blank(), m.resume); wait = 4
 		74: snap("moving"); m.ui.options(m.resume); wait = 4
-		75: snap("options"); v.save.note = 30; v.save.skill = {"gale": 1}; m.ui.dojo(); wait = 4
+		75: snap("options"); v.save.level = 9; m.ui.desk = "move"; m.ui.dojo(); wait = 4
 		76: snap("dojo"); m.ui.school = "bow"; m.ui.dojo(); wait = 4
 		77: snap("dojo2"); m.ui.clear(); a.paused = false; a.hero.p = a.door("dojo"); wait = 20
-		78: snap("town5"); v.save.cook = {}; v.begin(1); v.run.boss = [1, 1, 1]; go(0, 4, "boss"); wait = 330
+		78: snap("town5"); v.begin(1); v.run.boss = [1, 1, 1]; go(0, 4, "boss"); wait = 330
 		79: snap("mole"); go(1, 4, "boss"); wait = 420
 		80: snap("gelato"); go(2, 4, "boss"); wait = 330
 		81: snap("fondue"); go(0, 2, "fight"); wait = 60
@@ -215,14 +215,14 @@ func _process(_d: float) -> bool:
 		404: snap("tidy"); m.ui.pick = v.save.equip.weapon; v.at("weapon").plus = 8; m.ui.gear(m.resume, "smith"); wait = 4
 		405: snap("smith8"); v.at("weapon").plus = 14; v.save.items[7].plus = 17; v.save.items[8].plus = 20; m.ui.gear(m.resume, "smith"); wait = 4
 		406: snap("smith14"); m.ui.pick = v.save.items.filter(func(i): return i.slot == "weapon" and not v.safe(i))[0].id; m.ui.gear(m.resume, "smith"); wait = 4
-		407: snap("smithmove"); m.ui.pick = v.save.equip.weapon; m.ui.dared = "%d+14" % v.save.equip.weapon; m.ui.gear(m.resume, "smith"); wait = 4
-		408: m.ui.strike(v.at("weapon")); wait = 16
+		407: snap("smithmove"); m.ui.pick = v.save.equip.weapon; m.ui.gear(m.resume, "smith"); wait = 4
+		408: strike(v.at("weapon")); wait = 16
 		409: snap("strike"); m.ui.clear(); v.at("weapon").plus = 8; m.ui.gear(m.resume, "smith"); wait = 4
-		410: luck(0, 40); m.ui.strike(v.at("weapon")); wait = 8
+		410: luck(0, 40); strike(v.at("weapon")); wait = 8
 		411: snap("ok"); m.ui.clear(); v.at("weapon").plus = 8; m.ui.gear(m.resume, "smith"); wait = 40
-		412: luck(70, 100); m.ui.strike(v.at("weapon")); wait = 8
+		412: luck(70, 100); strike(v.at("weapon")); wait = 8
 		413: snap("fail"); m.ui.clear(); v.at("weapon").plus = 12; m.ui.gear(m.resume, "smith"); wait = 40
-		414: luck(98, 100); m.ui.strike(v.at("weapon")); wait = 34
+		414: luck(98, 100); strike(v.at("weapon")); wait = 34
 		415: snap("broken"); m.ui.pick = -1; m.ui.gear(m.resume, "bag"); wait = 30
 		416: snap("bag"); m.ui.clear(); v.begin(1); bag(14); v.run.act = 2; v.run.time = 731.0; v.run.kills = 412; m.ui.pick = v.run.bag[3].id; m.ui.gear(m.resume, "bag"); wait = 4
 		417: snap("runbag"); m.ui.pick = -1; m.ui.clear(); v.run.phase = "boss"; m.on_boss(); wait = 95
@@ -235,3 +235,8 @@ func _process(_d: float) -> bool:
 	step += 1
 	return false
 func v_night() -> bool: return m.v.run and m.v.run.secret
+func strike(it: Dictionary) -> void: # 강화 창을 열고 바로 두드린다
+	m.ui.forge(it)
+	var f: Forge = m.ui.find_child("forge", false, false)
+	f.sure[it.plus] = 1
+	f.hit()

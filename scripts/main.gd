@@ -80,7 +80,11 @@ func got(it: Dictionary) -> void: # 장비를 주웠거나 샀다. 더 강하면
 		arena.pet.set_up()
 		arena.fx.text(arena.hero.p, "장비 교체 ▲%s" % Ui.num(n), Color("9cf0a0"), 30, 3.4)
 		sfx.play("rare", 1.4)
+	gifts()
 	hud.toast(it, n == 0 and v.better(it, v.kit(), Vault.power(v.stats())), "", n)
+func gifts() -> void: # 유물이 데려온 유물
+	for id in v.extra: hud.gift(id)
+	v.extra.clear()
 func opening() -> void: # 첫 화면
 	ui.clear()
 	arena.town()
@@ -161,14 +165,15 @@ func enter(id: String) -> void:
 		"gate": ui.hunt()
 		"wear":
 			Hall.suit = ""
-			if v.points() > 0: Hall.tab = "level"
 			Hall.open(ui)
 		"codex": ui.codex(resume)
-		"cook": ui.kitchen()
+		"gacha": ui.gacha()
 		"pet":
 			ui.pal = ""
 			ui.ranch()
-		"dojo": ui.dojo()
+		"dojo":
+			if v.points() > 0: ui.desk = "level"
+			ui.dojo()
 		"board": ui.board()
 		"sell": ui.shop(resume)
 		_: ui.gear(resume, id)
@@ -186,7 +191,7 @@ func play() -> void:
 	lift()
 	if v.run.phase == "camp":
 		arena.paused = true
-		ui.secured({"gold": v.run.wong, "mats": 0, "note": v.run.note, "items": v.run.won.map(func(i): return v.seek(i)).filter(func(i): return not i.is_empty()), "melted": 0, "boss": D.boss(v.run)}, v.run.act, false)
+		ui.secured({"gold": v.run.wong, "mats": 0, "xp": 0, "items": v.run.won.map(func(i): return v.seek(i)).filter(func(i): return not i.is_empty()), "melted": 0, "boss": D.boss(v.run)}, v.run.act, false)
 	elif v.run.kind == "boss": hud.intro = 2.3
 	elif v.run.kind == "horde": hud.say("간식 소굴", "둥지 셋이 적을 쏟아 낸다. 둥지부터 부숴라")
 	elif v.run.kind == "hold": hud.say("버텨라!", "%d초만 살아남으면 된다" % D.HOLD)
@@ -214,9 +219,9 @@ func resume() -> void:
 
 func on_clear() -> void:
 	var n := v.jot(v.run.kind)
-	v.run.xp = int(v.run.get("xp", 0)) + D.XP.room
 	v.count("room_" + v.run.kind)
-	arena.fx.text(arena.hero.p, "레시피 조각 +%d" % n, Color("ffe0a0"), 24, 3.0)
+	Quirk.cleared(arena)
+	arena.fx.text(arena.hero.p, "경험 +%d" % n, Color("a8e0ff"), 24, 3.0)
 	var go := func():
 		resume()
 		arena.open_gates()
@@ -269,9 +274,9 @@ func choose(i: int) -> void: # 수상한 만남에서 고른 것
 		h.heal(h.st.hp * got.heal)
 		v.run.hp = h.hp
 		say.call("생명력 회복", Color("ff9aa4"))
-	if got.has("note"):
-		v.run.note += got.note
-		say.call("레시피 조각 +%d" % got.note, Color("ffe0a0"))
+	if got.has("xp"):
+		v.run.xp = int(v.run.get("xp", 0)) + got.xp
+		say.call("경험 +%d" % got.xp, Color("a8e0ff"))
 	h.refresh()
 	if o[2].has("mats"): v.checkpoint() # 확정 재료가 나갔을 수 있으니 얻은 것과 함께 저장한다
 	if got.has("relic"): reward(got.relic, resume)
@@ -304,8 +309,9 @@ func on_boss() -> void:
 	ui.land_ = D.land(v.run)
 	v.jot("boss")
 	if v.run.secret: v.moon_gift()
+	var xp := int(v.run.get("xp", 0))
 	var got := v.secure()
-	got.note = v.run.note
+	got.xp = xp
 	var up := false
 	if v.run.secret: v.leave()
 	elif a == 2 and not v.run.deep:
@@ -326,8 +332,7 @@ func on_boss() -> void:
 func on_died() -> void:
 	arena.paused = true
 	hud.visible = false
-	v.run.note += D.NOTE_FALL
-	var sum := {"tier": v.run.tier, "act": v.run.act, "land": D.land(v.run), "secret": v.run.secret, "where": D.where(v.run), "deep": v.run.deep, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "note": v.run.note, "by": arena.hero.last, "base": v.run.base, "xp": int(v.run.get("xp", 0)), "level": v.save.level}
+	var sum := {"tier": v.run.tier, "act": v.run.act, "land": D.land(v.run), "secret": v.run.secret, "where": D.where(v.run), "deep": v.run.deep, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "by": arena.hero.last, "base": v.run.base, "xp": int(v.run.get("xp", 0)), "level": v.save.level}
 	v.count("falls")
 	ui.fallen(v.lose(), sum)
 	if not bot: shade(.72, 0, .5)
@@ -349,7 +354,9 @@ func on_act(id: String, arg) -> void:
 		"fresh":
 			v.fresh()
 			ui.tier = v.save.last
-			pass_by(town)
+			pass_by(func():
+				ui.tale(func(): pass_by(town))
+				lift())
 		"swap":
 			v.undo()
 			options()
@@ -399,6 +406,7 @@ func on_act(id: String, arg) -> void:
 			hud.bump[arg] = 1.0
 			arena.hero.refresh()
 			after.call()
+			gifts()
 			awake(woke)
 		"again": # 까다로운 입맛: 유물 다시 뽑기
 			if v.run.again <= 0: return
@@ -413,13 +421,14 @@ func on_act(id: String, arg) -> void:
 			ui.tier = v.save.last
 			town()
 		"wear":
+			gifts()
 			arena.hero.refresh()
 			arena.pet.set_up()
 		"bought": got(arg)
 		"offer":
 			resume()
 			arena.offer(arg)
-			v.run.xp = int(v.run.get("xp", 0)) + D.XP.room * 4 # 싸운 만큼은 배운다
+			v.run.xp = int(v.run.get("xp", 0)) + D.GAIN.altar * 2 # 싸운 만큼은 배운다
 			if v.train(D.PET_ROOM): arena.grow()
 			arena.later(.8, func(): reward(D.POT[arg].relic, resume))
 		"close": resume()

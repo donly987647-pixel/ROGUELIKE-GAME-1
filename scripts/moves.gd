@@ -316,6 +316,7 @@ static func ult(h: Hero) -> void:
 		h.heal(h.st.hp * .2)
 		h.a.fx.ring(h.p, 10, Color("bfeeff"), .5)
 		h.a.strike(h.p, 10, .5, {"sec": true, "mute": true, "stun": 2.0, "ult": true})
+	Quirk.ult(h)
 	h.a.v.count("ults")
 	h.want.ult = 0
 	h.a.sfx.play("ult")

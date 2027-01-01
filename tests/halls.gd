@@ -95,7 +95,7 @@ func go() -> void:
 		v.take(it)
 	v.save.n.b_rex = 4
 	var got := v.secure()
-	got.note = 30
+	got.xp = 30
 	got.wanted = Loot.unique("phoenix" if D.UNIQ.has("phoenix") else D.UNIQ.keys()[40], 20, v.rng)
 	got.level = 2
 	ui.secured(got, 0, false)

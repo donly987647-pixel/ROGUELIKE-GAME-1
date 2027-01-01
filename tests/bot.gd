@@ -50,7 +50,7 @@ func best() -> void: # 전투력이 오르는 장비를 낀다
 	for s in D.SLOTS:
 		var top := Vault.power(v.stats())
 		for it in its:
-			if it.slot == s and (s != "weapon" or only in ["", it.kind]) and Vault.power(v.stats(it)) > top:
+			if it.slot == s and (s != "weapon" or only in ["", it.kind] and not v.barred(it)) and Vault.power(v.stats(it)) > top:
 				top = Vault.power(v.stats(it))
 				v.equip(it.id)
 	if m.arena.hero and v.run: m.arena.hero.refresh()
@@ -58,6 +58,7 @@ func best() -> void: # 전투력이 오르는 장비를 낀다
 func town() -> void:
 	var v: Vault = m.v
 	if "geared" in OS.get_cmdline_user_args() and v.save.runs == 0: for i in 40: v.own(Loot.roll("boss", tier, 2, 0, 0, v.rng)) # 한두 번 끝낸 사람처럼
+	if only: v.arm(only)
 	for i in kit.size():
 		v.save.skill[kit[i]] = 1
 		v.pair(kit[i], i)
@@ -71,11 +72,9 @@ func town() -> void:
 	while v.points() > 0: v.drill(D.TRAIN.keys()[randi() % D.TRAIN.size()], 1)
 	v.salvage_all(0)
 	v.sell_all(3)
-	for k in 40: # 싼 레시피부터 배운다
-		var l := D.COOK.keys().filter(v.ready)
-		if l.is_empty(): break
-		l.sort_custom(func(a, b): return D.COOK[a].cost[v.cook(a)] < D.COOK[b].cost[v.cook(b)])
-		v.learn(l[0])
+	v.hatch_all()
+	while v.save.ticket > 9 and v.space() > 10: v.pull("gear", 10, true)
+	best()
 
 func _process(_dt: float) -> bool:
 	frame += 1
@@ -91,13 +90,12 @@ func _process(_dt: float) -> bool:
 			return true
 		left -= 1
 		town()
-		print("판 %d | 난이도 %d 전투력 %d 골드 %d 재료 %d 장비 %d 레시피 %d단계 레벨 %d" % [runs - left, v.save.tier if up else tier, Vault.power(v.stats()), v.save.gold, v.save.mats, v.save.items.size(), v.save.cook.values().reduce(func(x, y): return x + y, 0), v.save.level])
+		print("판 %d | 난이도 %d 전투력 %d 골드 %d 재료 %d 장비 %d 뽑기권 %d 레벨 %d" % [runs - left, v.save.tier if up else tier, Vault.power(v.stats()), v.save.gold, v.save.mats, v.save.items.size(), v.save.ticket, v.save.level])
 		v.save.tier = maxi(v.save.tier, tier)
 		if up: tier = v.save.tier
 		if "sky" in OS.get_cmdline_user_args(): # 구름섬과 숨은 막까지 가 본다
 			v.save.wins = maxi(1, v.save.wins)
 			v.save.n.erase("sky")
-		if v.save.egg: v.hatch()
 		m.on_act("climb" if "tower" in OS.get_cmdline_user_args() else "begin", tier)
 		if "sky" in OS.get_cmdline_user_args(): v.run.moon = 3
 	elif ui.now == "relics":
@@ -105,7 +103,7 @@ func _process(_dt: float) -> bool:
 		if ui.taste: m.on_act("relic", ui.taste)
 		else: l[randi() % l.size()].pressed.emit()
 	elif ui.now == "shop":
-		for i in 5: if v.run.shop[i] and v.run.shop[i].r >= 2 and v.price(v.run.shop[i]) <= v.run.gold:
+		for i in v.run.shop.size(): if v.run.shop[i] and v.run.shop[i].r >= 2 and v.price(v.run.shop[i]) <= v.run.gold:
 			var it: Dictionary = v.run.shop[i]
 			if v.buy(i): m.got(it)
 		for i in v.run.wares.size(): if v.ware_cost(v.run.wares[i]) <= v.run.gold:

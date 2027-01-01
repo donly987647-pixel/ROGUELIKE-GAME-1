@@ -5,10 +5,10 @@ extends RefCounted
 const ACT := [
 	["jelly", 4, [["weapon", "sword1"]], 1, "딸기 막대 검", 340],
 	["cookie", 4, [["armor", "armor2c"]], 2, "소다 갑옷", 1280],
-	["cone", 4, [["weapon", "windblade"]], 3, "솜사탕 바람검", 5600],
-	["macaron", 4, [["helm", "popcornhat"]], 4, "팝콘 통 모자", 14900],
-	["donut", 4, [["armor", "a_armor"]], 6, "고대 황금 누가 갑옷", 48200],
-	["cake", 4, [["helm", "o_helm"], ["weapon", "o_sword"], ["armor", "o_armor"]], 7, "태초의 장비", 999999]]
+	["cone", 4, [["weapon", "windblade"]], 4, "솜사탕 바람검", 5600],
+	["macaron", 4, [["helm", "popcornhat"]], 5, "팝콘 통 모자", 14900],
+	["donut", 4, [["armor", "a_armor"]], 7, "고대 황금 누가 갑옷", 48200],
+	["cake", 4, [["helm", "o_helm"], ["weapon", "o_sword"], ["armor", "o_armor"]], 8, "태초의 장비", 999999]]
 const LEN := 2.15  # 적 하나에 드는 시간
 const LAST := 6.0  # 보스와 마무리
 const IN := .6     # 용사가 달려 들어오는 시간
@@ -121,20 +121,21 @@ static func draw(c: Control, t: float, tall: bool) -> void:
 		c.draw_arc(Vector2(x, y - 60), r, 0, TAU, 40, Color(col.lightened(.4), 1 - wear * 2), 9 * (1 - wear * 2) + 1)
 		for j in 10: Art.put(c, "star", Vector2(x, y - 60) + Vector2.from_angle(j * TAU / 10) * r * .9, Vector2.ONE * 1.6 * (1 - wear * 2), t * 4, col.lightened(.5))
 	# 글씨
-	var big: Font = Ui.BIG
+	var big: Font = Ui.LOGO
 	if left > .8 and g > IN:
 		var bump := 1 + .35 * (1 - clampf(wear / .3, 0, 1)) if wear >= 0 else 1.0
 		say(c, big, Vector2(x, y - 178 - hop), "전투력 " + Ui.num(power), roundi(28 * bump), Color("ffe680") if wear >= 0 else Color("fffaf0"))
 		if wear >= 0 and wear < 1.2: say(c, big, Vector2(hx, y - 214 - hop - wear * 26), "▲ " + Ui.num(o[5] - was), 24, Color(Color("a8f080"), minf(1, (1.2 - wear) * 3)))
 	if u >= die + .3 and u < pick + .15:
 		var pop := 1 + .5 * (1 - clampf((u - die - .3) / .14, 0, 1))
-		say(c, big, Vector2(mid, y - 268), D.RAR[o[3]] + "!", roundi((52 if boss else 36 + o[3] * 1.5) * pop), col.lightened(.25))
-		say(c, big, Vector2(mid, y - 228), o[4], 26, Color("fffaf0"))
+		say(c, big, Vector2(mid, y - (230 if not tall else 268)), D.RAR[o[3]] + "!", roundi((52 if boss else 32 + o[3] * 1.5) * pop), col.lightened(.25))
+		say(c, big, Vector2(mid, y - (194 if not tall else 228)), o[4], 26, Color("fffaf0"))
 
 static func foe(c: Control, o: Array, q: Vector2, t: float, col: Color, z: float) -> void:
 	Art.put(c, "shade", q, Vector2(z, z) * (1.0 if o[0] != "cake" else 2.0), 0, Color(.15, .2, .1, .28))
 	Art.put(c, "%s_%d" % [o[0], int(t * 4) % 2], q - Vector2(0, maxf(0, sin(t * 5)) * 10), Vector2(-z, z), 0, col)
 static func say(c: Control, f: Font, at: Vector2, t: String, z: int, col: Color) -> void:
+	if z < 34: f = Ui.BIG # 작은 글씨는 또렷한 쪽으로
 	var p := at - Vector2(f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x / 2, 0)
 	c.draw_string_outline(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, z, 10, Color(Color("2a2440"), col.a))
 	c.draw_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, z, col)

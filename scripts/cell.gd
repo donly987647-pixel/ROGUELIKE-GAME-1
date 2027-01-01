@@ -21,14 +21,14 @@ static func make(i: Dictionary, z: float, s := "") -> Cell:
 static func frame(c: CanvasItem, r: Rect2, col: Color, rank: int, lit := true) -> void: # 등급 색 테두리 칸
 	c.draw_rect(r, Color("4a2036"))
 	c.draw_rect(r.grow(-3), col if lit else Color("c8b0a8"))
-	if lit and rank == 7: for i in 6: # 태초는 무지갯빛 테두리
+	if lit and rank == 8: for i in 6: # 태초는 무지갯빛 테두리
 		var w := (r.size.x - 6) / 6
 		c.draw_rect(Rect2(r.position.x + 3 + w * i, r.position.y + 3, w, r.size.y - 6), Color.from_hsv(i / 6.0, .55, 1))
-	c.draw_rect(r.grow(-6 if rank < 7 else -8), Color("fff6ea").lerp(col, .16 + .05 * rank) if lit else Color("e4d4cc"))
-	if lit and rank == 6: # 고대는 하늘빛 겹테
+	c.draw_rect(r.grow(-6 if rank < 8 else -8), Color("fff6ea").lerp(col, .16 + .045 * rank) if lit else Color("e4d4cc"))
+	if lit and rank == 7: # 고대는 하늘빛 겹테
 		c.draw_rect(r.grow(-5), Color("e0fbff"), false, 2)
 		c.draw_rect(Rect2(r.position + Vector2(8, 8), Vector2(r.size.x - 16, 4)), Color(1, 1, 1, .8))
-	if lit and rank >= 3: # 전설부터는 모서리에 보석이 박힌다
+	if lit and rank >= 4: # 전설부터는 모서리에 보석이 박힌다
 		for q in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
 			var m: Vector2 = q + (r.get_center() - q).sign() * 5
 			c.draw_rect(Rect2(m - Vector2(5, 5), Vector2(10, 10)), Color("4a2036"))
