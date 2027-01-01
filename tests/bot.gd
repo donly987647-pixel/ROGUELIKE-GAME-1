@@ -11,6 +11,8 @@ var clumsy := false  # 공격의 절반쯤을 보지 못한다
 var only := ""      # 이 무기만 쓴다 (sword great bow)
 var up := false     # 열린 가장 높은 난이도에 도전
 var frame := 0
+var place := ""
+var moved := 0
 var stuck := 0.0
 var clock := 0.0
 var room_t := 0.0
@@ -89,6 +91,14 @@ func town() -> void:
 func _process(_dt: float) -> bool:
 	frame += 1
 	if frame < 3: return false
+	var at_ := "%s %s %s" % [m.v.save.runs, m.v.run.get("act", -1), m.v.run.get("room", -1)]
+	if at_ != place:
+		place = at_
+		moved = frame
+	if frame - moved > 15000: # 어느 창에서든 갇히면 조용히 돌지 않고 알린다
+		print("실패: 갇힘 %s 방 %s 창 %s 단추 %s" % [at_, m.v.run.get("kind", ""), m.ui.now, m.ui.find_children("*", "Button", true, false).map(func(x): return x.text)])
+		quit(1)
+		return true
 	var dt := 1.0 / 30
 	clock += dt
 	var v: Vault = m.v
@@ -133,6 +143,8 @@ func _process(_dt: float) -> bool:
 			if o.has("it"): m.got(o.it)
 			m.arena.hero.refresh()
 		m.on_act("close", null)
+	elif ui.now == "wheel":
+		if not ui.busy: ui.find_children("*", "Button", true, false).filter(func(x): return x.text == "돌리기!")[0].pressed.emit()
 	elif ui.now == "event":
 		var l := range(D.EVENT[v.run.event].o.size()).filter(func(i): return v.can(D.EVENT[v.run.event].o[i]))
 		if l and v.run.hp > v.stats().hp * .4: m.on_act("choose", l[randi() % l.size()])

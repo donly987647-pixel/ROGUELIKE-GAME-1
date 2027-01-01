@@ -26,7 +26,7 @@ const BASE := {
 	"cape": {"armor": 5, "hp": 10}, "belt": {"hp": 16, "armor": 3},
 }
 # 무기의 손맛은 달라도 공격력 1의 값은 같게: 휘두르는 빠르기, 여러 번 맞히기, 닿는 거리, 기술까지 실제로 싸워 잰 피해(tests/power.gd)를 고르게 맞추는 배율
-const HAND := {"sword": 1.08, "great": 1.2, "bow": .84, "wand": 1.13, "dual": .88}
+const HAND := {"sword": 1.11, "great": 1.27, "bow": .78, "wand": 1.03, "dual": .92} # 활과 마법봉은 멀리서 안전하게 때리는 몫을 조금 뺐다
 # 무작위 옵션 [최소, 최대]. 등급과 랭크에 따라 커진다
 const AFFIX := {
 	"atk": [2, 5], "hp": [10, 22], "armor": [3, 7], "heal": [.5, 1], "crit": [3, 8], "critd": [10, 25], "aspd": [4, 10],
@@ -103,17 +103,17 @@ static func mastery_left(n: int) -> Array: # [이 단계에서 모은 것, 이 �
 # ---------- 전투력 ----------
 # 효과 하나의 값어치 [공격이 이만큼 세진 셈, 이만큼 더 버티는 셈]. 공격은 tests/power.gd로 잰 값을 바탕으로, 조건이 붙거나 잴 수 없는 것은 어림한 값이다
 const WORTH := {
-	"chain": [.5, 0], "hole": [.47, .08], "starfall": [.6, 0], "critboom": [1, 0], "critarrow": [.2, 0], "clone": [.45, 0], "pulse": [.45, 0], "gamble": [.32, 0], "orbit": [.32, .05], "aura": [.3, .04],
-	"meteor": [.3, 0], "infinity": [.3, 0], "combo": [.28, 0], "dashatk": [.28, 0], "trophy": [.25, 0], "execute": [.18, 0], "quake": [.17, 0], "mines": [.17, 0], "ult": [.16, 0], "candy": [.15, 0],
-	"hoard": [.2, 0], "rage": [.12, 0], "giant": [.16, 0], "dashbolt": [.13, 0], "pet": [.11, 0], "wave": [.1, 0], "fury": [.1, 0], "midas": [.12, 0], "burn": [.1, 0], "popkill": [.08, 0], "double": [.12, 0],
-	"reset": [.1, 0], "souls": [.07, 0], "encore": [.08, 0], "skillnova": [.09, .08], "first": [.08, 0], "roomult": [.05, 0], "crusher": [.08, 0], "homing": [.06, .03], "skillreset": [.06, 0], "enter": [.1, .06],
-	"hale": [.2, 0], "duel": [.18, 0], "focus": [.2, 0], "tempo": [.2, 0], "crowd": [.22, 0], "ultclone": [.26, 0], "ultbuff": [.25, 0], "ultmeteor": [.2, 0], "caffeine": [.18, 0], "runner": [.15, 0],
-	"snow": [.25, 0], "sniper": [.1, 0], "lonely": [.1, 0], "exploit": [.08, 0], "elitebane": [.16, 0], "toaster": [.15, 0], "yoyo": [.13, 0], "mark": [.17, 0], "raincloud": [.16, 0], "skybolt": [.14, 0],
-	"aftershock": [.1, .03], "pinball": [.1, 0], "rush": [.09, .02], "charge": [.09, 0], "splinter": [.05, 0], "ambush": [.05, 0], "party": [.06, 0], "barrage": [.06, 0], "swarm": [.06, 0], "burnkill": [.04, 0],
-	"echo": [.08, 0], "billiard": [.06, .02], "petpow": [.08, 0], "egg2": [.08, 0], "laststand": [.05, .08], "berserk": [.1, .05], "speaker": [.07, .1], "bowling": [.05, .04], "revenge": [.04, .02],
-	"frostkill": [.02, .1], "frostdash": [.05, .08], "snowman": [0, .1], "icecrit": [.01, .1], "knock": [0, .1], "helmet": [0, .12], "lunchbox": [0, .15], "emergency": [0, .2], "dodge": [0, .14],
-	"bribe": [0, .18], "killheal": [0, .15], "clearheal": [0, .18], "critfeed": [0, .18], "snackkill": [0, .08], "longdash": [0, .06], "barrier": [0, .3], "dash1": [.03, .15], "erase": [0, .1], "feast": [0, .25],
-	"frost": [.03, .2], "grazeheal": [0, .1], "grit": [0, .3], "plate": [0, .2], "revive": [0, .35], "slowfield": [0, .18], "stand": [0, .08], "thorns": [.03, .05], "timeslow": [.03, .1], "ultnova": [.03, .1],
+	"chain": [.28, 0], "hole": [.57, .08], "starfall": [.71, 0], "critboom": [.4, 0], "critarrow": [.16, 0], "clone": [.36, 0], "pulse": [.24, 0], "gamble": [.31, 0], "orbit": [.16, .05], "aura": [.19, .04],
+	"meteor": [.4, 0], "infinity": [.27, 0], "combo": [.28, 0], "dashatk": [.14, 0], "trophy": [.25, 0], "execute": [.09, 0], "quake": [.36, 0], "mines": [.14, 0], "ult": [.1, 0], "candy": [.3, 0],
+	"hoard": [.2, 0], "rage": [.11, 0], "giant": [.13, 0], "dashbolt": [.07, 0], "pet": [.22, 0], "wave": [.13, 0], "fury": [.19, 0], "midas": [.12, 0], "burn": [.13, 0], "popkill": [.09, 0], "double": [.09, 0],
+	"reset": [.1, 0], "souls": [.11, 0], "encore": [.07, 0], "skillnova": [.12, .08], "first": [.08, 0], "roomult": [.05, 0], "crusher": [.05, 0], "homing": [.08, .03], "skillreset": [.06, 0], "enter": [.1, .06],
+	"hale": [.2, 0], "duel": [.07, 0], "focus": [.23, 0], "tempo": [.15, 0], "crowd": [.19, 0], "ultclone": [.3, 0], "ultbuff": [.23, 0], "ultmeteor": [.18, 0], "caffeine": [.15, 0], "runner": [.16, 0],
+	"snow": [.25, 0], "sniper": [.04, 0], "lonely": [.1, 0], "exploit": [.03, 0], "elitebane": [.15, 0], "toaster": [.14, 0], "yoyo": [.18, 0], "mark": [.16, 0], "raincloud": [.17, 0], "skybolt": [.2, 0],
+	"aftershock": [.06, .03], "pinball": [.06, 0], "rush": [.07, .02], "charge": [.07, 0], "splinter": [.06, 0], "ambush": [.05, 0], "party": [.02, 0], "barrage": [.06, 0], "swarm": [.05, 0], "burnkill": [.11, 0],
+	"echo": [.07, 0], "billiard": [.04, .02], "petpow": [.03, 0], "egg2": [.08, 0], "laststand": [.05, .08], "berserk": [.1, .05], "speaker": [.1, .1], "bowling": [.04, .04], "revenge": [.16, .02],
+	"frostkill": [.07, .1], "frostdash": [.06, .08], "snowman": [.05, .1], "icecrit": [0, .1], "knock": [0, .1], "helmet": [0, .12], "lunchbox": [0, .15], "emergency": [0, .2], "dodge": [0, .14],
+	"bribe": [0, .18], "killheal": [0, .15], "clearheal": [0, .18], "critfeed": [.04, .18], "snackkill": [0, .08], "longdash": [0, .06], "barrier": [.03, .45], "dash1": [.03, .15], "erase": [.03, .1], "feast": [0, .25],
+	"frost": [.08, .3], "grazeheal": [0, .1], "grit": [0, .3], "plate": [.03, .3], "revive": [0, .35], "slowfield": [.05, .22], "stand": [0, .08], "thorns": [.04, .05], "timeslow": [.06, .1], "ultnova": [.03, .1],
 	"haggle": [0, 0], "goldkill": [0, 0], "interest": [0, 0], "gacha": [0, 0], "present": [0, 0], "santa": [0, 0], "evolve": [0, 0], "four": [0, 0],
 }
 const CRITTY := ["critarrow", "critboom"] # 치명타가 나야 터지는 효과
@@ -647,8 +647,8 @@ const ELITE_DMG := 1.45
 const HORDE_HP := .7     # 소굴의 적은 약하고 많다
 const TIER_HP := 1.15
 const TIER_DMG := 1.17
-const FRESH := [1.1, 1.15]   # 난이도 1의 생명력, 공격력. 봇이 다섯에서 일곱 판째에 처음 깬다
-const GEARED := [1.4, 1.9] # 첫 완주로 장비를 갖춘 몫: 난이도 2부터 생명력, 공격력에 곱한다
+const FRESH := [1.45, 1.55]   # 난이도 1의 생명력, 공격력. 봇이 둘에서 일곱 판째(평균 넷)에 처음 깬다
+const GEARED := [2.05, 2.6] # 첫 완주로 장비를 갖춘 몫: 난이도 2부터 생명력, 공격력에 곱한다
 const FAR_HP := 1.08   # 난이도 10 너머
 const FAR_DMG := 1.075
 const TIER_RULE := {2: "정예가 더 자주 나온다", 3: "적의 공격이 빨라진다", 4: "보스가 처음부터 모든 공격을 쓴다", 6: "정예의 특성이 하나 늘어난다", 7: "화난 보스가 부하를 부른다",

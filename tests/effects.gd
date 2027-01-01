@@ -230,6 +230,10 @@ func base() -> void:
 	var atk_: float = h.st.atk; up_[0].pressed.get_connections().map(func(c): return c.callable).filter(func(c): return c.is_custom())[0].call()
 	ok(pts_ > 0 and up_.size() == D.TRAIN.size() and m.v.points() == pts_ - 1 and h.st.atk > atk_, "모험 중에도 능력치를 찍으면 바로 세진다"); m.ui.clear(); m.v.save.level = 1; m.v.save.train = {}
 	stage("", []); a.fx.texts.clear(); a.fx.coin(h.p, 2); a.fx.coin(h.p, 3); ok(a.fx.texts.size() == 1 and a.fx.texts[0][2] == "+5G", "골드를 주우면 +G가 뜨고 잇달아 주우면 더한다")
+	m.ui.wheel(); var go_: Button = m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "돌리기!")[0] # 행운 돌림판
+	var got_ := [-1]; var catch := func(k, x): if k == "spun": got_[0] = x
+	m.ui.act.connect(catch); go_.pressed.emit(); for i in 90: await process_frame
+	m.ui.act.disconnect(catch); ok(got_[0] >= 0 and not m.ui.busy, "행운 돌림판은 돌리면 멈추고 상품을 준다"); m.ui.clear(); a.paused = false
 	print("전투 규칙")
 	stage("earthrend", [F]); h.want.s1 = .2; run(.05); h.want.dash = .2; run(.05); ok(h.cd[0] == 0 and lost() == 0, "나가기 전에 대시로 끊은 기술은 돌려받음")
 	stage("", [F]); h.start_dash(Vector2.UP); var hp0 := h.hp; m.v.run.kind = "fight"
