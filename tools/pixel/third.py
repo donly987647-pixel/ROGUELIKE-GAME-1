@@ -88,36 +88,3 @@ def extra(add):
     mk('magic', 16, 16, lambda s: (s.fill(s.star(0, 0, 6.6), 'ffd8f4', gloss=True), s.fill(s.el(0, 0, 2.6), 'ff7ac8', flat=True)))
     mk('magic2', 24, 24, lambda s: (s.fill(s.star(0, 0, 10.4, 6, .6), 'ffe878', gloss=True), s.fill(s.el(0, 0, 4.6), 'ff7ac8', gloss=True)))
     mk('dagger', 24, 12, lambda s: sword(s, 'e0f4ff', GOLD, 9, 2.2)); mk('roller', 40, 40, lambda s: (s.fill(s.el(0, 0, 16), P, gloss=True), [s.tone(s.ring(0, 0, r, 2), 'f4e0ff', .9) for r in (12.6, 7.6)], s.fill(s.star(0, 0, 4.6), Y, flat=True)))
-
-def title(w, h, props):  # 첫 화면: 노을 진 디저트 왕국
-    s = S(w, h, 0, 0); y, x = np.mgrid[0:h, 0:w]; r = np.random.default_rng(8); s.a[..., 3] = 255; cx = w // 2; g0 = int(h * .7)
-    sky = [rgb(c) for c in ('5a3c8c', '8a4c9c', 'c868a0', 'f48ca0', 'ffb898', 'ffe0a8')]
-    b = np.clip((y / g0 * 6 + ((x + y) % 2) * .4 + (y % 2) * .15).astype(int), 0, 5); s.a[..., :3] = np.array(sky)[b]
-    for _ in range(int(w * h / 1800)):
-        X, Y_ = r.integers(w), r.integers(int(h * .3)); s.px(X, Y_, 'fff4d0')
-        if r.random() < .25: [s.px(X + a, Y_ + c, 'ffd8c0') for a, c in ((1, 0), (-1, 0), (0, 1), (0, -1))]
-    mx, my = cx + int(w * .33), int(h * .2); s.fill(s.el(mx, my, 27), 'ffe0a0', edge=False); [s.fill(s.el(mx + a, my + c, q), 'c88850', flat=True, edge=False) for a, c, q in ((-9, -8, 4), (8, -3, 3), (-3, 9, 4.5), (11, 10, 2.6), (-15, 5, 2.4))]
-    for i in range(9):
-        X, Y_, z = r.integers(0, w), int(h * (.16 + .42 * r.random())), .7 + r.random() * .8; c = ['ffc8c8', 'ffdcc8', 'f0a0c0'][i % 3]
-        s.fill(s.el(X, Y_, 34 * z, 9 * z) | s.el(X - 15 * z, Y_ + 2, 20 * z, 8 * z) | s.el(X + 12 * z, Y_ - 6 * z, 17 * z, 10 * z) | s.el(X - 4 * z, Y_ - 8 * z, 12 * z, 9 * z), c, flat=True, edge=False)
-    for j, (c, up, k) in enumerate((('b06cb0', 62, 90), ('d888b0', 34, 61), ('a4d890', 6, 47))):
-        t = g0 - up - (15 - j * 3) * np.sin(x / k + j * 2.2) - 7 * np.sin(x / 23 + j); s.fill(y > t, c, flat=True, edge=False); s.a[(y > t) & (y < t + 3), :3] = mix(c, 'ffffff', .45)
-    def put(n, X, Y_, z=1, dark=0):
-        a, ox, oy = props[n]; a = np.repeat(np.repeat(np.asarray(a, float), z, 0), z, 1); x0, y0 = int(X - ox * z), int(Y_ - oy * z)
-        for q in range(max(0, -y0), min(a.shape[0], h - y0)):
-            l, m = max(0, -x0), min(a.shape[1], w - x0)
-            if m <= l: return
-            k = a[q, l:m, 3] > 0; s.a[y0 + q, x0 + l:x0 + m, :3][k] = a[q, l:m, :3][k] * (1 - dark) + rgb('8a4c9c') * dark
-    # 둥근 케이크 언덕 위의 성
-    top = g0 - 26; m = s.el(cx, top + 24, 128, 34) | s.rect(cx - 128, top + 24, cx + 128, h); s.fill(m, 'f0c078', edge=False); s.tone(m & (y > top + 48) & (y < top + 58), 'ff9cb4', .9); cr = s.el(cx, top + 16, 134, 30); s.fill(cr, 'fff0ec', edge=False)
-    for i in range(-12, 13): q = abs(i * 10.6) / 134; s.fill(s.el(cx + i * 10.6, top + 16 + 28 * math.sqrt(max(0, 1 - q * q)), 7, 8 + i * i * 7 % 6), 'fff0ec', edge=False)
-    put('big1_0', cx - 104, top + 20); put('big1_1', cx + 104, top + 18); put('b_gate', cx, top + 18, 1); put('hedge', cx - 92, top + 26); put('hedge', cx + 92, top + 26)
-    fl = y > h * .845 + 3 * np.sin(x / 31); s.fill(fl, '86cf78', flat=True, edge=False); s.a[fl & (y < h * .845 + 3 * np.sin(x / 31) + 3), :3] = rgb('c4f0a8')
-    if w > h:
-        for n, X, Y_ in (('b_sell', cx + 196, .83), ('b_smith', cx - 196, .83), ('b_codex', cx - 292, .87), ('b_cook', cx + 288, .87), ('lamp', cx - 140, .87), ('lamp', cx + 138, .87)): put(n, X, h * Y_)
-    else:
-        for n, X, Y_ in (('b_sell', cx + 122, .8), ('b_smith', cx - 122, .8), ('lamp', cx - 62, .84), ('lamp', cx + 62, .84)): put(n, X, h * Y_)
-    way = np.abs(x - cx - 9 * np.sin(y / 13)) < 11 + np.maximum(0, y - h * .83) * .75; w_ = way & (y > h * .845 + 3 * np.sin(x / 31)); s.a[w_, :3] = rgb('f8dca4'); s.a[w_ & ((y % 12 == 0) | ((x + (y // 12 % 2) * 12) % 24 == 0)), :3] = rgb('ecc484'); s.a[binary_dilation(w_, iterations=2) & fl & ~w_, :3] = rgb('b87c48')
-    for i in range(int(w / 26)): put(f'dec0_{r.integers(3)}', [r.integers(0, max(1, cx - 60)), r.integers(cx + 60, w)][i % 2], r.integers(int(h * .9), h))
-    s.a[..., :3] = s.a[..., :3] * .93 + rgb('ff9c78') * .07
-    return s

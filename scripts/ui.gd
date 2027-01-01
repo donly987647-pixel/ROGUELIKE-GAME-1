@@ -693,7 +693,7 @@ func intro() -> void:
 	again = intro
 	var m := screen("intro", 0)
 	var t := TextureRect.new()
-	t.texture = art("title" + ("_" + mood if mood else "") + ("_tall" if tall else ""))
+	t.texture = art("title_tall" if tall else "title")
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -720,7 +720,7 @@ func intro() -> void:
 	var add := func(x: String, f: Callable, main: bool, off: bool, z: int, w: float) -> Button:
 		var o := button(to, x, f, main, off, z)
 		o.custom_minimum_size = Vector2(w if tall else w * .72, 72)
-		if main and mood and not off: # 첫 화면의 큰 단추는 분홍 대신 귤빛
+		if main and not off: # 첫 화면의 큰 단추는 분홍 대신 귤빛
 			for k in ["normal", "hover", "pressed"]: o.add_theme_stylebox_override(k, skin("sun" + {"normal": "", "hover": "_h", "pressed": "_p"}[k], 14))
 			o.add_theme_color_override("font_outline_color", Color("8a4010"))
 		o.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -736,75 +736,11 @@ func intro() -> void:
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
 	button(r, "설정", func(): options(intro)).custom_minimum_size = Vector2(194, 54 if tall else 72)
 	if v.has_old(): button(r, "이전 기록", func(): ask("보관해 둔 이전 기록으로 바꿀까요? 지금 기록은 대신 보관됩니다.", "바꾸기", func(): act.emit("swap", null), intro)).custom_minimum_size = Vector2(194, 54 if tall else 72)
-# 첫 화면의 모습: 그림, 제목 테두리, 제목 그늘, 바깥 테두리, 작은 제목, 그 테두리. 무리는 [이름, 가운데에서 x, y, 크기, 왼쪽 보기]
-const LOOKS := {
-	"day": {"rim": "2a9cc4", "low": "c4ecf8", "ink": "1c4a68", "sub": "fff0a0", "cast": [
-		["p_cat", -252, -8, 4, 0], ["jelly", -178, 4, 4, 0], ["p_hamster", -106, 20, 4, 0], ["cookie", 108, 18, 4, 1], ["p_chick", 182, 2, 4, 1], ["cone", 250, -10, 4, 1]]},
-	"night": {"rim": "4a62c4", "low": "ccd6ff", "ink": "141c44", "sub": "ffe27a", "cast": [
-		["p_penguin", -210, 0, 4, 0], ["mallow", -128, 22, 4, 0], ["p_fox", 198, 24, 4, 1], ["jelly", 284, -2, 4, 1]]},
-	"pudding": {"rim": "c87428", "low": "ffdc8c", "ink": "6a3a20", "sub": "fff6d8", "cast": [
-		["p_duck", -262, 4, 4, 0], ["jelly", -318, 18, 4, 0], ["cookie", 258, 6, 4, 1], ["p_hamster", 316, 18, 4, 1]]}}
-var mood := ""
-func crowd(c: Control, t: float) -> void: # 둘러앉은 용사와 친구들
+func stage(c: Control, t: float) -> void: # 첫 화면의 움직이는 것들: 줍고 강해지는 용사와 통통 튀는 제목
 	var z := c.size
-	var m := z.x / 2
-	var y := z.y - 208 if not tall else 816.0
-	var w := Hero.dress(v)
-	var blink := int(t * 2.2) % 2
-	var put := func(o: Array, i: int) -> void:
-		var x: float = o[1] * (.94 if tall else 1.0)
-		var hop := maxf(0, sin(t * 3.2 + i * 1.7)) * 14
-		var s: float = o[3]
-		Art.put(c, "shade", Vector2(m + x, y + o[2]), Vector2(s, s) * .9, 0, Color(.1, .1, .25, .25))
-		Art.put(c, "%s_%d" % [o[0], int(t * 4 + i) % 2], Vector2(m + x, y + o[2] - hop), Vector2(-s if o[4] else s, s))
-	var l: Dictionary = LOOKS[mood]
-	for i in l.cast.size(): put.call(l.cast[i], i)
-	if mood == "day":
-		Art.put(c, "shade", Vector2(m, y + 6), Vector2(5, 5), 0, Color(.1, .2, .1, .25))
-		Hero.doll(c, Vector2(m, y + 6), blink, false, w, 5.0)
-		for i in 5: # 나비
-			var q := Vector2(m + sin(t * .5 + i * 1.9) * z.x * .42, y - 90 - i * 26 + sin(t * 1.7 + i) * 26)
-			var f := 3.0 + absf(sin(t * 9 + i)) * 7
-			for k in [-1, 1]: c.draw_rect(Rect2(q.x + (0 if k > 0 else -f), q.y, f, 9), [Color("ffffff"), Color("ffe070"), Color("b8a0f0")][i % 3])
-			c.draw_rect(Rect2(q.x - 1.5, q.y - 1, 3, 12), Color("4a3a50"))
-	elif mood == "night":
-		for i in 9: # 모닥불
-			var u := fmod(t * 1.3 + i * .111, 1.0)
-			var r := (1 - u) * 21
-			c.draw_rect(Rect2(m + snappedf(sin(i * 2.4 + t * 2) * 17 * (1 - u * .6) - r / 2, 2), snappedf(y - 16 - u * 62 - r / 2, 2), r, r), Color("ff7a30").lerp(Color("ffe060"), 1 - absf(u - .35) * 1.4))
-		for i in 12: # 불티
-			var u := fmod(t * .22 + i * .083, 1.0)
-			c.draw_rect(Rect2(m + sin(i * 3.1 + t) * 60 * u, y - 60 - u * 230, 4, 4), Color(1, .8, .4, 1 - u))
-		Art.put(c, "shade", Vector2(m - 2 + 84, y + 26), Vector2(5, 5), 0, Color(.05, .05, .2, .3))
-		Hero.doll(c, Vector2(m + 82, y + 26), blink, true, w, 5.0)
-	else:
-		var top := 344.0 if not tall else 636.0
-		Art.put(c, "shade", Vector2(m, top + 2), Vector2(4, 4), 0, Color(.3, .1, 0, .3))
-		Hero.doll(c, Vector2(m, top - maxf(0, sin(t * 3)) * 12), blink, false, w, 4.0 if tall else 3.0)
-func stage(c: Control, t: float) -> void: # 첫 화면의 움직이는 것들: 떨어지는 설탕, 쫓고 쫓기는 무리, 통통 튀는 제목
-	var z := c.size
-	var l: Dictionary = LOOKS.get(mood, {"rim": "ff4a7a", "low": "ffc0d4", "ink": "4a2036", "sub": "ffe680"})
-	if mood: crowd(c, t)
-	for i in 40 if mood != "night" and mood != "day" else 0:
-		if mood and i % 5 == 0: continue
-		var u := fmod(t * (.05 + .02 * (i % 4)) + i * .173, 1.0)
-		var p := Vector2(fmod(i * 97.0 + sin(t + i) * 24, z.x), u * (z.y + 40) - 20)
-		c.draw_set_transform(p, t * (1 + i % 3) + i)
-		c.draw_rect(Rect2(-7, -2.5, 14, 5), [Color("ff7aa0"), Color("ffe070"), Color("8ae0d0"), Color("b090ff"), Color.WHITE][i % 5])
-	c.draw_set_transform(Vector2.ZERO)
-	var y := z.y - (26 if not tall else 120)
-	var x := fmod(t * 120, z.x + 760) - 120 # 쫓기는 간식 떼와 쫓아가는 꼬마 파티시에
-	var foes := ["jelly", "cookie", "mallow", "donut", "cone"]
-	for i in foes.size() if not mood else 0:
-		var hop := absf(sin(t * 7 + i * 1.3)) * 22
-		Art.put(c, "shade", Vector2(x - i * 74, y), Vector2(2.6, 2.6), 0, Color(.2, .05, .2, .3))
-		Art.put(c, "%s_%d" % [foes[i], int(t * 6 + i) % 2], Vector2(x - i * 74, y - hop), Vector2(3, 3))
-	var w := Hero.dress(v)
-	if not mood:
-		Art.put(c, "shade", Vector2(x - 500, y), Vector2(3, 3), 0, Color(.2, .05, .2, .3))
-		Hero.doll(c, Vector2(x - 500, y), 2 + int(t * 9) % 4, false, w, 3.0, Color.WHITE)
+	Opening.draw(c, t, tall)
 	var big := 108 if not tall else 144
-	var high := 190 if mood else 270
+	var high := 190
 	for i in 2 if tall else 1:
 		var line_: String = ["줍줍", "용사"][i] if tall else "줍줍용사"
 		var wide := BIG.get_string_size(line_, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
@@ -816,16 +752,16 @@ func stage(c: Control, t: float) -> void: # 첫 화면의 움직이는 것들: �
 				var u := clampf(t * 2.4 - (i * 5 + j) * .16, 0, 1)
 				var o := at + Vector2(0, -170 * (1 - u) * (1 - u) - absf(sin(u * PI * 2)) * 24 * (1 - u) + sin(t * 2 + j + i) * 4)
 				if u > 0:
-					if pass_ == 0: c.draw_string_outline(BIG, o + Vector2(0, 8), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 34, Color(l.ink))
-					elif pass_ == 1: c.draw_string_outline(BIG, o, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 20, Color(l.rim))
+					if pass_ == 0: c.draw_string_outline(BIG, o + Vector2(0, 8), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 34, Color("1c4a68"))
+					elif pass_ == 1: c.draw_string_outline(BIG, o, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 20, Color("2a9cc4"))
 					else:
-						c.draw_string(BIG, o + Vector2(0, 6), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(l.low))
+						c.draw_string(BIG, o + Vector2(0, 6), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("c4ecf8"))
 						c.draw_string(BIG, o, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("fffaf0"))
 				at.x += BIG.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	var k := clampf(t * 2 - 1.6, 0, 1)
 	var sub := Vector2(0, (178 if not tall else high + big + 76) + 12 * (1 - k))
-	c.draw_string_outline(BIG, sub, "디저트 왕국에서 무한파밍", HORIZONTAL_ALIGNMENT_CENTER, z.x, 36, 12, Color(Color(l.ink), k))
-	c.draw_string(BIG, sub, "디저트 왕국에서 무한파밍", HORIZONTAL_ALIGNMENT_CENTER, z.x, 36, Color(Color(l.sub), k))
+	c.draw_string_outline(BIG, sub, "디저트 왕국에서 무한파밍", HORIZONTAL_ALIGNMENT_CENTER, z.x, 36, 12, Color(Color("1c4a68"), k))
+	c.draw_string(BIG, sub, "디저트 왕국에서 무한파밍", HORIZONTAL_ALIGNMENT_CENTER, z.x, 36, Color(Color("fff0a0"), k))
 
 # ---------- 비밀 주방 ----------
 static func dish(id: String, n: int) -> String: # n단계일 때의 설명
@@ -2376,7 +2312,7 @@ func ending() -> void: # 3막 완주: 노을 진 왕국의 잔치와 이번 모�
 	var o: Dictionary = v.feast
 	var m := screen("ending", 0)
 	var t := TextureRect.new()
-	t.texture = art("title" + ("_" + mood if mood else "") + ("_tall" if tall else ""))
+	t.texture = art("title_tall" if tall else "title")
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

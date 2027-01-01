@@ -58,6 +58,5 @@ for n, s in world.skins().items(): out(n, s, 3)
 for i, n in enumerate(('scene0', 'scene1', 'scene2')): out(n, world.scene(i, got))
 [out('stage_' + n, f()) for n, f in fourth.STAGE.items()]
 for i in (3, 4): out(f'scene{i}', fifth.scene(i, got))
-out('town', town.ground()); out('title', third.title(640, 360, got)); out('title_tall', third.title(360, 640, got))
-for n, f in tenth.LOOK.items(): out('title_' + n, f(640, 360, got)); out(f'title_{n}_tall', f(360, 640, got))  # 첫 화면 시안
+out('town', town.ground()); out('title', tenth.day(640, 360, got)); out('title_tall', tenth.day(360, 640, got))
 print(len(got), '장', sheet.shape)
