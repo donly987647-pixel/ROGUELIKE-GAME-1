@@ -36,6 +36,8 @@
 - 방을 정리하면 상자에서 **유물** 카드 3장이 나온다(246종). 같은 유물은 한 판에 한 번만 나온다. 확률은 도감의 확률표에 있다. 유물은 그 판에서만 산다.
 - 부위는 아홉 곳이다: 무기, 모자, 옷, 망토, 장갑, 허리띠, 신발, 반지, 목걸이. 지역 세트는 다섯 부위이고 넷을 모으면 다 깨어난다.
 - **품질**은 F부터 SS까지 여덟 단계다(`D.QUAL`). 기본 능력치와 옵션에 함께 곱해진다. 품질이 없던 때의 장비는 C급이다.
+- **단추 빛깔은 하는 일을 뜻한다** (`Ui.ROLE`): 분홍은 나아가기(착용·출발·보상), 파랑은 강화, 노랑은 골드(사고팔기), 보라는 다시 뽑기(옵션·의뢰·진열), 초록은 창고와 정리, 회색은 닫기와 잠금. 지금 펼친 쪽은 진한 자두색이다.
+- 던전에 들어갈 때 무기 종류를 고르고, 그 종류로 가진 무기(창고의 것도) 가운데 들고 갈 것을 고른다. 고른 무기는 기억한다.
 - **전투력**은 때리는 힘과 버티는 힘을 곱해 셈하고, 특수 효과와 세트에도 값을 매긴다(`D.WORTH`, `tests/worth.gd`로 잰다). '가장 강하게 입기'는 공격형, 균형형, 생존형 가운데 고른다.
 - **무기 돌려 쓰기**: 쓰지 않은 무기에는 기운이 쌓이고, 무기 숙련은 어떤 무기를 들어도 통하며, 가장 높은 강화의 70%가 다른 무기에도 통한다.
 - 장비는 370종이다. 보스 하나하나의 전용품, 지역 세트, 상점 전용, 고난도 전용, 고대, 태초가 따로 있다.
@@ -76,6 +78,7 @@ godot --path .                                                                  
 godot --headless --path . -s tests/rules.gd                                     # 확률·확정·저장·강화·유물·도감 규칙
 godot --headless --fixed-fps 60 --path . -s tests/effects.gd                    # 고유 효과, 기술, 적, 보스 (끝에 -- base/new/boss(boss0~boss4)/sky/pet/room을 붙이면 그 부분만)
 godot --headless --fixed-fps 60 --path . -s tests/toys.gd                       # 방의 장치, 자동 장착, 상점
+godot --headless --fixed-fps 60 --path . -s tests/menus.gd                      # 창: 단추가 화면 안에 있는지, 칸을 밀면 굴러가는지, 단추 빛깔 (가로, 세로, 긴 폰)
 godot --headless --fixed-fps 60 --path . -s tests/pad.gd                        # 게임패드
 godot --headless --fixed-fps 30 --path . -s tests/bot.gd -- 5 1 1 up clumsy     # 봇이 5판 (난이도 확인, 끝에 bow·great를 붙이면 그 무기만, kit=gale,flit는 기술, tower는 탑, geared는 갖추고 시작, sky는 구름섬과 숨은 막까지)
 godot --headless --fixed-fps 60 --path . -s tests/plans.gd                      # 모든 방 모양에서 문까지 갈 수 있고 끼지 않는지

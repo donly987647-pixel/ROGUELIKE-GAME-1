@@ -23,7 +23,8 @@ static func open(u: Ui) -> void:
 	for k in TABS:
 		var b := u.button(tabs, TABS[k], func():
 			tab = k
-			open(u), k == tab, false, 22 if not u.tall else 20)
+			open(u), false, false, 22 if not u.tall else 20)
+		u.tab_(b, k == tab)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 50
 	match tab:

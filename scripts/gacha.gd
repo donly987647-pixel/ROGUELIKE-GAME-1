@@ -83,7 +83,8 @@ func lobby() -> void:
 	for k in kinds(v):
 		var b := ui.button(tabs, D.GACHA[k].n, func():
 			kind = k
-			build(), k == kind, false, 24)
+			build(), false, false, 24)
+		ui.tab_(b, k == kind)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# 설명과 확률
 	var p := ui.panel(self, 18, "card")

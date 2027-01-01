@@ -1,0 +1,88 @@
+extends SceneTree
+# 창 시험: 단추가 화면 밖으로 나가지 않는가, 칸 어디를 밀어도 굴러가는가, 단추 빛깔이 하는 일과 맞는가
+# godot --headless --fixed-fps 60 --path . -s tests/menus.gd [-- 1280x720]
+var m
+var bad := 0
+func ok(x: bool, t: String) -> void:
+	if not x: bad += 1
+	print("통과  " if x else "실패  ", t)
+func _initialize() -> void: go()
+func wait(n: int) -> void: for i in n: await process_frame
+func mouse(p: Vector2, down) -> void:
+	var e: InputEvent
+	if down == null: e = InputEventMouseMotion.new(); e.button_mask = 1
+	else: e = InputEventMouseButton.new(); e.button_index = 1; e.pressed = down
+	p = p * Vector2(root.size) / root.get_visible_rect().size
+	e.position = p; e.global_position = p
+	root.push_input(e, false)
+	await process_frame
+func inside(ui: Ui, n: String) -> void: # 굴러가는 칸 밖의 단추는 모두 화면 안에
+	await wait(4)
+	var all := root.get_visible_rect().grow(1)
+	for b: Button in ui.find_children("*", "Button", true, false):
+		var q := b.get_parent()
+		while q and not q is ScrollContainer: q = q.get_parent()
+		if b.is_visible_in_tree() and not q and not all.encloses(b.get_global_rect()): return ok(false, "%s %s: '%s' 단추가 화면 밖 %s" % [root.size, n, b.text, b.get_global_rect()])
+	ok(true, "%s %s: 단추가 모두 화면 안" % [root.size, n])
+func go() -> void:
+	var a := OS.get_cmdline_user_args()
+	for r in [a[0]] if a else ["1280x720", "720x1280", "720x1560"]:
+		await process_frame # 창이 뜬 다음이라야 크기가 먹는다
+		root.size = Vector2i(int(r.split("x")[0]), int(r.split("x")[1]))
+		var f := "user://menus.json"
+		if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
+		m = load("res://scripts/main.gd").new(); m.bot = true; m.file = f; root.add_child(m)
+		await wait(20)
+		ok(root.get_visible_rect().size.x >= 700, "화면 크기 %s" % root.get_visible_rect().size)
+		var v: Vault = m.v
+		var ui: Ui = m.ui
+		v.save.tier = 40; v.save.gold = 90000000; ui.tier = 40
+		for i in 60: v.own(Loot.roll(["mob", "elite", "boss"][i % 3], 36 + i % 3, i % 3, 0, 0, v.rng, 8))
+		for s in D.SLOTS: for i in v.save.items: if i.slot == s: v.equip(i.id); break
+		for i in v.save.items: if i.id in v.worn().values(): i.plus = 9
+		var it: Dictionary = {}
+		for i in v.save.items: if it.is_empty() and i.id not in v.worn().values() and i.slot == "weapon" and i.aff.size() > 2: it = i
+		ui.hunt(); await inside(ui, "던전 입구")
+		ui.tower(); await inside(ui, "탑")
+		v.save.opt.aim = {}; v.save.opt.erase("aim")
+		ui.board(); await inside(ui, "의뢰")
+		v.save.quest[0].at -= 999999; ui.board(); await inside(ui, "의뢰 완료")
+		ui.shop(); await inside(ui, "상점")
+		ui.fitting(); await inside(ui, "어떻게 입을까")
+		ui.options(m.resume); await inside(ui, "설정")
+		ui.guide(); await inside(ui, "마을 지도")
+		ui.reroll(it); await inside(ui, "옵션 뽑기")
+		var o: Array = it.aff[1].duplicate(); var gold: int = v.save.gold
+		ui.find_child("opt1", true, false).pressed.emit(); await wait(2)
+		ui.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("옵션 뽑기"))[0].pressed.emit(); await wait(3)
+		ok(it.aff[1][0] != o[0] and v.save.gold < gold and it.aff[0][0] != o[0], "고른 줄만 다른 옵션으로 바뀐다")
+		await inside(ui, "옵션 뽑은 뒤")
+		ui.gear(m.resume, "bag"); await inside(ui, "장비창")
+		ui.pick = v.at("weapon").id; ui.redo(); await inside(ui, "입은 장비")
+		ui.pick = it.id; ui.redo(); await inside(ui, "견주기")
+		var tone := {}
+		for b: Button in ui.find_children("*", "Button", true, false): if b.has_meta("tone"): tone[b.text.split(" ")[0]] = b.get_meta("tone")
+		ok(tone.get("착용") == "red" and tone.get("강화") == "blue" and tone.get("팔기") == "gold" and tone.get("옵션") == "grape" and tone.get("창고로") == "mint" and tone.get("잠금") == "gray", "하는 일마다 단추 빛깔이 다르다 %s" % tone)
+		var sc: ScrollContainer = ui.find_children("*", "ScrollContainer", true, false)[-1]
+		var wear: Button = ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "착용")[0]
+		var bar := sc.get_v_scroll_bar()
+		if bar.max_value <= bar.page: # 다 보이면 밀 것이 없다. 낮은 칸으로 줄여 놓고 민다
+			ok(sc.get_child(0).size.y <= sc.size.y + 1, "설명이 한눈에 다 보인다")
+			var pan: Control = sc.get_parent().get_parent()
+			pan.custom_minimum_size.y = 0
+			sc.size_flags_vertical = 0
+			sc.custom_minimum_size.y = 200
+			await wait(4)
+		for w in [["글 위", sc.get_global_rect().get_center()], ["장비 그림 위", sc.find_children("*", "Button", true, false)[-1].get_global_rect().get_center()], ["착용 단추 위", wear.get_global_rect().get_center()]]:
+			sc.scroll_vertical = 0
+			var worn: Dictionary = v.worn().duplicate()
+			await mouse(w[1], true)
+			for i in 8: await mouse(w[1] - Vector2(0, 12 * (i + 1)), null)
+			await mouse(w[1] - Vector2(0, 96), false)
+			await wait(30)
+			ok(sc.scroll_vertical > 40 and worn == v.worn() and ui.pick == it.id and wear.scale == Vector2.ONE, "%s 밀면 설명이 굴러가고 아무것도 눌리지 않는다 (%d)" % [w[0], sc.scroll_vertical])
+		await mouse(wear.get_global_rect().get_center(), true); await mouse(wear.get_global_rect().get_center(), false); await wait(4)
+		ok(v.at("weapon").id == it.id, "밀지 않고 누르면 입는다")
+		m.queue_free(); await wait(4)
+	print("모두 통과" if bad == 0 else "실패 %d" % bad)
+	quit(bad)

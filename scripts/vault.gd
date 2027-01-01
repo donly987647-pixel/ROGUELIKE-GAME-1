@@ -639,10 +639,23 @@ func equip(id: int) -> void:
 	if run: run.hp = clampf(run.hp / before, 0, 1) * stats().hp
 	else: write()
 
-func arms(kind: String) -> Dictionary: # 가진 것 중 가장 강한 이 종류의 무기. 없으면 빈 것
+func armed(kind: String) -> Array: # 가방과 창고에 있는 이 종류의 무기. 센 것부터
 	var l: Array = (save.items + save.stash).filter(func(i): return i.slot == "weapon" and i.kind == kind)
 	l.sort_custom(func(a, b): return gear(a).get("atk", 0) > gear(b).get("atk", 0))
+	return l
+func arms(kind: String) -> Dictionary: # 들고 갈 이 종류의 무기: 직접 골라 둔 것, 없으면 가장 강한 것. 하나도 없으면 빈 것
+	var l := armed(kind)
+	for i in l: if i.id == int(save.n.get("arm_" + kind, -1)): return i
 	return l[0] if l else {}
+func bear(id: int) -> void: # 떠나기 전에 무기 한 점을 콕 집어 든다
+	var it := seek(id)
+	if run or not it or it.slot != "weapon": return
+	if it in save.stash:
+		save.stash.erase(it)
+		save.items.append(it)
+	save.n["arm_" + it.kind] = id if id != armed(it.kind)[0].id else -1 # 가장 강한 것을 골랐으면 앞으로도 가장 강한 것
+	equip(id)
+	write()
 func arm(kind: String) -> void: # 모험에 들고 갈 무기 종류를 고른다. 없는 종류는 연습용 무기를 빌려준다
 	if run or at("weapon").get("kind", "") == kind: return
 	var it := arms(kind)

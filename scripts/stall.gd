@@ -99,7 +99,7 @@ func build() -> void:
 		b0 = ui.row(self, 0)
 		b0.position = Vector2(300, 222)
 		b0.size = Vector2(s.x - 316, 56)
-	ui.button(b0, "두근두근 뽑기!", func(): ui.gacha(func(): ui.shop()), true, false, 24).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ui.button(b0, "두근두근 뽑기!" if ui.tall else "뽑기방", func(): ui.gacha(func(): ui.shop()), true, false, 24).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ui.button(b, "다시 진열 %s" % short(rc), func():
 		if v.restock():
 			pick = [-1, -1]
@@ -108,7 +108,7 @@ func build() -> void:
 			ui.sfx.play("coin")
 			burst(C.get_center(), 26)
 			build(), false, v.purse() < rc, 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if not v.run: ui.button(b, "내 장비 팔기", func():
+	if not v.run: ui.button(b, "장비 팔기", func():
 		ui.pick = -1
 		ui.gear(ui.back, "bag"), false, false, 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# 설명

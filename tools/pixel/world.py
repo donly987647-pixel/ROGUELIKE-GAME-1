@@ -97,13 +97,17 @@ def frame(n, w, h, body, edge, line=INK, r=4, top=None, dots=None):
     if dots:
         for x, y in ((4, 4), (w - 6, 4), (4, h - 6), (w - 6, h - 6)): s.a[y:y + 2, x:x + 2] = [*rgb(dots), 255]
     return s
+def hexa(a, b, k): return '%02x%02x%02x' % tuple(int(round(x)) for x in mix(a, b, k)[:3])
 def button(face, lip, hi, down=False):
     s = S(20, 20, 0, 0); y = 2 if down else 0; s.a[s.rect(0, y, 20, 20, 4)] = [*rgb(INK), 255]; s.a[s.rect(1, y + 1, 19, 19, 3)] = [*rgb(lip), 255]; s.a[s.rect(1, y + 1, 19, 16 + y / 2, 3)] = [*rgb(face), 255]; s.a[s.rect(3, y + 2, 17, y + 3.4)] = [*rgb(hi), 255]; return s
 def skins():
-    return {'panel': frame('', 32, 32, 'fff4e6', 'f0a0b8', r=6, top='ffffff', dots='ff7aa0'), 'card': frame('', 24, 24, 'fffaf0', 'e8b888', r=5, top='ffffff'), 'dark': frame('', 24, 24, '5a3048', '8a4a68', r=5), 'tip': frame('', 20, 20, '4a2440', 'ffb0c8', r=5),
+    return {'panel': frame('', 32, 32, 'fff4e6', 'f0a0b8', r=6, top='ffffff', dots='ff7aa0'), 'card': frame('', 24, 24, 'fffaf0', 'e8b888', r=5, top='ffffff'), 'note': frame('', 24, 24, 'ffffff', 'd8cfc8', r=2, top='ffffff'), 'dark': frame('', 24, 24, '5a3048', '8a4a68', r=5), 'tip': frame('', 20, 20, '4a2440', 'ffb0c8', r=5),
             'slot': frame('', 20, 20, 'f4dcc8', 'd8a888', r=4), 'glasscard': frame('', 32, 32, 'fff8ee', 'ffffff', r=6),
             'btn': button('ffd8a0', 'd89048', 'fff0d0'), 'btn_h': button('ffe6b8', 'e8a050', 'ffffff'), 'btn_p': button('f0c080', 'd89048', 'ffe0b0', True), 'btn_x': button('d8c8c4', 'b0a09c', 'e8dcd8'),
-            'red': button('ff6a88', 'c83058', 'ffb0c0'), 'red_h': button('ff86a0', 'd84068', 'ffd0dc'), 'red_p': button('e85070', 'c83058', 'ff90a8', True), 'sun': button('ffae3c', 'd0701c', 'ffe08a'), 'sun_h': button('ffc05c', 'dc8028', 'ffecb0'), 'sun_p': button('f09a2c', 'd0701c', 'ffc868', True), 'bar': frame('', 20, 12, '5a2a44', 'fff0e0', r=4)}
+            'red': button('ff6a88', 'c83058', 'ffb0c0'), 'red_h': button('ff86a0', 'd84068', 'ffd0dc'), 'red_p': button('e85070', 'c83058', 'ff90a8', True), 'sun': button('ffae3c', 'd0701c', 'ffe08a'), 'sun_h': button('ffc05c', 'dc8028', 'ffecb0'), 'sun_p': button('f09a2c', 'd0701c', 'ffc868', True), **{n + e: button(*c) for n, l in {  # 하는 일마다 다른 단추 빛깔
+                'blue': ('5a9cf0', '2c60b8', 'b4d8ff'), 'grape': ('a078f0', '6444b8', 'd8c4ff'), 'gold': ('ffcc38', 'c88414', 'fff0a0'), 'mint': ('58c8a8', '2c8a74', 'b8f4e0'), 'gray': ('eee4e4', 'b4a0a8', 'ffffff'), 'sel': ('6a3c68', '482448', 'a06c98')}.items()
+                for e, c in (('', l), ('_h', tuple(hexa(x, 'ffffff', .18) for x in l)), ('_p', (hexa(l[0], l[1], .25), l[1], hexa(l[2], l[0], .4), True)))},
+            'bar': frame('', 20, 12, '5a2a44', 'fff0e0', r=4)}
 
 # ---------------- 풍경 480x270 ----------------
 def scene(k, props):  # 0~2 막

@@ -96,6 +96,7 @@ def gacha(s): s.fill(s.rect(-8, 3, 8, 11, 2), 'ff5a7a', gloss=True); s.fill(s.el
 def pack(s): s.fill(s.poly((-9, 10), (-7, -4), (7, -4), (9, 10)), 'c88850', gloss=True); s.fill(s.poly((-7, -4), (-9, -9), (0, -6), (9, -9), (7, -4)), 'e8b070'); s.fill(s.rect(-8, -5, 8, -3), R, flat=True); s.fill(s.star(0, 4, 4.4), 'a0f0dc', flat=True)
 def person(s): s.fill(s.el(0, -4, 6, 6), 'ffe3c8', gloss=True); s.fill(s.el(0, -7, 7, 5) & ~s.rect(-9, -5, 9, 5), 'b8653c'); s.fill(s.el(0, 10, 9, 8) & ~s.rect(-12, 9, 12, 20), 'ff6a8c', gloss=True); s.dot(-2, -3, '3a1830', 1, 2); s.dot(3, -3, '3a1830', 1, 2)
 
+def dice(s): s.fill(s.rect(-8, -8, 8, 8, 3), 'fffaf0', gloss=True); s.fill(s.rect(-8, 5, 8, 8, 2), 'd8c0e8', flat=True); [s.fill(s.el(x, y, 1.9), c) for x, y, c in ((-4, -4, 'ff5a7a'), (4, -4, '6a48c0'), (0, 0, 'ff5a7a'), (-4, 4, '6a48c0'), (4, 4, 'ff5a7a'))]
 def extra(add):
     def mk(n, w, h, f, oy=None): s = Pen(w, h, None, oy); f(s); add(n, s.outline())
     def ico(n, f): s = Pen(24, 24, 12, 12); f(s); add(n, s.outline())
@@ -105,4 +106,4 @@ def extra(add):
     s = Pen(84, 32, 4, 16); arm(s); add('toy_arm', s.outline())
     [mk(f'sheep{i}', 84, 84, sheep(i), 80) for i in range(4)]
     [mk(f'lamb_{i}', 40, 38, lamb(i)) for i in (0, 1)]
-    ico('u_snack', snack); ico('u_gacha', gacha); ico('u_pack', pack); ico('u_me', person)
+    ico('u_snack', snack); ico('u_gacha', gacha); ico('u_pack', pack); ico('u_me', person); ico('u_dice', dice)

@@ -96,7 +96,12 @@ static func affix(it: Dictionary, rng: RandomNumberGenerator, skip := "") -> Arr
 	var used: Array = it.aff.map(func(a): return a[0])
 	var free := D.AFFIX.keys().filter(func(k): return k not in used and k != skip)
 	var k: String = free[rng.randi() % free.size()]
-	var v := rng.randf_range(D.AFFIX[k][0], D.AFFIX[k][1])
+	return [k, sized(it, k, rng.randf_range(D.AFFIX[k][0], D.AFFIX[k][1]))]
+static func sized(it: Dictionary, k: String, v: float) -> int: # 장비의 등급과 레벨과 품질에 맞춘 옵션 값
 	if D.STAT[k][1]: v *= 1.0 + .1 * maxi(0, it.r - 3) * .7
 	else: v *= D.grow(it.ilv) * D.RAR_MUL[it.r]
-	return [k, maxi(1, roundi(v * D.QUAL[D.q(it)][1]))]
+	return maxi(1, roundi(v * D.QUAL[D.q(it)][1]))
+static func luck(it: Dictionary, a: Array) -> float: # 이 옵션이 나올 수 있는 값 가운데 어디쯤인가 (0 ~ 1)
+	var lo := sized(it, a[0], D.AFFIX[a[0]][0])
+	var hi := sized(it, a[0], D.AFFIX[a[0]][1])
+	return 1.0 if hi <= lo else clampf((a[1] - lo) / float(hi - lo), 0, 1)

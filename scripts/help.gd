@@ -5,7 +5,7 @@ const TOPIC := {"town": "처음이라면", "gate": "던전", "drops": "전리품
 static func text(id: String, v: Vault) -> Array:
 	match id:
 		"town": return [
-			["q_gate", "한 판의 흐름", "무기 하나를 골라 던전으로 떠납니다. 한 판은 3막이고, 막마다 방 %d개와 보스 하나가 있습니다." % D.ROOMS],
+			["q_gate", "한 판의 흐름", "무기 종류를 고르고, 그 종류로 가진 무기 가운데 들고 갈 것을 눌러 던전으로 떠납니다. 한 판은 3막이고, 막마다 방 %d개와 보스 하나가 있습니다." % D.ROOMS],
 			["u_shop", "줍고 입고 강해지기", "적과 상자가 떨어뜨린 장비는 더 강하면 바로 입습니다. 모험 중에는 고른 무기 종류만 쓸 수 있습니다."],
 			["u_gold", "잃는 것과 지키는 것", "막 보스를 잡으면 그 막에서 얻은 장비와 골드가 내 것이 됩니다. 그 전에 쓰러지면 그 막에서 얻은 것만 잃습니다."],
 			["u_xp", "쓰러져도 남는 것", "경험은 절대 잃지 않습니다. 레벨이 오르면 강해지고, 레벨에는 끝이 없습니다."],
@@ -56,7 +56,7 @@ static func text(id: String, v: Vault) -> Array:
 			["u_shop", "오늘의 진열대", "영웅 등급 이상 장비 3개와 여러 물건이 놓입니다. 하나는 반값입니다. 모험을 다녀오면 모두 바뀌고, 골드를 내면 바로 다시 진열합니다."],
 			["q_gacha", "두근두근 뽑기", "골드로 장비를 뽑습니다. 던전의 가게에서는 유물도 뽑습니다."],
 			["egg0", "펫의 알", "보스에게서 안 나올 때 여기서 살 수 있습니다."],
-			["u_gold", "팔기", "'내 장비 팔기'를 누르면 장비 관리가 열립니다. 상점에서만 파는 장비도 있으니 가끔 들러 보세요."]]
+			["u_gold", "팔기", "'장비 팔기'를 누르면 장비 관리가 열립니다. 상점에서만 파는 장비도 있으니 가끔 들러 보세요."]]
 		"codex": return [
 			["q_codex", "수집 기록", "한 번이라도 얻은 장비와 유물, 시너지, 펫이 남습니다. 아직 못 본 것은 ???로 보입니다."],
 			["u_medal", "수집 보상", "장비 %d개, 유물 %d개, 시너지 %d개, 펫 %d마리를 모을 때마다 능력치가 영원히 오릅니다. 명예의 전당에서 확인하세요." % ["gear", "relic", "combo", "pet"].map(func(k): return D.SHELF[k].each)],
@@ -98,7 +98,8 @@ static func show(u: Ui, id: String, back: Callable) -> void:
 	for k in ["h_separation", "v_separation"]: g.add_theme_constant_override(k, 6)
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for k in TOPIC:
-		var b := u.button(g, TOPIC[k], func(): show(u, k, back), k == id, false, 20)
+		var b := u.button(g, TOPIC[k], func(): show(u, k, back), false, false, 20)
+		u.tab_(b, k == id)
 		b.custom_minimum_size.y = 46
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var p := u.panel(r, 22)
