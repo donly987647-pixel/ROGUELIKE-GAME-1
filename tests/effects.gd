@@ -253,7 +253,9 @@ func pets() -> void:
 		stage("", [Vector2(0, 3), Vector2(1, 3.4)]); a.pet.p = Vector2(0, .5); a.pet.cool = 0
 		if id == "hamster": a.drops.append({"at": Vector2(8, 0), "p": Vector2(8, 0), "from": Vector2(8, 0), "gold": 5, "t": 1.0, "h": 0.0})
 		run(3.5)
-		if D.PET[id].has("pow"): ok(lost() + lost(1) > 0, "%s: 적을 친다 (%.0f)" % [D.PET[id].n, lost() + lost(1)])
+		if D.PET[id].get("act", "") == "heal":
+			a.live = true; h.hp = h.st.hp * .5; a.pet.cool = 0; a.pet.tick(1 / 60.0); ok(h.hp > h.st.hp * .53, "%s: 생명력을 채워 준다" % D.PET[id].n); a.live = false
+		elif D.PET[id].has("pow"): ok(lost() + lost(1) > 0, "%s: 적을 친다 (%.0f)" % [D.PET[id].n, lost() + lost(1)])
 		elif id != "hamster": ok(a.pet.id == id, "%s: 따라온다" % D.PET[id].n)
 		else: ok(a.drops.is_empty() and m.v.run.gold >= 5, "%s: 멀리 있는 골드를 물어 온다" % D.PET[id].n)
 		h.p = Vector2(9, 5); run(2.5); ok(a.pet.p.distance_to(h.p) < 4 or id == "hamster", "   곁으로 돌아온다")
