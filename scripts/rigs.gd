@@ -142,7 +142,7 @@ func burst(o: Array) -> void:
 	a.slowmo = maxf(a.slowmo, .2)
 	a.sfx.play("boom", 1.2)
 	b.struck()
-	b.hp = maxf(1, b.hp - b.top * HURT) # 숨통은 직접 끊는다
+	b.hp = maxf(1 if b.raged else b.top * D.TURN, b.hp - b.top * HURT) # 숨통은 직접 끊는다
 func draw(c: CanvasItem, o: Array) -> void:
 	var q: Vector2 = o[0] * Art.U
 	Art.put(c, "shade", q, Vector2.ONE * 1.6, 0, Color(.2, .05, .25, .26))

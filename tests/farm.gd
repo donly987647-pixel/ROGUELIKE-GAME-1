@@ -2,6 +2,26 @@ extends SceneTree
 # 오래 파밍하면 어디까지 가는가: 싸움은 셈으로 대신하고, 줍고 팔고 두드리고 레벨을 올리는 일은 진짜 규칙으로 한다.
 # godot --headless --path . -s tests/farm.gd -- [모험 수] [씨앗] [이기는 문턱]. 지나온 난이도마다 user://kit<난이도>.json을 남긴다 (tests/bot.gd의 save=)
 # 세기 = 내 공격 / 적 생명력, 버팀 = 내 튼튼함 / 적 공격력. 난이도 1을 처음 깰 때를 1로 놓는다
+var since := {}   # 부위마다 [장비 번호, 낀 모험, 등급]
+var fits := 0
+var still := false
+var worn_ := {}   # 아직 끼고 있는 것
+var lived := {}   # 등급마다 [낀 모험 수의 합, 바꾼 횟수] (난이도 1~10)
+func age(v: Vault, i: int) -> void: # 한 점을 몇 판이나 입는가
+	for s in v.save.equip:
+		var it := v.find(v.save.equip[s])
+		if not it or since.get(s, [-1])[0] == it.id: continue
+		if s in since and v.save.tier <= 10:
+			var o: Array = lived.get_or_add(since[s][2], [0, 0])
+			o[0] += i - since[s][1]
+			o[1] += 1
+		since[s] = [it.id, i, it.r]
+	if v.save.tier >= 10 and not still: # 난이도 10에 닿을 때까지 끼고 있는 것도 센다
+		still = true
+		for s in since:
+			var o: Array = worn_.get_or_add(since[s][2], [0, 0])
+			o[0] += i - since[s][1]
+			o[1] += 1
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	var n := int(a[0]) if a else 200
@@ -41,16 +61,20 @@ func _initialize() -> void:
 			v.study_up()
 			v.leave()
 		town(v)
+		age(v, i)
 		if won: tier = v.save.tier if edge_at(v, v.save.tier) > bar * .8 else tier
 		else: tier = maxi(1, tier - 1)
 		if v.save.tier not in seen: # 봇에게 물려줄 용사
 			seen[v.save.tier] = 1
 			v.write()
-			if v.save.tier in [2, 4, 7, 11, 16, 25, 40]: DirAccess.copy_absolute(v.path, "user://kit%d.json" % v.save.tier)
+			if v.save.tier in [2, 4, 5, 7, 9, 11, 16, 20, 30, 40]: DirAccess.copy_absolute(v.path, "user://%s%d_%s.json" % [a[3] if a.size() > 3 else "kit", v.save.tier, a[1] if a.size() > 1 else "1"])
 		if v.save.tier > shown and v.save.tier % (1 if v.save.tier < 12 else 5) == 0:
 			shown = v.save.tier
 			var g := v.at("weapon")
 			print("모험 %4d | 난이도 %3d 레벨 %3d 전투력 %s 골드 %s | 무기 %s %s급 +%d ilv %d | 공격 %.2f 버팀 %.2f 행운 %d" % [i + 1, v.save.tier, v.save.level, Ui.num(v.force(v.stats())), Ui.num(v.save.gold), D.RAR[g.r], D.QUAL[D.q(g)][0], g.plus, g.ilv, part(v, v.save.tier, 2)[0], part(v, v.save.tier, 2)[1], v.stats().luck])
+	for r in worn_: print("아직 %s %.1f판째 (%d번)" % [D.RAR[r], worn_[r][0] / float(worn_[r][1]), worn_[r][1]])
+	for r in lived: print("수명 %s %.1f판 (%d번)" % [D.RAR[r], lived[r][0] / float(lived[r][1]), lived[r][1]])
+	print("레벨 맞추기 %d번" % fits)
 	print("끝 %d번 | 난이도 %d 레벨 %d 골드 %s 강화 %s 등급 %s" % [n, v.save.tier, v.save.level, Ui.num(v.save.gold), v.save.equip.values().map(func(x): return v.find(x).plus), v.save.equip.values().map(func(x): return D.RAR[v.find(x).r] + D.QUAL[D.q(v.find(x))][0])])
 	quit()
 func part(v: Vault, tier: int, act: int) -> Array:
@@ -78,6 +102,10 @@ func town(v: Vault) -> void:
 	v.hatch_all()
 	if v.save.pets:
 		for p in v.save.pets: if not v.save.pet or D.PET[p].r > D.PET[v.save.pet].r: v.save.pet = p
+	if "old" not in OS.get_cmdline_user_args(): # 아끼는 장비(전설 이상)를 지금 난이도에 맞춘다
+		var keep: Array = v.save.equip.values().map(func(x): return v.find(x)).filter(func(x): return x and x.r >= 4 and v.can_fit(x))
+		keep.sort_custom(func(x, y): return x.r * 10 + D.q(x) > y.r * 10 + D.q(y))
+		for it in keep: if v.fit(it.id): fits += 1
 	for turn in 400: # 가장 싼 강화부터. +10 뒤로는 부서질 수 있어 조심한다
 		var l: Array = v.save.equip.values().map(func(x): return v.find(x)).filter(func(x): return x and x.plus < (10 if x.r < 5 else 15) and not x.lock)
 		if l.is_empty(): break

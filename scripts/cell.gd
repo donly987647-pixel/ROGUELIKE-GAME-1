@@ -7,6 +7,7 @@ var unsafe := false  # 미확정
 var sel := false
 var gain := 0        # 바꿔 입으면 오르는 전투력
 var slot := ""
+var best := false    # 이 종류의 무기 가운데 가장 세다
 var plain := false   # 곁에 품질 딱지가 있을 때: 글자 없이 그림만
 
 static func make(i: Dictionary, z: float, s := "") -> Cell:
@@ -60,6 +61,9 @@ func _draw() -> void:
 	elif gain: # 초록 띠에 오르는 만큼
 		draw_rect(Rect2(3, size.y - 25, size.x - 6, 22), Color("1c5a2c"))
 		draw_string(Ui.F9, Vector2(0, size.y - 7), "▲" + (str(gain) if gain < 10000 else Stall.short(gain)), HORIZONTAL_ALIGNMENT_CENTER, size.x - (18 if unsafe else 0), 20, Color("9cf8a4"))
+	elif best:
+		draw_rect(Rect2(3, size.y - 25, size.x - 6, 22), Color("b07010"))
+		draw_string(Ui.F9, Vector2(0, size.y - 7), "최고", HORIZONTAL_ALIGNMENT_CENTER, size.x - (18 if unsafe else 0), 20, Color("fff6c0"))
 	if unsafe:
 		draw_colored_polygon(PackedVector2Array([Vector2(size.x - 28, size.y - 3), Vector2(size.x - 3, size.y - 28), Vector2(size.x - 3, size.y - 3)]), Color("4a2036"))
 		draw_colored_polygon(PackedVector2Array([Vector2(size.x - 21, size.y - 5), Vector2(size.x - 5, size.y - 21), Vector2(size.x - 5, size.y - 5)]), Color("ff7a3c"))

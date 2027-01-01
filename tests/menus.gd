@@ -57,7 +57,30 @@ func go() -> void:
 		ui.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("옵션 뽑기"))[0].pressed.emit(); await wait(3)
 		ok(it.aff[1][0] != o[0] and v.save.gold < gold and it.aff[0][0] != o[0], "고른 줄만 다른 옵션으로 바뀐다")
 		await inside(ui, "옵션 뽑은 뒤")
+		var low_: Dictionary = {}
+		for i in v.save.items: if low_.is_empty() and i.aff.size() > 3: low_ = i
+		Vault.rescale(low_, D.grow(20) / D.grow(low_.ilv)); low_.ilv = 20
+		ui.side = "bag"; ui.gear(m.resume, "bag"); ui.pick = low_.id; ui.redo(); await inside(ui, "낮은 레벨의 장비")
+		ui.find_child("fit", true, false).pressed.emit(); await inside(ui, "레벨 맞추기")
+		ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "레벨 맞추기")[0].pressed.emit(); await wait(3)
+		ok(low_.ilv == D.ilv(40, 1) and ui.find_child("fit", true, false) == null, "누르면 지금 난이도의 레벨이 된다")
 		ui.gear(m.resume, "bag"); await inside(ui, "장비창")
+		ui.only = "weapon"; ui.redo(); await inside(ui, "무기 모아 보기")
+		for k in D.KINDS:
+			ui.find_child("arm_" + k, true, false).pressed.emit(); await wait(3)
+			var cells := ui.find_child("grid", true, false).find_children("*", "Button", true, false).filter(func(c): return c is Cell)
+			var mine: Array = v.save.items.filter(func(i): return i.slot == "weapon" and i.kind == k)
+			ok(cells.size() == mine.size() and cells.all(func(c): return c.it.kind == k) and (mine.is_empty() or cells.filter(func(c): return c.best).size() == 1), "%s만 %d개, 가장 센 것 하나에 표시" % [D.KIND_KO[k], mine.size()])
+		ui.only = ""; ui.arm = ""; ui.order = "part"; ui.redo(); await inside(ui, "부위별")
+		ui.order = "rank"
+		for p in D.PET: v.save.pets[p] = 30
+		var spots := {}
+		for p in D.PET:
+			ui.pal = p; ui.ranch(); await wait(3)
+			spots[[ui.find_child("pets", true, false).get_global_rect(), ui.find_children("*", "Button", true, false).filter(func(b): return b.text in ["함께 가기", "쉬게 하기"])[0].get_global_rect()]] = 1
+		ok(spots.size() == 1, "펫 %d마리 어느 것을 골라도 창과 단추의 자리가 같다" % D.PET.size())
+		await inside(ui, "펫 목장")
+		ui.gear(m.resume, "bag"); await wait(3)
 		ui.pick = v.at("weapon").id; ui.redo(); await inside(ui, "입은 장비")
 		ui.pick = it.id; ui.redo(); await inside(ui, "견주기")
 		var tone := {}
@@ -80,7 +103,7 @@ func go() -> void:
 			for i in 8: await mouse(w[1] - Vector2(0, 12 * (i + 1)), null)
 			await mouse(w[1] - Vector2(0, 96), false)
 			await wait(30)
-			ok(sc.scroll_vertical > 40 and worn == v.worn() and ui.pick == it.id and wear.scale == Vector2.ONE, "%s 밀면 설명이 굴러가고 아무것도 눌리지 않는다 (%d)" % [w[0], sc.scroll_vertical])
+			ok(sc.scroll_vertical > minf(40, (bar.max_value - bar.page) * .8) and worn == v.worn() and ui.pick == it.id and wear.scale == Vector2.ONE, "%s 밀면 설명이 굴러가고 아무것도 눌리지 않는다 (%d)" % [w[0], sc.scroll_vertical])
 		await mouse(wear.get_global_rect().get_center(), true); await mouse(wear.get_global_rect().get_center(), false); await wait(4)
 		ok(v.at("weapon").id == it.id, "밀지 않고 누르면 입는다")
 		m.queue_free(); await wait(4)

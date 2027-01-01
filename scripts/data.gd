@@ -32,9 +32,9 @@ const AFFIX := {
 }
 const AFF_N := [0, 2, 3, 3, 4, 4, 5, 6, 7]
 const RAR_MUL := [1.0, 1.12, 1.26, 1.37, 1.48, 1.68, 1.95, 2.35, 2.9]
-const GROW := 1.09 # 아이템 레벨 1당. 이 빠르기는 난이도 10까지이고
+const GROW := 1.05 # 아이템 레벨 1당. 이 빠르기는 난이도 10까지이고
 const KNEE := 50   # 여기서부터는 천천히 자란다: 좋은 물건 하나를 여러 난이도에 걸쳐 쓰고, 등급과 품질을 좇는 재미가 끝없이 이어진다
-const SLOW := 1.03
+const SLOW := 1.02
 const EVEN := 500   # 여기서부터는 곧게 자란다. 숫자가 넘치지 않는다
 
 # 장비 드랍표 (%). 일반, 희귀, 레어, 영웅, 전설, 유니크, 신화, 고대, 태초
@@ -47,6 +47,11 @@ const DROP := {
 # 유물 등급표 (%). room 보통 방, elite 정예·소굴, boss 막 보스
 const RELIC_DROP := {"room": [43.0, 26.0, 14.0, 8.0, 5.3, 2.7, .95, .045, .005], "elite": [0.0, 42.0, 28.0, 12.0, 10.3, 5.2, 2.35, .13, .02], "boss": [0.0, 0.0, 42.0, 21.0, 20.0, 12.0, 4.6, .35, .05]}
 const MOB_DROP := .064
+const LEG_CAP := 55.0  # 전설 이상은 이보다 자주 나오지 않는다. 넘치는 행운은 신화 이상과 품질로 간다
+const UNI_CAP := 20.0  # 그 안에서 유니크의 몫
+const MYTH_CAP := 12.0 # 그 안에서 신화 이상의 몫
+const SPILL := 50.0    # 넘친 행운 이만큼마다 품질을 한 번 더 뽑는다
+const SPILL_MAX := 3.0
 const PITY_STEP := .1
 const PITY_MAX := 5.0
 const BOSS_OWN := .5  # 보스의 전설 이상 중 전용템 비율
@@ -542,16 +547,28 @@ const POT := [ # 마법 솥: 오래 저을수록 많이 잃고 크게 얻는다.
 	{"n": "살짝 젓는다", "hp": .15, "item": "altar", "relic": "room", "d": "레어 이상 장비 1개 + 유물"},
 	{"n": "푹 끓인다", "hp": .35, "item": "altar2", "relic": "elite", "d": "전설 이상 장비 1개 + 좋은 유물"},
 	{"n": "바닥까지 졸인다", "hp": .55, "item": "altar3", "relic": "boss", "d": "전설 이상 장비 1개, 유니크가 잘 나온다 + 보스급 유물"}]
-const TIER_HP := 1.88
-const TIER_DMG := 1.64
-const GEARED := [1.4, 1.25] # 첫 완주로 장비를 갖춘 몫: 난이도 2부터 생명력, 공격력에 곱한다
-const FAR_HP := 1.09   # 난이도 10 너머에서 장비가 자라는 것에 더해지는 몫
-const FAR_DMG := 1.05
-const TIER_RULE := {2: "정예가 더 자주 나온다", 3: "적의 공격이 빨라진다", 4: "보스가 더 일찍 화를 낸다", 5: "회복량이 절반이 된다", 6: "정예의 특성이 하나 늘어난다",
+const TIER_HP := 1.61
+const TIER_DMG := 1.4
+const FRESH := [.98, .85]   # 난이도 1은 맨몸이다: 장비가 더디게 자라는 만큼 적도 덜어 낸다
+const GEARED := [1.7, 1.65] # 첫 완주로 장비를 갖춘 몫: 난이도 2부터 생명력, 공격력에 곱한다
+const FAR_HP := 1.1   # 난이도 10 너머에서 장비가 자라는 것에 더해지는 몫
+const FAR_DMG := 1.055
+const TIER_RULE := {2: "정예가 더 자주 나온다", 3: "적의 공격이 빨라진다", 4: "보스가 처음부터 모든 공격을 쓴다", 5: "회복량이 절반이 된다", 6: "정예의 특성이 하나 늘어난다",
 	7: "화난 보스가 부하를 부른다", 8: "쓰러진 적이 가끔 폭탄을 남긴다", 9: "싸우는 동안 하늘에서 사탕이 떨어진다", 10: "적의 공격이 한층 더 빨라진다", 11: "방마다 정예가 하나 더 나온다", 12: "대시가 30% 느리게 찬다",
 	15: "정예의 특성이 하나 더 늘어난다", 20: "적의 공격이 더더욱 빨라진다"}
 const GRAZE := 1.3       # 아슬아슬하게 피하면 줄어드는 스킬 재사용 시간
 
+const BOSS_HP := [1.5, 2.3, 2.7, 3.5, 3.2, 3.0] # 보스 생명력에만 곱한다. 난이도 1부터
+const BOSS_ACT := [1.3, 1.0, .65, .4] # 막마다의 몫: 1막은 싱겁지 않게, 3막과 숨은 막은 늘어지지 않게
+const BOSS_NEW := [.85, .95, .85, .6]  # 난이도 1은 맨몸으로 만나는 첫 보스가 가장 버겁다
+const BOSS_DEEP := .6                  # 탑은 층마다 보스라 덜 얹는다
+static func boss_hp(run: Dictionary) -> float:
+	var deep: bool = run.get("deep", 0)
+	var tier: int = run.base if deep else run.tier
+	var fade := clampf(1.0 - .02 * (tier - 6), .6, 1.0) # 깊은 난이도는 적 자체가 단단해서 덜 얹어도 싸움 길이가 같다
+	return BOSS_HP[mini(tier, BOSS_HP.size()) - 1] * fade * (BOSS_DEEP if deep else (BOSS_ACT if tier > 1 else BOSS_NEW)[3 if run.get("secret", false) else run.act])
+const TURN := .5         # 생명력이 이만큼 남으면 반드시 두 번째 모습으로 바뀐다
+const TURN_T := 1.7      # 바뀌는 동안은 다치지 않는다(초)
 const ROOMS := 4         # 막마다 보스 앞의 방 수
 const ROOM_KO := {"fight": "전투", "elite": "정예", "shop": "상점", "chest": "보물", "spring": "샘", "horde": "소굴", "altar": "마법 솥", "boss": "보스",
 	"hold": "버티기", "thief": "황금 도둑", "trap": "함정", "event": "수상한 만남"}
@@ -599,15 +616,18 @@ static func plus(n: int) -> float: return 1.0 + .08 * mini(n, 10) + .11 * clampi
 static func plus_col(n: int) -> Color: return Color("ffe070") if n < 10 else Color("ffb040") if n < 15 else Color("ff9cf0") if n < 20 else Color("a8fff4")
 const SIP := [.012, .03] # 처치·베기로 되찾는 생명력은 1초에 이만큼, 한꺼번에는 이만큼까지
 const FEAST := .006
+const FIT := 90.0 # 레벨 맞추기: 다섯 레벨(난이도 하나)을 올리는 값의 바탕
 const PRICE := [30, 70, 160, 300, 480, 900, 1700, 4200, 12000]
 
-static func grow(ilv: int) -> float: return pow(GROW, mini(ilv, KNEE) - 1) * pow(SLOW, clampi(ilv - KNEE, 0, EVEN - KNEE)) * (1 + .03 * maxi(0, ilv - EVEN))
+static func grow(ilv: int) -> float: return pow(GROW, mini(ilv, KNEE) - 1) * pow(SLOW, clampi(ilv - KNEE, 0, EVEN - KNEE)) * (1 + .02 * maxi(0, ilv - EVEN))
+static func grew(ilv: int, kneed := true) -> float: # 성장을 늦추기 전의 셈. 옛 저장을 옮길 때만 쓴다
+	return pow(1.09, mini(ilv, KNEE) - 1) * pow(1.03, clampi(ilv - KNEE, 0, EVEN - KNEE)) * (1 + .03 * maxi(0, ilv - EVEN)) if kneed else pow(1.09, ilv - 1)
 static func ilv(tier: int, act: int) -> int: return (tier - 1) * 5 + act + 1 # act는 0부터
 static func leg_mul(tier: int) -> float: return 1.0 + .15 * mini(tier - 1, 13) + .03 * maxi(0, tier - 14) # 높은 난이도일수록 좋은 것이 잘 나온다. 끝이 없다
 # 난이도에는 끝이 없다. 10까지는 규칙이 하나씩 늘며 가파르고, 그 뒤로는 장비가 자라는 만큼에 조금 더 얹는다.
 # 얹는 몫은 레벨, 숙련, 토벌, 더 좋은 등급과 품질로 메운다 (tests/farm.gd로 잰다)
-static func tier_hp(tier: int) -> float: return climb(tier, TIER_HP, FAR_HP) * (GEARED[0] if tier > 1 else 1.0)
-static func tier_dmg(tier: int) -> float: return climb(tier, TIER_DMG, FAR_DMG) * (GEARED[1] if tier > 1 else 1.0)
+static func tier_hp(tier: int) -> float: return climb(tier, TIER_HP, FAR_HP) * (GEARED if tier > 1 else FRESH)[0]
+static func tier_dmg(tier: int) -> float: return climb(tier, TIER_DMG, FAR_DMG) * (GEARED if tier > 1 else FRESH)[1]
 static func climb(tier: int, up: float, far: float) -> float:
 	var t := mini(tier, 10)
 	return pow(up, t - 1) * grow(ilv(tier, 0)) / grow(ilv(t, 0)) * pow(far, tier - t)

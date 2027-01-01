@@ -180,11 +180,7 @@ func _init() -> void:
 	ok(v.reroll(top.id, 1) and v.find(top.id).aff[1][0] != old[0], "옵션 하나만 다시 뽑기")
 	v.begin(1); v.leave(); v.save.n.edge = 0 # 강화 나눔이 섞이지 않게
 	var nw := Loot.unique("doom", 6, rng); v.own(nw); v.equip(top.id)
-	ok(v.move_plus(nw.id) and nw.plus == 10 and v.find(top.id).plus == 0 and not v.move_plus(nw.id), "강화 옮기기: 새 장비 +10, 원래 것 +0")
-	top.plus = 17; v.equip(top.id); g0 = v.save.gold
-	ok(v.move_plus(nw.id) and nw.plus == 15 and v.save.gold < g0 and Vault.moved(11) == 10 and Vault.moved(7) == 7, "+10을 넘으면 옮길 때 두 단계 깎인다")
-	var toy := Loot.plain("weapon", 0, 1, rng, "great"); toy.plus = 20; var lux := Loot.unique("doom", 40, rng)
-	ok(v.move_cost(lux, toy) > .95 * Vault.spent(lux, 18), "싸구려로 올려 옮겨도 값은 다 낸다"); nw.plus = 10
+	nw.plus = 10; top.plus = 0; ok(not v.has_method("move_plus"), "강화는 다른 장비로 옮길 수 없다")
 	var pw := v.force(v.stats()); v.best_set()
 	ok(v.force(v.stats()) > pw and v.best_set() == 0 and v.at("weapon").kind == "great", "가장 강하게 입기: 무기 종류는 그대로")
 	v.save.gold = 0
@@ -292,12 +288,40 @@ func _init() -> void:
 	for t_ in range(1, 400): far_up = far_up and D.tier_hp(t_ + 1) > D.tier_hp(t_) and D.tier_dmg(t_ + 1) > D.tier_dmg(t_) and D.leg_mul(t_ + 1) > D.leg_mul(t_) and D.grow(D.ilv(t_ + 1, 0)) > D.grow(D.ilv(t_, 0)) and D.tier_hp(t_ + 1) / D.tier_hp(t_) < 2.8
 	ok(far_up, "난이도 400까지 언제나 더 세지고 더 좋은 것이 나온다")
 	var far_ := Loot.unique("doom", D.ilv(400, 2), rng, 7); far_.plus = 20
-	ok(v.value(far_) > 0 and Vault.fee(far_, 19) > 0 and v.move_cost(far_, {"plus": 20, "ilv": 1, "r": 0}) > 0 and Loot.odds("boss", 400, 300.0).all(func(x): return x >= 0) and absf(Loot.odds("boss", 400, 300.0).reduce(func(x, y): return x + y, 0.0) - 100) < .1, "숫자가 넘치지 않는다 (난이도 400의 값 %s)" % Ui.num(v.value(far_)))
+	ok(v.value(far_) > 0 and Vault.fee(far_, 19) > 0 and Loot.odds("boss", 400, 300.0).all(func(x): return x >= 0) and absf(Loot.odds("boss", 400, 300.0).reduce(func(x, y): return x + y, 0.0) - 100) < .1, "숫자가 넘치지 않는다 (난이도 400의 값 %s)" % Ui.num(v.value(far_)))
+	print("전리품 천장과 레벨 맞추기")
+	for src in ["mob", "elite", "chest", "boss", "shop", "altar", "pull", "fine"]:
+		var was_ := Loot.odds(src, 1)
+		var good_ := true
+		for t_ in range(1, 120):
+			var o := Loot.odds(src, t_, t_ * 2.0)
+			good_ = good_ and Loot.tops(o) <= D.LEG_CAP + .001 and absf(o.reduce(func(x, y): return x + y, 0.0) - 100) < .001 and o.min() >= 0
+			good_ = good_ and o[6] >= was_[6] - .001 and Loot.tops(o) >= Loot.tops(was_) - .001 and o[0] + o[1] + o[2] <= was_[0] + was_[1] + was_[2] + .001
+			was_ = o
+		ok(good_, "%s: 전설 이상은 %d%%까지, 행운이 늘어 나빠지는 것은 없다" % [src, D.LEG_CAP])
+	var made_ := [0, 0]
+	for i in 20000: for j in 2: made_[j] += int(Loot.quality(rng, true, 0.0 if j == 0 else 1.5) >= 6)
+	ok(made_[1] > made_[0] * 1.4 and Loot.spill("altar2", 50, 99.0, 0) == 0, "넘친 행운은 S 이상을 늘린다 (%.1f%% → %.1f%%)" % [made_[0] / 200.0, made_[1] / 200.0])
+	v = fresh(); v.save.tier = 6; var dear := Loot.unique("doom", 6, rng, 6); dear.plus = 10; v.own(dear); v.write()
+	var cost_ := v.fit_cost(dear); var b0: int = dear.base.atk; var worth_ := v.value(dear); var aff0: Array = dear.aff.duplicate(true)
+	v.save.gold = cost_ - 1; ok(not v.fit(dear.id) and dear.ilv == 6, "골드가 모자라면 맞추지 못한다")
+	v.save.gold = cost_; ok(v.fit(dear.id) and v.save.gold == 0 and dear.ilv == D.ilv(6, 1) and dear.plus == 10 and D.q(dear) == 6 and absf(dear.base.atk / float(b0) - D.grow(D.ilv(6, 1)) / D.grow(6)) < .05, "레벨만 오르고 강화와 품질은 그대로 (%d 골드)" % cost_)
+	ok(range(aff0.size()).all(func(i): return dear.aff[i][0] == aff0[i][0] and (not D.STAT[aff0[i][0]][1] or dear.aff[i][1] == aff0[i][1])), "옵션 종류와 %는 그대로")
+	ok(v.value(dear) - worth_ < cost_ and not v.can_fit(dear) and not v.fit(dear.id), "맞춰서 되팔아도 남지 않고, 두 번 맞추지 않는다")
+	var cheap_ := true
+	for r_ in range(0, 9): for p_ in [0, 10, 15, 20]: for g_ in [1, 20, 60]:
+		var x_ := Loot.plain("ring", mini(r_, 2), g_, rng); x_.r = r_; x_.q = 7; x_.plus = p_; v.save.tier = 30
+		cheap_ = cheap_ and v.fit_cost(x_) > v.value(v.fitted(x_)) - v.value(x_) and v.fit_cost(x_) >= Vault.spent(v.fitted(x_), p_) - Vault.spent(x_, p_)
+	ok(cheap_, "싸게 두드린 뒤 맞추는 꼼수는 통하지 않는다")
+	v = fresh(); v.save.tier = 8; v.save.gold = 100000; v.save.n.erase("calm"); var past_ := Loot.unique("doom", 37, rng); past_.base.atk = roundi(past_.base.atk * D.grew(37) / D.grow(37)); var was0: int = past_.base.atk; v.own(past_); v.write(); w = Vault.new(F)
+	ok(absf(w.find(past_.id).base.atk - was0 * D.grow(37) / D.grew(37)) <= 1 and absf(w.save.gold - 100000 * D.grow(37) / D.grew(37)) < 2, "옛 저장은 장비와 골드를 같은 잣대로 옮긴다")
+	w.write(); var once_: int = w.save.gold; w = Vault.new(F); ok(w.save.gold == once_, "그것도 한 번만")
+	v = fresh()
 	v.save.n.b_cake = 350; ok(v.medal("cake") == D.MEDAL.size() + 2, "토벌 메달은 끝이 없다")
 	ok(D.pet_num([10, 2], 50) == 10 + 2 * (9 + 40 * D.PET_SOFT) and D.pet_lv(D.PET_XP[-1]) == D.PET_LV, "펫은 레벨 %d까지 자란다" % D.PET_LV)
-	v = fresh(); v.save.mats = 10; v.save.ticket = 2; v.save.tier = 3; v.save.n.erase("slow"); var hot := Loot.unique("doom", 70, rng); hot.base.atk = 10000; v.own(hot); v.write(); w = Vault.new(F)
+	v = fresh(); v.save.mats = 10; v.save.ticket = 2; v.save.tier = 3; v.save.n.erase("slow"); v.save.n.erase("calm"); var hot := Loot.unique("doom", 70, rng); hot.base.atk = 10000; v.own(hot); v.write(); w = Vault.new(F)
 	ok(w.save.gold > 400 and not w.save.has("mats") and not w.save.has("ticket") and w.find(hot.id).base.atk < 4000, "옛 저장의 재료와 뽑기권은 골드 %d이 된다" % w.save.gold)
-	w.write(); var gold_: int = w.save.gold; w = Vault.new(F); ok(w.save.gold == gold_ and w.find(hot.id).base.atk == int(10000 * D.grow(70) / pow(D.GROW, 69) + .5), "한 번만 바뀐다")
+	w.write(); var gold_: int = w.save.gold; w = Vault.new(F); ok(w.save.gold == gold_ and w.find(hot.id).base.atk == int(10000 * D.grow(70) / D.grew(70, false) + .5), "한 번만 바뀐다")
 	print("옛 저장의 조각")
 	v = fresh(); v.save.note = 10; v.save.cook = {"rice": 2}; v.save.quest = [{"q": "kills", "at": 0, "n": 10, "gold": 10, "mats": 1, "note": 5}]; v.save.market = {"shop": [], "sale": 0, "n": 0, "wares": [{"k": "box", "n": 1}]}; v.write()
 	w = Vault.new(F)

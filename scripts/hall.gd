@@ -31,6 +31,7 @@ static func open(u: Ui) -> void:
 		"title": titles(u, all, keep)
 		"medal": posters(u, all, keep)
 		"shelf": rewards(u, all)
+	if u.turned(tab): for c in all.get_children().slice(2): Motion.slide(u, c, Vector2(70, 0))
 
 static func bar(u: Ui, to: Node) -> void: # 용사 레벨과 경험
 	var v := u.v
@@ -314,6 +315,8 @@ static func grades(u: Ui, s: Node, o: Array) -> void:
 		var q := u.col(p, 0)
 		u.label(q, D.RAR[i], 20, D.RCOL[i].darkened(.15), HORIZONTAL_ALIGNMENT_CENTER)
 		u.label(q, Ui.pct(o[i]), 24, Ui.TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	var more := Loot.extra(Loot.spill("boss", u.tier, u.v.stats().luck, u.v.save.pity))
+	u.rich(s, "전설 이상은 %d%%까지만 나옵니다. 넘치는 행운은 신화 이상과 품질로 갑니다.%s" % [D.LEG_CAP, " 지금은 품질을 평균 %.1f번 더 뽑아 가장 좋은 것을 받습니다." % more if more > 0 else ""], 20)
 static func batch(u: Ui, s: Node, t: String, l: Array, b: String) -> void: # 장비 묶음: 이름과 그림은 보이고 힘은 얻어야 밝혀진다
 	u.title(s, t, 29)
 	var g := u.shelf(s, 2 if not u.tall else 1)

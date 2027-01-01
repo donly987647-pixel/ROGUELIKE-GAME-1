@@ -44,6 +44,7 @@ func load_file() -> void:
 			reseat()
 			if not d.has("skilled"): for k in D.KINDS: save.skilled[k] = tally("k_" + k) * 8 # 숙련이 없던 때의 저장: 잡은 보스만큼 인정한다
 			for it in save.items + save.stash: if it.slot == "weapon": save.n.edge = maxi(int(save.n.get("edge", 0)), it.plus)
+			reckon()
 			retire()
 			got = true
 			had = true
@@ -56,6 +57,7 @@ func load_file() -> void:
 			keep(it)
 	else:
 		save.n.slow = 1
+		save.n.calm = 1
 		for k in ["wand", "dual"]: save.n["gift_" + k] = 1
 		for k in D.KINDS:
 			var it := Loot.plain("weapon", 0, 1, rng, k)
@@ -87,18 +89,31 @@ func reseat() -> void: # 등급이 늘기 전의 저장: 이름 있는 장비의
 			it.r = D.UNIQ[it.u].r
 			it.n = D.UNIQ[it.u].n
 		it.q = clampi(D.q(it), 0, D.QUAL.size() - 1)
+func reckon() -> void: # 성장이 가파르던 때의 저장: 장비와 골드를 지금 잣대로. 적도 같은 만큼 낮아져 세기는 그대로다
+	if save.n.get("calm", 0): return
+	var kneed: bool = save.n.get("slow", 0)
+	var hurt: float = run.hp / maxf(1, stats().hp) if run else 1.0
+	var seen_ := [] # 가방과 저장에 같은 장비가 겹쳐 있을 수 있다
+	for it in save.items + save.stash + (run.bag + run.get("shop", []) if run else []) + (save.run.bag + save.run.get("shop", []) if save.run else []) + save.market.get("shop", []):
+		if not it or seen_.any(func(x): return is_same(x, it)): continue
+		seen_.append(it)
+		rescale(it, D.grow(it.ilv) / D.grew(it.ilv, kneed))
+	var l := D.ilv(save.tier, 1)
+	save.gold = roundi(save.gold * D.grow(l) / D.grew(l, kneed))
+	for o in [run, save.run]: if o: o.gold = roundi(o.gold * D.grow(D.lv(o)) / D.grew(D.lv(o), kneed))
+	for q in save.quest: if q is Dictionary and q.has("gold"): q.gold = roundi(q.gold * D.grow(D.ilv(save.tier, 0)) / D.grew(D.ilv(save.tier, 0), kneed) / 10) * 10
+	save.n.slow = 1
+	save.n.calm = 1
+	if run: run.hp = stats().hp * hurt
+	if save.run: save.run.hp = run.hp
+static func rescale(it: Dictionary, x: float) -> void: # 레벨을 따라 자라는 숫자만
+	for k in it.base: it.base[k] = maxi(1, roundi(it.base[k] * x))
+	for a in it.aff: if not D.STAT[a[0]][1]: a[1] = maxi(1, roundi(a[1] * x))
 func retire() -> void: # 지금은 없는 것들을 바꿔 준다
 	var g := D.grow(D.ilv(save.tier, 1)) # 재료와 뽑기권이 있던 때의 저장: 그때 값만큼 골드로
 	save.gold += roundi((int(save.get("mats", 0)) * 9 + int(save.get("ticket", 0)) * 170) * g)
 	if run: run.gold += roundi(int(run.get("mats", 0)) * 9 * g)
 	for o in [save, run, save.run]: for k in ["mats", "ticket"]: o.erase(k)
-	if not save.n.get("slow", 0): # 난이도 10 너머가 완만해지기 전의 장비를 같은 잣대로
-		save.n.slow = 1
-		for it in save.items + save.stash + (run.bag if run else []) + (save.run.bag if save.run else []):
-			if it.ilv <= D.KNEE: continue
-			var x := D.grow(it.ilv) / pow(D.GROW, it.ilv - 1)
-			for k in it.base: it.base[k] = maxi(1, roundi(it.base[k] * x))
-			for a in it.aff: if not D.STAT[a[0]][1]: a[1] = maxi(1, roundi(a[1] * x))
 	# 레시피 조각이 있던 때의 저장: 배운 것과 남은 조각을 모두 경험으로
 	for q in save.quest: if q is Dictionary and q.has("note") and not q.has("xp"): q.xp = int(q.note) * 6
 	if not save.market.get("wares", []).all(func(w): return D.WARE.has(w.k)): save.market = {}
@@ -893,20 +908,26 @@ func shatter(it: Dictionary) -> void: # 부서진 장비. 몸값은 건지고, �
 	l.sort_custom(func(a, b): return force(stats(a)) > force(stats(b)))
 	if l: save.equip[it.slot] = l[0].id
 
-static func moved(n: int) -> int: return mini(n, maxi(10, n - 2)) # +10을 넘는 강화는 옮기면 두 단계까지 깎인다
-func move_cost(it: Dictionary, old: Dictionary) -> int: # 싼 장비로 올려서 옮기는 것이 이득이 되지 않게 모자란 만큼 받는다
-	var n := moved(old.plus)
-	return roundi(maxf(2 * fee(it, n - 1), spent(it, n) - spent(old, old.plus)))
-func move_plus(id: int) -> bool: # 낀 장비의 강화를 새 장비로 옮긴다. 원래 것은 +0이 된다
+# 레벨 맞추기: 아끼는 장비를 지금 난이도의 레벨로 끌어올린다
+func fit_lv() -> int: return D.ilv(save.tier, 1)
+func fit_cost(it: Dictionary) -> int: # 레벨 값에 더해, 낮은 레벨에서 싸게 한 강화와 오르는 몸값만큼 받는다
+	var new := it.duplicate(true)
+	new.ilv = fit_lv()
+	var free := int(it.get("free", 0))
+	var forged := maxf(0, spent(new, it.plus) - spent(new, free)) - maxf(0, spent(it, it.plus) - spent(it, free))
+	return roundi(D.FIT * D.grow(new.ilv) * (1 + .5 * it.r) * clampf((new.ilv - it.ilv) / 5.0, .4, 3) + forged + value(new) - value(it))
+func can_fit(it: Dictionary) -> bool: return not run and it.ilv < fit_lv()
+func fitted(it: Dictionary) -> Dictionary: # 맞추고 난 모습
+	var o := it.duplicate(true)
+	rescale(o, D.grow(fit_lv()) / D.grow(it.ilv))
+	o.ilv = fit_lv()
+	return o
+func fit(id: int) -> bool:
 	var it := find(id)
-	if run or not it: return false
-	var old := at(it.slot)
-	if not old or old.id == id or moved(old.plus) <= it.plus or save.gold < move_cost(it, old): return false
-	save.gold -= move_cost(it, old)
-	it.plus = moved(old.plus)
-	it.free = mini(it.plus, maxi(it.get("free", 0), old.get("free", 0)))
-	old.plus = 0
-	old.free = 0
+	if not it or not can_fit(it) or save.gold < fit_cost(it): return false
+	save.gold -= fit_cost(it)
+	it.merge(fitted(it), true)
+	count("fitted")
 	write()
 	return true
 

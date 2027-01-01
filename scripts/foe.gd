@@ -37,6 +37,8 @@ var plan: Array = [] # 보스의 예약 행동 [남은 시간, 할 일]
 var busy := 0.0
 var last := -1
 var raged := false
+var turn_t := 0.0     # 두 번째 모습으로 바뀌는 중. 다치지 않는다
+func due() -> bool: return boss and not raged and hp <= top * D.TURN # 이제 바뀔 차례다
 var swing := 0.0
 var haste := 1.0      # 생명력이 줄수록 빨라지는 보스
 var bounce := 0       # 이번 돌진에서 벽에 튕기는 횟수
@@ -95,7 +97,7 @@ func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 	boss = D.BOSS.has(id)
 	if boss:
 		var b: Array = D.BOSS[id]
-		top = b[0] * D.hp(a.v.run) * (D.SKY_HP[act] if i in D.ACT[D.SKY].boss else 1.0)
+		top = b[0] * D.hp(a.v.run) * D.boss_hp(a.v.run) * (D.SKY_HP[act] if i in D.ACT[D.SKY].boss else 1.0)
 		dmg = b[1] * D.dmg(a.v.run)
 		speed = b[2]
 		r = b[3]
@@ -172,6 +174,7 @@ func tick(dt: float) -> void:
 		push = push.move_toward(Vector2.ZERO, dt * 40)
 		return
 	slow = maxf(0, slow - dt)
+	turn_t = maxf(0, turn_t - dt)
 	var k := dt * (.5 if slow > 0 else 1.0)
 	specials(dt)
 	if stun > 0:
@@ -464,18 +467,20 @@ func think_boss(k: float) -> void:
 			plan.remove_at(i)
 			f.call()
 			if dead: return
-	if not raged and hp < top * (.7 if a.v.run.tier >= 4 else .5):
+	if due():
 		raged = true
+		turn_t = D.TURN_T
 		plan.clear()
 		if under > 0: rise()
 		a.calm(self)
-		busy = 1.4
+		busy = D.TURN_T * fast()
 		mode = "move"
-		a.fx.ring(p, 9, Color(1, .3, .2, 1), .8)
+		air = 0
+		a.fx.ring(p, 9, Color(1, .85, .35, 1), .8)
 		a.fx.candy(p, 60, 14)
 		a.fx.jolt(1.0)
 		a.sfx.play("roar")
-		a.fx.text(p, "화났다!", Color("ff5a3a"), 70, r * 3.4)
+		a.fx.text(p, "두 번째 모습!", Color("ffd040"), 70, r * 3.4)
 		if id == "dragon": r *= 1.1
 		if a.v.run.tier >= 7: # 부하를 부른다
 			for i in 6: a.spawn(D.here(a.v.run).small[i % 2], a.fit(p + Vector2.from_angle(TAU * i / 6) * 4.5, .5))
@@ -962,7 +967,8 @@ func draw(c: CanvasItem) -> void:
 	elif flash > 0: col = Color(3.5, 3.5, 3.5) if not boss else Color(1.45, 1.35, 1.35)
 	elif mode == "wind" and int(clock * 16) % 2 == 0: col = Color(1.4, 1.05, 1.0) # 곧 때린다
 	elif burn > 0 and int(clock * 12) % 3 == 0: col = Color(1.5, .9, .7)
-	elif raged: col = Color(1.12, .92, .9)
+	elif turn_t > 0: col = Color(1.5, 1.4, 1.1) if int(clock * 14) % 2 else Color(1.1, 1.05, .9)
+	elif raged: col = Color(1.2, .88, .84)
 	if dye and flash <= 0 and frozen <= 0: col = D.DYE[dye][0] * (1.15 + .15 * sin(clock * 6) if dye == "gold" else 1.0)
 	if dye: col.a = 1
 	if tail and born <= 0: # 마디는 머리보다 먼저, 뒤에서부터
@@ -977,5 +983,11 @@ func draw(c: CanvasItem) -> void:
 		var w := r * 26
 		c.draw_rect(Rect2(q - Vector2(w / 2, w * 1.1), Vector2(w, w * 1.15)), Color(.7, .93, 1, .45))
 		c.draw_rect(Rect2(q - Vector2(w / 2, w * 1.1), Vector2(w, w * 1.15)), Color(1, 1, 1, .8), false, 1)
+	if turn_t > 0: # 껍질이 깨지기 전까지는 통하지 않는다
+		for i in 3: c.draw_arc(q - Vector2(0, r * 14), r * (26 + i * 5) + sin(clock * 14 + i) * 2, 0, TAU, 32, Color(1, .88, .4, .9 - i * .25), 3)
+	elif raged and boss and frozen <= 0: # 김이 모락모락
+		for i in 3:
+			var w := fmod(clock * .9 + i / 3.0, 1.0)
+			c.draw_circle(q + Vector2(sin(i * 2.4 + clock) * r * 14, -r * (26 + w * 22)), 2 + w * 5, Color(1, 1, 1, .5 * (1 - w)))
 	if shield > 0: c.draw_arc(q - Vector2(0, r * 14), r * 24, 0, TAU, 28, Color(.6, .9, 1, .9), 2)
 	if stun > .3: for k in 2: Art.put(c, "star", q + Vector2(cos(clock * 6 + k * PI) * 9, -r * 36 + sin(clock * 6 + k * PI) * 3), Vector2.ONE * .5)

@@ -21,6 +21,11 @@ var tally := {"win": 0, "die": 0}
 var side := 1.0
 var err := 0
 var worst := 0.0
+var spent := {}       # 방 종류마다 [싸운 초, 방 수]. 보스는 깨어나서 쓰러질 때까지
+var fight := 0.0
+var rage_seen := 0    # 두 번째 모습을 본 보스
+var lords := 0
+var lord := 0         # 1 만났다, 2 두 번째 모습까지 봤다
 var kit := []          # 써 볼 기술 둘 (kit=gale,flit)
 
 func _initialize() -> void:
@@ -84,6 +89,8 @@ func _process(_dt: float) -> bool:
 	var ui: Ui = m.ui
 	if m.arena.home and ui.now in ["", "unlocked", "unfinished"]:
 		if left <= 0:
+			for s in spent: print("잰 시간 %s %.1f초 (%d번)" % [s, spent[s][0] / spent[s][1], spent[s][1]])
+			print("두 번째 모습 %d/%d" % [rage_seen, lords])
 			print("결과: 승 %d / 패 %d, 최장 방 %.0f초" % [tally.win, tally.die, worst])
 			quit(1 if god and tally.win == 0 else 0)
 			return true
@@ -122,15 +129,31 @@ func _process(_dt: float) -> bool:
 		if v.moonlit(): m.on_act("moon", null)
 		elif v.run: m.on_act("next", null)
 		else:
+			note(key)
+			key = ""
 			tally.win += 1
 			m.on_act("home", null)
 	elif ui.now == "fallen":
+		fight = 0 # 지다 만 방은 재지 않는다
+		lord = 0
+		key = ""
 		tally.die += 1
 		print("   사망 (%s) %.0f초" % [key, clock])
 		m.on_act("home", null)
 	elif not m.arena.paused and v.run: play(dt)
 	return false
 
+func note(k: String) -> void: # 방 하나를 끝냈다
+	var s := k.get_slice(" ", k.get_slice_count(" ") - 1)
+	if s == "보스" or s == "boss": s += k[0] # 막마다 따로
+	if k and fight > 0:
+		if s not in spent: spent[s] = [0.0, 0]
+		spent[s][0] += fight
+		spent[s][1] += 1
+	lords += int(lord > 0)
+	rage_seen += int(lord > 1)
+	lord = 0
+	fight = 0
 func play(dt: float) -> void:
 	var a: Arena = m.arena
 	var v: Vault = m.v
@@ -139,11 +162,14 @@ func play(dt: float) -> void:
 	if k != key:
 		if key: worst = maxf(worst, room_t)
 		if god or OS.get_cmdline_user_args().has("say"): print("     %s  생명력 %.0f/%.0f 공격 %.0f  지난 방 %.0f초" % [k, h.hp, h.st.hp, h.st.atk, room_t])
+		note(key)
 		key = k
 		room_t = 0
 		best()
 		h = a.hero
 	room_t += dt
+	if a.foes.any(func(f): return f.boss and f.born <= 0 if v.run.kind == "boss" else true): fight += dt
+	for f in a.foes: if f.boss and v.run.kind == "boss": lord = maxi(lord, 2 if f.raged else 1)
 	if god: h.hp = h.st.hp
 	if room_t > 240:
 		print("실패: 방에서 막힘 ", k, " 적 ", a.foes.size(), " 물결 ", a.waves.size(), " 문 ", a.gates.size())

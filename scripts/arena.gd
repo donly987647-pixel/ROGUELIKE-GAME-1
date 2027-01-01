@@ -673,6 +673,9 @@ func strike_line(q: Vector2, d: Vector2, l: float, w: float, m: float, o := {}) 
 static func jam(f: Foe) -> Color: return Color(Foe.JAM[f.id])
 func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 	if f.gone(): return
+	if f.turn_t > 0 or f.due(): # 모습을 바꾸는 보스에게는 통하지 않는다
+		if not o.get("dot") and not o.get("mute") and randf() < .25: fx.text(f.p, "팅!", Color("ffe070"), 30, 2.4)
+		return
 	var st := hero.st
 	var x: float = st.atk * m * randf_range(.92, 1.08)
 	if hero.boost > 0: x *= 1.6
@@ -706,7 +709,12 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 		x *= f.guard
 		if not o.get("dot") and not o.get("mute") and randf() < .4: fx.text(f.p, "팅!", Color("d0ecff"), 30, 2.0)
 	elif f.guard > 1: x *= f.guard
+	if f.boss and not f.raged and f.hp - x <= f.top * D.TURN: # 아무리 세게 때려도 두 번째 모습을 건너뛰지 못한다
+		x = f.hp - f.top * D.TURN
+		f.stun = 0
+		f.slow = 0
 	f.hp -= x
+	if f.boss and f.hp - f.top * D.TURN < .01 and not f.raged: f.hp = f.top * D.TURN
 	if f == thief and randf() < .5: put({"gold": roundi(randf_range(2, 5) * D.grow(D.lv(v.run)))}, f.p, 2.0) # 맞을 때마다 금화를 흘린다
 	f.last_d = d
 	f.last_m = x / f.top

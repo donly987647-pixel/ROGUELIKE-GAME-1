@@ -326,7 +326,13 @@ func bosses(lands: Array) -> void:
 		for x in 240: h.hp = h.st.hp; h.safe = 1; if not a.foes.any(func(f): return f.boss and not f.gone()): a.step(1 / 60.0)
 		var b: Foe = a.foes.filter(func(f): return f.boss)[0]
 		var seen_ := {}; var struck_ := false; var hid := 0
-		b.raged = true
+		b.stun = 9; a.hurt(b, 1e7); var half_: bool = is_equal_approx(b.hp, b.top * D.TURN) and not b.dead
+		a.hurt(b, 1e7); half_ = half_ and is_equal_approx(b.hp, b.top * D.TURN)
+		h.safe = 9; for x in 6: a.step(1 / 60.0)
+		half_ = half_ and b.raged and b.turn_t > 1; a.hurt(b, 1e7); half_ = half_ and is_equal_approx(b.hp, b.top * D.TURN)
+		for x in 60 * 3: h.hp = h.st.hp; h.safe = 1; a.paused = false; a.step(1 / 60.0)
+		b.under = 0; b.guard = 1; var then_ := b.hp; a.hurt(b, .01); ok(half_ and b.turn_t <= 0 and b.hp < then_, "%s: 한 방에 죽여도 절반에서 멈추고 두 번째 모습을 거친다" % D.BOSS_KO[id])
+		b.hp = b.top; b.stun = 0
 		h.st.hp = 1e5 # 처음 장비로는 한 대에 쓰러질 수 있다
 		for x in 60 * 45:
 			h.hp = h.st.hp; h.safe = 0; h.p = a.fit(h.p + Vector2(sin(x * .01), cos(x * .013)) * .06, h.r); a.paused = false; a.step(1 / 60.0)
