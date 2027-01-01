@@ -91,15 +91,15 @@ func lobby() -> void:
 	p.position = Vector2(s.x - 452, 84) if not ui.tall else Vector2(14, 640)
 	p.size = Vector2(438, s.y - 100) if not ui.tall else Vector2(s.x - 28, s.y - 654)
 	var c := ui.col(p, 8)
-	ui.title(c, g.n, 32, Color(g.c).darkened(.15))
+	ui.title(c, g.n, 32, Color(g.c).lightened(.22))
 	ui.label(c, g.d, 20, Ui.DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
 	var q := ui.col(ui.scroll(c), 3)
 	q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var l := v.pull_odds(kind)
-	for i in range(l.size() - 1, -1, -1): if l[i] > 0: ui.line(q, D.RAR[i], Ui.pct(l[i]), D.RCOL[i].darkened(.12), 20, D.RCOL[i].darkened(.12))
+	for i in range(l.size() - 1, -1, -1): if l[i] > 0: ui.line(q, D.RAR[i], Ui.pct(l[i]), D.RCOL[i].lightened(.22), 20, D.RCOL[i].lightened(.22))
 	if g.cap:
 		var w := ui.panel(c, 8, "card", Color("fff0c0"))
-		ui.label(w, "앞으로 %d번 안에 %s 이상 확정!" % [v.pull_left(kind), D.RAR[g.top]], 20, Color("b04a10"), HORIZONTAL_ALIGNMENT_CENTER)
+		ui.label(w, "앞으로 %d번 안에 %s 이상 확정!" % [v.pull_left(kind), D.RAR[g.top]], 20, Color("ffa060"), HORIZONTAL_ALIGNMENT_CENTER)
 	elif kind == "relic": ui.label(c, "뽑을 때마다 값이 오릅니다. 가진 유물은 나오지 않습니다", 20, Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
 	var r := ui.row(c, 8)
 	for n in [1, 10] if kind != "relic" else [1]:

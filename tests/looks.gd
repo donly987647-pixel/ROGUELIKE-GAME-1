@@ -23,9 +23,9 @@ func go() -> void:
 	var ui: Ui = m.ui
 	v.save.tier = 3
 	v.save.gold = 25210
-	for i in 36: v.own(Loot.roll(["mob", "elite", "boss"][i % 3], 1 + i % 3, i % 3, 0, 0, v.rng, 6 + i / 2))
+	for i in 36: v.own(Loot.roll(["mob", "elite", "boss"][i % 3], i % 3, 0, 0, v.rng))
 	v.best_set()
-	for i in 3: v.own(Loot.roll("boss", 3, i, 40, 0, v.rng, 40))
+	for i in 3: v.own(Loot.roll("boss", i, 40, 0, v.rng))
 	m.town()
 	m.enter("sell")
 	await snap("town")
@@ -71,7 +71,7 @@ func go() -> void:
 	await snap("runbag")
 	m.resume()
 	for i in 3:
-		var it := Loot.roll("boss", 3, 1, 60, 0, v.rng, 60 + i)
+		var it := Loot.roll("boss", 1, 60, 0, v.rng)
 		v.stamp(it)
 		v.take(it)
 		m.got(it)

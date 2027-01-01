@@ -226,7 +226,7 @@ func paper(d: VBoxContainer) -> void: # 고른 물건의 설명과 사기 단추
 		ui.label(s, "영웅 등급부터만 팝니다. 여기서 산 장비도 보스를 잡아야 내 것이 됩니다." if v.run else "영웅 등급부터만 팝니다. 모험을 다녀오면 물건이 새로 들어옵니다.", 20, Ui.DIM, mid, true)
 		ui.rule(s)
 		ui.label(s, "진열 장비가 나올 확률", 20, Ui.ROSE)
-		odds(s, Loot.odds("shop", v.run.tier if v.run else v.save.tier, v.stats().luck, 0))
+		odds(s, Loot.odds("shop", v.stats().luck, 0))
 		return
 	var s := ui.col(ui.scroll(d), 5)
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -243,12 +243,12 @@ func paper(d: VBoxContainer) -> void: # 고른 물건의 설명과 사기 단추
 			ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			s.add_child(ic)
 			ui.label(s, w.n, 24, Ui.ROSE, mid, true).add_theme_font_override("font", Ui.B11)
-			ui.rich(s, w.d % (20 if v.run and v.run.tier >= 5 else 40) if it.k == "snack" else w.d % D.cookie(v.save.tier) if it.k == "cookie" else w.d)
+			ui.rich(s, w.d % roundi(40 * D.MILD) if it.k == "snack" else w.d % D.cookie(v.save.tier) if it.k == "cookie" else w.d)
 			if v.stuffed(it): ui.label(s, "도시락을 이미 싸 두었습니다" if it.k == "pack" else "지금은 배가 부릅니다", 20, Ui.DIM, mid)
 	var off: bool = v.purse() < cost or it.has("k") and v.stuffed(it)
 	ui.button(d, "사기  %s 골드" % Ui.num(cost), purchase, true, off, 24)
 func odds(to: Node, l: Array) -> void:
-	for i in range(l.size() - 1, -1, -1): if l[i] > 0: ui.line(to, D.RAR[i], ui.pct(l[i]), D.RCOL[i].darkened(.12), 20, D.RCOL[i].darkened(.12))
+	for i in range(l.size() - 1, -1, -1): if l[i] > 0: ui.line(to, D.RAR[i], ui.pct(l[i]), D.RCOL[i].lightened(.22), 20, D.RCOL[i].lightened(.22))
 
 func purchase() -> void:
 	var o := v.stand()
@@ -266,12 +266,12 @@ func purchase() -> void:
 		var w := v.buy_ware(i)
 		if w.is_empty(): return
 		match w.k:
-			"relic": cheer("%s 획득!" % D.RELIC[w.id].n + (" 시너지 %s 완성!" % D.COMBO[w.woke[0]].n if w.woke else ""), D.RCOL[D.RELIC[w.id].r].darkened(.15))
+			"relic": cheer("%s 획득!" % D.RELIC[w.id].n + (" 시너지 %s 완성!" % D.COMBO[w.woke[0]].n if w.woke else ""), D.RCOL[D.RELIC[w.id].r].lightened(.22))
 			"snack", "parfait": cheer("냠냠! 생명력을 채웠습니다", Ui.GOOD)
 			"egg": cheer("알을 얻었습니다. 펫 목장에서 깨워 주세요", Ui.JADE)
 			"dice": cheer("유물 다시 뽑기 +2번", Ui.JADE)
 			"cookie": cheer("경험 %d을 얻었습니다%s" % [D.cookie(v.save.tier), ". 레벨 %d!" % v.save.level if w.get("level") else ""], Ui.JADE)
-			"pack": cheer("다음 모험은 %s와 함께합니다" % D.RELIC[w.id].n, D.RCOL[D.RELIC[w.id].r].darkened(.15))
+			"pack": cheer("다음 모험은 %s와 함께합니다" % D.RELIC[w.id].n, D.RCOL[D.RELIC[w.id].r].lightened(.22))
 			_: cheer("냠냠! 이번 모험 동안 힘이 납니다", Ui.GOOD)
 	ui.sfx.play("coin")
 	flies.append([id, at, 0.0])
@@ -285,7 +285,7 @@ func worn(it: Dictionary) -> void: # 산 장비가 더 강하면 바로 입는�
 	var n := v.force(v.stats())
 	ui.act.emit("bought", it)
 	n = v.force(v.stats()) - n
-	cheer("%s 착용! 전투력 ▲ %s" % [it.n, Ui.num(n)] if n > 0 else "%s 획득! 가방에 넣었습니다" % it.n, Ui.GOOD if n > 0 else D.tint(it).darkened(.15))
+	cheer("%s 착용! 전투력 ▲ %s" % [it.n, Ui.num(n)] if n > 0 else "%s 획득! 가방에 넣었습니다" % it.n, Ui.GOOD if n > 0 else D.tint(it).lightened(.22))
 func cheer(t: String, c: Color) -> void:
 	won = t
 	won_col = c
@@ -327,11 +327,11 @@ func _draw() -> void: # 천막 안: 줄무늬 천, 마루, 주인, 진열장
 		draw_rect(Rect2(i * w, 0, w, 76), c)
 		draw_rect(Rect2(i * w, 66, w, 10), c.darkened(.12))
 func keeper() -> void:
-	var z := 4.0 if not ui.tall else 3.0
+	var z := 9.0 if not ui.tall else 6.0
 	var foot := Vector2(L.get_center().x if not ui.tall else L.position.x + 134, s_floor())
 	var i := mood if mood else 1 if fmod(clock, 3.3) < .14 else 0
 	var hop := absf(sin(clock * 9)) * 12 if mood == 2 else sin(clock * 2) * 2
-	Art.put(self, "sheep%d" % i, foot - Vector2(0, hop), Vector2(z, z * (1 + sin(clock * 2) * .008)))
+	Art.put(self, "npc_sell_%d" % i, foot - Vector2(0, hop), Vector2(z, z * (1 + sin(clock * 2) * .008)))
 	# 계산대
 	var top_ := s_floor() - (26 if not ui.tall else 18)
 	var cw := L.size.x + 10 if not ui.tall else 268.0
@@ -355,10 +355,10 @@ func keeper() -> void:
 	var b := Rect2(L.position.x + 6, 142, L.size.x - 12, 84) if not ui.tall else Rect2(290, 124, size.x - 306, 88)
 	var tail := Vector2(b.get_center().x + 20, b.end.y) if not ui.tall else Vector2(b.position.x, b.get_center().y)
 	draw_style_box(Ui.skin("card", 0), b)
-	if ui.tall: draw_colored_polygon(PackedVector2Array([tail + Vector2(6, -12), tail + Vector2(-20, 14), tail + Vector2(6, 12)]), Color("f9f0de"))
-	else: draw_colored_polygon(PackedVector2Array([tail + Vector2(-14, -7), tail + Vector2(-26, 20), tail + Vector2(10, -7)]), Color("f9f0de"))
+	if ui.tall: draw_colored_polygon(PackedVector2Array([tail + Vector2(6, -12), tail + Vector2(-20, 14), tail + Vector2(6, 12)]), Color("54384c"))
+	else: draw_colored_polygon(PackedVector2Array([tail + Vector2(-14, -7), tail + Vector2(-26, 20), tail + Vector2(10, -7)]), Color("54384c"))
 	var high := Ui.F9.get_multiline_string_size(Ui.whole(words), HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 28, 20, 2).y
-	draw_multiline_string(Ui.F9, Vector2(b.position.x + 14, b.get_center().y - high / 2 + 19), Ui.whole(words), HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 28, 20, 2, Color("43304a"))
+	draw_multiline_string(Ui.F9, Vector2(b.position.x + 14, b.get_center().y - high / 2 + 19), Ui.whole(words), HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 28, 20, 2, Ui.TXT)
 func s_floor() -> float: return size.y - 130 if not ui.tall else L.end.y - 14
 func cabinet() -> void:
 	var wood := Color("b8743c")

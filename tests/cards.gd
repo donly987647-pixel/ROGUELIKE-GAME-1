@@ -39,15 +39,15 @@ func go() -> void:
 	a.set_process(false); a.live = true; a.showy = true; a.waves.clear(); a.foes.clear(); a.shots.clear(); a.zones.clear()
 	a.hero.p = a.hero.p; a.paused = false; a.stop = 0; a.slowmo = 0
 	a.spawn(D.FOE.keys()[0], a.hero.p + Vector2(1.5, 0))
-	a.put({"it": Loot.unique("doom", 5, v.rng)}, a.hero.p + Vector2(3, 0), 1.0)
+	a.put({"it": Loot.unique("doom", v.rng)}, a.hero.p + Vector2(3, 0), 1.0)
 	ok(a.hush >= 1.0, "싸우는 중에 전설 이상이 떨어지면 멈춘다 (%.1f초)" % a.hush)
 	var hp: float = a.hero.hp; var at: Vector2 = a.hero.p; var t := 0
 	while a.hush > 0 and t < 300: a._process(1 / 60.0); t += 1
 	ok(t >= 55 and a.hero.hp == hp and a.hero.p == at and a.hero.safe > .5, "멈춘 동안 다치지 않고, 다시 움직일 때 잠깐 안전하다 (%d장면)" % t)
-	a.put({"it": Loot.unique("doom", 5, v.rng)}, a.hero.p + Vector2(3, 0), 1.0)
+	a.put({"it": Loot.unique("doom", v.rng)}, a.hero.p + Vector2(3, 0), 1.0)
 	a.hero.want.dash = .2; a._process(1 / 60.0)
 	ok(a.hush <= 0, "대시를 누르면 바로 이어진다")
-	a.hero.want.erase("dash"); a.put({"it": Loot.plain("ring", 2, 5, v.rng)}, a.hero.p, 1.0)
+	a.hero.want.erase("dash"); a.put({"it": Loot.plain("ring", 2, v.rng)}, a.hero.p, 1.0)
 	ok(a.hush <= 0, "낮은 등급에는 멈추지 않는다")
 	print("모두 통과" if bad == 0 else "실패 %d" % bad)
 	quit(mini(bad, 1))

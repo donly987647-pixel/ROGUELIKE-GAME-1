@@ -66,7 +66,7 @@ func best() -> void: # 전투력이 오르는 장비를 낀다
 
 func town() -> void:
 	var v: Vault = m.v
-	if "geared" in OS.get_cmdline_user_args() and v.save.runs == 0: for i in 40: v.own(Loot.roll("boss", tier, 2, 0, 0, v.rng)) # 한두 번 끝낸 사람처럼
+	if "geared" in OS.get_cmdline_user_args() and v.save.runs == 0: for i in 40: v.own(Loot.roll("boss", 2, 0, 0, v.rng)) # 한두 번 끝낸 사람처럼
 	if only: v.arm(only)
 	for i in kit.size():
 		v.save.skill[kit[i]] = 1
@@ -79,7 +79,9 @@ func town() -> void:
 			if it and it.plus < (10 if v.save.tier > 2 else 5) and v.enhance(id) >= 0: any = true
 		if not any: break
 	while v.points() > 0: v.drill(D.TRAIN.keys()[randi() % D.TRAIN.size()], 1)
-	v.sell_all(3)
+	v.join_all()
+	best()
+	v.sell_all(0)
 	v.hatch_all()
 	best()
 
@@ -93,7 +95,7 @@ func _process(_dt: float) -> bool:
 	count_coin(v)
 	if m.arena.home and ui.now in ["", "unlocked", "unfinished"]:
 		if left <= 0:
-			var g := D.grow(D.ilv(tier, 1)) * runs
+			var g := float(runs)
 			for it in v.save.items: if it.id not in mine: coin.loot += v.value(it); coin.bag += 1
 			print("골드 셈 주움 %.0f 가게 %.0f 장비값 %.0f (%d개)" % [coin.in / g, coin.out / g, coin.loot / g, coin.bag / runs])
 			for s in spent: print("잰 시간 %s %.1f초 (%d번)" % [s, spent[s][0] / spent[s][1], spent[s][1]])
@@ -143,6 +145,7 @@ func _process(_dt: float) -> bool:
 			note(key)
 			key = ""
 			tally.win += 1
+			print("   승리 %.0f초" % clock)
 			m.on_act("home", null)
 	elif ui.now == "fallen":
 		fight = 0 # 지다 만 방은 재지 않는다

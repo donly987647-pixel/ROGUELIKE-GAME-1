@@ -10,7 +10,7 @@ func snap(t: String, n := 8) -> void:
 	for i in 4: await process_frame
 	root.get_texture().get_image().save_png("%s/%s.png" % [out, t])
 func own(id: String, lv: int, q: int) -> Dictionary:
-	var it := Loot.unique(id, lv, m.v.rng, q)
+	var it := Loot.unique(id, m.v.rng, q)
 	m.v.own(it)
 	return it
 func go() -> void:
@@ -50,7 +50,7 @@ func window() -> void:
 	var v: Vault = m.v
 	v.save.tier = 3
 	v.save.gold = 25210
-	for i in 40: v.own(Loot.roll(["mob", "elite", "boss"][i % 3], 1 + i % 3, i % 3, 0, 0, v.rng, 8))
+	for i in 40: v.own(Loot.roll(["mob", "elite", "boss"][i % 3], i % 3, 0, 0, v.rng))
 	for k in ["choco_helm", "choco_armor", "choco_glove", "choco_belt"]: v.equip(own(k, 9, 4).id)
 	for k in ["a_cape", "stormring", "hunterneck", "stormboots"]: v.equip(own(k, 9, 5).id)
 	var sword := own("windblade", 9, 6)

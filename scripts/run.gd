@@ -55,7 +55,7 @@ static func next_act(v: Vault) -> void:
 	v.run.once = {}
 	v.run.shops = 0 if not v.run.get("deep", 0) else v.run.deep % 2 # 탑에서는 두 층에 한 번
 	v.run.shop = []
-	v.run.hp = minf(v.stats().hp, v.run.hp + v.stats().hp * .5 * (.5 if v.run.tier >= 5 else 1.0))
+	v.run.hp = minf(v.stats().hp, v.run.hp + v.stats().hp * .5 * D.MILD)
 	v.checkpoint()
 
 const GUEST := .34 # 놀러 온 적의 몫

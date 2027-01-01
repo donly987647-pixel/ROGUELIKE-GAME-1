@@ -91,6 +91,7 @@ func opening() -> void: # 첫 화면
 	ui.clear()
 	arena.town()
 	arena.paused = true
+	arena.sleep(true)
 	hud.visible = false
 	sfx.song("town")
 	ui.intro()
@@ -148,6 +149,7 @@ func town() -> void:
 	ui.clear()
 	hud.visible = true
 	hud.release()
+	arena.sleep(false)
 	arena.town()
 	arena.paused = false
 	sfx.song("town")
@@ -176,7 +178,6 @@ func enter(id: String) -> void:
 		"dojo":
 			if v.points() > 0: ui.desk = "level"
 			ui.dojo()
-		"board": ui.board()
 		"sell": ui.shop(resume)
 		_: ui.gear(resume, id)
 

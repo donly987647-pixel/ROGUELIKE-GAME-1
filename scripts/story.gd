@@ -54,13 +54,13 @@ func _draw() -> void:
 	var x := z.x / 2
 	var s_ := .66 if ui.tall else 1.0 # 세로에서는 좁게 모인다
 	var night := page == 2
-	var sky: Color = [Color("9ad8f4"), Color("f8c890"), Color("54509c"), Color("a8e4d0"), Color("ffd890")][page]
-	for i in 12: draw_rect(Rect2(0, i * y / 12, z.x, y / 12 + 1), sky.lerp(Color("fff8e0"), i / 18.0))
+	var sky: Color = [Color("3a4c7c"), Color("7c4a5c"), Color("2c2858"), Color("2e5a6c"), Color("84583c")][page]
+	for i in 12: draw_rect(Rect2(0, i * y / 12, z.x, y / 12 + 1), sky.lerp(Color("f0b888"), i / 26.0))
 	for i in 5: # 뭉게구름
 		var q := Vector2(fmod(i * 330 + t * 12, z.x + 200) - 100, 90 + i * 61 % 130)
-		for k in 3: draw_circle(q + Vector2(k * 34, -14 * (k % 2)), 30 - 4 * (k % 2), Color(1, 1, 1, .85 if not night else .25))
-	draw_rect(Rect2(0, y, z.x, z.y - y), Color("5c8450") if not night else Color("34544c"))
-	for i in int(z.x / 40) + 1: draw_circle(Vector2(i * 40, y + 4), 24, Color("5c8450") if not night else Color("34544c"))
+		for k in 3: draw_circle(q + Vector2(k * 34, -14 * (k % 2)), 30 - 4 * (k % 2), Color("8a7c9c") if not night else Color("443e70"))
+	draw_rect(Rect2(0, y, z.x, z.y - y), Color("3c5c40") if not night else Color("263c3a"))
+	for i in int(z.x / 40) + 1: draw_circle(Vector2(i * 40, y + 4), 24, Color("3c5c40") if not night else Color("263c3a"))
 	match page:
 		0:
 			Art.put(self, "b_gate", Vector2(x, y + 14), Vector2.ONE * 3)
@@ -106,14 +106,14 @@ func _draw() -> void:
 		var fz := 24 if i == 0 else 32 if not ui.tall else 28
 		var shown := s.substr(0, maxi(0, left))
 		left -= s.length()
-		if ui.tall: draw_multiline_string(f, b.position + Vector2(24, 48 + i * 74), shown, HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 48, fz, 2, Ui.TXT if i == 0 else Color("c8501c"))
-		else: draw_string(f, b.position + Vector2(24, 50 + i * 50), shown, HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 48, fz, Ui.TXT if i == 0 else Color("c8501c"))
+		if ui.tall: draw_multiline_string(f, b.position + Vector2(24, 48 + i * 74), shown, HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 48, fz, 2, Ui.TXT if i == 0 else Color("ffa060"))
+		else: draw_string(f, b.position + Vector2(24, 50 + i * 50), shown, HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 48, fz, Ui.TXT if i == 0 else Color("ffa060"))
 	for i in SAY.size(): draw_circle(Vector2(x - 40 + i * 20, b.end.y + 14), 6, Color("ff9a3c") if i == page else Color(1, 1, 1, .7))
 func beast(n: String, q: Vector2, k: float, off: float, flip: bool) -> void:
 	Art.put(self, "shade", q, Vector2(k, k), 0, Color(.15, .2, .1, .28))
 	var two := int((t + off) * 4) % 2
-	if n == "sheep": k *= .6
-	Art.put(self, "sheep%d" % (two * 2) if n == "sheep" else "%s_%d" % [n, two], q - Vector2(0, absf(sin((t + off) * 5)) * 14), Vector2(-k if flip else k, k))
+	if n == "sheep": n = "npc_sell"
+	Art.put(self, "%s_%d" % [n, two], q - Vector2(0, absf(sin((t + off) * 5)) * 14), Vector2(-k if flip else k, k))
 func hero(q: Vector2, gear: Dictionary, k: float, f: int) -> void:
 	Art.put(self, "shade", q + Vector2(0, 2), Vector2(k, k), 0, Color(.15, .2, .1, .3))
 	var look := Hero.outfit(gear)

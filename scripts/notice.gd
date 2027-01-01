@@ -1,8 +1,9 @@
 class_name Notice
 extends RefCounted
-# 알림 그리기: 주운 것 카드, 리본 현수막, 도움말 카드. 모두 크림빛 바탕에 모서리를 깎은 한 벌이다
+# 알림 그리기: 주운 것 카드, 리본 현수막, 도움말 카드. 모두 어두운 자줏빛 바탕에 밝은 실선을 두른 한 벌이다
 const INK := Color("1f1830")
-const CREAM := Color("fff8ec")
+const PLATE := Color("2f1f30")
+const PALE := Color("fbf1ea")
 const BLUE := Color("2f7de8")
 const GREEN := Color("2f9a48")
 const GOLD := Color("e09a10")
@@ -13,8 +14,9 @@ static func stairs(c: CanvasItem, r: Rect2, k: Color, s := 3.0) -> void: # 계�
 static func pill(c: CanvasItem, r: Rect2, fill: Color, a := 1.0, drop := 4.0) -> void: # 그림자, 테두리, 바탕, 윗줄 빛
 	if drop: stairs(c, Rect2(r.position + Vector2(0, drop), r.size), Color(.06, .05, .12, .35 * a))
 	stairs(c, r, Color(INK, a * a)) # 겹친 곳이 얼룩지지 않게 흐려질 때는 더 옅게
-	stairs(c, r.grow(-3), Color(fill, a * a), 2.0)
-	c.draw_rect(Rect2(r.position + Vector2(9, 5), Vector2(r.size.x - 18, 2)), Color(1, 1, 1, .55 * a))
+	stairs(c, r.grow(-2), Color((Color("a58fa6") if fill == PLATE else fill.lightened(.35)), a * a), 2.0)
+	stairs(c, r.grow(-4), Color(fill, a * a), 2.0)
+	c.draw_rect(Rect2(r.position + Vector2(9, 5), Vector2(r.size.x - 18, 2)), Color(1, 1, 1, .1 * a))
 static func chip(c: CanvasItem, p: Vector2, t: String, k: Color, a := 1.0) -> float: # 작은 꼬리표. 너비를 준다
 	var w := wide(Ui.F9, t, 20) + 18
 	stairs(c, Rect2(p, Vector2(w, 30)), Color(k.darkened(.35), a), 2.0)
@@ -36,8 +38,8 @@ static func card(h: Hud, o: Dictionary, x: float) -> void:
 	var w := maxf(wide(f, o.n, fs), wide(Ui.F9, o.s, 20) if o.big else 0.0) + z + 16
 	if o.tag: w += wide(Ui.F9, o.tag[0], 20) + 28
 	var r := Rect2((x - (w + 40) * (1 - inn) - 60 * (1 - out)), o.y - z, w, z)
-	pill(h, r, CREAM, out)
-	var d: Color = o.c.darkened(.38)
+	pill(h, r, PLATE, out)
+	var d: Color = o.c.lightened(.3)
 	h.draw_rect(Rect2(r.position + Vector2(3, 9), Vector2(5, z - 18)), Color(o.c, out))
 	var box := Rect2(r.position + Vector2(12, 7 if o.big else 5), Vector2.ONE * (z - (14 if o.big else 10)))
 	if out >= 1:
@@ -48,10 +50,10 @@ static func card(h: Hud, o: Dictionary, x: float) -> void:
 	Art.fit(h, o.ic, box.get_center(), (40 if o.big else 24) * (1 + .5 * maxf(0, 1 - absf(o.t - .28) / .14)), Color(1, 1, 1, out))
 	var tx := r.position.x + z + 8
 	if o.big: h.draw_string(Ui.F9, Vector2(tx, r.position.y + 27), o.s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(d, out))
-	h.draw_string(f, Vector2(tx, r.end.y - (9 if o.big else 10)), o.n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK if o.big else d, out))
+	h.draw_string(f, Vector2(tx, r.end.y - (9 if o.big else 10)), o.n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(PALE if o.big else d, out))
 	if o.tag: chip(h, Vector2(r.end.x - wide(Ui.F9, o.tag[0], 20) - 28, r.position.y + (z - 30) / 2), o.tag[0], o.tag[1], out)
 
-# 리본 현수막: 양끝이 접힌 리본에 큰 글, 아래 크림 쪽지에 작은 글
+# 리본 현수막: 양끝이 접힌 리본에 큰 글, 아래 쪽지에 작은 글
 static func ribbon(h: Hud, y: float, t: String, s: String, ic: String, c: Color, age: float, left: float, big := true) -> void:
 	var k := ease_out(age / .3)
 	var a := clampf(left / .25, 0, 1)
@@ -68,8 +70,8 @@ static func ribbon(h: Hud, y: float, t: String, s: String, ic: String, c: Color,
 		var sw: float = l.reduce(func(x, i): return maxf(x, wide(Ui.F11, i, 24)), 0.0) + 44
 		var sh := 34.0 + 30 * l.size() # 윗부분은 리본 꼬리 밑에 들어간다
 		var q := Rect2(m.x - sw / 2, r.end.y + 1 - (1 - e) * 30, sw, sh + 2)
-		pill(h, q, CREAM, a * e)
-		if e >= 1: for i in l.size(): h.draw_string(Ui.F11, q.position + Vector2(0, 48 + i * 30), l[i], HORIZONTAL_ALIGNMENT_CENTER, sw, 24, Color(INK, a))
+		pill(h, q, PLATE, a * e)
+		if e >= 1: for i in l.size(): h.draw_string(Ui.F11, q.position + Vector2(0, 48 + i * 30), l[i], HORIZONTAL_ALIGNMENT_CENTER, sw, 24, Color(PALE, a))
 	for d in [-1, 1]: # 접힌 꼬리
 		var x: float = m.x + d * (w / 2 - 16)
 		var tail := PackedVector2Array([Vector2(x, r.position.y + 14), Vector2(x + d * 54 * k, r.position.y + 14), Vector2(x + d * 38 * k, r.get_center().y + 14), Vector2(x + d * 54 * k, r.end.y + 12), Vector2(x, r.end.y + 12)])
@@ -90,7 +92,7 @@ static func ribbon(h: Hud, y: float, t: String, s: String, ic: String, c: Color,
 		var pop := 1 + .35 * maxf(0, 1 - absf(age - .32) / .12)
 		h.draw_circle(o, 35 * pop if big else 29 * pop, Color(INK, a))
 		h.draw_circle(o, 31 * pop if big else 25 * pop, Color(c.lightened(.3), a))
-		h.draw_circle(o, 26 * pop if big else 21 * pop, Color(CREAM, a))
+		h.draw_circle(o, 26 * pop if big else 21 * pop, Color(PLATE, a))
 		Art.fit(h, ic, o, (48 if big else 36) * pop, Color(1, 1, 1, a))
 		b += 20 if big else 14
 	h.draw_string_outline(Ui.BIG, Vector2(b, m.y + z * .36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, z, 10, Color(c.darkened(.6), a))
@@ -107,7 +109,7 @@ static func tip(h: Hud, t: String, y: float, key := "", ic := "") -> void: # 아
 	var kw := wide(Ui.F11, key, 24) + 26 if key else 0.0
 	if key: w += kw + 12
 	var r := Rect2((h.size.x - w) / 2, y, w, 24 + 30 * l.size())
-	pill(h, r, CREAM)
+	pill(h, r, PLATE)
 	var o := Vector2(r.position.x + 4, r.get_center().y) # 왼쪽 배지
 	h.draw_circle(o, 24, INK)
 	h.draw_circle(o, 20, Color("ffcf4a"))
@@ -115,7 +117,7 @@ static func tip(h: Hud, t: String, y: float, key := "", ic := "") -> void: # 아
 	else:
 		h.draw_rect(Rect2(o + Vector2(-3, -12), Vector2(6, 15)), INK)
 		h.draw_rect(Rect2(o + Vector2(-3, 7), Vector2(6, 6)), INK)
-	for i in l.size(): h.draw_string(Ui.F11, r.position + Vector2(42, 38 + i * 30), l[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
+	for i in l.size(): h.draw_string(Ui.F11, r.position + Vector2(42, 38 + i * 30), l[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, PALE)
 	if key: # 자판 모양
 		var q := Rect2(r.end.x - kw - 14, r.get_center().y - 20, kw, 40)
 		stairs(h, q, INK, 2.0)

@@ -40,14 +40,12 @@ var falls := []       # 떨어지는 별똥별 [자리, 남은 시간]
 var pools := []       # 뜨거운 웅덩이 [자리, 반지름, 남은 시간, 피해]
 var goo := []         # 끈적한 자국 [자리, 반지름, 남은 시간, 빛깔]. 아프지 않고 느려진다
 var gusts := []       # 바람 [부는 이, 닿는 거리, 세기(음수면 끌어당김), 남은 시간]
-var sky := 0.0         # 하늘에서 사탕이 떨어지기까지 (난이도 9부터)
 var holes := []       # 블랙홀 [자리, 남은 시간, 다음 피해]
 var rigs := Rigs.new(self) # 보스 무대의 장치
 var toys := Toys.new(self) # 싸우는 방의 장치
 var hint := ["", 0.0] # 처음 보는 장치를 알려 주는 말과 남은 시간
 var tight_ := false    # 피할 틈이 모자라다
 var tight_t := 0.0
-var paint := []       # 바닥 무늬 [그림, 자리]
 var decor := []       # 바닥 장식과 울타리 밖 나무 [그림, 자리]
 var fx := Fx.new()
 var pet := Pet.new(self) # 따라다니는 펫
@@ -62,8 +60,8 @@ var slowmo := 0.0
 var hush := 0.0       # 전설을 보여 주느라 멈춘 시간
 var showy := true      # 전설이 나오면 멈출지. 봇은 멈추지 않는다
 var rate := 1.0
-var heal_mul := 1.0
 var look := Vector2.ZERO
+var lean := Vector2(.5, .5) # 카메라가 보는 자리를 화면 어디에 둘까
 var jab := Vector2.ZERO # 때린 쪽으로 밀리는 카메라
 var punch := 0.0
 var touch := false      # 휴대폰은 조금 가깝게
@@ -79,7 +77,9 @@ var skin := 0        # 풀과 돌의 생김새. 달빛 주방은 구름섬 것�
 var home := false       # 마을
 var walls: Array[Rect2] = [] # 건물 자리
 var plan := Plan.box(Vector2(20, 14)) # 방의 생김새
-var wood := []          # 바닥 밖의 숲
+var wood := []          # 벽 너머의 숲
+var lane := []          # 문에서 문으로 난 길
+var fires := []         # [자리, 그림] 횃불과 화로
 var slab := SubViewport.new() # 바닥 그림을 한 번 그려 두는 곳
 var slate := ColorRect.new()
 var spot := ""          # 문 앞에 선 건물
@@ -94,7 +94,9 @@ var prize := false      # 결투에서 이기면 상이 있다
 var roll_t := 0.0       # 다음 사탕이 굴러올 때까지
 var hot := false        # 곧 터질 자리에 서 있다
 const DUST := [Color("fff0d8"), Color("e8f8ff"), Color("ff9a4a"), Color("fff6ff"), Color("c8c4ff")]
-const VOID := [Color("395240"), Color("4a5869"), Color("1f151e"), Color("445069"), Color("0c0d1d")]
+const VOID := [Color("1c2a26"), Color("1a2036"), Color("1a0e18"), Color("3c4878"), Color("100c1c")] # 벽 너머
+const DIM := [Color(.36, .44, .5), Color(.36, .42, .58), Color(.5, .36, .42), Color(.62, .66, .86), Color(.3, .26, .42)]
+const GLOW := [Color(1, .62, .25), Color(.5, .8, 1), Color(1, .42, .16), Color(.7, .68, 1), Color(1, .8, .45)] # 등불 빛
 
 # ---------- 화면 ----------
 var vp := SubViewport.new()
@@ -172,7 +174,7 @@ func frame() -> void: # 화면 크기에 맞는 배율과 카메라
 	if vp.size != z: vp.size = z
 	var s := fx.shake * fx.shake * 5
 	var c := (look + jab) * Art.U + Vector2(randf_range(-s, s), randf_range(-s, s) - 4)
-	origin = c - view / kl / 2
+	origin = c - view / kl * lean
 	var whole := origin.floor()
 	vp.canvas_transform = Transform2D(0, -whole)
 	glass.size = Vector2(vp.size) * kl
@@ -187,6 +189,11 @@ func frame() -> void: # 화면 크기에 맞는 배율과 카메라
 	if fx.fresh:
 		stains.queue_redraw()
 		fx.fresh = false
+func sleep(on: bool) -> void: # 첫 화면이 다른 전투를 보여 주는 동안 쉰다
+	set_process(not on)
+	glass.visible = not on
+	mood.visible = not on
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
 func to_screen(p: Vector2, h := 0.0) -> Vector2: return (p * Art.U - Vector2(0, h * Art.U) - origin) * kl
 func to_ground(q: Vector2) -> Vector2: return (q / kl + origin) / Art.U
 
@@ -225,8 +232,6 @@ func start() -> void:
 	plan = Plan.make(name, kind in ["shop", "chest", "spring", "altar", "event"], rng.randf() < .5 and kind != "boss")
 	half = plan.half
 	rate = 1.5 if run.tier >= 20 else 1.4 if run.tier >= 10 else 1.2 if run.tier >= 3 else 1.0
-	sky = 3.0
-	heal_mul = .5 if run.tier >= 5 else 1.0
 	build(rng, kind)
 	if hero: hero.queue_free()
 	hero = Hero.new()
@@ -277,7 +282,8 @@ func clutter(rng: RandomNumberGenerator) -> void: # 벽 가까이에 모아 둔 
 			pots.append([q, "box" if rng.randf() < .3 else "jar%d" % (rng.randi() % 3)])
 
 func build(rng: RandomNumberGenerator, kind: String) -> void:
-	paint = []
+	lane = []
+	fires = []
 	wood = []
 	if kind in ["fight", "elite", "horde", "hold", "thief"]: # 기둥이 서는 꼴도 방마다 다르다
 		var l := []
@@ -295,34 +301,25 @@ func build(rng: RandomNumberGenerator, kind: String) -> void:
 	if kind == "boss": rigs.set_up(D.boss(v.run))
 	elif kind != "home":
 		plan.chart(rocks)
-		for i in 60:
-			if paint.size() >= 14: break
-			var q := Vector2(rng.randf_range(-half.x, half.x), rng.randf_range(-half.y, half.y))
-			var r: Array = Atlas.AT["patch%d_%d" % [skin, i % 3]]
-			var b := Rect2(q.x - r[4] / Art.U, q.y - r[5] / Art.U, r[2] / Art.U, r[3] / Art.U) # 네 귀퉁이가 모두 바닥 안이어야 한다
-			if [b.position, b.end, Vector2(b.end.x, b.position.y), Vector2(b.position.x, b.end.y), q].all(func(c): return plan.deep(c) > .6): paint.append(["patch%d_%d" % [skin, i % 3], q])
-		var l := plan.trail(plan.into, plan.top(plan.out)) # 문에서 문으로 이어지는 징검다리
-		for i in range(1, l.size() - 1, 2):
-			var n := (l[i + 1] - l[i - 1]).normalized().orthogonal()
-			for w in [-1, 1]:
-				var q: Vector2 = l[i] + n * w * .75 + Vector2(rng.randf_range(-.15, .15), rng.randf_range(-.15, .15))
-				if plan.deep(q) > .9: paint.append(["step%d_%d" % [skin, (i + w) % 3], q])
-		for i in 2:
-			var q := Vector2(rng.randf_range(-half.x, half.x), rng.randf_range(-half.y, half.y))
-			if plan.deep(q) > 3: paint.append(["set%d" % skin, q])
-		for i in 34: # 풀과 꽃은 벽을 따라 무더기로 피고, 싸우는 가운데는 비워 둔다
+		var l := plan.trail(plan.into, plan.top(plan.out)) # 문에서 문으로 이어지는 길
+		for i in 23: lane.append(l[mini(l.size() - 1, roundi(i / 22.0 * (l.size() - 1)))] if i else l[0] + Vector2(0, 3))
+		for i in 30: # 풀과 꽃은 벽을 따라 무더기로 피고, 싸우는 가운데는 비워 둔다
 			var c := plan.hold(Vector2(rng.randf_range(-1.3, 1.3), rng.randf_range(-1.3, 1.3)) * half, 1.0)
 			for j in 3:
 				var q := c + Vector2(rng.randf_range(-1.3, 1.3), rng.randf_range(-.6, .6))
-				if plan.deep(q) > .8: decor.append(["dec%d_%d" % [skin, rng.randi() % 3], q])
-		for i in 9:
+				if plan.deep(q) > .6: decor.append(["dec%d_%d" % [skin, rng.randi() % 3], q])
+		for i in 14:
 			var q := Vector2(rng.randf_range(-half.x, half.x), rng.randf_range(-half.y, half.y))
 			if plan.deep(q) > 1.5: decor.append(["dec%d_0" % skin, q])
+	if kind != "home":
 		var x := -half.x + 2
-		while x < half.x: # 뒷담의 깃발과 등불은 곧은 담에만
+		while x < half.x: # 뒷벽의 횃불은 곧은 벽에만
 			var q := plan.top(x)
-			if absf(plan.top(x - 1.2).y - q.y) < .3 and absf(plan.top(x + 1.2).y - q.y) < .3 and absf(x - plan.out) > 2.4 and absf(absf(x - plan.out) - plan.gap) > 2.4: decor.append(["wall%d" % place, q - Vector2(0, .25)])
-			x += 4.75
+			if absf(plan.top(x - .6).y - q.y) < .3 and absf(plan.top(x + .6).y - q.y) < .3 and absf(x - plan.out) > 2.4 and absf(absf(x - plan.out) - plan.gap) > 2.4: fires.append([q - Vector2(0, .35), "wall%d" % place])
+			x += 5.5
+		for q in [Vector2(-half.x, half.y), half]: # 앞쪽 두 구석의 화로
+			var c := plan.hold(q, 1.2)
+			if plan.deep(c) > .8 and not rocks.any(func(o): return o[0].distance_to(c) < 2.5): fires.append([c, "fire"])
 	# 바닥 밖의 숲. 모양이 움푹한 곳까지 채운다
 	for y in range(int(-half.y) - 11, int(half.y) + 16, 2): for x in range(int(-half.x) - 15, int(half.x) + 16, 2):
 		var q := Vector2(x + rng.randf_range(-.7, .7) + (y / 2) % 2, y + rng.randf_range(-.6, .6))
@@ -332,10 +329,9 @@ func build(rng: RandomNumberGenerator, kind: String) -> void:
 	wood.sort_custom(func(p, q): return p[1].y < q[1].y)
 	if not home: bake(rng, kind)
 	ground.queue_redraw()
-const CREAM := [Color("98949a"), Color("9a9b9f"), Color("8a634f"), Color("97979e"), Color("56557d")]
-const SPONGE := [Color("897962"), Color("6b7f8e"), Color("4d3835"), Color("727891"), Color("27274a")]
-const JAM := [Color("8b6070"), Color("9a9b9f"), Color("8d704e"), Color("948c6c"), Color("948c6c")]
-const WATER := [Color("5a8285"), Color("436181"), Color("8d847e"), Color("5d6d8b"), Color("13122d")]
+const ROAD := [[Color("8c6244"), Color("5c3c30"), 1.0], [Color("a8b8d8"), Color("7486ac"), 1.0], [Color("6c5054"), Color("38222c"), 1.0], [Color("c8c4e4"), Color("8c86b8"), .6], [Color("8c2c44"), Color("3c1830"), 0.0]] # 길의 빛깔, 가장자리, 들쭉날쭉한 정도
+const MOSS := [Color("3c6048"), Color("dce8fa"), Color("2c1a26"), Color("9ca4d4"), Color("2a2448")]
+const WATER := [Color("4484a8"), Color("3c70b0"), Color("e0602c"), Color("5d6d8b"), Color("40246c")]
 const RIM := 48 # 바닥 그림의 여백 (도트)
 func bake(rng: RandomNumberGenerator, kind: String) -> void: # 바닥 그림을 한 번만 그려 둔다
 	var z := Vector2i((half * Art.U * 2).ceil()) + Vector2i(RIM, RIM) * 2
@@ -353,8 +349,8 @@ func bake(rng: RandomNumberGenerator, kind: String) -> void: # 바닥 그림을 
 		m.set_shader_parameter(rs, r)
 	put_.call("part", "round_", plan.parts, 10)
 	put_.call("pit", "pitr", plan.pits, 4)
-	for e in [["size", Vector2(z)], ["parts", plan.parts.size()], ["pits", plan.pits.size()], ["tiles", Ui.art("floor%d" % place)], ["motif", 0 if kind == "boss" else rng.randi() % 6], ["cream", CREAM[place]], ["sponge", SPONGE[place]],
-		["jam", JAM[place]], ["water", WATER[place]], ["empty", place == D.SKY], ["stage", Ui.art("stage_" + rigs.id) if rigs.id else null], ["stage_half", Vector2(20, 14) * Art.U if rigs.id else Vector2.ZERO]]: m.set_shader_parameter(e[0], e[1])
+	for e in [["size", Vector2(z)], ["parts", plan.parts.size()], ["pits", plan.pits.size()], ["tiles", Ui.art("floor%d" % place)], ["bricks", Ui.art("side%d" % place)], ["ways", lane.size() if kind != "boss" else 0], ["way", PackedVector2Array(lane.map(func(q): return q * Art.U))], ["road", ROAD[place][0]], ["curb", ROAD[place][1]], ["rough", ROAD[place][2]],
+		["moss", MOSS[place]], ["seed", float(rng.randi() % 97)], ["water", WATER[place]], ["empty", place == D.SKY], ["stage", Ui.art("stage_" + rigs.id) if rigs.id else null], ["stage_half", Vector2(20, 14) * Art.U if rigs.id else Vector2.ZERO]]: m.set_shader_parameter(e[0], e[1])
 	slab.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func town() -> void:
@@ -390,24 +386,23 @@ func town() -> void:
 	goal = ""
 	out = 0
 	shown = 0
-# 마을 건물: 바닥 가운데 자리, 반너비, 지붕 높이(칸), 이름, 바로 가기 이름과 그림, 하는 일, 지키는 이
+# 마을 건물: 바닥 가운데 자리, 반너비, 이름표 높이(칸), 이름, 바로 가기 이름과 그림, 하는 일, 지키는 이
 # 가게가 두 줄로 나란히 서고, 줄마다 앞으로 곧은 길이 지난다. 왼쪽은 장비, 오른쪽은 준비, 아래는 쉬는 공원. 순서는 바로 가기 줄의 순서다
 const PLACES := {
-	"gate": {"p": Vector2(0, -6.6), "w": 4.7, "h": 8.6, "n": "디저트 던전", "s": "던전", "i": "q_gate", "d": "모험을 떠난다", "who": "", "say": ["보라색 문 너머가 던전이에요"]},
-	"smith": {"p": Vector2(-8.5, 3.1), "w": 3.1, "h": 6.4, "n": "대장간", "s": "강화", "i": "u_hammer", "d": "강화 · 합성 · 팔기", "who": "npc_smith", "say": ["단단하게 구워 줄게!", "같은 장비를 모으면 한 등급 위로!", "+10까지는 안 부서져", "그 위로는 각오해야 해!", "골드만 있으면 옵션도 바꿔 줄게"]},
-	"sell": {"p": Vector2(-8.5, -6.6), "w": 3.1, "h": 5.8, "n": "상점", "s": "상점", "i": "u_shop", "d": "장비와 물건 사기", "who": "npc_sell", "say": ["새 물건 들어왔어!", "필요 없는 장비는 내가 살게", "뽑기 한번 해 볼래?"]},
-	"codex": {"p": Vector2(-15.6, 3.1), "w": 3.1, "h": 6.0, "n": "도감관", "s": "도감", "i": "q_codex", "d": "수집 기록과 확률표", "who": "npc_codex", "say": ["쉿, 도서관이에요", "아직 못 본 건 ???로 남아요"]},
-	"board": {"p": Vector2(8.5, -6.6), "w": 2.9, "h": 4.7, "n": "의뢰 게시판", "s": "의뢰", "i": "u_board", "d": "부탁을 들어주고 보상 받기", "who": "npc_board", "say": ["부탁이 새로 붙었어!", "도장 다섯 개면 특별 상자!"]},
-	"dojo": {"p": Vector2(8.5, 3.1), "w": 3.6, "h": 4.9, "n": "수련장", "s": "기술", "i": "q_dojo", "d": "레벨업 · 무기 기술", "who": "npc_dojo", "say": ["하나, 둘, 쫀득!", "기술은 둘까지 가져간다", "무기마다 필살기가 달라"]},
-	"gacha": {"p": Vector2(15.6, 3.1), "w": 3.0, "h": 7.2, "n": "두근두근 뽑기방", "s": "뽑기", "i": "q_gacha", "d": "장비 뽑기 · 펫 알 뽑기", "who": "npc_gacha", "say": ["돌리면 나온다! 뭐가?", "색이 바뀌면 숨 참아!", "오늘은 느낌이 좋은걸?"]},
-	"wear": {"p": Vector2(15.6, -6.6), "w": 3.0, "h": 6.8, "n": "명예의 전당", "s": "명예", "i": "q_wear", "d": "칭호 · 현상수배 · 수집", "who": "npc_wear", "say": ["용사님의 업적을 새겨 드려요!", "오늘의 수배범을 확인하세요"]},
-	"pet": {"p": Vector2(-15.6, -6.6), "w": 2.4, "h": 4.6, "n": "펫 목장", "s": "펫", "i": "q_pet", "d": "알 깨우기 · 펫 고르기", "who": "npc_pet", "say": ["다들 착하고 귀여워요", "보스가 알을 떨어뜨린대요", "같이 다니면 쑥쑥 커요"]},
+	"gate": {"p": Vector2(0, -6.6), "w": 4.7, "h": 5.3, "n": "디저트 던전", "s": "던전", "i": "q_gate", "d": "모험을 떠난다", "who": "", "say": ["보라색 문 너머가 던전이에요"]},
+	"smith": {"p": Vector2(-8.5, 3.1), "w": 3.1, "h": 3.1, "n": "대장간", "s": "강화", "i": "u_hammer", "d": "강화 · 합성 · 팔기", "who": "npc_smith", "say": ["단단하게 구워 줄게!", "같은 장비를 모으면 한 등급 위로!", "+10까지는 안 부서져", "그 위로는 각오해야 해!", "골드만 있으면 옵션도 바꿔 줄게"]},
+	"sell": {"p": Vector2(-8.5, -6.6), "w": 3.1, "h": 3.15, "n": "상점", "s": "상점", "i": "u_shop", "d": "장비와 물건 사기", "who": "npc_sell", "say": ["새 물건 들어왔어!", "필요 없는 장비는 내가 살게", "뽑기 한번 해 볼래?"]},
+	"codex": {"p": Vector2(-15.6, 3.1), "w": 3.1, "h": 3.15, "n": "도감관", "s": "도감", "i": "q_codex", "d": "수집 기록과 확률표", "who": "npc_codex", "say": ["쉿, 도서관이에요", "아직 못 본 건 ???로 남아요"]},
+	"gacha": {"p": Vector2(8.5, -6.6), "w": 3.0, "h": 3.4, "n": "두근두근 뽑기방", "s": "뽑기", "i": "q_gacha", "d": "장비 뽑기 · 펫 알 뽑기", "who": "npc_gacha", "say": ["돌리면 나온다! 뭐가?", "색이 바뀌면 숨 참아!", "오늘은 느낌이 좋은걸?"]},
+	"dojo": {"p": Vector2(9, 3.1), "w": 3.6, "h": 3.0, "n": "수련장", "s": "기술", "i": "q_dojo", "d": "레벨업 · 무기 기술", "who": "npc_dojo", "say": ["하나, 둘, 쫀득!", "기술은 둘까지 가져간다", "무기마다 필살기가 달라"]},
+	"wear": {"p": Vector2(15.6, -6.6), "w": 3.0, "h": 3.55, "n": "명예의 전당", "s": "명예", "i": "q_wear", "d": "칭호 · 현상수배 · 수집", "who": "npc_wear", "say": ["용사님의 업적을 새겨 드려요!", "오늘의 수배범을 확인하세요"]},
+	"pet": {"p": Vector2(-15.6, -6.6), "w": 2.4, "h": 2.75, "n": "펫 목장", "s": "펫", "i": "q_pet", "d": "알 깨우기 · 펫 고르기", "who": "npc_pet", "say": ["다들 착하고 귀여워요", "보스가 알을 떨어뜨린대요", "같이 다니면 쑥쑥 커요"]},
 }
 const POND := [Vector2(-11.6, 11.8), Vector2(5.2, 2.5)] # town.py의 POND와 같다
 const RIDE := Vector2(11.2, 12.6) # 회전목마
 const YARD := [["fountain", Vector2(0, 1.1), 1.9], ["carousel", RIDE, 2.2],
 	["lamp", Vector2(-4.7, -2.7), .3], ["lamp", Vector2(4.7, -2.7), .3], ["lamp", Vector2(-4.7, 6.8), .3], ["lamp", Vector2(4.7, 6.8), .3],
-	["bench", Vector2(-13.4, 8.8), .8], ["bench", Vector2(15.6, 14), .8],
+	["bench", Vector2(-13.4, 8.8), .8], ["bench", Vector2(15.6, 14), .8], ["bench", Vector2(16, 3.6), .8], ["big0_2", Vector2(14.4, 1.4), .7], ["big0_1", Vector2(17.8, 1.9), .7],
 	["big0_0", Vector2(-17.8, 8.9), .7], ["big0_1", Vector2(-17.8, 13.8), .7], ["big0_0", Vector2(17.6, 9.6), .7], ["big0_1", Vector2(17.8, 13.8), .7]]
 const FOLK := [["jelly", Vector2(3.4, 4.6), 0.0], ["mallow", Vector2(-10.6, -4.4), 1.4], ["choco", Vector2(11.4, -4.4), 2.3], ["pop", Vector2(-13.4, 5), 3.6], ["popping", Vector2(12.6, 7.6), 5.2]]
 func shores() -> void: # 연못에는 못 들어간다
@@ -550,11 +545,6 @@ func duel(n: int, win: bool) -> void: # 만남이 싸움으로 바뀐다
 
 func ticking(dt: float) -> void: # 시간이 흐르는 방들
 	if not live: return
-	if v.run.tier >= 9 and foes:
-		sky -= dt
-		if sky <= 0:
-			sky = 3.4
-			for i in 3: zone({"p": fit(hero.p + (Vector2.from_angle(randf() * TAU) * randf_range(3, 8) if i else Vector2.ZERO), .5), "r": 2.0, "t": 1.25 + i * .15, "dmg": 9.0 * D.dmg(v.run), "boom": true, "spare": true})
 	if v.run.kind == "trap":
 		roll_t -= dt
 		if roll_t <= 0:
@@ -681,7 +671,7 @@ func smash(q: Vector2, r: float) -> void: # 병과 상자를 부순다
 		fx.burst(o[0], Color("ff5a7a") if o[1] == "jar0" else Color("c88a50") if o[1] == "box" else Color("8ad0f0"), 14, 7, .5)
 		fx.puff(o[0], Color.WHITE, 3)
 		sfx.play("crack", randf_range(.9, 1.2))
-		if randf() < .4: put({"gold": roundi(randf_range(1, 4) * D.grow(D.lv(v.run)))}, o[0], 1.5)
+		if randf() < .4: put({"gold": roundi(randf_range(1, 4) * D.rich(v.run))}, o[0], 1.5)
 
 func later(t: float, f: Callable) -> void: events.append([t, f])
 func freeze(t: float) -> void: stop = maxf(stop, t)
@@ -729,7 +719,7 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 	if hero.fx("first") and f.hp >= f.top: x *= 1.8
 	if o.get("skill"): x *= 1.0 + st.skill / 100.0
 	if hero.fx("giant") and (f.boss or f.elite): x *= 1.35
-	if hero.fx("midas"): x *= 1.0 + minf(.5, v.run.gold / (400.0 * D.grow(D.ilv(v.run.tier, 0))) * .5)
+	if hero.fx("midas"): x *= 1.0 + minf(.5, v.run.gold / 400.0 * .5)
 	if hero.fx("gamble"): x *= randf_range(.6, 2.2)
 	x *= 1.0 + st.all / 100.0
 	if opening > 0: x *= 1.6
@@ -759,7 +749,7 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 		f.slow = 0
 	f.hp -= x
 	if f.boss and f.hp - f.top * D.TURN < .01 and not f.raged: f.hp = f.top * D.TURN
-	if f == thief and randf() < .5: put({"gold": roundi(randf_range(2, 5) * D.grow(D.lv(v.run)))}, f.p, 2.0) # 맞을 때마다 금화를 흘린다
+	if f == thief and randf() < .5: put({"gold": roundi(randf_range(2, 5) * D.rich(v.run))}, f.p, 2.0) # 맞을 때마다 금화를 흘린다
 	f.last_d = d
 	f.last_m = x / f.top
 	f.struck()
@@ -864,7 +854,6 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 		sfx.play("thud", .7)
 	sfx.play("die", randf_range(.9, 1.15))
 	if "volatile" in f.elite: zone({"p": f.p, "r": 3.4, "t": .9, "dmg": f.dmg, "boom": true})
-	elif v.run.tier >= 8 and not own and not f.boss and randf() < .16: zone({"p": f.p, "r": 2.1, "t": 1.0, "dmg": f.dmg * .8, "boom": true, "spare": true})
 	if not own:
 		v.learn(roundi((D.XP.boss if f.boss else D.XP.elite if f.elite else D.XP.mob) * D.lesson(v.run.tier)))
 		if f.boss or f.elite: v.run.trophy = int(v.run.get("trophy", 0)) + 1
@@ -880,7 +869,7 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 			fx.ring(hero.p, 2.2, Color("ffe0a0"), .4)
 			sfx.play("crack", 1.6)
 		if hero.fx("goldkill") and randf() < .15:
-			for i in 4: put({"gold": roundi(randf_range(4, 8) * D.grow(D.lv(v.run)))}, f.p, 3)
+			for i in 4: put({"gold": roundi(randf_range(4, 8) * D.rich(v.run))}, f.p, 3)
 			sfx.play("coin", 1.3)
 		if hero.fx("popkill"):
 			var g := f.p
@@ -931,7 +920,7 @@ func shatter(f: Foe) -> void: # 쓰러지며 남기는 것
 	for i in m: shot({"p": f.p, "v": Vector2.from_angle(TAU * i / m) * 6.0, "r": .3, "dmg": f.dmg * .7, "life": 1.3, "mesh": "orb0", "src": null, "by": f.id})
 	if f.dye == "sticky": goo.append([f.p, 1.9, 6.0, Color("ffd070")])
 	if f.dye == "gold" and v.run:
-		for i in 6: put({"gold": roundi(randf_range(5, 9) * D.grow(D.lv(v.run)))}, f.p, 3)
+		for i in 6: put({"gold": roundi(randf_range(5, 9) * D.rich(v.run))}, f.p, 3)
 		fx.text(f.p, "반짝!", Color("ffd23f"), 40, 2.4)
 		sfx.play("coin", 1.3)
 func drop_body(f: Foe) -> void: # 맞은 쪽으로 빙글빙글 날아가다 펑
@@ -992,7 +981,7 @@ func grow() -> void: # 펫의 단계가 올랐다
 	pet.set_up()
 
 func spill(f: Foe) -> void:
-	var g: float = D.grow(D.lv(v.run)) * (1.0 + hero.st.gold / 100.0)
+	var g: float = D.rich(v.run) * (1.0 + hero.st.gold / 100.0)
 	if f.boss:
 		for i in 18: put({"gold": roundi(randf_range(10, 16) * g)}, f.p, 6)
 		for i in D.BOSS_DROP: put({"it": v.drop("boss")}, f.p, 5)
@@ -1006,10 +995,10 @@ func spill(f: Foe) -> void:
 		timer = 0
 	elif f.elite:
 		for i in 7: put({"gold": roundi(randf_range(6, 10) * g)}, f.p, 4)
-		if randf() < D.ELITE_DROP: put({"it": v.drop("elite")}, f.p, 3)
+		if randf() < D.ELITE_DROP * D.drops_up(v.run.tier): put({"it": v.drop("elite")}, f.p, 3)
 	else:
 		if randf() < .44: put({"gold": roundi(randf_range(3, 7) * g)}, f.p, 2.5)
-		if randf() < D.MOB_DROP: put({"it": v.drop("mob")}, f.p, 2.5)
+		if randf() < D.MOB_DROP * D.drops_up(v.run.tier): put({"it": v.drop("mob")}, f.p, 2.5)
 
 func put(o: Dictionary, q: Vector2, wide: float) -> void:
 	o.p = q
@@ -1391,7 +1380,7 @@ func visit() -> void: # 상인·상자·샘에 다가감
 				if not thing_used:
 					thing_used = true
 					thing = "chestopen"
-					var g: float = D.grow(D.lv(v.run)) * (1.0 + hero.st.gold / 100.0)
+					var g: float = D.rich(v.run) * (1.0 + hero.st.gold / 100.0)
 					for i in 10: put({"gold": roundi(randf_range(7, 12) * g)}, Vector2(0, .5), 4)
 					put({"it": v.drop("chest")}, Vector2(0, .5), 3)
 					fx.burst(Vector2(0, -1), Color("ffcf5a"), 40, 9)
@@ -1416,17 +1405,15 @@ func follow(dt: float) -> void:
 # ---------- 그리기 ----------
 func draw_ground() -> void:
 	var h := half * Art.U
-	ground.draw_rect(Rect2(-h - Vector2(700, 700), h * 2 + Vector2(1400, 1400)), VOID[place] if not home else Color("7ca377"))
+	ground.draw_rect(Rect2(-h - Vector2(700, 700), h * 2 + Vector2(1400, 1400)), VOID[place] if not home else Color("3c5c40"))
 	if home:
 		ground.draw_texture(Ui.art("town"), -h)
 		for d in wood: Art.put(ground, d[0], d[1] * Art.U)
 		return
 	for d in wood:
-		if not d[0].begins_with("dec"): Art.put(ground, "shade", d[1] * Art.U + Vector2(4, 0), Vector2.ONE * 1.6, 0, Color(.15, .05, .25, .25))
-		Art.put(ground, d[0], d[1] * Art.U)
+		Art.put(ground, d[0], d[1] * Art.U, Vector2.ONE, 0, DIM[place]) # 벽 너머는 어둠에 잠긴다
 	ground.draw_texture(slab.get_texture(), -Vector2(slab.size) / 2)
-	for o in paint: Art.put(ground, o[0], o[1] * Art.U, Vector2.ONE, 0, Color(1, 1, 1, .6 if o[0].begins_with("step") else 1.0))
-	for d in decor: Art.put(ground, d[0], d[1] * Art.U, Vector2.ONE, 0, Color(1, 1, 1, .62 if d[0].begins_with("dec") else 1.0)) # 풀꽃은 흐리게: 적보다 눈에 띄면 안 된다
+	for d in decor: Art.put(ground, d[0], d[1] * Art.U, Vector2.ONE, 0, Color(1, 1, 1, .8))
 
 func shape(o: Dictionary, z: float) -> PackedVector2Array: # 예고 모양
 	var p: Vector2 = o.p * Art.U
@@ -1529,7 +1516,7 @@ func draw_over() -> void:
 		for i in 3: over.draw_circle((q - d * (6 + i * 5)).round(), 4.0 - i, Color(1, .15, .4, .5 - i * .13))
 		Art.put(over, "glow", q, Vector2.ONE * .7, 0, Color(1, .2, .45, .55))
 		Art.put(over, s.mesh, q, Vector2.ONE * (1 + .1 * sin(clock * 18)) * (s.r / .32))
-	if hot and hero and not hero.dead: Art.put(over, "bang", hero.p * Art.U - Vector2(0, 50 + 2 * absf(sin(clock * 14))))
+	if hot and hero and not hero.dead: Art.put(over, "bang", hero.p * Art.U - Vector2(0, 30 + 2 * absf(sin(clock * 14))))
 	if hero and not hero.dead and not home: # 남은 대시
 		for i in hero.max_charges():
 			var q := (hero.p * Art.U + Vector2((i - (hero.max_charges() - 1) / 2.0) * 7, 9)).round()
@@ -1544,7 +1531,7 @@ func weather() -> void: # 꽃잎, 눈, 재
 		over.draw_rect(Rect2(q.round(), Vector2(2, 2) if i % 3 == 0 else Vector2.ONE), Color([Color("fffbe0"), Color.WHITE, Color("e8c090"), [Color("fff09a"), Color("c8f0ff"), Color("e8d0ff")][i % 3], Color("e8e4ff")][place], .35 + .35 * s))
 
 const SIGN := {"fight": "u_fight", "elite": "u_elite", "shop": "u_shop", "chest": "u_chest", "spring": "u_spring", "horde": "u_horde", "altar": "u_altar", "boss": "u_boss", "hold": "u_hold", "thief": "u_thief", "trap": "u_trap", "event": "u_event"}
-const DULL := Color(.74, .74, .82)
+const DULL := Color(.86, .84, .9)
 func draw_actors() -> void:
 	var c := actors
 	if home: return draw_home()
@@ -1553,6 +1540,9 @@ func draw_actors() -> void:
 	for o in rocks: if o[2]: l.append([o[0].y, func():
 		Art.put(c, "shade", o[0] * Art.U + Vector2(3, 0), Vector2.ONE * (o[1] * 1.9), 0, Color(.2, .05, .25, .26))
 		Art.put(c, o[2], o[0] * Art.U, Vector2.ONE, 0, DULL)]) # 장애물은 가라앉은 빛깔로
+	for o in fires: l.append([o[0].y, func():
+		if o[1] == "fire": Art.put(c, "shade", o[0] * Art.U, Vector2.ONE, 0, Color(.1, .04, .18, .5))
+		Art.put(c, "%s%s%d" % [o[1], "" if o[1] == "fire" else "_", posmod(int(clock * 8 + o[0].x), 3)], o[0] * Art.U)])
 	for o in rigs.list: l.append([o[0].y, func(): rigs.draw(c, o)])
 	for o in toys.list: l.append([o.p.y, func(): toys.draw(c, o)])
 	for o in pots: l.append([o[0].y, func(): Art.put(c, o[1], o[0] * Art.U)])
@@ -1592,12 +1582,18 @@ func draw_actors() -> void:
 	for f in foes: # 생명력 막대
 		if f.boss or f.hp >= f.top or f.born > 0 or f.under > 0: continue
 		var w := 26 if f.elite or f.kind == "nest" else 14
-		var q := (f.p * Art.U - Vector2(w / 2.0, f.r * 46 + 6)).round()
+		var q := (f.p * Art.U + Vector2(-w / 2.0, 5)).round()
 		c.draw_rect(Rect2(q - Vector2(1, 1), Vector2(w + 2, 4)), Color("1b1428"))
 		c.draw_rect(Rect2(q, Vector2(w * clampf(f.hp / f.top, 0, 1), 2)), Color("ffb030") if f.elite else Color("ff5070"))
-		if f.shield > 0: c.draw_rect(Rect2(q - Vector2(0, 3), Vector2(w * f.shield / (f.top * .15), 2)), Color("90e0ff"))
+		if f.shield > 0: c.draw_rect(Rect2(q + Vector2(0, 4), Vector2(w * f.shield / (f.top * .15), 2)), Color("90e0ff"))
 
-func draw_shine() -> void: # 전리품 빛기둥
+func draw_shine() -> void: # 횃불의 불빛과 전리품 빛기둥
+	if not home:
+		for o in fires: # 일렁이는 빛 웅덩이
+			var u := 1.0 + .05 * sin(clock * 9 + o[0].x * 3) + .03 * sin(clock * 23 + o[0].x)
+			var q: Vector2 = o[0] * Art.U + Vector2(0, 2 if o[1] == "fire" else 12)
+			for z in [[4.6, .16], [2.8, .2], [1.3, .24]]: Art.put(shine, "pool", q, Vector2(1.15, .85) * z[0] * u, 0, Color(GLOW[place] if o[1] != "fire" else GLOW[0], z[1]))
+		if hero and not hero.dead: Art.put(shine, "pool", hero.p * Art.U - Vector2(0, 6), Vector2.ONE * 3.4, 0, Color(1, .86, .68, .12))
 	for o in drops:
 		if not o.has("it") or o.it.r < 1 or o.t < .2: continue
 		var r: int = o.it.r

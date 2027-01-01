@@ -157,7 +157,7 @@ static func soften(h: Hero, dmg: float) -> float: # 맞기 직전. 0이면 피�
 		dmg *= .3
 		a.fx.ring(h.p, 2, Color.WHITE, .3)
 	if h.fx("bribe"):
-		var n := roundi(12 * D.grow(D.lv(a.v.run)))
+		var n := roundi(12 * D.rich(a.v.run))
 		if a.v.run.gold >= n:
 			a.v.run.gold -= n
 			dmg *= .5

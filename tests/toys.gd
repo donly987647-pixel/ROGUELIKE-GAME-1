@@ -132,13 +132,13 @@ func go() -> void:
 	ok(a.hero.hp <= 1 + a.hero.st.hp * D.SIP[1] + .01, "처치 회복의 한도")
 	# 자동 장착
 	var v: Vault = m.v
-	var r := Loot.plain("ring", 2, 9, v.rng)
+	var r := Loot.plain("ring", 2, v.rng)
 	v.stamp(r)
 	v.take(r)
 	m.got(r)
 	ok(v.worn().ring == r.id, "주우면 바로 입는다")
 	r.lock = true
-	var r2 := Loot.plain("ring", 5, 20, v.rng)
+	var r2 := Loot.plain("ring", 5, v.rng)
 	v.stamp(r2)
 	v.take(r2)
 	m.got(r2)
@@ -148,7 +148,7 @@ func go() -> void:
 	m.got(r2)
 	ok(v.worn().ring == r.id, "끄면 그대로")
 	v.save.opt.wear = true
-	var w := Loot.plain("weapon", 5, 20, v.rng, "bow")
+	var w := Loot.plain("weapon", 5, v.rng, "bow")
 	v.stamp(w)
 	v.take(w)
 	m.got(w)
@@ -160,8 +160,7 @@ func go() -> void:
 	var had: int = v.save.items.size()
 	var st := v.stand()
 	var half: int = v.price(st.shop[st.sale])
-	var full: int = st.shop[st.sale].ilv
-	ok(st.shop.size() == 3 and st.shop.all(func(i): return i.r >= 3) and half < roundi(D.PRICE[st.shop[st.sale].r] * D.SHOP_UP * D.grow(full) * .51), "마을 상점: 영웅 이상 세 벌, 하나는 반값")
+	ok(st.shop.size() == 3 and st.shop.all(func(i): return i.r >= 3) and half < roundi(D.PRICE[st.shop[st.sale].r] * D.SHOP_UP * 2.1 * .51), "마을 상점: 영웅 이상 세 벌, 하나는 반값")
 	var paid: int = v.save.gold
 	ok(v.buy(st.sale) and v.save.gold == paid - half and v.save.items.size() == had + 1 and st.shop[st.sale].is_empty(), "마을 상점: 산 값만큼 줄고 가방에 들어온다")
 	v.save.gold = 10000000

@@ -37,7 +37,7 @@ func go() -> void:
 		var v: Vault = m.v
 		var ui: Ui = m.ui
 		v.save.tier = 40; v.save.gold = 90000000; ui.tier = 40
-		for i in 60: v.own(Loot.roll(["mob", "elite", "boss"][i % 3], 36 + i % 3, i % 3, 0, 0, v.rng, 8))
+		for i in 60: v.own(Loot.roll(["mob", "elite", "boss"][i % 3], i % 3, 0, 0, v.rng))
 		for s in D.SLOTS: for i in v.save.items: if i.slot == s: v.equip(i.id); break
 		for i in v.save.items: if i.id in v.worn().values(): i.plus = 9
 		var it: Dictionary = {}
@@ -45,8 +45,6 @@ func go() -> void:
 		ui.hunt(); await inside(ui, "던전 입구")
 		ui.tower(); await inside(ui, "탑")
 		v.save.opt.aim = {}; v.save.opt.erase("aim")
-		ui.board(); await inside(ui, "의뢰")
-		v.save.quest[0].at -= 999999; ui.board(); await inside(ui, "의뢰 완료")
 		ui.shop(); await inside(ui, "상점")
 		ui.fitting(); await inside(ui, "어떻게 입을까")
 		ui.options(m.resume); await inside(ui, "설정")
@@ -58,23 +56,30 @@ func go() -> void:
 		ok(it.aff[1][0] != o[0] and v.save.gold < gold and it.aff[0][0] != o[0], "고른 줄만 다른 옵션으로 바뀐다")
 		await inside(ui, "옵션 뽑은 뒤")
 		var two_: Array = [] # 합성: 모자라면 단추가 잠기고, 다 모으면 장비창에서도 합성 쪽에서도 오른다
-		for i in 2: two_.append(Loot.plain("glove", 2, 190, v.rng, "", 7)); v.own(two_[i])
+		v.save.items = v.save.items.filter(func(x): return x.slot != "glove" or x.r != 2)
+		for i in 2: two_.append(Loot.plain("glove", 2, v.rng, "", 5, 1)); v.own(two_[i])
 		ui.gear(m.resume, "bag"); ui.pick = two_[0].id; ui.redo(); await inside(ui, "합성 전의 장비")
-		var has_: int = v.kin(two_[0]).size()
-		ok(ui.find_child("join", true, false).text == "합성 %d/%d" % [has_, D.JOIN[2]] and ui.find_child("join", true, false).disabled == (has_ < D.JOIN[2]), "같은 장비가 몇 개인지 보인다")
-		for i in D.JOIN[2]: v.own(Loot.plain("glove", 2, 190, v.rng, "", 7))
-		var heroes_ := func() -> int: return v.save.items.filter(func(x): return x.slot == "glove" and x.r == 3 and x.u != "").size()
-		var was_: int = heroes_.call(); ui.redo(); await wait(2); ui.find_child("join", true, false).pressed.emit(); await inside(ui, "합성할까요")
+		ok(ui.find_child("join", true, false).text == "합성 2/3" and ui.find_child("join", true, false).disabled, "같은 장비가 몇 개인지 보인다")
+		v.own(Loot.plain("glove", 2, v.rng, "", 5, 1)); var n_: int = v.save.items.size()
+		ui.redo(); await wait(2); ui.find_child("join", true, false).pressed.emit(); await inside(ui, "합성할까요")
 		ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "합성")[0].pressed.emit(); await inside(ui, "합성 결과")
-		ok(heroes_.call() == was_ + 1, "누르면 이름 있는 영웅 장비로 태어난다")
-		for i in 7: v.own(Loot.plain("boot", i % 2, 190, v.rng)); v.own(Loot.unique("doom", 190, v.rng))
+		ok(v.save.items.size() == n_ - 2 and v.save.items.any(func(x): return x.slot == "glove" and x.r == 2 and D.q(x) == 6), "누르면 같은 등급 그대로 랭크가 하나 오른다")
+		for i in 7: v.own(Loot.plain("boot", i % 2, v.rng, "", 1, 1)); v.own(Loot.unique("doom", v.rng))
 		ui.gear(m.resume, "fuse"); await inside(ui, "합성 쪽"); ui.find_child("all", true, false).pressed.emit(); await inside(ui, "한꺼번에 합성")
 		ok(v.join_count() == 0, "한꺼번에 합친다"); ui.redo(); await wait(2); ui.intro(); await inside(ui, "첫 화면")
 		var card: Control = ui.find_child("passport", true, false); v.had = true; ui.intro(); await wait(60); card = ui.find_child("passport", true, false)
+		var keep := var_to_str(v.save) # 뒤에서 도는 전투는 내 기록을 건드리지 않는다
+		for s_ in D.SLOTS + ["pet"]:
+			ui.find_child("worn_" + s_, true, false).pressed.emit(); await wait(12)
+			var note: Control = ui.find_child("about", true, false); var at_ := note.get_global_rect() if note else Rect2()
+			if not note or not Rect2(Vector2.ZERO, ui.size).grow(1).encloses(at_): ok(false, "첫 화면: %s의 정보가 화면 안에 뜬다 %s" % [s_, at_])
+			ui.drop_note(); await wait(2)
+		await wait(900); ok(var_to_str(v.save) == keep, "첫 화면의 전투는 기록을 건드리지 않는다")
+		for b_ in ui.find_children("*", "Button", true, false): if b_.is_visible_in_tree() and not Rect2(Vector2.ZERO, ui.size).encloses(b_.get_global_rect()): ok(false, "첫 화면의 단추가 잘리지 않는다: " + b_.text)
 		ok(card and root.get_visible_rect().grow(2).encloses(card.get_global_rect().grow(-2)) and not ui.find_children("*", "Button", true, false).any(func(b): return b.is_visible_in_tree() and not card.is_ancestor_of(b) and b.get_global_rect().intersects(card.get_global_rect())), "첫 화면의 내 정보가 화면 안에 있고 단추를 가리지 않는다 %s" % [card.get_global_rect() if card else "없음"])
 		ui.gear(m.resume, "bag"); await inside(ui, "장비창")
 		var few: Array = v.save.items.duplicate() # 끝없는 가방: 천 개가 넘어도 보이는 만큼만 만들고, 내리면 이어진다
-		for i in 1200: v.own(Loot.plain("ring", i % 4, 1 + i % 60, v.rng))
+		for i in 1200: v.own(Loot.plain("ring", i % 4, v.rng))
 		ui.pick = -1; ui.gear(m.resume, "bag"); await inside(ui, "아주 큰 가방")
 		var count_ := func() -> int: return ui.find_child("grid", true, false).find_children("*", "Cell", true, false).size()
 		var n0: int = count_.call()

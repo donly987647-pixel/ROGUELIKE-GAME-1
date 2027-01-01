@@ -98,7 +98,7 @@ func ring(o: Dictionary) -> void:
 	for i in mini(7, l.size()): a.falls.append([l[i].p, .4 + i * .13])
 func oink(o: Dictionary) -> void:
 	o.n += 1
-	var g: float = D.grow(D.lv(a.v.run)) * (1.0 + a.hero.st.gold / 100.0)
+	var g: float = D.rich(a.v.run) * (1.0 + a.hero.st.gold / 100.0)
 	a.put({"gold": roundi(randf_range(2, 5) * g)}, o.p, 2.6)
 	a.sfx.play("coin", .8 + o.n * .05)
 	a.fx.burst(o.p, Color("ffd23f"), 6, 7)

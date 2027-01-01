@@ -44,7 +44,7 @@ static func bar(u: Ui, to: Node) -> void: # 용사 레벨과 경험
 	to.add_child(c)
 static func u_bar(c: Control, r: Rect2, k: float, col: Color, t: String, z := 20) -> void:
 	c.draw_rect(r, Ui.INK)
-	c.draw_rect(r.grow(-4), Color("8a6474"))
+	c.draw_rect(r.grow(-4), Color("2a1c2e"))
 	var q := Rect2(r.position + Vector2(4, 4), Vector2((r.size.x - 8) * clampf(k, 0, 1), r.size.y - 8))
 	c.draw_rect(q, col)
 	c.draw_rect(Rect2(q.position, Vector2(q.size.x, q.size.y * .35)), col.lightened(.35))
@@ -106,7 +106,7 @@ static func titles(u: Ui, all: Node, keep: int) -> void:
 			Art.fit(b, x.ic, Vector2(40, 39), 48, Color.WHITE if has_ else Icon.DARK)
 			b.draw_string(Ui.F11, Vector2(76, 36), x.n, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 82, 24, Ui.ROSE if has_ else Ui.DIM)
 			b.draw_string(Ui.F9, Vector2(76, 62), "쓰는 중" if on else "얻음" if has_ else x.how, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 82, 20, Ui.GOOD if on else Ui.DIM)
-			if id == suit: b.draw_rect(Rect2(Vector2(2, 2), b.size - Vector2(4, 4)), Color("e84050"), false, 5))
+			if id == suit: b.draw_rect(Rect2(Vector2(2, 2), b.size - Vector2(4, 4)), Color("ffd23f"), false, 5))
 		b.pressed.connect(func():
 			suit = id
 			u.sfx.play("tap")
@@ -232,11 +232,11 @@ static func total(o: Dictionary, n: int) -> String: # 지금까지 쌓인 것
 # ---------- 던전의 전리품 표 ----------
 static func chance(u: Ui, id: String, b: String) -> float: # 이 보스를 한 번 잡을 때 그 장비가 나올 확률(%)
 	var x: Dictionary = D.UNIQ[id]
-	var o := Loot.odds("boss", u.tier, u.v.stats().luck, u.v.save.pity)
+	var o := Loot.odds("boss", u.v.stats().luck, u.v.save.pity)
 	var mates := D.UNIQ.values().filter(func(q): return q.src == x.src and q.r == x.r).size()
 	var p: float = o[x.r] / 100.0 / mates
 	var own := Loot.own_rate(x.r, D.region(b), b) if b else 0.0
-	if x.r < 7 and x.r > 3 and b != "": p *= own if x.src.begins_with("b") or x.src == "night" else (1 - own) * (D.SET_OWN / (1.0 + D.SET_TIER.values().filter(func(t): return u.tier >= t).size()) if x.src.begins_with("set") else 1.0)
+	if x.r < 7 and x.r > 3 and b != "": p *= own if x.src.begins_with("b") or x.src == "night" else (1 - own) * (D.SET_OWN / (1.0 + D.SET_ANY.size()) if x.src.begins_with("set") else 1.0)
 	return (1 - pow(1 - p, 3)) * 100
 static func drops(u: Ui, back: Callable) -> void:
 	u.again = func(): drops(u, back)
@@ -246,7 +246,6 @@ static func drops(u: Ui, back: Callable) -> void:
 	var all := u.col(m, 10)
 	var head := u.row(all, 12)
 	u.title(head, "전리품 표", 36)
-	if not u.tall: u.label(head, "난이도 %d 기준" % u.tier, 20, Ui.CREAM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	u.gap(head)
 	u.helper(head, "drops")
 	u.button(head, "닫기", back).custom_minimum_size.x = 110
@@ -275,7 +274,7 @@ static func drops(u: Ui, back: Callable) -> void:
 				c.draw_string(Ui.F9, Vector2(0, z.y - 8), "%d회 토벌" % v.beat(b), HORIZONTAL_ALIGNMENT_CENTER, z.x, 20, Ui.ROSE if v.beat(b) else Ui.DIM)
 				if v.save.aim == b: Stall.tag(c, Vector2(z.x / 2, 16), "노리는 중", Color("ffe070"))
 				elif v.wanted() == b: Stall.tag(c, Vector2(z.x / 2, 16), "수배!", Color("ffe070"))
-				if b == foe: c.draw_rect(Rect2(Vector2(2, 2), z - Vector2(4, 4)), Color("e84050"), false, 5))
+				if b == foe: c.draw_rect(Rect2(Vector2(2, 2), z - Vector2(4, 4)), Color("ffd23f"), false, 5))
 			c.pressed.connect(func():
 				foe = b
 				u.sfx.play("tap")
@@ -310,17 +309,17 @@ static func boss(u: Ui, s: Node, back: Callable) -> void:
 		if local: batch(u, s, "%s의 보스 전리품" % D.ACT[land].n, local, foe)
 		batch(u, s, "%s의 전설 세트" % D.ACT[land].n, D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == "set%d" % (land + 1 if land < D.SKY else 6)), foe)
 	u.title(s, "등급이 나올 확률 (1개마다)", 29)
-	grades(u, s, Loot.odds("boss", u.tier, v.stats().luck, v.save.pity))
+	grades(u, s, Loot.odds("boss", v.stats().luck, v.save.pity))
 static func grades(u: Ui, s: Node, o: Array) -> void:
 	var f := u.flow(s, 8)
 	for i in o.size():
 		if o[i] <= 0: continue
 		var p := u.panel(f, 10, "card", Color.WHITE.lerp(D.RCOL[i], .2))
 		var q := u.col(p, 0)
-		u.label(q, D.RAR[i], 20, D.RCOL[i].darkened(.15), HORIZONTAL_ALIGNMENT_CENTER)
+		u.label(q, D.RAR[i], 20, D.RCOL[i].lightened(.22), HORIZONTAL_ALIGNMENT_CENTER)
 		u.label(q, Ui.pct(o[i]), 24, Ui.TXT, HORIZONTAL_ALIGNMENT_CENTER)
-	var more := Loot.extra(Loot.spill("boss", u.tier, u.v.stats().luck, u.v.save.pity))
-	u.rich(s, "전설 이상은 %d%%까지만 나옵니다. 넘치는 행운은 신화 이상과 품질로 갑니다.%s" % [D.LEG_CAP, " 지금은 품질을 평균 %.1f번 더 뽑아 가장 좋은 것을 받습니다." % more if more > 0 else ""], 20)
+	var more := Loot.extra(Loot.spill("boss", u.v.stats().luck, u.v.save.pity))
+	u.rich(s, "전설 이상은 %d%%까지만 나옵니다. 넘치는 행운은 신화 이상과 랭크로 갑니다.%s" % [D.LEG_CAP, " 지금은 랭크를 평균 %.1f번 더 뽑아 가장 좋은 것을 받습니다." % more if more > 0 else ""], 20)
 static func batch(u: Ui, s: Node, t: String, l: Array, b: String) -> void: # 장비 묶음: 이름과 그림은 보이고 힘은 얻어야 밝혀진다
 	u.title(s, t, 29)
 	var g := u.shelf(s, 2 if not u.tall else 1)
@@ -345,7 +344,7 @@ static func batch(u: Ui, s: Node, t: String, l: Array, b: String) -> void: # 장
 		w.add_child(ic)
 		var q := u.col(w, 2)
 		q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		u.label(q, o.n, 24, tone.darkened(.15), HORIZONTAL_ALIGNMENT_LEFT, true)
+		u.label(q, o.n, 24, tone.lightened(.22), HORIZONTAL_ALIGNMENT_LEFT, true)
 		var line := "%s %s" % ["전설 세트" if o.has("set") else D.RAR[o.r], D.KIND_KO[o.k] if o.has("k") else D.SLOT_KO[o.slot]]
 		if b: line += " · %s" % ("반드시 하나" if o.src == "night" else Ui.pct(chance(u, id, b)))
 		u.label(q, line, 20, Ui.DIM)
@@ -353,10 +352,9 @@ static func batch(u: Ui, s: Node, t: String, l: Array, b: String) -> void: # 장
 static func common(u: Ui, s: Node) -> void:
 	var v := u.v
 	u.title(s, "어디서 얼마나 나오나", 29)
-	u.table(s, [["작은 적 (장비 %d%%)" % roundi(D.MOB_DROP * 100), "mob"], ["정예 (장비 %d%%)" % roundi(D.ELITE_DROP * 100), "elite"], ["보물 상자", "chest"], ["마법 솥 (살짝)", "altar"], ["마법 솥 (푹)", "altar2"], ["마법 솥 (바닥까지)", "altar3"], ["막 보스 (3개)", "boss"], ["상점", "shop"]].map(func(o): return [o[0], Loot.odds(o[1], u.tier, v.stats().luck, 0 if o[1] == "shop" else v.save.pity)]))
+	u.table(s, [["작은 적 (장비 %d%%)" % roundi(D.MOB_DROP * 100), "mob"], ["정예 (장비 %d%%)" % roundi(D.ELITE_DROP * 100), "elite"], ["보물 상자", "chest"], ["마법 솥 (살짝)", "altar"], ["마법 솥 (푹)", "altar2"], ["마법 솥 (바닥까지)", "altar3"], ["막 보스 (3개)", "boss"], ["상점", "shop"]].map(func(o): return [o[0], Loot.odds(o[1], v.stats().luck, 0 if o[1] == "shop" else v.save.pity)]))
 	var of := func(src: String): return D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == src)
 	batch(u, s, "태초: 누구도 본 적 없는 것", of.call("origin"), "")
 	batch(u, s, "고대: 전설보다 오래된 것", of.call("ancient"), "")
-	batch(u, s, "어디서나", of.call("any"), "")
+	batch(u, s, "어디서나", of.call("any") + of.call("deep"), "")
 	batch(u, s, "상점에서만", of.call("shop"), "")
-	batch(u, s, "난이도 %d부터" % D.DEEP_TIER, of.call("deep"), "")

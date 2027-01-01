@@ -26,9 +26,9 @@ func go() -> void:
 	v.save.train = {"power": 8, "eye": 4}
 	for b in ["cake", "mole", "rex", "sundae", "yeti"]: v.save.n["b_" + b] = 7 if b == "cake" else 2
 	v.save.n.bosses = 20
-	for i in 46: v.own(Loot.roll(["mob", "elite", "boss"][i % 3], 1 + i % 3, i % 3, 0, 0, v.rng, 6 + i / 2, -1, "rex"))
-	for id in ["riceblade"]: if D.UNIQ.has(id): v.own(Loot.unique(id, 20, v.rng))
-	for r in [6, 7]: v.own(Loot.unique(D.UNIQ.keys().filter(func(k): return D.UNIQ[k].r == r)[0], 20, v.rng))
+	for i in 46: v.own(Loot.roll(["mob", "elite", "boss"][i % 3], i % 3, 0, 0, v.rng, -1, "rex"))
+	for id in ["riceblade"]: if D.UNIQ.has(id): v.own(Loot.unique(id, v.rng))
+	for r in [6, 7]: v.own(Loot.unique(D.UNIQ.keys().filter(func(k): return D.UNIQ[k].r == r)[0], v.rng))
 	v.best_set()
 	v.news()
 	for i in 3: v.sell(v.save.items.filter(func(i): return not v.safe(i))[0].id)
@@ -81,13 +81,13 @@ func go() -> void:
 	v.run.xp = 900
 	v.run.gold = 400
 	for i in 4:
-		var it := Loot.roll("boss", 3, i % 3, 60, 0, v.rng, 30)
+		var it := Loot.roll("boss", i % 3, 60, 0, v.rng)
 		v.stamp(it)
 		v.take(it)
 	v.save.n.b_rex = 4
 	var got := v.secure()
 	got.xp = 30
-	got.wanted = Loot.unique("phoenix" if D.UNIQ.has("phoenix") else D.UNIQ.keys()[40], 20, v.rng)
+	got.wanted = Loot.unique("phoenix" if D.UNIQ.has("phoenix") else D.UNIQ.keys()[40], v.rng)
 	got.level = 2
 	ui.secured(got, 0, false)
 	await snap("secured", 60)

@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pix
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import numpy as np
 from PIL import Image
-import cast, icons, world, more, town, land, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, npc, lib
+import cast, icons, world, more, town, land, second, third, fourth, fifth, sixth, seventh, eighth, ninth, eleventh, twelfth, thirteenth, fourteenth, npc, lib
 from lib import S
 from scipy.ndimage import binary_dilation
 got = {}
@@ -45,6 +45,22 @@ def add(n, s):  # 빈 가장자리를 잘라 낸다
     got[n] = (a[y0:ys.max() + 1, x0:xs.max() + 1], s.ox - x0, s.oy - y0)
 npc.extra(add); cast.sheets(add); sixth.sheets(add); icons.icons(add); world.fx_(add); land.land(add); second.extra(add); third.extra(add); fourth.extra(add); fifth.extra(add); seventh.extra(add); ninth.extra(add); twelfth.extra(add); thirteenth.extra(add)
 for n, (f, w, h) in {**world.PROP, **town.PROP}.items(): s = S(w, h); f(s); add(n, s.outline())
+# ---- 작은 도트로 새로 찍은 것들이 옛 그림을 대신한다. 빛깔을 가라앉히지 않는다
+import tiny, horde, lords, folk, realm
+def raw(n, s): a = np.clip(s.a, 0, 255).astype('uint8'); ys, xs = np.nonzero(a[..., 3]); y0, x0 = ys.min(), xs.min(); got[n] = (a[y0:ys.max() + 1, x0:xs.max() + 1], s.ox - x0, s.oy - y0)
+def worn(a):  # 모자 아이콘을 작은 머리에 맞춰 줄인다: 칸마다 가장 많은 빛깔을 고르고 먹 테두리를 새로 두른다
+    ink = np.abs(a[..., :3].astype(int) - lib.rgb(lib.INK)).sum(-1) < 30; on = (a[..., 3] > 0); ys, xs = np.nonzero(on & ~ink); a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; ink = ink[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; h, w = a.shape[:2]; W_ = 13 if w > 15 else 11; H_ = max(4, min(9, round(h * W_ / w))); s = tiny.T(30, 30)
+    for j in range(H_):
+        for i in range(W_):
+            c = a[int(j * h / H_):max(int(j * h / H_) + 1, int((j + 1) * h / H_)), int(i * w / W_):max(int(i * w / W_) + 1, int((i + 1) * w / W_))].reshape(-1, 4); c = c[c[:, 3] > 0]
+            if len(c) * 2 < (h / H_) * (w / W_) * .8: continue
+            u, k = np.unique(c[:, :3], axis=0, return_counts=True); k = k * np.where(np.abs(u.astype(int) - lib.rgb(lib.INK)).sum(-1) < 30, .45, 1); s.a[s.oy - H_ + j, s.ox - W_ // 2 + i] = [*u[k.argmax()], 255]
+    return s.rim()
+for n in [n for n in got if n.startswith('hat_')]: raw('h_' + n[4:], worn(got['i_' + n[4:]][0]))
+for m in (horde, lords, folk, realm): m.sheets(raw)
+tiny.hero(raw)
+for n in list(got):
+    if n.startswith(('hat_', 'hero_back', 'patch', 'step', 'set', 'b_board', 'b_stash', 'npc_board')) or n in ('wall0', 'wall1', 'wall2', 'wall3', 'wall4', 'sheep0', 'sheep1', 'sheep2', 'sheep3'): del got[n]
 os.makedirs('art', exist_ok=True)
 W = 1024; x = y = mh = 0; at = {}
 for n in sorted(got, key=lambda n: -got[n][0].shape[0]):
@@ -68,11 +84,10 @@ with open('scripts/atlas.gd', 'w') as f:
     f.write('}\n')
 if os.environ.get('ATLAS'): sys.exit()  # 작은 그림만 다시 만들 때
 def out(n, s, z=1): Image.fromarray(np.repeat(np.repeat(np.clip(s.a, 0, 255).astype('uint8'), z, 0), z, 1), 'RGBA').save(f'art/{n}.png', optimize=True)
-for i in range(5): out(f'floor{i}', world.floor(i).grade(*DUSK))
-for n, s in world.skins().items(): out(n, s, 3)
+for i in range(5): out(f'floor{i}', realm.floor(i)); out(f'side{i}', realm.side(i))
+for n, s in realm.skins().items(): out(n, s, 3)
 for i, n in enumerate(('scene0', 'scene1', 'scene2')): out(n, world.scene(i, got))
-[out('stage_' + n, f().grade(.76, .74, .07)) for n, f in fourth.STAGE.items()]
+[out('stage_' + n, f().grade(.5, .78, .1)) for n, f in fourth.STAGE.items()]
 for i in (3, 4): out(f'scene{i}', fifth.scene(i, got))
-out('town', town.ground().grade(*TOWN)); out('title', tenth.day(640, 360, got)); out('title_tall', tenth.day(360, 640, got))
-[out('run_' + k, tenth.strip(k, got)) for k in ('cloud', 'far', 'mid', 'road')]
+out('town', realm.town())
 print(len(got), '장', sheet.shape)

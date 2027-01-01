@@ -26,7 +26,7 @@ func stage(id: String, foes: Array, crit := 0) -> void: # 이 장비만 끼고 �
 	v.save.gold = 0
 	var u: Dictionary = D.UNIQ.get(id, {})
 	if u:
-		var it := Loot.unique(id, 1, v.rng)
+		var it := Loot.unique(id, v.rng)
 		it.aff = []
 		v.own(it)
 		v.save.equip[it.slot] = it.id
@@ -106,7 +106,7 @@ func base() -> void:
 	stage("", [F]); a.hurt(a.foes[0], 1, {"main": true}); var u0 := h.ult; stage("lordhand", [F]); a.hurt(a.foes[0], 1, {"main": true}); ok(is_equal_approx(h.ult, u0 * 1.6), "용암 초코 장갑: 궁극기 충전 +60%")
 	stage("abysscrown", [F, F + Vector2(1.9, 0)], 100); a.hurt(a.foes[0], 1, {"main": true}); ok(lost(1) > 0, "초코 드래곤 왕관: 치명타 폭발")
 	stage("midas", [F]); h.st.atk = 100; a.hurt(a.foes[0], 1, {"sec": true}); w = lost(); m.v.run.gold = 100000; a.hurt(a.foes[0], 1, {"sec": true}); ok(lost() - w > w * 1.2, "금화 초콜릿 반지: 골드만큼 피해")
-	stage("", []); var it := Loot.plain("ring", 2, 1, m.v.rng); var p0: int = m.v.price(it); stage("haggle", []); ok(absf(m.v.price(it) / float(p0) - .7) < .02, "단골손님 조끼: 30% 할인")
+	stage("", []); var it := Loot.plain("ring", 2, m.v.rng); var p0: int = m.v.price(it); stage("haggle", []); ok(absf(m.v.price(it) / float(p0) - .7) < .02, "단골손님 조끼: 30% 할인")
 	stage("gambler", [F]); h.st.atk = 100; var lo := 1e9; var hi := 0.0
 	for i in 200:
 		w = lost(); a.hurt(a.foes[0], 1, {"sec": true}); lo = minf(lo, lost() - w); hi = maxf(hi, lost() - w)
@@ -209,7 +209,7 @@ func base() -> void:
 	var u: Ui = m.ui
 	var tap := func(w: String): u.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with(w) and not b.disabled and not b.is_queued_for_deletion())[0].pressed.get_connections().map(func(c): return c.callable)[0].call()
 	var put := func() -> Dictionary:
-		var new_ := Loot.plain("armor", 0, 3, m.v.rng); m.v.own(new_); m.v.save.gold = 99999; u.pick = new_.id; u.redo(); return new_
+		var new_ := Loot.plain("armor", 0, m.v.rng); m.v.own(new_); m.v.save.gold = 99999; u.pick = new_.id; u.redo(); return new_
 	var got: Dictionary = put.call(); tap.call("강화")
 	var fg: Forge = u.find_child("forge", false, false); fg.hit()
 	for i in 200: fg._process(1 / 60.0) # 망치질이 끝나야 붙는다
@@ -233,7 +233,7 @@ func fresh() -> void:
 		m.v.save.skill[s] = 1
 		m.v.save.pair = {k: [s, Vault.book(k).filter(func(x): return x != s)[0]]}
 		stage("", [])
-		var w_ := Loot.plain("weapon", 0, 1, m.v.rng, k)
+		var w_ := Loot.plain("weapon", 0, m.v.rng, k)
 		m.v.save.equip = {}
 		m.v.run.worn = {}
 		w_.id = 9999
@@ -266,7 +266,7 @@ func fresh() -> void:
 		var one: float = lost(0) / h.st.atk
 		ok(one > 7 and one < 40 and lost(1) > 0, "%s: 공격력의 %.0f%% + %.0f%%" % [D.ULT[k].n, one * 100, lost(1) / h.st.atk * 100])
 		m.v.save.items.pop_back()
-	arm.call("sword", "guard", [F]); h.want.s1 = .2; run(.2); h.harm(50, F); ok(h.hp == h.st.hp and lost() > h.st.atk * 4, "설탕 방패: 막으면 받아친다")
+	arm.call("sword", "guard", [F]); a.foes[0].stun = 9; h.want.s1 = .2; run(.2); h.harm(50, F); ok(h.hp == h.st.hp and lost() > h.st.atk * 4, "설탕 방패: 막으면 받아친다")
 	m.v.save.items.pop_back(); m.v.save.pair = {}; m.v.leave(); m.v.save.equip = {}
 	print("새 적")
 	var meet := func(id: String, q: Vector2) -> Foe:
@@ -413,8 +413,8 @@ func rooms() -> void:
 			ok(open and a.thing_used and a.gates.size() == 2 and not h.dead and h.hp <= h.st.hp + .01, "%s: %s%s" % [D.EVENT[k].n, D.EVENT[k].o[i][0], " (싸움)" if fight else ""])
 	m.v.save.level = 12; stage("", []); m.v.save.level = 1
 	ok(m.ui.now == "relics" and m.v.run.again == 2, "모험 도시락: 출발하며 유물을 고른다"); m.on_act("again", null); ok(m.ui.now == "relics" and m.v.run.again == 1, "유물 다시 뽑기"); m.on_act("relic", "honey"); ok(m.ui.now == "" and m.v.run.relics.has("honey"), "고르면 이어진다")
-	stage("", []); m.v.save.opt.melt = 2; m.v.save.opt.weak = true; var junk := Loot.plain("weapon", 0, 1, m.v.rng, m.v.at("weapon").get("kind", "sword")); junk.base = {"atk": 1}; junk.aff = []; m.v.save.equip.weapon = m.v.save.items[0].id; m.v.run.worn.weapon = m.v.save.items[0].id; a.put({"it": junk}, h.p, 1); a.sweep(); ok(m.v.run.bag.is_empty() and m.v.run.gold > 0, "자동 정리: 주우면 골드"); m.v.save.opt.melt = -1; m.v.save.opt.weak = false
-	stage("", []); m.v.save.items.clear(); m.v.run.worn = {}; m.v.save.items = []; var best := Loot.plain("armor", 3, 9, m.v.rng); m.v.own(best)
+	stage("", []); m.v.save.opt.melt = 2; m.v.save.opt.weak = true; var junk := Loot.plain("weapon", 0, m.v.rng, m.v.at("weapon").get("kind", "sword")); junk.base = {"atk": 1}; junk.aff = []; m.v.save.equip.weapon = m.v.save.items[0].id; m.v.run.worn.weapon = m.v.save.items[0].id; a.put({"it": junk}, h.p, 1); a.sweep(); ok(m.v.run.bag.is_empty() and m.v.run.gold > 0, "자동 정리: 주우면 골드"); m.v.save.opt.melt = -1; m.v.save.opt.weak = false
+	stage("", []); m.v.save.items.clear(); m.v.run.worn = {}; m.v.save.items = []; var best := Loot.plain("armor", 3, m.v.rng); m.v.own(best)
 	m.ui.secured({"gold": 1, "xp": 1, "items": [best], "melted": 0, "boss": "cake"}, 0, false)
 	var wb: Array = m.ui.find_children("*", "Button", true, false).filter(func(b): return "바로 입기" in b.text)
 	for c in wb[0].pressed.get_connections(): c.callable.call()
@@ -425,6 +425,6 @@ func rooms() -> void:
 	ok(m.ui.now == "fallen" and m.v.run.is_empty() and m.v.save.xp + m.v.save.level * 100 > n0 + 100, "사망 정산 화면, 첫 방에서 져도 경험이 남는다")
 	stage("", []); a.home = false; a.lv_was = m.v.save.level; m.hud.toasts.clear(); h = a.hero; h.hp = h.st.hp * .5; var hp0 := h.hp; var atk0: float = h.st.atk; m.v.learn(D.xp_need(m.v.save.level)); a.step(1 / 60.0)
 	ok(h.st.atk > atk0 and h.hp > hp0 and a.fx.glints.any(func(g): return g.k == "pillar") and m.hud.toasts.size() == 1, "모험 중 레벨 업: 바로 강해지고 회복하며 빛기둥과 카드가 뜬다")
-	m.hud.toasts.clear(); for i in 3: m.hud.junk(Loot.plain("boot", 0, 1, m.v.rng), 50)
+	m.hud.toasts.clear(); for i in 3: m.hud.junk(Loot.plain("boot", 0, m.v.rng), 50)
 	ok(m.hud.toasts.size() == 1 and m.hud.toasts[0].sold == [3, 150], "잇달아 정리한 장비는 카드 한 장에 더한다")
 	m.bot = true; m.on_act("retry", [2, false]); ok(m.v.run.tier == 2 and m.ui.now == "", "바로 다시 도전")

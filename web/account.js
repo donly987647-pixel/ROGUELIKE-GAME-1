@@ -135,7 +135,7 @@ window.Account = (cfg) => {
       const s = x.sum, sec = (t, ...c) => el('section', {}, el('h3', { textContent: t }), ...c), dl = l => el('dl', {}, ...arr(l).flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: typeof v === 'number' ? num(v) : String(v) })]));
       side.replaceChildren(el('button', { className: 'back', textContent: '← 명단으로', onclick: () => body.classList.remove('deep') }), el('h2', { textContent: x.name }),
         el('p', { textContent: `가입 ${day(x.made)} · 접속 ${ago(x.seen, now)} · 저장 ${ago(x.saved, now)}` }));
-      if (x.saved) side.append(sec('지금', dl(s.now)), sec('입은 장비', el('ul', {}, ...arr(s.gear).map(g => { const c = el('b', { textContent: `${g.n}${g.plus ? ' +' + g.plus : ''}` }); c.style.color = RC[g.r] || RC[0]; return el('li', {}, el('span', { textContent: g.slot }), c, el('i', { textContent: `${g.rank} · 레벨 ${g.lv}` })); }))), sec('능력치', dl(s.stats)), sec('모험 기록', dl(s.log)), sec('펫', el('p', { textContent: arr(s.pets).join(', ') || '아직 없음' })));
+      if (x.saved) side.append(sec('지금', dl(s.now)), sec('입은 장비', el('ul', {}, ...arr(s.gear).map(g => { const c = el('b', { textContent: `${g.n}${g.plus ? ' +' + g.plus : ''}` }); c.style.color = RC[g.r] || RC[0]; return el('li', {}, el('span', { textContent: g.slot }), c, el('i', { textContent: g.rank })); }))), sec('능력치', dl(s.stats)), sec('모험 기록', dl(s.log)), sec('펫', el('p', { textContent: arr(s.pets).join(', ') || '아직 없음' })));
       else side.append(el('p', { textContent: '가입만 하고 아직 모험을 시작하지 않았습니다.' }));
       body.classList.add('deep'); side.scrollTop = 0;
     };

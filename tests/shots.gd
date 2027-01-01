@@ -18,7 +18,7 @@ func snap(t: String) -> void:
 	print("%s 그리기 %d 삼각형 %d" % [t, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	root.get_texture().get_image().save_png("%s/%02d_%s.png" % [dir, step, t])
 func fake(n: int) -> void:
-	for i in n: m.v.own(Loot.roll("boss" if i % 4 == 0 else "elite", 2, i % 3, 60, 0, m.v.rng))
+	for i in n: m.v.own(Loot.roll("boss" if i % 4 == 0 else "elite", i % 3, 60, 0, m.v.rng))
 func luck(a: float, b: float) -> void: # 다음 주사위가 이 사이에 나오게
 	for i in 9999:
 		m.v.rng.seed = i
@@ -64,9 +64,9 @@ func _process(_d: float) -> bool:
 		2:
 			snap("codex")
 			fake(46)
-			v.own(Loot.unique("o_glove", 5, v.rng)); v.own(Loot.unique("o_armor", 5, v.rng))
+			v.own(Loot.unique("o_glove", v.rng)); v.own(Loot.unique("o_armor", v.rng))
 			v.save.gold = 45210;
-			for i in ["choco_helm", "choco_armor", "choco_glove"]: v.own(Loot.unique(i, 9, v.rng)); v.equip(v.save.items[-1].id)
+			for i in ["choco_helm", "choco_armor", "choco_glove"]: v.own(Loot.unique(i, v.rng)); v.equip(v.save.items[-1].id)
 			for s in D.SLOTS.slice(0, 5): # 반지·목걸이는 비워 더 강한 것 표시를 본다
 				for it in v.save.items: if it.slot == s and it.r >= 2 and v.force(v.stats(it)) > v.force(v.stats()): v.equip(it.id)
 			m.ui.pick = v.save.equip.glove
@@ -86,7 +86,7 @@ func _process(_d: float) -> bool:
 			m.ui.pick = -1; m.ui.look = "twins"; m.ui.gear(m.resume); wait = 3; step = 29
 		30: snap("gear2"); step = 3; m.play(); a.hero.p = Vector2(0, 2); wait = 95
 		4: snap("act1"); a.hero.want.s1 = .2; a.hero.cd = [0, 0]; wait = 8
-		5: snap("skill"); a.put({"it": Loot.unique("o_ring", 3, v.rng)}, a.hero.p, 3); a.put({"it": Loot.unique("windblade", 3, v.rng)}, a.hero.p, 3); a.put({"it": Loot.roll("chest", 1, 0, 0, 0, v.rng)}, a.hero.p, 3); wait = 16
+		5: snap("skill"); a.put({"it": Loot.unique("o_ring", v.rng)}, a.hero.p, 3); a.put({"it": Loot.unique("windblade", v.rng)}, a.hero.p, 3); a.put({"it": Loot.roll("chest", 0, 0, 0, v.rng)}, a.hero.p, 3); wait = 16
 		6: snap("legend"); go(0, 4, "boss"); wait = 190
 		7: snap("boss1"); go(1, 3, "elite"); wait = 120
 		8: snap("act2"); go(1, 4, "boss"); wait = 200
@@ -184,9 +184,9 @@ func _process(_d: float) -> bool:
 		209: snap("bag2"); m.ui.gear(m.resume, "smith"); wait = 4
 		210: snap("smith"); m.ui.gear(m.resume, "bag"); wait = 4
 		211: snap("bag")
-		213: v.save.quest = []; v.board(); v.save.quest[0].at -= 999; v.save.stamps = 3; m.ui.board(); wait = 4
-		214: snap("board"); v.save.stamps = 4; m.ui.prize = v.claim(0); m.ui.board(); wait = 4
-		215: snap("board2"); v.save.tier = 12; v.save.deep = {"1": 7}; m.ui.tier = 12; m.ui.hunt(); wait = 4
+		213: wait = 1
+		214: wait = 1
+		215: v.save.tier = 12; v.save.deep = {"1": 7}; m.ui.tier = 12; m.ui.hunt(); wait = 4
 		216: snap("hunt"); m.ui.tier = 1; m.ui.tower(); wait = 4
 		217: snap("tower"); m.ui.guide(); wait = 4
 		218: snap("guide"); v.save.combo = {"butter": 1, "bingsu": 2}; for id in ["honey", "ice", "milk", "mint"]: v.save.relics[id] = 1

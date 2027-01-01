@@ -22,11 +22,11 @@ static func make(i: Dictionary, z: float, s := "") -> Cell:
 
 static func frame(c: CanvasItem, r: Rect2, col: Color, rank: int, lit := true) -> void: # 등급 색 테두리 칸
 	c.draw_rect(r, Color("1f1830"))
-	c.draw_rect(r.grow(-3), col if lit else Color("c8b0a8"))
+	c.draw_rect(r.grow(-3), col if lit else Color("5c4a5c"))
 	if lit and rank == 8: for i in 6: # 태초는 무지갯빛 테두리
 		var w := (r.size.x - 6) / 6
 		c.draw_rect(Rect2(r.position.x + 3 + w * i, r.position.y + 3, w, r.size.y - 6), Color.from_hsv(i / 6.0, .55, 1))
-	c.draw_rect(r.grow(-6 if rank < 8 else -8), Color("f9f0de").lerp(col, .16 + .045 * rank) if lit else Color("e4d4cc"))
+	c.draw_rect(r.grow(-6 if rank < 8 else -8), Color("2a1c2e").lerp(col, .14 + .035 * rank) if lit else Color("2a1e2c"))
 	if lit and rank == 7: # 고대는 하늘빛 겹테
 		c.draw_rect(r.grow(-5), Color("e0fbff"), false, 2)
 		c.draw_rect(Rect2(r.position + Vector2(8, 8), Vector2(r.size.x - 16, 4)), Color(1, 1, 1, .8))
@@ -40,10 +40,10 @@ const EMPTY := {"weapon": "i_sword0", "helm": "i_helm0", "armor": "i_armor0", "c
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var z := minf(size.x, size.y)
-	frame(self, r, D.tint(it) if it else Color("c8b0a8"), it.r if it else 0, not it.is_empty())
+	frame(self, r, D.tint(it) if it else Color("5c4a5c"), it.r if it else 0, not it.is_empty())
 	if it and it.r >= 3: Art.fit(self, "glow", size / 2, z * .55, Color(D.tint(it), .55))
-	Art.fit(self, Icon.of(it) if it else EMPTY.get(slot, "i_ring0"), size / 2, floorf(z * .78 / 24) * 24 if z > 62 else z * .78, Color.WHITE if it else Color(.3, .15, .25, .22))
-	if sel: draw_rect(r.grow(-1), Color("e84050"), false, 4)
+	Art.fit(self, Icon.of(it) if it else EMPTY.get(slot, "i_ring0"), size / 2, floorf(z * .78 / 24) * 24 if z > 62 else z * .78, Color.WHITE if it else Color(1, .9, 1, .16))
+	if sel: draw_rect(r.grow(-1), Color("ffd23f"), false, 4)
 	if not it: return
 	var f: Font = Ui.F11
 	if plain: return
@@ -52,8 +52,8 @@ func _draw() -> void:
 		draw_string_outline(f, Vector2(8, py), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color("1f1830"))
 		draw_string(f, Vector2(8, py), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, D.plus_col(it.plus))
 	var ql: Array = D.QUAL[D.q(it)] # 품질은 오른쪽 위
-	draw_string_outline(f, Vector2(0, 27), ql[0], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 24, 8, Color("fffbee"))
-	draw_string(f, Vector2(0, 27), ql[0], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 24, ql[3])
+	draw_string_outline(f, Vector2(0, 27), ql[0], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 24, 8, Color("1f1830"))
+	draw_string(f, Vector2(0, 27), ql[0], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 24, Color(ql[3]).lightened(.25))
 	if it.lock: Art.fit(self, "u_lock", Vector2(size.x - 15, size.y * .56), 22)
 	if on:
 		draw_rect(Rect2(3, size.y - 27, size.x - 6, 24), Color("2a9440"))

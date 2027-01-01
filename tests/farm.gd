@@ -2,16 +2,17 @@ extends SceneTree
 # 오래 파밍하면 어디까지 가는가: 싸움은 셈으로 대신하고, 줍고 팔고 두드리고 레벨을 올리는 일은 진짜 규칙으로 한다.
 # godot --headless --path . -s tests/farm.gd -- [모험 수] [씨앗] [이기는 문턱]. 지나온 난이도마다 user://kit<난이도>.json을 남긴다 (tests/bot.gd의 save=)
 # 세기 = 내 공격 / 적 생명력, 버팀 = 내 튼튼함 / 적 공격력. 난이도 1을 처음 깰 때를 1로 놓는다
-var book := {}   # 난이도 묶음마다 [모험 수, {들고 난 골드}] (장비 레벨 1의 값으로)
+var book := {}   # 난이도 묶음마다 [모험 수, {들고 난 골드}] 
 var was := 0
-var unit := 1.0
+const WALL := [.9, 1.8, 2.2, 2.4] # 봇으로 잰, 깨는 데 드는 세기 (tests/bot.gd)
+var per := {}
 func log_(v: Vault, k: String) -> void: # 지난번 뒤로 늘거나 준 골드를 k로 적는다
 	var b: Array = book.get_or_add([1, 4, 8, 16, 32, 64, 999].filter(func(x): return x <= v.save.last)[-1], [0, {}])
 	if k == "": b[0] += 1
-	else: b[1][k] = b[1].get(k, 0.0) + (v.save.gold - was) / unit
+	else: b[1][k] = b[1].get(k, 0.0) + (v.save.gold - was)
 	was = v.save.gold
 var since := {}   # 부위마다 [장비 번호, 낀 모험, 등급]
-var made := [0, 0, 0, 0, 0, 0, 0, 0, 0] # 합성으로 얻은 등급마다의 수
+var made := [0, 0, 0, 0, 0, 0, 0, 0, 0] # 합성으로 얻은 랭크마다의 수
 var still := false
 var worn_ := {}   # 아직 끼고 있는 것
 var lived := {}   # 등급마다 [낀 모험 수의 합, 바꾼 횟수] (난이도 1~10)
@@ -46,21 +47,20 @@ func _initialize() -> void:
 		var k: String = D.KINDS[i % 3] if i % 4 == 0 else D.KINDS[0]
 		v.arm(k)
 		v.begin(tier)
-		unit = D.grow(D.ilv(tier, 1))
 		was = v.save.gold
 		log_(v, "")
 		var won := true
 		var s := 0.0
 		for act in 3:
 			v.run.act = act
-			for j in 72 + act * 8: if v.rng.randf() < D.MOB_DROP: v.take(v.drop("mob"))
-			for src in ["elite", "elite", "chest"]: if src == "chest" or v.rng.randf() < D.ELITE_DROP: v.take(v.drop(src))
+			for j in 72 + act * 8: if v.rng.randf() < D.MOB_DROP * D.drops_up(tier): v.take(v.drop("mob"))
+			for src in ["elite", "elite", "chest"]: if src == "chest" or v.rng.randf() < D.ELITE_DROP * D.drops_up(tier): v.take(v.drop(src))
 			for r in ["fight", "elite", "horde", "event"]: v.jot(r)
-			v.learn(roundi(110 * D.lesson(tier)))
-			v.run.gold += roundi(900 * D.grow(D.lv(v.run)) * (1 + v.stats().gold / 100.0))
+			v.learn(roundi((160 * D.XP.mob + 4 * D.XP.elite) * D.lesson(tier))) # 막마다 잡는 수
+			v.run.gold += roundi(900 * D.rich(v.run) * (1 + v.stats().gold / 100.0))
 			wear(v)
 			s = edge(v, act)
-			if s * v.rng.randf_range(.85, 1.15) < bar:
+			if s * v.rng.randf_range(.8, 1.2) < WALL[mini(tier, WALL.size()) - 1] * bar:
 				v.lose()
 				won = false
 				break
@@ -75,8 +75,8 @@ func _initialize() -> void:
 			v.leave()
 		town(v)
 		age(v, i)
-		if won: tier = v.save.tier if edge_at(v, v.save.tier) > bar * .8 else tier
-		else: tier = maxi(1, tier - 1)
+		per[tier] = per.get(tier, 0) + 1
+		tier = v.save.tier
 		if v.save.tier not in seen: # 봇에게 물려줄 용사
 			seen[v.save.tier] = 1
 			v.write()
@@ -84,12 +84,13 @@ func _initialize() -> void:
 		if v.save.tier > shown and v.save.tier % (1 if v.save.tier < 12 else 5) == 0:
 			shown = v.save.tier
 			var g := v.at("weapon")
-			print("모험 %4d | 난이도 %3d 레벨 %3d 전투력 %s 골드 %s | 무기 %s %s급 +%d ilv %d | 공격 %.2f 버팀 %.2f 행운 %d" % [i + 1, v.save.tier, v.save.level, Ui.num(v.force(v.stats())), Ui.num(v.save.gold), D.RAR[g.r], D.QUAL[D.q(g)][0], g.plus, g.ilv, part(v, v.save.tier, 2)[0], part(v, v.save.tier, 2)[1], v.stats().luck])
+			print("모험 %4d | 난이도 %3d 레벨 %3d 전투력 %s 골드 %s | 무기 %s %s급 +%d | 공격 %.2f 버팀 %.2f 행운 %d" % [i + 1, v.save.tier, v.save.level, Ui.num(v.force(v.stats())), Ui.num(v.save.gold), D.RAR[g.r], D.QUAL[D.q(g)][0], g.plus, part(v, v.save.tier, 2)[0], part(v, v.save.tier, 2)[1], v.stats().luck])
 	for r in worn_: print("아직 %s %.1f판째 (%d번)" % [D.RAR[r], worn_[r][0] / float(worn_[r][1]), worn_[r][1]])
 	for r in lived: print("수명 %s %.1f판 (%d번)" % [D.RAR[r], lived[r][0] / float(lived[r][1]), lived[r][1]])
 	for b in book: print("장부 난이도 %d~ 모험 %d: %s" % [b, book[b][0], ", ".join(book[b][1].keys().map(func(k): return "%s %.0f" % [k, book[b][1][k] / book[b][0]]))])
-	print("남은 골드 %.0f" % (v.save.gold / D.grow(D.ilv(v.save.tier, 1))))
-	print("맞추기 대신 합성: %s" % [made.map(func(x): return snappedf(x / float(n), .01))])
+	print("난이도마다 든 판 수: %s" % [per.keys().map(func(k): return "%d:%d" % [k, per[k]])])
+	print("남은 골드 %.0f" % (v.save.gold))
+	print("합성으로 만든 것 (한 판마다, F부터): %s" % [made.map(func(x): return snappedf(x / float(n), .01))])
 	print("끝 %d번 | 난이도 %d 레벨 %d 골드 %s 강화 %s 등급 %s" % [n, v.save.tier, v.save.level, Ui.num(v.save.gold), v.save.equip.values().map(func(x): return v.find(x).plus), v.save.equip.values().map(func(x): return D.RAR[v.find(x).r] + D.QUAL[D.q(v.find(x))][0])])
 	quit()
 func part(v: Vault, tier: int, act: int) -> Array:
@@ -112,11 +113,10 @@ func wear(v: Vault) -> void:
 				v.equip(it.id)
 func town(v: Vault) -> void:
 	v.best_set()
-	for o in v.join_all(): made[o.r] += 1
-	for x in v.recipes(): if Vault.ready(x) and x[0].r >= 3: made[v.join(x[0].id).r] += 1
+	for o in v.join_all(): made[D.q(o.it)] += 1
+	for x in v.recipes(): if Vault.ready(x): made[D.q(v.join(x[0].id).it)] += 1
 	v.best_set()
-	var new := D.ilv(v.save.tier, 0) - 10
-	for it in v.heap(3): if it.ilv < new: v.sell(it.id, false) # 재료로 모으다가 낡으면 판다
+	for it in v.heap(0): v.sell(it.id, false) # 일반은 판다. 희귀부터는 합성하려고 모은다
 	log_(v, "팔기")
 	while v.points() > 0: v.drill(["power", "body", "edge", "craft", "rich"][v.rng.randi() % 5], mini(v.points(), 3))
 	v.hatch_all()

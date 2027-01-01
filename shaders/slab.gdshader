@@ -1,5 +1,5 @@
 shader_type canvas_item;
-// 방 바닥 한 판을 그린다: 케이크처럼 옆면이 보이는 바닥, 물결 크림 테두리, 연못. 방에 들어갈 때 한 번만 그려 둔다
+// 방 한 판을 그린다: 벽돌 벽으로 둘러싸인 바닥, 문에서 문으로 난 길, 못. 방에 들어갈 때 한 번만 그려 둔다
 uniform vec2 size = vec2(720.0, 528.0);
 uniform int parts = 1;
 uniform vec4 part[10];
@@ -8,83 +8,104 @@ uniform int pits = 0;
 uniform vec4 pit[4];
 uniform float pitr[4];
 uniform sampler2D tiles : repeat_enable, filter_nearest;
+uniform sampler2D bricks : repeat_enable, filter_nearest;
 uniform sampler2D stage : repeat_disable, filter_nearest;
 uniform vec2 stage_half = vec2(0.0);
-uniform int motif = 0;
-uniform vec3 cream : source_color = vec3(1.0);
-uniform vec3 sponge : source_color = vec3(0.9, 0.7, 0.4);
-uniform vec3 jam : source_color = vec3(1.0, 0.5, 0.6);
-uniform vec3 water : source_color = vec3(0.4, 0.8, 0.9);
+uniform int ways = 0;
+uniform vec2 way[24];
+uniform vec3 road : source_color = vec3(0.55, 0.38, 0.27);
+uniform vec3 curb : source_color = vec3(0.36, 0.23, 0.19);
+uniform float rough = 1.0; // 0이면 곧은 융단
+uniform vec3 moss : source_color = vec3(0.3, 0.4, 0.3);
+uniform vec3 water : source_color = vec3(0.26, 0.5, 0.65);
+uniform float seed = 0.0;
 uniform bool empty = false;
-const vec3 INK = vec3(0.29, 0.125, 0.21);
-vec2 one(vec2 p, vec4 o, float k) { // 거리와 가장자리를 따라 잰 길이
-	vec2 d = p - o.xy;
-	vec2 a = abs(d) - o.zw + k;
-	vec2 b = max(a, 0.0);
-	float t = (b.x > 0.0 && b.y > 0.0) ? atan(b.y, b.x) * k : (a.x > a.y ? d.y : d.x);
-	return vec2(min(max(a.x, a.y), 0.0) + length(b) - k, t);
+const vec3 INK = vec3(0.106, 0.078, 0.157);
+float hash(vec2 p) { return fract(sin(dot(p + seed, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-vec2 land(vec2 p) {
-	vec2 m = vec2(1e6, 0.0);
-	for (int i = 0; i < parts; i++) { vec2 e = one(p, part[i], round_[i]); if (e.x < m.x) m = e; }
+float one(vec2 p, vec4 o, float k) {
+	vec2 a = abs(p - o.xy) - o.zw + k;
+	return min(max(a.x, a.y), 0.0) + length(max(a, 0.0)) - k;
+}
+float land(vec2 p) {
+	float m = 1e6;
+	for (int i = 0; i < parts; i++) m = min(m, one(p, part[i], round_[i]));
 	return m;
 }
-vec2 pool(vec2 p) {
-	vec2 m = vec2(1e6, 0.0);
-	for (int i = 0; i < pits; i++) { vec2 e = one(p, pit[i], pitr[i]); if (e.x < m.x) m = e; }
+bool on(vec2 p) { return land((floor(p / 8.0) + 0.5) * 8.0) <= 0.0; } // 벽은 반듯한 돌 한 장씩 꺾인다
+float pool(vec2 p) {
+	p = (floor(p / 4.0) + 0.5) * 4.0;
+	float m = 1e6;
+	for (int i = 0; i < pits; i++) m = min(m, one(p, pit[i], pitr[i]));
 	return m;
 }
-vec3 cake(float k, float x) { // 옆면: 흘러내린 크림, 빵, 잼, 빵
-	float drip = 5.0 + 3.0 * sin(x * 0.42) + 2.0 * sin(x * 0.17 + 1.0);
-	if (k < drip) return k > drip - 1.5 ? cream * 0.8 : cream * 0.94;
-	if (k < drip + 1.0) return sponge * 0.62;
-	if (k > 12.0 && k < 15.0) return jam;
-	return k > 19.0 ? sponge * 0.72 : sponge * 0.88;
+float lane(vec2 p) { // 길 가운데에서 얼마나 떨어졌나
+	float m = 1e6;
+	for (int i = 0; i + 1 < ways; i++) {
+		vec2 a = way[i];
+		vec2 d = way[i + 1] - a;
+		m = min(m, length(p - a - d * clamp(dot(p - a, d) / max(dot(d, d), 0.01), 0.0, 1.0)));
+	}
+	return m;
 }
+vec3 brick(vec2 uv) { return texture(bricks, uv / vec2(96.0, 34.0)).rgb; }
 void fragment() {
 	vec2 p = floor(UV * size) + 0.5 - size * 0.5;
-	vec2 g = land(p);
 	vec4 c = vec4(0.0);
-	if (g.x > 0.0) {
+	if (!on(p)) {
 		float k = 99.0;
-		for (int i = 1; i < 32; i++) if (land(p - vec2(0.0, float(i))).x <= 0.0) { k = float(i); break; }
-		if (k < 23.0) c = vec4(k > 21.0 ? INK : cake(k, p.x), 1.0);
-		else if (k < 32.0) c = vec4(INK, 0.25);
-		if (g.x < 2.0 && k > 23.0) c = vec4(INK, 1.0);
+		for (int i = 1; i < 36; i++) if (on(p + vec2(0.0, float(i)))) { k = float(i); break; }
+		float s = 99.0; // 옆과 아래의 낮은 담
+		for (int i = 1; i < 10; i++) {
+			float f = float(i);
+			if (on(p + vec2(f, 0.0)) || on(p - vec2(f, 0.0)) || on(p - vec2(0.0, f)) || on(p + vec2(f, -f)) || on(p - vec2(f, f))) { s = f; break; }
+		}
+		float b = 99.0;
+		for (int i = 9; i < 24; i++) if (on(p - vec2(0.0, float(i))) || on(p - vec2(8.0, float(i))) || on(p + vec2(8.0, -float(i)))) { b = float(i); break; }
+		if (k <= 34.0) { // 뒷벽의 앞면
+			c = vec4(brick(vec2(p.x, 34.5 - k)), 1.0);
+			if (k < 2.0) c.rgb = INK;
+			if (!on(p + vec2(1.0, k)) && !on(p + vec2(1.0, k + 8.0)) || !on(p + vec2(-1.0, k)) && !on(p + vec2(-1.0, k + 8.0))) c.rgb = mix(c.rgb, INK, 0.5);
+		} else if (s < 9.0) {
+			c = vec4(brick(vec2(p.x + p.y, mod(p.y, 8.0))), 1.0);
+			if (s < 2.0 || s > 8.0) c.rgb = INK;
+		} else if (b < 24.0) c = vec4(b > 22.0 ? INK : brick(vec2(p.x, b + 6.0)) * 0.55, 1.0);
+		else if (k == 35.0) c = vec4(INK, 1.0);
 	} else {
 		vec3 t = texture(tiles, p / 96.0).rgb;
-		// 방마다 다른 바닥 무늬. 예고가 잘 보이도록 옅게
-		vec2 q = p / 48.0;
-		float m = 0.0;
-		if (motif == 1) m = mod(floor(q.x) + floor(q.y), 2.0);
-		else if (motif == 2) m = step(0.5, fract((p.x + p.y) / 68.0));
-		else if (motif == 3) m = step(length(fract(q + vec2(0.5 * mod(floor(q.y), 2.0), 0.0)) - 0.5), 0.24);
-		else if (motif == 4) m = step(0.5, fract(length(p * vec2(1.0, 1.15)) / 64.0));
-		else if (motif == 5) m = step(0.5, fract(-g.x / 52.0));
-		t *= 1.0 - 0.055 * m;
+		vec2 q = floor(p / 3.0) * 3.0;
+		float m = noise(q / 34.0 + 7.0) + 0.35 * noise(q / 9.0); // 이끼와 그을음이 낀 자리
+		if (m > 0.98) t = mix(t, moss, m > 1.02 ? 0.5 : 0.75);
+		if (ways > 1) {
+			float d = lane(rough > 0.0 ? q : p) + rough * (noise(q / 11.0) - 0.5) * 16.0;
+			if (d < 17.0) {
+				vec3 r = mix(road, curb, noise(q / 13.0 + 3.0) > 0.62 ? 0.3 : 0.0);
+				if (hash(floor(p / 2.0)) > 0.985) r = mix(r, vec3(1.0, 0.9, 0.75), 0.3);
+				if (rough <= 0.0) r = d > 12.0 && d < 14.0 ? vec3(0.78, 0.56, 0.24) : road * (0.96 + 0.08 * step(0.5, fract(p.y / 6.0)));
+				t = d > 15.0 ? curb : r;
+			}
+		}
 		if (stage_half.x > 0.0) { vec2 u = (p + stage_half) / stage_half * 0.5; if (all(greaterThan(u, vec2(0.0))) && all(lessThan(u, vec2(1.0)))) { vec4 e = texture(stage, u); t = mix(t, e.rgb, e.a); } }
-		vec2 w = pool(p);
-		float lip = 5.0 + 4.0 * abs(sin(g.y * 0.2618));
-		if (abs(g.x + 22.0) < 1.0 && fract(g.y / 12.0) < 0.6) t = mix(t, cream, 0.4); // 안쪽의 점선 장식
-		if (g.x > -lip - 5.0) t *= 0.86;
-		if (w.x > 0.0 && w.x < 5.0 + 3.0 * abs(sin(w.y * 0.2618)) + 4.0) t *= 0.88;
-		if (g.x > -lip) t = g.x > -1.5 ? mix(cream, vec3(1.0), 0.4) : cream;
-		if (g.x <= -lip && g.x > -lip - 1.2) t = mix(cream, INK, 0.45);
+		if (!on(p - vec2(0.0, 4.0))) t *= 0.55; // 벽이 드리운 그늘
+		else if (!on(p - vec2(0.0, 11.0))) t *= 0.74;
+		if (!on(p - vec2(4.0, 0.0))) t *= 0.72;
 		c = vec4(t, 1.0);
-		float rim = 5.0 + 3.0 * abs(sin(w.y * 0.2618));
-		if (w.x > 0.0 && w.x < rim) c.rgb = w.x > rim - 1.2 ? mix(cream, INK, 0.45) : cream;
-		if (w.x <= 0.0) {
+		float w = pool(p);
+		if (w > 0.0) {
+			if (w < 9.0) c.rgb = w < 2.0 ? INK : w > 7.5 ? t * 0.5 : brick(vec2(p.x + p.y, mod(p.y, 8.0)));
+		} else {
 			float k = 99.0;
-			for (int i = 1; i < 16; i++) if (pool(p - vec2(0.0, float(i))).x > 0.0) { k = float(i); break; }
-			vec3 s = water;
+			for (int i = 1; i < 14; i++) if (pool(p - vec2(0.0, float(i))) > 0.0) { k = float(i); break; }
 			float wave = sin(p.x * 0.13 + 3.0 * sin(p.y * 0.05)) + sin(p.y * 0.55 + p.x * 0.03);
-			if (wave > 1.55) s = mix(water, vec3(1.0), 0.45);
-			else if (wave < -1.5) s = water * 0.88;
-			if (w.x > -4.0) s = mix(s, vec3(1.0), 0.25);
+			vec3 s = wave > 1.6 ? mix(water, vec3(1.0), 0.5) : wave < -1.4 ? water * 0.84 : water;
 			c = vec4(s, empty ? 0.0 : 1.0);
-			if (k < 10.0) c = vec4(cake(k + 3.0, p.x) * 0.8, 1.0);
-			else if (k < 13.0 && !empty) c.rgb *= 0.75;
-			if (w.x > -1.5 || k > 9.0 && k < 11.0) c = vec4(INK, 1.0);
+			if (k < 11.0) c = vec4(k > 9.0 ? INK : brick(vec2(p.x, k + 12.0)) * 0.6, 1.0);
+			else if (k < 14.0 && !empty) c.rgb *= 0.7;
 		}
 	}
 	COLOR = c;
