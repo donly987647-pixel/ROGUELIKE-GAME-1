@@ -56,7 +56,7 @@ func _initialize() -> void:
 			for j in 72 + act * 8: if v.rng.randf() < D.MOB_DROP: v.take(v.drop("mob"))
 			for src in ["elite", "elite", "chest"]: v.take(v.drop(src))
 			for r in ["fight", "elite", "horde", "event"]: v.jot(r)
-			v.run.xp += 110
+			v.learn(roundi(110 * D.lesson(tier)))
 			v.run.gold += roundi(900 * D.grow(D.lv(v.run)) * (1 + v.stats().gold / 100.0))
 			wear(v)
 			s = edge(v, act)

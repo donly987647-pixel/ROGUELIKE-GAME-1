@@ -56,11 +56,12 @@ func _ready() -> void:
 	arena.merchant.connect(func(): hold(ui.shop))
 	arena.altar.connect(func(): hold(ui.altar))
 	arena.event.connect(func(): hold(ui.event))
-	arena.junked.connect(func(it, t): hud.toast(it, false, t))
+	arena.junked.connect(hud.junk)
+	arena.leveled.connect(hud.level_up)
 	arena.leave.connect(func():
 		sfx.play("gate")
 		drop(arena.EXIT))
-	arena.boss_dead.connect(func(): hud.say(D.BOSS_KO[D.boss(v.run)], "냠냠! 전리품이 쏟아진다"))
+	arena.boss_dead.connect(func(): hud.say(D.BOSS_KO[D.boss(v.run)], "냠냠! 전리품이 쏟아진다", "u_boss", Color("d8901c")))
 	arena.enter.connect(func(k):
 		if v.run.kind not in D.FIGHTS: v.jot(v.run.kind)
 		Run.enter(v, k)
@@ -81,7 +82,7 @@ func got(it: Dictionary) -> void: # 장비를 주웠거나 샀다. 더 강하면
 		arena.fx.text(arena.hero.p, "장비 교체 ▲%s" % Ui.num(n), Color("9cf0a0"), 30, 3.4)
 		sfx.play("rare", 1.4)
 	gifts()
-	hud.toast(it, n == 0 and v.better(it, v.kit(), v.force(v.stats())), "", n)
+	hud.toast(it, n == 0 and v.better(it, v.kit(), v.force(v.stats())), n)
 func gifts() -> void: # 유물이 데려온 유물
 	for id in v.extra: hud.gift(id)
 	v.extra.clear()
@@ -193,11 +194,11 @@ func play() -> void:
 		arena.paused = true
 		ui.secured({"gold": v.run.wong, "xp": 0, "items": v.run.won.map(func(i): return v.find(i)).filter(func(i): return not i.is_empty()), "melted": 0, "boss": D.boss(v.run)}, v.run.act, false)
 	elif v.run.kind == "boss": hud.intro = 2.3
-	elif v.run.kind == "horde": hud.say("간식 소굴", "둥지 셋이 적을 쏟아 낸다. 둥지부터 부숴라")
-	elif v.run.kind == "hold": hud.say("버텨라!", "%d초만 살아남으면 된다" % D.HOLD)
-	elif v.run.kind == "thief": hud.say("황금 도둑이다!", "도망치기 전에 잡아라")
-	elif v.run.kind == "trap": hud.say("사탕 볼링장", "굴러오는 사탕을 피하고, 적을 치이게 하라")
-	elif v.run.room == 0 and not fresh: hud.say("%s  %s" % [D.where(v.run), D.here(v.run).n], "난이도 %d" % v.run.tier if not v.run.deep else "끝없는 탑")
+	elif v.run.kind == "horde": hud.say("간식 소굴", "둥지 셋이 적을 쏟아 낸다. 둥지부터 부숴라", "u_horde", hud.ROOM_C.horde)
+	elif v.run.kind == "hold": hud.say("버텨라!", "%d초만 살아남으면 된다" % D.HOLD, "u_hold", hud.ROOM_C.hold)
+	elif v.run.kind == "thief": hud.say("황금 도둑이다!", "도망치기 전에 잡아라", "u_thief", hud.ROOM_C.thief)
+	elif v.run.kind == "trap": hud.say("사탕 볼링장", "굴러오는 사탕을 피하고, 적을 치이게 하라", "u_trap", hud.ROOM_C.trap)
+	elif v.run.room == 0 and not fresh: hud.say("%s  %s" % [D.where(v.run), D.here(v.run).n], "난이도 %d" % v.run.tier if not v.run.deep else "끝없는 탑", "u_map")
 	hud.card = 0.0 if v.run.kind != "boss" and v.run.phase != "camp" else 9.0
 	fresh = false
 	if v.run.lunch and v.run.phase != "camp": # 모험 도시락
@@ -275,14 +276,14 @@ func choose(i: int) -> void: # 수상한 만남에서 고른 것
 		v.run.hp = h.hp
 		say.call("생명력 회복", Color("ff9aa4"))
 	if got.has("xp"):
-		v.run.xp = int(v.run.get("xp", 0)) + got.xp
+		v.learn(got.xp)
 		say.call("경험 +%d" % got.xp, Color("a8e0ff"))
 	h.refresh()
 	if got.has("relic"): reward(got.relic, resume)
 func awake(l: Array) -> void: # 유물 조합이 깨어났다
 	if l.is_empty(): return
 	for k in l: for id in D.COMBO[k].r: hud.bump[id] = 1.0
-	hud.say("유물 시너지  %s" % D.COMBO[l[0]].n, D.COMBO[l[0]].d)
+	hud.say(D.COMBO[l[0]].n, "유물 시너지! " + D.COMBO[l[0]].d, "u_relic", Color("8a4ad8"))
 	sfx.play("legend", 1.2)
 	if arena.hero:
 		arena.fx.ring(arena.hero.p, 6, Color("ff90c8"), .6)
@@ -427,7 +428,7 @@ func on_act(id: String, arg) -> void:
 		"offer":
 			resume()
 			arena.offer(arg)
-			v.run.xp = int(v.run.get("xp", 0)) + D.GAIN.altar * 2 # 싸운 만큼은 배운다
+			v.learn(roundi(D.GAIN.altar * 2 * D.lesson(v.run.tier))) # 싸운 만큼은 배운다
 			if v.train(D.PET_ROOM): arena.grow()
 			arena.later(.8, func(): reward(D.POT[arg].relic, resume))
 		"close": resume()

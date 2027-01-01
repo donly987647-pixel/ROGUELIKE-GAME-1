@@ -576,7 +576,7 @@ func relics(dt: float) -> void:
 	if (fx("meteor") or fx("starfall")) and a.live:
 		rain -= dt
 		if rain <= 0 and a.foes:
-			rain = .4 if fx("starfall") else 1.0
+			rain = .5 if fx("starfall") else 1.0
 			var f: Foe = a.foes.pick_random()
 			if not f.gone(): a.falls.append([f.p, .45])
 func donut(i: int) -> Vector2: return Vector2.from_angle(spin + TAU * i / 3) * 2.7

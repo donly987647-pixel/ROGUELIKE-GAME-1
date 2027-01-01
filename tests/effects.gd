@@ -175,7 +175,7 @@ func base() -> void:
 	for z in [Vector2(1280, 720), Vector2(720, 1280), Vector2(1600, 720)]: # 바로 가기 줄은 화면 안에서 서로 겹치지 않는다
 		m.hud.set_anchors_preset(Control.PRESET_TOP_LEFT); m.hud.size = z; m.hud.touch = true
 		var l: Array = m.hud.dock().values() + m.hud.corner().values() + [Rect2(14, 14, 420, 92)]
-		ok(l.size() == 13 and range(l.size()).all(func(i): return Rect2(Vector2.ZERO, z).encloses(l[i]) and range(i).all(func(j): return not l[i].intersects(l[j]))), "바로 가기 줄 %s" % z)
+		ok(l.size() == Arena.PLACES.size() + 3 and range(l.size()).all(func(i): return Rect2(Vector2.ZERO, z).encloses(l[i]) and range(i).all(func(j): return not l[i].intersects(l[j]))), "바로 가기 줄 %s" % z)
 	for id in Arena.PLACES:
 		m.ui.clear(); a.paused = false; m.hud.hop(m.hud.dock()[id].get_center())
 		ok(m.ui.now != "" and a.paused, "바로 가기: %s" % Arena.PLACES[id].n)
@@ -418,4 +418,8 @@ func rooms() -> void:
 	ok(m.ui.find_children("*", "Label", true, false).any(func(l): return "쓰러졌습니다" in l.text.replace("\u2060", "")) == (h.last[1] != ""), "쓰러진 까닭 표시")
 	var rt: Array = m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "바로 다시 도전"); ok(rt.size() == 1, "다시 도전 단추")
 	ok(m.ui.now == "fallen" and m.v.run.is_empty() and m.v.save.xp + m.v.save.level * 100 > n0 + 100, "사망 정산 화면, 첫 방에서 져도 경험이 남는다")
+	stage("", []); a.home = false; a.lv_was = m.v.save.level; m.hud.toasts.clear(); h = a.hero; h.hp = h.st.hp * .5; var hp0 := h.hp; var atk0: float = h.st.atk; m.v.learn(D.xp_need(m.v.save.level)); a.step(1 / 60.0)
+	ok(h.st.atk > atk0 and h.hp > hp0 and a.fx.glints.any(func(g): return g.k == "pillar") and m.hud.toasts.size() == 1, "모험 중 레벨 업: 바로 강해지고 회복하며 빛기둥과 카드가 뜬다")
+	m.hud.toasts.clear(); for i in 3: m.hud.junk(Loot.plain("boot", 0, 1, m.v.rng), 50)
+	ok(m.hud.toasts.size() == 1 and m.hud.toasts[0].sold == [3, 150], "잇달아 정리한 장비는 카드 한 장에 더한다")
 	m.bot = true; m.on_act("retry", [2, false]); ok(m.v.run.tier == 2 and m.ui.now == "", "바로 다시 도전")

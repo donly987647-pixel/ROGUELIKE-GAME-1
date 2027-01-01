@@ -18,7 +18,12 @@ var held := {}           # 손가락 → 단추
 var lag := 1.0           # 뒤따라 줄어드는 생명력
 var blag := 1.0
 var toasts := []
-var banner := []         # [큰 글, 작은 글, 남은 시간]
+var banner := []         # [큰 글, 작은 글, 남은 시간, 그림, 빛깔]
+var xp_show := 0.0       # 막대가 뒤따라 차오른다
+var xp_was := -1         # 지난번 레벨과 경험
+var lv_show := 0
+var xp_pop := 0.0
+var lv_pop := 0.0
 var jack := []           # 전설 이상 획득 [아이템, 남은 시간]
 var gold_pop := 0.0
 var gold_was := 0
@@ -37,11 +42,30 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-func gift(id: String) -> void: toasts.push_front([D.RELIC[id].n, D.RCOL[D.RELIC[id].r], 4.0, "r_" + id])
-func toast(it: Dictionary, up: bool, junk := "", gain := 0) -> void: # gain: 자동으로 입어 오른 전투력
-	toasts.push_front([D.quality(it) + " " + it.n + (" ▲" if up else " → " + junk if junk else ""), D.tint(it), 4.0 if not gain else 5.0, Icon.of(it), gain])
-	if toasts.size() > 5: toasts.pop_back()
-func say(t: String, s: String) -> void: banner = [t, s, 2.4]
+func note(o: Dictionary) -> void: # 왼쪽에 쌓이는 카드 하나
+	o.merge({"s": "", "r": -1, "t": 0.0, "all": 4.0, "tag": [], "big": true, "y": shore()})
+	toasts.push_front(o)
+	if toasts.size() > (3 if touch and not tall else 4): toasts.pop_back()
+func shore() -> float: # 카드가 쌓이기 시작하는 높이. 주인공이 왼쪽 아래에 있으면 위로 비켜 준다
+	var at := a.to_screen(a.hero.p, .6) if a.hero else Vector2.INF
+	return size.y * .53 if touch or at.x < 540 and at.y > size.y * .55 else size.y - 100
+func gift(id: String) -> void: note({"ic": "r_" + id, "n": D.RELIC[id].n, "s": D.RAR[D.RELIC[id].r] + " 유물", "c": D.RCOL[D.RELIC[id].r], "r": D.RELIC[id].r})
+func toast(it: Dictionary, up: bool, gain := 0) -> void: # gain: 자동으로 입어 오른 전투력
+	note({"ic": Icon.of(it), "n": it.n, "s": "%s · 품질 %s" % [D.rank(it), D.QUAL[D.q(it)][0]], "c": D.tint(it), "r": it.r, "big": it.r >= 3 or gain > 0, "all": 5.0 if gain else 4.0 if it.r >= 3 else 2.6,
+		"tag": ["착용 ▲" + Ui.num(gain), Notice.GREEN] if gain else ["더 강함 ▲", Notice.BLUE] if up else []})
+func junk(it: Dictionary, n: int) -> void: # 자동 정리. 잇달아 팔면 한 장에 더한다
+	for o in toasts: if o.has("sold") and o.t < o.all - .3:
+		o.sold[0] += 1
+		o.sold[1] += n
+		o.n = "장비 %d개 정리" % o.sold[0]
+		o.tag = ["골드 +" + Ui.num(o.sold[1]), Notice.GOLD]
+		o.t = .29
+		return
+	note({"ic": "u_gold", "n": it.n + " 정리", "c": Color("e0a838"), "big": false, "all": 2.6, "tag": ["골드 +" + Ui.num(n), Notice.GOLD], "sold": [1, n]})
+func level_up(n: int) -> void:
+	lv_pop = 1.0
+	note({"ic": "u_xp", "n": "레벨 %d 달성!" % v.save.level, "s": "공격력 +%s%% · 생명력 +%s%% · 점수 %d점" % [("%.1f" % (D.GROWN.atkp * n)).trim_suffix(".0"), ("%.1f" % (D.GROWN.hpp * n)).trim_suffix(".0"), n], "c": Notice.BLUE, "all": 5.0})
+func say(t: String, s: String, ic := "", c := Color("2aa09a")) -> void: banner = [t, s, 2.4, ic, c]
 func wow(it: Dictionary) -> void: jack = [it, 2.0]
 
 func buttons() -> Dictionary: # 이름 → [가운데, 반지름]
@@ -93,7 +117,7 @@ func minimap() -> void: # 방의 생김새와 적, 문의 자리
 
 func shelf() -> Dictionary: # 가진 유물 → 자리
 	var o := {}
-	var q := Vector2(14, 166 if tall else 92) # 세로에서는 막 이름이 한 줄을 더 쓴다
+	var q := Vector2(14, 170 if tall else 106) # 세로에서는 막 이름이 한 줄을 더 쓴다
 	if v.run and not a.home: for id in v.run.relics:
 		o[id] = Rect2(q, Vector2(52, 52))
 		q.x += 56
@@ -230,8 +254,9 @@ func _process(dt: float) -> void:
 				var ok: bool = a.hero.ult >= 100 if k == "ult" else a.hero.cd[int(k == "s2")] <= 0
 				if ok and not was.get(k, true): ping[k] = 0.0
 				was[k] = ok
-	for t in toasts: t[2] -= dt
-	toasts = toasts.filter(func(t): return t[2] > 0)
+	for t in toasts: t.t += dt
+	toasts = toasts.filter(func(t): return t.t < t.all)
+	study(dt)
 	if banner:
 		banner[2] -= dt
 		if banner[2] <= 0: banner = []
@@ -243,6 +268,34 @@ func _process(dt: float) -> void:
 		if bump[k] <= 0: bump.erase(k)
 	gold_pop = maxf(0, gold_pop - dt * 4)
 	queue_redraw()
+
+func study(dt: float) -> void: # 경험 막대: 얻으면 반짝이며 차오르고, 레벨이 오르면 끝까지 찼다가 처음부터
+	var now: int = v.save.xp + v.save.level * 1000003
+	if xp_was < 0 or a.home or v.save.level < lv_show:
+		lv_show = v.save.level
+		xp_show = float(v.save.xp) / D.xp_need(v.save.level)
+	elif now != xp_was: xp_pop = 1.0
+	xp_was = now
+	xp_pop = maxf(0, xp_pop - dt * 3)
+	lv_pop = maxf(0, lv_pop - dt * .8)
+	var to := 1.0 if lv_show < v.save.level else float(v.save.xp) / D.xp_need(v.save.level)
+	xp_show = move_toward(xp_show, to, dt * maxf(.25, absf(to - xp_show) * 5))
+	if lv_show < v.save.level and xp_show >= 1:
+		lv_show += 1
+		xp_show = 0
+func xp_bar(r: Rect2) -> void: # 파란 경험 막대와 레벨 딱지
+	draw_rect(r, INK)
+	var q := r.grow(-3)
+	draw_rect(q, Color("4a4a78"))
+	var w := q.size.x * clampf(xp_show, 0, 1)
+	draw_rect(Rect2(q.position, Vector2(w, q.size.y)), Color("4aa8ff").lerp(Color.WHITE, maxf(xp_pop * .7, lv_pop)))
+	draw_rect(Rect2(q.position, Vector2(w, 3)), Color("b8e4ff"))
+func lv_tag(p: Vector2) -> void: # p는 왼쪽 위
+	var t := "Lv %d" % lv_show
+	var w := Notice.wide(Ui.F9, t, 20) + 18
+	var g := sin(lv_pop * PI) * 8
+	Notice.pill(self, Rect2(p, Vector2(w, 27)).grow(g * .5), Notice.BLUE.lerp(Color("ffc23a"), minf(1, lv_pop * 2)), 1.0, 0.0)
+	txt(p + Vector2(9, 21), t, 20)
 
 func txt(p: Vector2, t: String, z: int, c := Color.WHITE, al := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
 	var f := Ui.face(z)
@@ -313,6 +366,8 @@ func _draw() -> void:
 	var full: bool = h.ult >= 100
 	gauge(Rect2(80, 50, 226, 26), h.ult / 100.0, 0, Color("ffb62e") if not full or fmod(a.clock, .4) < .2 else Color("fff09a"))
 	txt(Vector2(80, 70), "궁극기 준비!" if full else "궁극기 %d%%" % int(h.ult), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 226)
+	xp_bar(Rect2(80, 76, 226, 15))
+	lv_tag(Vector2(10, 72))
 	draw_set_transform(Vector2.ZERO)
 	# 가진 유물
 	if not run.get("deep", 0) and not run.secret and (run.moon or run.good): # 달빛 조각
@@ -363,8 +418,7 @@ func _draw() -> void:
 	var tip_ := tip_text()
 	if not tip_ and a.hint[1] > 0: tip_ = a.hint[0]
 	if tip_ and not banner and not jack:
-		var w := Ui.F11.get_string_size(tip_, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 60
-		speak(tip_, size.y * .7 if not touch and not tall else 196.0 if not tall else 350.0, w)
+		Notice.tip(self, tip_, size.y * .7 if not touch and not tall else 200.0 if not tall else 354.0)
 	if card < 1.7 and not banner: room_card()
 	# 미확정 전리품
 	if run.gold != gold_was:
@@ -389,30 +443,15 @@ func _draw() -> void:
 		pic("u_" + k, corner()[k].get_center() - Vector2(0, 2), 36)
 	skills(h)
 	# 주운 장비
-	for i in toasts.size():
-		var t: Array = toasts[i]
-		var k := clampf(t[2], 0, 1)
-		var q := Vector2(16, (size.y - 24 if not touch else size.y * .52) - i * 42)
-		var w := Ui.F9.get_string_size(t[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 58
-		if t.size() > 4 and t[4]: # 입은 것은 초록 꼬리표를 단다
-			var g := "착용 ▲%s" % Ui.num(t[4])
-			var gw := Ui.F9.get_string_size(g, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 20
-			draw_rect(Rect2(q + Vector2(w, -28), Vector2(gw, 38)), Color(Color("1f8038"), .92 * k))
-			draw_string(Ui.F9, q + Vector2(w + 10, -1), g, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, k))
-		draw_rect(Rect2(q + Vector2(0, -28), Vector2(w, 38)), Color(INK, .8 * k))
-		draw_rect(Rect2(q + Vector2(0, -28), Vector2(5, 38)), Color(t[1], k))
-		pic(t[3], q + Vector2(27, -9), 30, Color(1, 1, 1, k))
-		draw_string(Ui.F9, q + Vector2(48, -1), t[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(t[1].lightened(.35), k))
+	stack()
 	if jack: wow_draw()
-	elif banner:
-		var k := clampf(minf(banner[2] * 3, (2.4 - banner[2]) * 5), 0, 1)
-		var y := size.y * .27 # 싸움을 가리지 않게 위쪽
-		var w := maxf(Ui.BIG.get_string_size(banner[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 60).x, Ui.F11.get_string_size(banner[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x) + 120
-		draw_rect(Rect2(cx - w / 2, y - 66 + (1 - k) * 60, w, 124 * k), Color(INK, .82))
-		for s in [-1, 1]: draw_rect(Rect2(cx - w / 2, y - 4 + s * 62 * k - (0 if s > 0 else 6), w, 6), Color("ff8ab0", k))
-		if k > .7:
-			txt(Vector2(0, y + 6), banner[0], 60, Color("fff0b0"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-			txt(Vector2(0, y + 42), banner[1], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	elif banner: Notice.ribbon(self, size.y * (.24 if not tall else .27), banner[0], banner[1], banner[3], banner[4], 2.4 - banner[2], banner[2])
+func stack() -> void: # 왼쪽에 쌓이는 카드
+	var y := shore()
+	for t in toasts:
+		t.y = lerpf(t.y, y, .25)
+		Notice.card(self, t, 14)
+		y -= Notice.tall(t) + 8
 
 func boss_card() -> void: # 위아래가 좁아지고 보스 이름이 미끄러져 들어온다
 	var t := 2.3 - intro
@@ -429,27 +468,8 @@ func boss_card() -> void: # 위아래가 좁아지고 보스 이름이 미끄러
 	txt(Vector2((1 - e) * 500, y + 40), D.BOSS_SAY[D.boss(v.run)], 24, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	txt(Vector2((1 - e) * -500, y + 94), D.RIG[D.boss(v.run)][1], 24, Color(1, .9, .45, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 func room_card() -> void: # 방에 들어서면 어떤 방인지 잠깐 보여 준다
-	var k := clampf(minf(card * 5, (1.7 - card) * 4), 0, 1)
-	var e := 1 - pow(1 - k, 3)
-	var y := size.y * (.2 if not tall else .23)
-	var n: String = D.ROOM_KO[v.run.kind]
-	var w := Ui.BIG.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x + 130
-	var r := Rect2(size.x / 2 - w / 2 * e, y - 34, w * e, 66)
-	draw_rect(r, Color(INK, .88 * k))
-	for i in 2: draw_rect(Rect2(r.position + Vector2(0, i * 61), Vector2(r.size.x, 5)), Color(1, .54, .69, k))
-	if k < .8: return
-	pic(Arena.SIGN[v.run.kind], Vector2(r.position.x + 42, y - 1), 48)
-	txt(Vector2(r.position.x + 80, y + 12), n, 36, Color.WHITE)
-func speak(t: String, y: float, w: float) -> void: # 말풍선. 좁으면 두 줄로
-	var l := [t]
-	if w > size.x - 24:
-		var k := t.find(". ") + 1
-		if k < 8 or k > t.length() - 6: k = t.find(" ", t.length() / 2)
-		l = [t.substr(0, k), t.substr(k + 1)]
-		w = 60 + maxf(Ui.F11.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x, Ui.F11.get_string_size(l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
-	var r := Rect2((size.x - w) / 2, y, w, 26 + 32 * l.size())
-	plate("tip", r)
-	for i in l.size(): draw_string(Ui.F11, r.position + Vector2(0, 38 + i * 32), l[i], HORIZONTAL_ALIGNMENT_CENTER, w, 24, CREAM)
+	Notice.ribbon(self, size.y * (.2 if not tall else .25), D.ROOM_KO[v.run.kind], "", Arena.SIGN[v.run.kind], ROOM_C.get(v.run.kind, Color("2aa09a")), card, 1.7 - card, false)
+const ROOM_C := {"fight": Color("3a86d8"), "elite": Color("e08a18"), "boss": Color("8a4ad8"), "horde": Color("d8701c"), "hold": Color("2f9a48"), "thief": Color("d89a10"), "trap": Color("2a8ac8"), "shop": Color("2f9a48"), "chest": Color("c8861c"), "spring": Color("2a9ab8"), "altar": Color("8a4ad8"), "event": Color("6a5ad0")}
 
 func town(h: Hero) -> void: # 마을에서 보이는 것
 	var cx := size.x / 2
@@ -462,17 +482,23 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 		var on: bool = a.spot == id
 		p.y = maxf(p.y, low)
 		var w := Ui.B11.get_string_size(o.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 32
-		draw_rect(Rect2(p.x - w / 2, p.y - 32, w, 40), Color("ff5a8a") if on or id == "gate" else Color(INK, .85))
+		var hop_ := sin(a.clock * 6) * 2 if on else 0.0
+		p.y += hop_
+		Notice.pill(self, Rect2(p.x - w / 2, p.y - 32, w, 40), Color("ffcf4a") if on else Color("ff5a8a") if id == "gate" else Notice.CREAM)
 		if v.badge(id): # 배울 수 있는 레시피가 있다
 			var b := p + Vector2(w / 2 + 2, -34 + sin(a.clock * 5) * 4)
 			draw_circle(b, 16, INK)
 			draw_circle(b, 12, Color("ffd23f"))
 			draw_string(Ui.B11, b + Vector2(-20, 9), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, INK)
-		txt(p - Vector2(100, 3), o.n, 24, Color("fff0b0") if on else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200)
+		if id == "gate" and not on: txt(p - Vector2(100, 3), o.n, 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200)
+		else: draw_string(Ui.B11, p - Vector2(100, 3), o.n, HORIZONTAL_ALIGNMENT_CENTER, 200, 24, INK)
 	draw_style_box(Ui.skin("dark", 0, Color(1, 1, 1, .88)), Rect2(14, 14, 420, 92))
 	pic("u_gold", Vector2(44, 42), 36)
 	txt(Vector2(68, 50), Ui.num(v.save.gold), 24, Color("ffe070"))
 	txt(Vector2(34, 86), "전투력 %s · 난이도 %d" % [Ui.num(v.force(h.st)), v.save.tier], 20, Color.WHITE)
+	lv_tag(Vector2(232, 28))
+	var lx := 232 + Notice.wide(Ui.F9, "Lv %d" % lv_show, 20) + 24
+	xp_bar(Rect2(lx, 33, 420 - lx, 17))
 	for k in corner():
 		plate("btn", corner()[k])
 		pic("u_" + k, corner()[k].get_center() - Vector2(0, 2), 36)
@@ -500,18 +526,21 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 	var t := ""
 	if a.spot:
 		var o: Dictionary = Arena.PLACES[a.spot]
-		t = "%s   %s" % [o.d, "분홍 단추" if touch else "X" if a.pad.joy else "E 또는 클릭"]
+		t = o.d
 		if o.who: # 가게 주인이 한마디 한다
 			var p := a.to_screen(o.p + Vector2(o.w * .62, .7), 2.7)
 			var talk: Array = FEST if v.save.fest else o.say
 			var s: String = talk[int(a.clock / 4 + (o.p.x if v.save.fest else 0)) % talk.size()]
 			var w := Ui.F9.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 24
 			var r := Rect2(clampf(p.x - w / 2, 8, size.x - w - 8), p.y - 36, w, 34)
-			draw_rect(r.grow(4), INK)
-			draw_rect(r, CREAM)
+			Notice.pill(self, r.grow(3), Notice.CREAM)
+			var q := Vector2(clampf(p.x, r.position.x + 20, r.end.x - 20), r.end.y) # 말풍선 꼬리
+			draw_colored_polygon(PackedVector2Array([q + Vector2(-12, 2), q + Vector2(12, 2), q + Vector2(0, 17)]), INK)
+			draw_colored_polygon(PackedVector2Array([q + Vector2(-8, -2), q + Vector2(8, -2), q + Vector2(0, 11)]), Notice.CREAM)
 			draw_string(Ui.F9, r.position + Vector2(0, 24), s, HORIZONTAL_ALIGNMENT_CENTER, w, 20, INK)
 	else: t = v.todo()
-	if t: speak(t, size.y * (.74 if tall else .64 if touch else .86), Ui.F11.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 60)
+	if t: Notice.tip(self, t, size.y * (.74 if tall else .64 if touch else .87), ("분홍 단추" if touch else "X" if a.pad.joy else "E") if a.spot else "", Arena.PLACES[a.spot].i if a.spot else "")
+	stack()
 
 func wow_draw() -> void: # 전설 이상이 나온 순간: 번쩍, 돌아가는 햇살, 아이템 그림과 이름
 	var it: Dictionary = jack[0]
@@ -526,8 +555,7 @@ func wow_draw() -> void: # 전설 이상이 나온 순간: 번쩍, 돌아가는 
 	var z := 144.0 * (1 + .7 * pow(1 - minf(1, t * 4), 2))
 	pic("glow", o, z * 1.5, Color(c.lightened(.3), .8 * k))
 	pic(Icon.of(it), o, snappedf(z, 24) if t > .3 else z, Color(1, 1, 1, k))
-	txt(Vector2(0, o.y - 98), D.rank(it) + "!", 72 if it.r >= 5 else 60, Color(c.lightened(.25), k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	txt(Vector2(0, o.y + 128), D.quality(it) + " " + it.n, 36, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	Notice.ribbon(self, o.y + 128, D.rank(it) + "!", "%s · 품질 %s" % [it.n, D.QUAL[D.q(it)][0]], "", D.tint(it).darkened(.18), t, jack[1])
 static func rays(c: CanvasItem, o: Vector2, r: float, k: Color, spin: float, n: int) -> void:
 	for i in n:
 		var g := spin + TAU * i / n
@@ -555,9 +583,10 @@ func loot() -> void: # 바닥 장비의 이름표. 겹치면 위로 쌓는다
 			r.position.y = hit[0].position.y - 30
 		put.append(r)
 		var c: Color = D.tint(o.it)
-		draw_rect(r, Color(INK, .85))
-		draw_rect(r, c, false, 2)
-		draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(qw, 24)), ql[3])
+		Notice.stairs(self, r.grow(2), INK, 2.0)
+		Notice.stairs(self, r, c.darkened(.1), 2.0)
+		draw_rect(r.grow(-3), Color("3a1a2e"))
+		draw_rect(Rect2(r.position + Vector2(3, 3), Vector2(qw - 1, 22)), ql[3])
 		draw_string(Ui.F9, r.position + Vector2(8, 21), ql[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
 		draw_string(Ui.F9, r.position + Vector2(qw, 21), o.it.n, HORIZONTAL_ALIGNMENT_CENTER, w - qw, 20, c.lightened(.4))
 

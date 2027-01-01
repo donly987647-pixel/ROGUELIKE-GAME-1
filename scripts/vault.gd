@@ -39,6 +39,9 @@ func load_file() -> void:
 			if run: run.merge({"arm": at("weapon").get("kind", ""), "met": [], "event": "", "mod": {}, "again": 0, "lunch": 0, "boss": [0, 0, 0], "deep": 0, "base": 1, "land": [0, 1, 2], "moon": 0, "good": 0, "secret": false, "done": false, "wares": [], "sale": -1, "xp": 0, "trophy": 0, "rested": 0, "mast": 0, "banked": 0}) # 옛 저장의 모험
 			for i in 3: # 첫 보스를 따로 세지 않던 옛 기록
 				if not save.n.has("b_" + D.ACT[i].boss[0]) and save.n.has("boss%d" % i): save.n["b_" + D.ACT[i].boss[0]] = maxi(0, int(save.n["boss%d" % i]) - int(save.n.get("b_" + D.ACT[i].boss[1], 0)))
+			if run and run.has("mark"): # 방을 다시 시작하면 그 방에서 배운 것도 되돌린다
+				save.level = int(run.mark[0])
+				save.xp = int(run.mark[1])
 			unpack()
 			if not d.has("costumes"): upgrade()
 			if not d.has("mild"): soften()
@@ -46,6 +49,7 @@ func load_file() -> void:
 			if not d.has("skilled"): for k in D.KINDS: save.skilled[k] = tally("k_" + k) * 8 # 숙련이 없던 때의 저장: 잡은 보스만큼 인정한다
 			for it in save.items: if it.slot == "weapon": save.n.edge = maxi(int(save.n.get("edge", 0)), it.plus)
 			reckon()
+			widen()
 			retire()
 			got = true
 			had = true
@@ -59,6 +63,7 @@ func load_file() -> void:
 	else:
 		save.n.slow = 1
 		save.n.calm = 1
+		save.n.wide = 1
 		for k in ["wand", "dual"]: save.n["gift_" + k] = 1
 		for k in D.KINDS:
 			var it := Loot.plain("weapon", 0, 1, rng, k)
@@ -107,6 +112,15 @@ func reckon() -> void: # 성장이 가파르던 때의 저장: 장비와 골드�
 	save.n.calm = 1
 	if run: run.hp = stats().hp * hurt
 	if save.run: save.run.hp = run.hp
+func widen() -> void: # 신화 이상의 힘과 무기 종류의 균형을 고치기 전의 저장
+	if save.n.get("wide", 0): return
+	save.n.wide = 1
+	var seen_ := []
+	for it in save.items + (run.bag + run.get("shop", []) if run else []) + (save.run.bag + save.run.get("shop", []) if save.run else []) + save.market.get("shop", []):
+		if not it or seen_.any(func(x): return is_same(x, it)): continue
+		seen_.append(it)
+		if it.r >= 6: rescale(it, D.RAR_MUL[it.r] / D.WIDER[it.r])
+		if it.slot == "weapon" and D.WIDER.has(it.kind): it.base.atk = maxi(1, roundi(it.base.atk * D.BASE[it.kind].atk / D.WIDER[it.kind]))
 static func rescale(it: Dictionary, x: float) -> void: # 레벨을 따라 자라는 숫자만
 	for k in it.base: it.base[k] = maxi(1, roundi(it.base[k] * x))
 	for a in it.aff: if not D.STAT[a[0]][1]: a[1] = maxi(1, roundi(a[1] * x))
@@ -226,6 +240,7 @@ func undo() -> bool: # 옮기기 전의 저장으로. 한 번 더 누르면 다�
 	return j.parse(FileAccess.get_file_as_string(path + ".old")) == OK and j.data is Dictionary and replace(tidy(j.data))
 
 func checkpoint() -> void: # 방의 시작 상태를 남긴다. 앱을 끄면 여기서 이어진다
+	run.mark = [save.level, save.xp]
 	save.run = run.duplicate(true)
 	write()
 
@@ -246,7 +261,7 @@ func begin(tier: int, tower := false) -> void:
 	save.fest = 0
 	run = {"tier": tier, "act": 0, "room": 0, "kind": "fight", "phase": "room", "gold": 0, "bag": [], "worn": save.equip.duplicate(), "relics": {}, "hp": 0.0, "ult": 0.0,
 		"pity": save.pity, "shop": [], "shops": 0, "once": {}, "revived": false, "kills": 0, "time": 0.0, "won": [], "wong": 0, "arm": at("weapon").get("kind", ""), "met": [], "event": "", "mod": {}, "again": D.AGAIN, "lunch": lunch(), "boss": [0, 0, 0], "deep": int(tower), "base": tier,
-		"land": [0, 1, 2], "moon": 0, "good": 0, "secret": false, "done": false, "wares": [], "sale": -1, "xp": 0, "trophy": 0, "rested": rested(at("weapon").get("kind", "")), "mast": 0, "banked": 0}
+		"land": [0, 1, 2], "moon": 0, "good": 0, "secret": false, "done": false, "wares": [], "sale": -1, "xp": 0, "ups": 0, "trophy": 0, "rested": rested(at("weapon").get("kind", "")), "mast": 0, "banked": 0}
 	route()
 	if save.pack: # 유물 도시락
 		if D.RELIC.has(save.pack): relic(save.pack)
@@ -294,14 +309,19 @@ func arrest(got: Dictionary) -> void:
 	got.wanted = it
 
 # ---------- 용사 레벨 ----------
-func study_up() -> int: # 이번 판에서 쌓은 경험을 내 것으로. 오른 레벨 수를 준다
+func study_up() -> int: # 지난 정산 뒤로 오른 레벨 수. 셈을 새로 시작한다
 	if not run: return 0
-	var n := int(run.get("xp", 0))
+	var up: int = run.ups if run.has("ups") else grow(int(run.get("xp", 0))) # 바로 배우기 전의 저장은 여기서 한꺼번에
 	run.xp = 0
+	run.ups = 0
 	var k: String = run.get("arm", "")
 	if k: save.skilled[k] = int(save.skilled.get(k, 0)) + int(run.get("mast", 0))
 	run.mast = 0
-	return grow(n)
+	return up
+func learn(n: int) -> void: # 모험에서 얻은 경험은 그 자리에서 레벨이 된다. xp와 ups는 정산 화면에 보여 줄 몫
+	if not run.has("ups"): run.ups = grow(int(run.get("xp", 0)))
+	run.xp = int(run.get("xp", 0)) + n
+	run.ups += grow(n)
 func grow(n: int) -> int: # 경험을 얻는다. 레벨에는 끝이 없다
 	save.xp += n
 	var was: int = save.level
@@ -310,9 +330,9 @@ func grow(n: int) -> int: # 경험을 얻는다. 레벨에는 끝이 없다
 		save.level += 1
 	return save.level - was
 func lunch() -> int: return 0 if save.kills == 0 else 2 if save.wins else 1 # 출발할 때 고르는 유물: 한 번 완주하면 좋은 것
-func jot(kind: String) -> int: # 방을 깨고 얻은 경험. 판이 끝날 때 내 것이 되고, 져도 잃지 않는다
-	var n := roundi((D.GAIN[kind] + run.act * 2) * (1 + .25 * (run.tier - 1)))
-	run.xp = int(run.get("xp", 0)) + n
+func jot(kind: String) -> int: # 방을 깨고 얻은 경험. 져도 잃지 않는다
+	var n := roundi((D.GAIN[kind] + run.act * 2) * D.lesson(run.tier))
+	learn(n)
 	run.mast = int(run.get("mast", 0)) + 1
 	return n
 # 무기 돌려 쓰기
@@ -605,7 +625,7 @@ func win() -> bool: # 3막 클리어. 새 난이도가 열리면 true
 	save.fest = 1 # 다음 모험을 떠날 때까지 마을은 축제다
 	feast = {"kind": k, "first": first, "fast": fast, "tier": run.tier, "time": run.time, "kills": run.kills, "gold": roundi((1200 if first else 400) * D.grow(D.ilv(run.tier, 2)) / 10) * 10, "xp": 200 if first else 0}
 	save.gold += feast.gold
-	run.xp = int(run.get("xp", 0)) + feast.xp
+	learn(feast.xp)
 	return up
 var feast := {} # 방금 끝낸 모험. 엔딩에서 보여 준다
 func crowned() -> bool: return D.KINDS.all(func(k): return save.won.has(k))
@@ -1165,7 +1185,10 @@ func pull_odds(k: String) -> Array: # 등급마다 확률
 func pull_cost(k: String, n := 1) -> int: # 열 번은 한 번 값이 공짜. 던전의 유물 뽑기는 뽑을수록 비싸진다
 	var c: float = D.GACHA[k].cost * D.grow(lv_()) * (.7 if stats().fx.has("haggle") else 1.0)
 	if k == "relic": c *= pow(1.5, int(run.once.get("rpull", 0)))
-	return roundi(c) * (9 if n >= 10 else n)
+	return clean(c) * (9 if n >= 10 else n)
+static func clean(x: float) -> int: # 딱 떨어지는 값: 200, 250, 300 … 1000, 1100 … 2000, 2500
+	var z := pow(10, floorf(log(maxf(x, 10)) / log(10) + 1e-6))
+	return roundi(snappedf(x, z * (.1 if x < z * 2 else .5)))
 func pull_left(k: String) -> int: return D.GACHA[k].cap - int(save.pulls.get(k, 0)) # 이만큼 안에 좋은 것이 반드시 나온다
 func pull(k: String, n := 1) -> Array: # 뽑은 것들 [{k, r, it | id, new, lv, was | id, woke}]. 못 뽑으면 빈 것
 	var g: Dictionary = D.GACHA[k]

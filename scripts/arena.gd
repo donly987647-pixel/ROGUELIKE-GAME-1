@@ -14,7 +14,8 @@ signal enter(kind: String)
 signal merchant
 signal altar
 signal event
-signal junked(it: Dictionary, t: String) # 자동 정리
+signal junked(it: Dictionary, n: int) # 자동 정리로 받은 골드
+signal leveled(n: int)
 signal opened
 signal visited(id: String) # 마을 건물에 들어감
 
@@ -210,6 +211,7 @@ func start() -> void:
 	wipe()
 	home = false
 	var run := v.run
+	lv_was = v.save.level if run.room == 0 else mini(lv_was, v.save.level)
 	place = D.land(run)
 	skin = mini(place, D.SKY)
 	var kind: String = run.kind
@@ -768,7 +770,7 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 		if crit and hero.fx("critboom"):
 			fx.disc(f.p, 2.6, Color("b8f0ff"), .3)
 			fx.candy(f.p, 8, 7)
-			strike(f.p, 2.6, .8, {"sec": true, "mute": true})
+			strike(f.p, 2.6, .62, {"sec": true, "mute": true})
 	if hero.fx("execute") and not f.boss and not f.elite and f.hp > 0 and f.hp < f.top * .25:
 		f.hp = 0
 		fx.text(f.p, "싹둑!", Color("ff90c0"), 40, 2.4)
@@ -795,7 +797,7 @@ func chain(f: Foe) -> void:
 		at = best.p
 		seen.append(best)
 	sfx.play("bolt", 1.3)
-	for g in seen: hurt(g, 1.1, {"sec": true, "mute": true})
+	for g in seen: hurt(g, .85, {"sec": true, "mute": true})
 
 func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 	if f.dead: return
@@ -821,7 +823,7 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 	if "volatile" in f.elite: zone({"p": f.p, "r": 3.4, "t": .9, "dmg": f.dmg, "boom": true})
 	elif v.run.tier >= 8 and not own and not f.boss and randf() < .16: zone({"p": f.p, "r": 2.1, "t": 1.0, "dmg": f.dmg * .8, "boom": true, "spare": true})
 	if not own:
-		v.run.xp = int(v.run.get("xp", 0)) + (D.XP.boss if f.boss else D.XP.elite if f.elite else D.XP.mob)
+		v.learn(roundi((D.XP.boss if f.boss else D.XP.elite if f.elite else D.XP.mob) * D.lesson(v.run.tier)))
 		if f.boss or f.elite: v.run.trophy = int(v.run.get("trophy", 0)) + 1
 	if f.elite and not own: v.count("elites")
 	if f == thief and not own: v.count("thieves")
@@ -924,11 +926,11 @@ func magic(dt: float) -> void: # 별똥별과 블랙홀
 			if not f.gone() and not f.boss and f.kind != "nest" and d.length() < 6 and d.length() > .4: f.p += d.normalized() * minf(d.length(), dt * (11.0 - d.length()))
 		if o[2] <= 0:
 			o[2] = .2
-			strike(o[0], 3.0, .7, {"sec": true, "mute": true, "push": 0})
+			strike(o[0], 3.0, .5, {"sec": true, "mute": true, "push": 0})
 		if o[1] <= 0:
 			holes.erase(o)
 			fx.disc(o[0], 3.4, Color("c080ff"), .3)
-			strike(o[0], 3.4, 2.5, {"sec": true, "push": 9})
+			strike(o[0], 3.4, 1.8, {"sec": true, "push": 9})
 
 func fall() -> void:
 	slowmo = 1.2
@@ -1011,7 +1013,7 @@ func gather(o: Dictionary) -> void:
 		var n := v.mince(o.it)
 		if n: # 자동 정리
 			sfx.play("coin", .7)
-			junked.emit(o.it, "골드 %s" % Ui.num(n))
+			junked.emit(o.it, n)
 		else:
 			v.take(o.it)
 			sfx.play("pick")
@@ -1137,6 +1139,19 @@ func _process(dt: float) -> void:
 		if hero: follow(dt)
 	frame()
 
+var lv_was := 1 << 30  # 이 모험에서 알고 있는 레벨
+func level_up() -> void: # 그 자리에서 강해지고 숨을 돌린다
+	var n: int = v.save.level - lv_was
+	lv_was = v.save.level
+	hero.st = v.stats()
+	hero.heal(hero.st.hp * D.LEVEL_HEAL)
+	fx.add({"k": "pillar", "p": hero.p, "c": Color("8ad0ff"), "t": 1.1})
+	for i in 3: later(i * .13, func(): fx.ring(hero.p, 2.4 + i * 1.3, [Color("8ad0ff"), Color("ffe070"), Color.WHITE][i], .5))
+	fx.candy(hero.p, 34, 10)
+	fx.text(hero.p, "레벨 업!", Color("ffe878"), 60, 3.6)
+	sfx.play("level")
+	buzz(30)
+	leveled.emit(n)
 func step(dt: float) -> void:
 	v.run.time += dt
 	for i in range(events.size() - 1, -1, -1): events[i][0] -= dt
@@ -1146,6 +1161,7 @@ func step(dt: float) -> void:
 		e[1].call()
 		if paused or not hero: return
 	pet.tick(dt)
+	if v.save.level > lv_was and not hero.dead: level_up()
 	if not hero.dead: hero.tick(dt)
 	else: hero.pose(Vector2.ZERO, dt)
 	v.run.hp = hero.hp

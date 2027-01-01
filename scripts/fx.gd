@@ -104,6 +104,13 @@ func draw(c: CanvasItem) -> void:
 		var k := Color(g.c, g.c.a * minf(1, (1 - u) * 2))
 		match g.k:
 			"ring": c.draw_arc(p, maxf(1, g.r * Art.U * (1 - pow(1 - u, 3))), 0, TAU, 40, k, 1 + 4 * (1 - u))
+			"pillar": # 발밑에서 솟는 빛기둥과 떠오르는 별
+				var w := 30.0 * minf(1, u * 8) * (1 - u * u)
+				for i in 3: c.draw_rect(Rect2(p - Vector2(w * (1 - i * .3), 150), Vector2(w * 2 * (1 - i * .3), 154)), Color(g.c.lerp(Color.WHITE, i * .4), (.3 + i * .14) * (1 - u * u)))
+				for i in 8:
+					var q := p + Vector2(sin(i * 2.4) * 24, 4 - fmod(u * 1.3 + i * .13, 1.0) * 96).round()
+					c.draw_rect(Rect2(q - Vector2(1, 3), Vector2(2, 6)), Color(1, 1, .8, 1 - u))
+					c.draw_rect(Rect2(q - Vector2(3, 1), Vector2(6, 2)), Color(1, 1, .8, 1 - u))
 			"disc":
 				c.draw_circle(p, g.r * Art.U * minf(1, .7 + u), Color(k, k.a * .55 * (1 - u)))
 				c.draw_arc(p, g.r * Art.U * minf(1, .8 + u * .4), 0, TAU, 40, Color(1, 1, 1, k.a * (1 - u)), 2)

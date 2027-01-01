@@ -274,8 +274,15 @@ func _init() -> void:
 	v = fresh(); v.begin(1); v.jot("fight"); v.jot("elite"); v.run.gold = 50; v.lose()
 	ok(v.save.xp == D.GAIN.fight + D.GAIN.elite and v.save.gold == 0, "져도 경험은 남고 골드는 잃는다")
 	v.begin(1); v.jot("fight"); v.checkpoint(); v.jot("fight"); v.write(); w = Vault.new(F)
-	ok(w.run.xp == D.GAIN.fight and w.save.xp == D.GAIN.fight + D.GAIN.elite, "방 도중에 껐다 켜도 경험이 불어나지 않는다")
-	w.leave(); v = fresh()
+	ok(w.run.xp == D.GAIN.fight and w.save.xp == D.GAIN.fight * 2 + D.GAIN.elite, "방 도중에 껐다 켜도 경험이 불어나지 않는다")
+	w.leave(); v = fresh(); v.begin(1); var bare_ := v.stats(); v.learn(D.xp_need(1) + 5)
+	ok(v.save.level == 2 and v.save.xp == 5 and v.stats().atk > bare_.atk and v.study_up() == 1 and v.study_up() == 0 and v.save.xp == 5, "모험 중에 레벨이 바로 오르고, 정산에서 두 번 세지 않는다")
+	v.run.erase("ups"); v.run.xp = D.xp_need(2); ok(v.study_up() == 1 and v.save.level == 3, "바로 배우기 전에 시작한 모험의 경험도 정산에서 받는다"); v.leave()
+	v = fresh(); v.save.tier = 1
+	ok(v.pull_cost("gear") == 200 and v.pull_cost("gear", 10) == 1800 and [Vault.clean(213), Vault.clean(238), Vault.clean(1130), Vault.clean(2700), Vault.clean(48200)] == [200, 250, 1100, 2500, 50000], "장비 뽑기는 200골드에서 시작하고 값은 언제나 딱 떨어진다")
+	v.save.n.erase("wide"); var myth_ := Loot.unique("doom", 9, rng); myth_.base.atk = 1000; v.own(myth_); v.widen(); var did_: int = myth_.base.atk; v.widen()
+	ok(did_ == roundi(roundi(1000 * D.RAR_MUL[myth_.r] / D.WIDER[myth_.r]) * D.BASE[myth_.kind].atk / D.WIDER.get(myth_.kind, D.BASE[myth_.kind].atk)) and myth_.base.atk == did_, "옛 신화 장비도 새 힘으로 한 번만 바뀐다")
+	v = fresh()
 	var s0 := v.stats()
 	var need := 0
 	for i in range(1, 40): need += D.xp_need(i)
