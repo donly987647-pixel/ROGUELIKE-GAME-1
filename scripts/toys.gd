@@ -116,7 +116,7 @@ func open(o: Dictionary) -> void: # 저주받은 상자: 정예가 튀어나온�
 	var f: Array = D.here(a.v.run).foes
 	for i in 6:
 		var q := a.fit(o.p + Vector2.from_angle(i * TAU / 6) * 3.2, .8)
-		a.spawn(f[randi() % 5] if i == 0 else f[randi() % 2], q, i == 0)
+		a.spawn(Run.elite(D.here(a.v.run), a.v.run, a.v.rng) if i == 0 else f[randi() % 2], q, i == 0)
 		a.fx.puff(q, Color("b8a0f8"), 4, .7)
 	a.fx.ring(o.p, 5, Color("9cf060"), .6)
 	a.fx.text(o.p, "저주가 깨어났다!", Color("b8ff80"), 44, 2.8)

@@ -315,7 +315,13 @@ func _init() -> void:
 	for a_ in 3: for r_ in range(1, 4): for i in 40:
 		v.run.act = a_; v.run.room = r_; v.run.kind = "fight"
 		for w_ in Run.waves(v.run, v.rng): for e_ in w_: met_[e_[0]] = 1
-	ok(range(3).all(func(i): return D.ACT[i].foes.all(func(f): return met_.has(f))), "새 적까지 모두 나온다")
+	ok(range(3).all(func(i): return (D.ACT[i].foes + D.ACT[i].more).all(func(f): return met_.has(f))), "새 적까지 모두 나온다")
+	var led_ := {}; var mob_ := 0
+	for a_ in 3: for i in 60:
+		v.run.act = a_; v.run.room = 2; v.run.kind = "elite"
+		for w_ in Run.waves(v.run, v.rng): for e_ in w_: if e_[1]: led_[e_[0]] = 1
+		else: mob_ += int(e_[0] in D.CHIEF)
+	ok(range(3).all(func(i): return D.ACT[i].chief.all(func(f): return led_.has(f))) and mob_ == 0, "막마다 고유 정예 둘, 잡몹으로는 나오지 않는다")
 	ok(Ui.pages().all(func(p): return p[3] != "armor" or Atlas.WEAR.has(p[0])) and Ui.pages().all(func(p): return p[3] != "weapon" or Atlas.AT.has("w_" + p[0])), "옷마다 입은 빛깔이, 무기마다 든 모습이 있다")
 	print("구름섬과 숨은 막")
 	v = fresh(); v.begin(1); ok(v.run.land == [0, 1, 2] and not v.sky_open(), "첫 완주 전에는 늘 세 지역")
@@ -340,8 +346,8 @@ func _init() -> void:
 	var had_: int = v.save.items.size(); v.run.boss = [5, 5, 5]; v.win(); v.into_night(); ok(v.run.secret and D.boss(v.run) == "night" and D.land(v.run) == D.NIGHT and v.save.items.size() == had_, "들어가기 전에 3막 전리품은 이미 내 것")
 	var w3 := Vault.new(F); ok(w3.run and w3.run.secret and D.boss(w3.run) == "night", "숨은 막에서도 이어진다")
 	var gift := v.moon_gift(); var last := v.secure(); ok(gift.r == 5 and D.UNIQ[gift.u].src == "night" and v.find(gift.id) and last.get("pet") == "owl" and v.save.pets.has("owl") and v.tally("boss2") == 1 and v.tally("b_night") == 1, "숨은 보스는 전용 신화와 부엉이를 준다")
-	var gifts := {}
-	for i in 3: gifts[v.moon_gift().u] = 1
+	var gifts := {gift.u: 1}
+	for i in 2: gifts[v.moon_gift().u] = 1
 	ok(gifts.size() == 3 and Vault.sound(v.save), "아직 없는 전용 신화부터")
 	print("펫")
 	v = fresh(); v.begin(1); var g1 := v.secure(); ok(g1.get("egg") and v.save.egg == 1 and v.badge("pet"), "첫 보스는 반드시 알을 준다")

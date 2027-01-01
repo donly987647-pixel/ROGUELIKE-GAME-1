@@ -36,6 +36,8 @@ var pots := []        # 부서지는 병과 상자 [자리, 그림]
 var opening := 0.0     # 싸움이 막 시작됐을 때 (알람시계)
 var falls := []       # 떨어지는 별똥별 [자리, 남은 시간]
 var pools := []       # 뜨거운 웅덩이 [자리, 반지름, 남은 시간, 피해]
+var goo := []         # 끈적한 자국 [자리, 반지름, 남은 시간, 빛깔]. 아프지 않고 느려진다
+var gusts := []       # 바람 [부는 이, 닿는 거리, 세기(음수면 끌어당김), 남은 시간]
 var sky := 0.0         # 하늘에서 사탕이 떨어지기까지 (난이도 9부터)
 var holes := []       # 블랙홀 [자리, 남은 시간, 다음 피해]
 var rigs := Rigs.new(self) # 보스 무대의 장치
@@ -189,7 +191,7 @@ func quality(low: bool) -> void: fx.few = low
 # ---------- 방 ----------
 func wipe() -> void:
 	for f in foes: f.queue_free()
-	for l in [foes, shots, walls, zones, drops, events, gates, waves, rocks, bodies, pots, falls, holes, decor]: l.clear()
+	for l in [foes, shots, walls, zones, drops, events, gates, waves, rocks, bodies, pots, falls, holes, decor, goo, gusts]: l.clear()
 	fx.wipe()
 	rigs.clear()
 	toys.clear()
@@ -495,7 +497,7 @@ func duel(n: int, win: bool) -> void: # 만남이 싸움으로 바뀐다
 	gates.clear()
 	prize = win
 	for i in n:
-		var f := spawn(D.ACT[place].foes[v.rng.randi() % 5], Vector2((i * 2 - n + 1) * 4.0, -half.y * .55), true)
+		var f := spawn(Run.elite(D.ACT[place], v.run, v.rng), Vector2((i * 2 - n + 1) * 4.0, -half.y * .55), true)
 		f.top *= .7
 		f.hp = f.top
 	live = true
@@ -560,7 +562,20 @@ func next_wave() -> void:
 			for i in 12:
 				q = room_for(1.2)
 				if q.distance_to(hero.p) > 7: break
-		spawn(e[0], q, e[1])
+		var f := spawn(e[0], q, e[1])
+		if e[0] == "smore" and not e[1]: # 늘 둘이서 다닌다
+			var g := spawn("smore", fit(q + Vector2(2.5, 0), .6))
+			f.trick.pal = g
+			g.trick.pal = f
+		elif not e[1] and f.kind not in ["nest", "thief"] and not f.boss and v.run.kind != "horde" and v.run.room + v.run.act > 0 and randf() < D.DYE_ODDS: f.paint(D.DYE.keys()[randi() % D.DYE.size()])
+		tell(f)
+func tell(f: Foe) -> void: # 처음 보는 적의 버릇을 알려 준다
+	if not D.TIP.has(f.id): return
+	if f.id in D.CHIEF: later(.75, func(): if is_instance_valid(f) and not f.dead: fx.text(f.p, "정예 · " + D.FOE[f.id][0], Color("ffe070"), 52, 4.0))
+	var key := "foe_" + f.id
+	if int(v.save.n.get(key, 0)) >= 2 or hint[1] > 0: return
+	v.count(key)
+	hint = [D.TIP[f.id] if f.id not in D.CHIEF else "%s: %s" % [D.FOE[f.id][0], D.TIP[f.id]], 3.8]
 
 # ---------- 자리 ----------
 func room_for(r: float) -> Vector2: # 벽과 연못에서 r만큼 떨어진 아무 자리
@@ -634,7 +649,7 @@ func strike(q: Vector2, r: float, m: float, o := {}) -> int:
 	smash(q + o.dir * r * .5 if o.has("arc") else q, r * (.6 if o.has("arc") else 1.0))
 	for f in foes.duplicate():
 		if f.gone(): continue
-		var d: Vector2 = f.p - q
+		var d: Vector2 = f.nearest(q) - q
 		if d.length() > r + f.r: continue
 		if o.has("arc") and d.length() > f.r + .6 and absf(o.dir.angle_to(d)) > o.arc / 2 + f.r / maxf(d.length(), .1): continue
 		hurt(f, m, o, d.normalized() if d.length() > .1 else hero.face)
@@ -685,6 +700,10 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 	if f.shield > 0:
 		f.shield -= x
 		x *= .25
+	if f.guard < 1:
+		x *= f.guard
+		if not o.get("dot") and not o.get("mute") and randf() < .4: fx.text(f.p, "팅!", Color("d0ecff"), 30, 2.0)
+	elif f.guard > 1: x *= f.guard
 	f.hp -= x
 	if f == thief and randf() < .5: put({"gold": roundi(randf_range(2, 5) * D.grow(D.lv(v.run)))}, f.p, 2.0) # 맞을 때마다 금화를 흘린다
 	f.last_d = d
@@ -698,7 +717,7 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 		if crit or randf() < .3: fx.splat(f.p + d * randf_range(.5, 1.6), Color(jam(f).lerp(Color("fff0e0"), .5), .3), randf_range(.7, 1.0))
 		sfx.play("crit" if crit else "hit", randf_range(.9, 1.1))
 	if not f.boss:
-		f.push += d * float(o.get("push", 2.0)) / (1.0 + f.r * (1.5 if f.elite else .6))
+		f.push += d * float(o.get("push", 2.0)) * (3.5 if f.id == "teddy" else 1.0) / (1.0 + f.r * (1.5 if f.elite else .6))
 		if o.has("stun") and not f.elite:
 			f.stun = maxf(f.stun, o.stun)
 			calm(f)
@@ -777,6 +796,7 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 		for i in 2:
 			var g := spawn(f.id, fit(f.p + Vector2(i * 2 - 1, .3) * .9, .4))
 			g.halve(f)
+	if not own or f.id == "teddy": shatter(f)
 	v.run.kills += 1
 	var c := jam(f)
 	for i in (8 if f.boss else 1): fx.splat(f.p + Vector2.from_angle(randf() * TAU) * randf() * f.r * (2.5 if f.boss else .6), Color(c.lerp(Color("fff0e0"), .5), .38), randf_range(1.0, 1.4) * (1.5 if f.elite else 1.0))
@@ -850,6 +870,14 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 			sfx.play("boom", .8))
 		later(2.7, func(): boss_down.emit())
 
+func shatter(f: Foe) -> void: # 쓰러지며 남기는 것
+	var m := {"ice": 4, "teddy": 6}.get(f.id, 6 if f.dye == "burst" else 0) as int
+	for i in m: shot({"p": f.p, "v": Vector2.from_angle(TAU * i / m) * 6.0, "r": .3, "dmg": f.dmg * .7, "life": 1.3, "mesh": "orb0", "src": null, "by": f.id})
+	if f.dye == "sticky": goo.append([f.p, 1.9, 6.0, Color("ffd070")])
+	if f.dye == "gold" and v.run:
+		for i in 6: put({"gold": roundi(randf_range(5, 9) * D.grow(D.lv(v.run)))}, f.p, 3)
+		fx.text(f.p, "반짝!", Color("ffd23f"), 40, 2.4)
+		sfx.play("coin", 1.3)
 func drop_body(f: Foe) -> void: # 맞은 쪽으로 빙글빙글 날아가다 펑
 	if f.boss or f.kind == "nest": return
 	var d := f.last_d if f.last_d.length() > .1 else -f.face
@@ -1035,7 +1063,7 @@ func tick_shots(dt: float, slow: float) -> void:
 			if pots: smash(s.p, s.r * .5)
 			nudge(s.p, s.r)
 			for f in foes.duplicate():
-				if f.gone() or f in s.seen or s.p.distance_to(f.p) > s.r + f.r + .15: continue
+				if f.gone() or f in s.seen or s.p.distance_to(f.nearest(s.p)) > s.r + f.r + .15: continue
 				s.seen.append(f)
 				hurt(f, s.m, {"push": s.get("push", 3.0), "main": s.get("main", false), "sec": s.get("sec", false), "skill": s.get("skill", false)}, s.v.normalized())
 				if s.get("main"): freeze(.012)
@@ -1047,7 +1075,7 @@ func tick_shots(dt: float, slow: float) -> void:
 			if absf(s.p.x) > half.x - .3: s.v.x = -signf(s.p.x) * absf(s.v.x)
 			if absf(s.p.y) > half.y - .3: s.v.y = -signf(s.p.y) * absf(s.v.y)
 			fx.puff(s.p, Color.WHITE, 2, .4)
-		if s.r < .8 and not s.has("bounce") and blocked(s.p, 0) or absf(s.p.x) > half.x + .5 or absf(s.p.y) > half.y + .5: s.life = 0
+		if s.r < .8 and not s.has("bounce") and not s.has("ring") and blocked(s.p, 0) or absf(s.p.x) > half.x + .5 or absf(s.p.y) > half.y + .5: s.life = 0
 		if s.life <= 0:
 			fx.burst(s.p, Color("fff0c0") if not bad else Color("ffb0a0"), 3, 4)
 			shots.erase(s)
@@ -1061,6 +1089,15 @@ func tick_shots(dt: float, slow: float) -> void:
 				strike(s.p, s.boom[0], s.boom[1], {"sec": not s.boom[2], "skill": s.boom[2], "mute": true, "push": 4})
 
 func bend(s: Dictionary, k: float) -> void: # 적의 탄이 휘거나 되돌아온다
+	if s.has("ring"): # 주인 둘레를 돈다
+		if not is_instance_valid(s.src) or s.src.dead:
+			s.life = 0
+			return
+		s.ring += k * 2.6
+		s.p = s.src.p + Vector2.from_angle(s.ring) * s.rad
+		s.v = Vector2.from_angle(s.ring + PI / 2) * .01
+		return
+	if s.has("grow"): s.r = minf(1.4, s.r + s.grow * k)
 	if s.has("chase"): s.v = Vector2.from_angle(rotate_toward(s.v.angle(), (hero.p - s.p).angle(), s.chase * k)) * s.v.length()
 	if not s.has("back"): return
 	s.back -= k
@@ -1198,12 +1235,23 @@ func step(dt: float) -> void:
 			return
 
 func stew(dt: float) -> void: # 바닥에 고인 뜨거운 웅덩이
+	for o in goo.duplicate():
+		o[2] -= dt
+		if o[2] <= 0: goo.erase(o)
+	for o in gusts.duplicate():
+		o[3] -= dt
+		if o[3] <= 0 or not is_instance_valid(o[0]) or o[0].dead or o[0].stun > 0 or o[0].frozen > 0:
+			gusts.erase(o)
+			continue
+		var d: Vector2 = hero.p - o[0].p
+		if d.length() < o[1] and d.length() > .6 and hero.dash <= 0 and not hero.dead: hero.p = fit(hero.p + d.normalized() * o[2] * dt, hero.r)
 	for o in pools.duplicate():
 		o[2] -= dt
 		if o[2] <= 0: pools.erase(o)
 		elif hero.safe <= 0 and not hero.dead and hero.p.distance_to(o[0]) < o[1] - .1: hero.harm(o[3], o[0], "", "뜨거운 웅덩이")
 
 func who(o) -> String: # 쓰러졌을 때 알려 줄 이름
+	if o.has("by"): return D.FOE[o.by][0]
 	var f = o.get("src")
 	return D.BOSS_KO.get(f.id, D.FOE[f.id][0] if D.FOE.has(f.id) else "") if is_instance_valid(f) and f is Foe else ""
 func land(o: Dictionary) -> void:
@@ -1219,6 +1267,7 @@ func land(o: Dictionary) -> void:
 		fx.jolt(.22)
 	var c := Color(1, .2, .35, .85)
 	if o.dmg > 0:
+		if o.has("goo"): goo.append([q, o.r, 6.0, o.goo])
 		if o.has("pool"): pools.append([q, o.r * .85, o.pool, o.dmg * .45])
 		if o.has("line"): fx.lane(q, o.dir, o.line, o.w, c)
 		elif o.has("arc"): fx.slash(q, o.dir.angle(), o.r, Color("ff9a8a"), .2)
@@ -1317,6 +1366,16 @@ func draw_under() -> void:
 	toys.floor_(under)
 	for o in drops:
 		if o.has("it") and o.it.r >= 1: Art.put(under, "glow", o.at * Art.U, Vector2(1, .6) * (.5 + .13 * o.it.r), 0, Color(D.tint(o.it), .55))
+	for o in goo: under.draw_circle(o[0] * Art.U, o[1] * Art.U * minf(1, .5 + o[2]) + 2, Color(Color(o[3]).darkened(.35), .8 * minf(1, o[2])))
+	for o in goo:
+		under.draw_circle(o[0] * Art.U, o[1] * Art.U * minf(1, .5 + o[2]), Color(o[3], minf(1, o[2])))
+		under.draw_circle(o[0] * Art.U - Vector2(3, 3), o[1] * Art.U * .3, Color(1, 1, 1, .55 * minf(1, o[2])))
+	for o in gusts: if is_instance_valid(o[0]): # 바람결
+		for i in 18:
+			var u := fmod(clock * 1.5 + i * .31, 1.0)
+			if o[2] < 0: u = 1 - u
+			var w := Vector2.from_angle(i * 2.4)
+			under.draw_line((o[0].p + w * o[1] * u) * Art.U, (o[0].p + w * (o[1] * u + .9)) * Art.U, Color(1, 1, 1, .75 * sin(u * PI)), 2)
 	for o in pools:
 		var g := minf(1, o[2] * 2.0)
 		var z: float = o[1] * Art.U * (.7 + .3 * g)

@@ -444,14 +444,30 @@ const FOE := {
 	"comet": ["별똥별 술사", 26, 11, 3.0, .5, "march"], "lamb": ["솜사탕 양", 34, 11, 4.4, .62, "charge"],
 	"thief": ["황금 도둑", 150, 0, 6.4, .5, "thief"],
 	"choco": ["초코 꼬마악마", 15, 7, 6.0, .42, "swarm"], "popping": ["톡톡 폭탄", 19, 18, 4.6, .5, "bomb"], "espresso": ["에스프레소 술사", 28, 12, 2.8, .52, "cast"], "brownie": ["브라우니 기사", 88, 17, 3.0, .85, "charge"],
+	"ant": ["설탕 개미", 15, 8, 4.6, .46, "trick"], "bee": ["꿀벌 사탕", 17, 8, 5.4, .45, "trick"], "sprout": ["딸기 두더지싹", 26, 8, 0, .55, "trick"], "snail": ["크림 달팽이", 38, 10, 2.5, .6, "trick"],
+	"ice": ["각얼음 미끄럼이", 30, 11, 0, .55, "trick"], "mirror": ["거울 양갱", 28, 9, 4.0, .52, "trick"], "igloo": ["빙수 이글루", 32, 8, 2.6, .75, "trick"], "bat": ["고드름 박쥐", 20, 10, 5.6, .45, "trick"],
+	"chili": ["불고추 폭주족", 24, 10, 6.6, .48, "trick"], "smore": ["스모어 짝꿍", 32, 12, 4.4, .55, "trick"], "churro": ["츄러스 지렁이", 42, 12, 4.4, .55, "trick"], "volcano": ["뿜뿜 화산이", 50, 10, 2.4, .7, "trick"],
+	"halo": ["별고리 유령", 26, 9, 3.6, .5, "trick"], "teddy": ["풍선 곰", 24, 12, 3.2, .58, "trick"], "wind": ["바람개비 새", 26, 0, 4.0, .5, "trick"], "ufo": ["솜사탕 접시", 28, 11, 3.6, .55, "trick"],
+	"antqueen": ["설탕 여왕개미", 68, 12, 3.4, .85, "trick"], "honeybear": ["꿀단지 곰", 80, 14, 2.8, .9, "trick"], "snowroll": ["눈덩이 다람쥐", 66, 12, 4.0, .8, "trick"], "blender": ["빙수기 대장", 78, 13, 2.6, .85, "trick"],
+	"churroking": ["츄러스 용", 78, 14, 4.2, .85, "trick"], "oven": ["화덕 괴물", 86, 15, 2.2, 1.0, "trick"], "stargazer": ["별자리 마녀", 64, 12, 3.0, .75, "trick"], "drum": ["천둥북 너구리", 78, 13, 2.8, .9, "trick"],
 }
+const CHIEF := ["antqueen", "honeybear", "snowroll", "blender", "churroking", "oven", "stargazer", "drum"] # 정예로만 나온다
+const TIP := { # 처음 만나면 띄우는 말
+	"ant": "설탕 개미: 가로세로로 줄이 맞으면 들이받습니다. 비스듬히 서세요", "bee": "꿀벌 사탕: 둘레를 돌다 곧게 꽂힙니다. 옆으로 피하세요", "sprout": "딸기 두더지싹: 땅속에서는 안 맞습니다. 나왔을 때 치세요", "snail": "크림 달팽이: 지나간 크림을 밟으면 느려집니다",
+	"ice": "각얼음 미끄럼이: 벽까지 미끄러지고, 깨지면 조각이 튑니다", "mirror": "거울 양갱: 내 걸음을 거꾸로 따라 하고 반대편에서도 쏩니다", "igloo": "빙수 이글루: 문이 닫혀 있으면 단단합니다. 문을 열 때 치세요", "bat": "고드름 박쥐: 머리 위로 오면 고드름이 떨어집니다",
+	"chili": "불고추 폭주족: 지나간 자리가 뜨겁습니다", "smore": "스모어 짝꿍: 둘 사이의 뜨거운 끈을 피하세요. 하나가 쓰러지면 울컥합니다", "churro": "츄러스 지렁이: 마디를 때려도 아파합니다", "volcano": "뿜뿜 화산이: 다 뿜고 지쳤을 때 더 아파합니다",
+	"halo": "별고리 유령: 둘레의 별을 한꺼번에 던집니다", "teddy": "풍선 곰: 때리면 멀리 튕기고, 터지면 탄이 튑니다", "wind": "바람개비 새: 바람으로 밀고 당깁니다. 먼저 잡으세요", "ufo": "솜사탕 접시: 십자 빛줄기를 쏩니다. 대각선으로 피하세요",
+	"antqueen": "일개미를 부르고 벽에서 꺾어 들이받는다", "honeybear": "꿀에 발이 묶이지 않게", "snowroll": "눈덩이는 구를수록 커진다", "blender": "빨아들이면 반대쪽으로 뛰어라", "churroking": "세 번 연달아 덮친다. 몸통도 때릴 수 있다", "oven": "불길이 한쪽에서 쓸고 온다", "stargazer": "별자리를 잇는 선이 차례로 터진다", "drum": "북소리의 빈틈으로 빠져나가라"}
+const DYE := { # 이따금 섞이는 색다른 잡몹: 빛깔, 생명력, 크기, 빠르기
+	"gold": [Color(1.5, 1.25, .45), 1.6, 1.0, 1.15], "giant": [Color(.8, .72, 1.1), 2.6, 1.35, .8], "mini": [Color(.75, 1.3, .8), .55, .72, 1.4], "burst": [Color(.6, .95, 1.6), 1.2, 1.0, 1.0], "sticky": [Color(1.05, .85, .5), 1.3, 1.1, .95]}
+const DYE_ODDS := .06
 # 지역. 앞의 셋이 기본이고, 4번째 구름섬은 막 하나를 대신해서 나온다. 마지막은 숨은 보스의 방
 const ACT := [
-	{"n": "딸기 크림 초원", "foes": ["jelly", "cookie", "mallow", "donut", "roll", "cup"], "small": ["jelly", "cookie"], "boss": ["cake", "mole", "pancake", "queenbee", "toast", "rex"], "song": "meadow", "say": "소풍 나온 디저트들이 깨어났다. 배고픈 건 이제 그쪽이다"},
-	{"n": "민트 빙수 설원", "foes": ["pop", "cone", "macaron", "waffle", "mochi", "boba"], "small": ["pop", "cone"], "boss": ["sundae", "gelato", "snowman", "penguin", "yeti", "harp"], "song": "snow", "say": "한 입 먹으면 머리가 띵, 두 입 먹으면 꽁꽁. 이곳 주인은 녹는 걸 싫어한다"},
-	{"n": "초코 용암 화산", "foes": ["choco", "popping", "espresso", "brownie", "wisp", "fount"], "small": ["choco", "popping"], "boss": ["dragon", "fondue", "golem", "pepper", "train", "kraken"], "song": "volcano", "say": "모든 초콜릿이 끓어오르는 곳. 공기까지 카카오 99%다"},
-	{"n": "별사탕 구름섬", "foes": ["starlet", "bunny", "floaty", "thunder", "comet", "lamb"], "small": ["starlet", "bunny"], "boss": ["moon", "whale", "eclair", "clown", "genie", "ballet"], "song": "sky", "say": "솜사탕 구름 위에 별사탕이 쏟아진다. 발밑은 폭신하지만 떨어지면 끝이다"},
-	{"n": "달빛 주방", "foes": ["starlet", "comet", "floaty", "thunder", "wisp", "bunny"], "small": ["starlet", "choco"], "boss": ["night"], "song": "night", "say": "모두가 잠든 밤, 아무도 모르는 주방에 불이 켜졌다. 초대장은 달빛 조각 셋"},
+	{"n": "딸기 크림 초원", "foes": ["jelly", "cookie", "mallow", "donut", "roll", "cup"], "more": ["ant", "bee", "sprout", "snail"], "chief": ["antqueen", "honeybear"], "small": ["jelly", "cookie"], "boss": ["cake", "mole", "pancake", "queenbee", "toast", "rex"], "song": "meadow", "say": "소풍 나온 디저트들이 깨어났다. 배고픈 건 이제 그쪽이다"},
+	{"n": "민트 빙수 설원", "foes": ["pop", "cone", "macaron", "waffle", "mochi", "boba"], "more": ["ice", "mirror", "igloo", "bat"], "chief": ["snowroll", "blender"], "small": ["pop", "cone"], "boss": ["sundae", "gelato", "snowman", "penguin", "yeti", "harp"], "song": "snow", "say": "한 입 먹으면 머리가 띵, 두 입 먹으면 꽁꽁. 이곳 주인은 녹는 걸 싫어한다"},
+	{"n": "초코 용암 화산", "foes": ["choco", "popping", "espresso", "brownie", "wisp", "fount"], "more": ["chili", "smore", "churro", "volcano"], "chief": ["churroking", "oven"], "small": ["choco", "popping"], "boss": ["dragon", "fondue", "golem", "pepper", "train", "kraken"], "song": "volcano", "say": "모든 초콜릿이 끓어오르는 곳. 공기까지 카카오 99%다"},
+	{"n": "별사탕 구름섬", "foes": ["starlet", "bunny", "floaty", "thunder", "comet", "lamb"], "more": ["halo", "teddy", "wind", "ufo"], "chief": ["stargazer", "drum"], "small": ["starlet", "bunny"], "boss": ["moon", "whale", "eclair", "clown", "genie", "ballet"], "song": "sky", "say": "솜사탕 구름 위에 별사탕이 쏟아진다. 발밑은 폭신하지만 떨어지면 끝이다"},
+	{"n": "달빛 주방", "foes": ["starlet", "comet", "floaty", "thunder", "wisp", "bunny"], "more": ["halo", "mirror", "churro", "ufo"], "chief": ["stargazer", "oven"], "small": ["starlet", "choco"], "boss": ["night"], "song": "night", "say": "모두가 잠든 밤, 아무도 모르는 주방에 불이 켜졌다. 초대장은 달빛 조각 셋"},
 ]
 const BOSS := {"cake": [2000, 19, 3.4, 1.5], "sundae": [2700, 18, 4.2, 1.35], "dragon": [4100, 23, 3.2, 1.7],
 	"mole": [1900, 18, 3.8, 1.5], "gelato": [2350, 17, 3.6, 1.2], "fondue": [3900, 21, 2.6, 1.8],

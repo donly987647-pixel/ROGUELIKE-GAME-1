@@ -275,6 +275,34 @@ func fresh() -> void:
 		for i in 60 * 8:
 			h.safe = 0; h.hp = h.st.hp; a.step(1 / 60.0); hit = hit or h.hp < h.st.hp
 		ok(hit and f_.p.abs() <= a.half + Vector2.ONE * .1, "%s: 서 있으면 맞는다" % D.FOE[id][0])
+	print("막마다 더 사는 적")
+	var all_: Array = []
+	for l in D.ACT: for id in l.more + l.chief: if id not in all_: all_.append(id)
+	ok(all_.size() == 24 and all_.all(func(id): return D.FOE.has(id) and D.TIP.has(id) and Foe.JAM.has(id) and Atlas.AT.has(id + "_8")), "잡몹 열여섯과 고유 정예 여덟: 그림과 말과 능력이 다 있다")
+	for id in all_:
+		if id == "wind": continue
+		stage("", []); a.goo.clear(); a.pools.clear(); a.gusts.clear()
+		var f_: Foe
+		if id in D.CHIEF: f_ = a.spawn(id, Vector2(5, 3), true); f_.born = 0; f_.cool = 0; f_.elite = []
+		else: f_ = meet.call(id, Vector2(5, 3))
+		if id == "smore": var g_: Foe = meet.call(id, Vector2(-4, 2)); f_.trick.pal = g_; g_.trick.pal = f_
+		var hit := 0; var out := 0; f_.top = 1e6; f_.hp = 1e6
+		for i in 60 * 12:
+			h.safe = 0; h.hp = h.st.hp; h.p = Vector2.ZERO; a.clock += 1 / 60.0; a.step(1 / 60.0); hit += int(h.hp < h.st.hp); out += int(f_.p.abs() > a.half + Vector2.ONE * .2)
+			if f_.dead: break
+		ok(hit > 0 and out == 0 and a.shots.size() < 90, "%s: 가만히 있으면 맞는다 (12초에 %d번)" % [D.FOE[id][0], hit])
+	stage("", []); var w_: Foe = meet.call("wind", Vector2(5, 0)); var far_ := 0.0; for i in 420: a.step(1 / 60.0); far_ = maxf(far_, h.p.length())
+	ok(far_ > 1.5 and h.hp == h.st.hp, "바람개비 새: 아프지 않게 %.1f만큼 민다" % far_); a.kill(w_, true)
+	stage("", []); a.gusts.clear(); var x_: Foe = meet.call("igloo", Vector2(6, 0)); x_.trick.c_ = 0; x_.trick.t_ = 0; a.step(1 / 60.0); var hp_ := x_.hp; h.st.atk = 10; a.hurt(x_, .2, {"sec": true}); var shut := hp_ - x_.hp
+	for i in 180: h.safe = 1; a.step(1 / 60.0); if x_.guard > 1: break
+	hp_ = x_.hp; a.hurt(x_, .2, {"sec": true}); ok(x_.guard > 1 and hp_ - x_.hp > shut * 4, "빙수 이글루: 닫히면 단단하고 열리면 아파한다"); a.kill(x_, true)
+	stage("", []); x_ = meet.call("sprout", Vector2(6, 0)); x_.under = 1.0; hp_ = x_.hp; a.hurt(x_, 1); ok(x_.hp == hp_, "딸기 두더지싹: 땅속에서는 안 맞는다"); a.kill(x_, true)
+	stage("", []); a.shots.clear(); x_ = meet.call("ice", Vector2(6, 0)); a.kill(x_); ok(a.shots.size() == 4, "각얼음: 깨지면 조각 넷")
+	stage("", []); x_ = meet.call("churro", Vector2(6, 0)); x_.tail[3] = Vector2(1.5, 0); hp_ = x_.hp; a.strike(Vector2(1, 0), 1.0, .01); ok(x_.hp < hp_, "츄러스 지렁이: 마디를 때려도 아프다"); a.kill(x_, true)
+	stage("", []); a.goo.clear(); h.p = Vector2.ZERO; a.pad.move = Vector2.RIGHT; for i in 30: a.step(1 / 60.0)
+	var free_ := h.p.x; h.p = Vector2.ZERO; a.goo.append([Vector2.ZERO, 9.0, 9.0, Color.WHITE]); for i in 30: a.step(1 / 60.0)
+	ok(h.p.x < free_ * .7 and h.hp == h.st.hp, "끈적한 자국: 느려질 뿐 아프지 않다"); a.goo.clear(); a.pad.move = Vector2.ZERO
+	for k_ in D.DYE: stage("", []); x_ = meet.call("cookie", Vector2(6, 0)); hp_ = x_.top; x_.paint(k_); a.drops.clear(); a.shots.clear(); ok(x_.hp == x_.top and x_.top != hp_, "색다른 쿠키 %s" % k_); a.kill(x_); if k_ == "burst": ok(a.shots.size() == 6, "파란 것은 터지며 탄을 뿌린다")
 func pets() -> void:
 	print("펫")
 	for id in D.PET:

@@ -58,11 +58,24 @@ static func next_act(v: Vault) -> void:
 	v.run.hp = minf(v.stats().hp, v.run.hp + v.stats().hp * .5 * (.5 if v.run.tier >= 5 else 1.0))
 	v.checkpoint()
 
+const GUEST := .34 # 놀러 온 적의 몫
+static func elite(l: Dictionary, run: Dictionary, rng: RandomNumberGenerator) -> String: # 셋 가운데 둘은 그 막의 고유 정예. 같은 정예가 잇달아 나오지 않는다
+	if rng.randf() > .7: return l.foes[rng.randi() % 5]
+	var i := rng.randi() % 2
+	if l.chief[i] == run.get("led", ""): i = 1 - i
+	run.led = l.chief[i]
+	return l.chief[i]
 # 이 방에 나올 적 무리들. 무리마다 [적 종류, 정예 여부]
 static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var f: Array = D.here(run).foes
 	var fresh: bool = run.act == 0 and run.room == 0 and run.get("deep", 0) < 2 # 첫 방은 네 가지만
+	var guest: Array = D.here(run).more.duplicate() # 방마다 넷 가운데 둘이 놀러 온다
+	guest.remove_at(rng.randi() % 4)
+	guest.remove_at(rng.randi() % 3)
 	var one := func(r: float) -> String: # 가장 흔한 것부터 드문 것까지
+		if not fresh:
+			if r < GUEST: return guest[int(r / GUEST * 2)]
+			r = (r - GUEST) / (1 - GUEST)
 		var w := [.38, .25, .12, .07, .11, .07] if not fresh else [.44, .30, .17, .09]
 		for i in w.size():
 			r -= w[i]
@@ -82,7 +95,8 @@ static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 			var w := []
 			for j in 6 + run.act + mini(4, run.tier / 2):
 				var r := rng.randf()
-				w.append([f[0] if r < .46 else f[1] if r < .78 else f[2] if r < .86 else f[3] if r < .9 else f[4] if r < .97 else f[5], false])
+				if r > .85 and rng.randf() < .6: w.append([guest[j % 2], false])
+				else: w.append([f[0] if r < .46 else f[1] if r < .78 else f[2] if r < .86 else f[3] if r < .9 else f[4] if r < .97 else f[5], false])
 			o.append(w)
 		return o
 	for i in (2 if run.kind in ["thief", "trap"] else 3):
@@ -91,9 +105,9 @@ static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 			w.append([one.call(rng.randf()), false])
 		if run.kind == "elite" and i == 2:
 			w.resize(w.size() - 3)
-			w.append([f[rng.randi() % 5], true])
-			if run.room >= 2: w.append([f[rng.randi() % 5], true])
-		elif run.tier >= 11 and i == 1: w.append([f[rng.randi() % 5], true])
-		elif run.tier >= 2 and i == 2 and rng.randf() < .3: w.append([f[rng.randi() % 5], true])
+			w.append([elite(D.here(run), run, rng), true])
+			if run.room >= 2: w.append([elite(D.here(run), run, rng), true])
+		elif run.tier >= 11 and i == 1: w.append([elite(D.here(run), run, rng), true])
+		elif run.tier >= 2 and i == 2 and rng.randf() < .3: w.append([elite(D.here(run), run, rng), true])
 		o.append(w)
 	return o

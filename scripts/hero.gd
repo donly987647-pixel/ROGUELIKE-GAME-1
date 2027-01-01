@@ -206,6 +206,7 @@ func tick(dt: float) -> void:
 			elif want.atk > 0 or a.pad.hold: attack()
 		var sp: float = 6.6 * (1.0 + st.mspd / 100.0)
 		if act: sp *= act.get("mv", .25)
+		elif a.goo.any(func(o): return p.distance_to(o[0]) < o[1]): sp *= .55 # 끈적한 자국
 		p += mv * sp * dt + slip * dt
 		if act.is_empty() and mv.length() > .1: face = face.slerp(mv.normalized(), minf(1, dt * 18)).normalized() if absf(face.angle_to(mv)) < 3.1 else mv.normalized()
 		walk += mv.length() * dt * 13

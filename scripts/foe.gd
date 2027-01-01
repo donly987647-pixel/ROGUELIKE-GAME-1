@@ -50,11 +50,28 @@ var clock := randf() * 9
 var hop := 0.0       # 공격 직후 몸을 내미는 시간
 var last_d := Vector2.ZERO # 마지막에 맞은 방향과 세기
 var last_m := 0.0
-const JAM := {"nest": "e8b060", "thief": "ffd23f", "jelly": "ff4a70", "cookie": "c88848", "mallow": "ffd0dc", "donut": "ff86b0", "pop": "58b8ec", "cone": "9cf0d8", "macaron": "b888f4", "waffle": "e8ac4a", "choco": "7c4430", "popping": "ff5a4a", "espresso": "8a4a30", "brownie": "ff7a3c", "starlet": "ffe070", "bunny": "f0e4ff", "floaty": "c8b0ff", "thunder": "a8b8e8", "comet": "8cc8ff", "lamb": "e0f0ff", "moon": "f8f0d8", "whale": "a8c4ff", "night": "8a78e0", "cup": "ffd8ec", "roll": "f4c878", "boba": "c88c58", "mochi": "fff0f4", "wisp": "c87848", "fount": "7c4430", "fake": "c8f4ff", "mole": "a86a48", "gelato": "b8a0f8", "fondue": "ffb028", "cake": "ffb0c8", "sundae": "9cf0e0", "dragon": "ff8a3c",
+const JAM := {"ant": "c06a44", "bee": "ffd030", "sprout": "f04868", "snail": "ffa8c4", "ice": "bcecff", "mirror": "d4c8ff", "igloo": "eafaff", "bat": "94a8f4", "chili": "ff6a3c", "smore": "fff0e0", "churro": "e0943c", "volcano": "ff8a2c", "halo": "eee6ff", "teddy": "7cc8fa", "wind": "fff2c8", "ufo": "c8b4f8",
+	"antqueen": "d87c50", "honeybear": "ffc23c", "snowroll": "f4fcff", "blender": "a8e8ff", "churroking": "e89a3c", "oven": "ff8a2c", "stargazer": "b49af0", "drum": "ffe070", "nest": "e8b060", "thief": "ffd23f", "jelly": "ff4a70", "cookie": "c88848", "mallow": "ffd0dc", "donut": "ff86b0", "pop": "58b8ec", "cone": "9cf0d8", "macaron": "b888f4", "waffle": "e8ac4a", "choco": "7c4430", "popping": "ff5a4a", "espresso": "8a4a30", "brownie": "ff7a3c", "starlet": "ffe070", "bunny": "f0e4ff", "floaty": "c8b0ff", "thunder": "a8b8e8", "comet": "8cc8ff", "lamb": "e0f0ff", "moon": "f8f0d8", "whale": "a8c4ff", "night": "8a78e0", "cup": "ffd8ec", "roll": "f4c878", "boba": "c88c58", "mochi": "fff0f4", "wisp": "c87848", "fount": "7c4430", "fake": "c8f4ff", "mole": "a86a48", "gelato": "b8a0f8", "fondue": "ffb028", "cake": "ffb0c8", "sundae": "9cf0e0", "dragon": "ff8a3c",
 	"pancake": "f0b050", "queenbee": "ffd030", "toast": "c8d0dc", "rex": "ff5a70", "snowman": "f0f8ff", "penguin": "5a78c8", "yeti": "b8e8ff", "harp": "a0d8ff", "golem": "8a5038", "pepper": "ff4a30", "train": "7a4630", "kraken": "8858b8", "eclair": "ffe060", "clown": "ff90c8", "genie": "70e0e8", "ballet": "ffb8d8"} # 터질 때 튀는 색
 
 const NEAR := ["melee", "swarm", "split", "blink"] # 붙어서 때리는 것들
 var under := 0.0      # 땅속에 있는 시간
+var guard := 1.0     # 받는 피해 배율. 껍질에 숨으면 작아진다
+var tail: Array = [] # 뒤따르는 마디의 자리
+var trick: Tricks    # 막마다 더 사는 적들의 움직임
+var dye := ""        # 색다른 잡몹
+func paint(x: String) -> void:
+	dye = x
+	var o: Array = D.DYE[x]
+	top *= o[1]
+	hp = top
+	big *= o[2]
+	r *= o[2]
+	speed *= o[3]
+func nearest(q: Vector2) -> Vector2: # 마디까지 쳐서 가장 가까운 몸
+	var best := p
+	for g in tail: if g.distance_to(q) < best.distance_to(q): best = g
+	return best
 var kid := false      # 갈라져 나온 작은 찰떡
 func halve(f: Foe) -> void:
 	kid = true
@@ -100,7 +117,9 @@ func setup(ar: Arena, i: String, at: Vector2, is_elite := false) -> void:
 			var l := D.ELITE.keys()
 			l.shuffle()
 			elite = l.slice(0, (2 if act > 0 else 1) + int(tier >= 6))
+			if id in D.CHIEF: elite = elite.slice(0, maxi(1, elite.size() - 1)) # 제 기술이 있는 대신 덤은 하나 적다
 			if "swift" in elite: speed *= 1.4
+		if kind == "trick": trick = Tricks.new(self)
 	hp = top
 	home_ = at
 	side = 1.0 if randf() < .5 else -1.0
@@ -218,6 +237,7 @@ var road_t := 0.0
 func think(k: float) -> void:
 	if kind == "thief": return flee(k)
 	if kind == "nest": return nest(k)
+	if trick: return trick.tick(k)
 	var d := a.hero.p - p
 	var l := d.length()
 	var n := d / maxf(l, .01)
@@ -941,6 +961,14 @@ func draw(c: CanvasItem) -> void:
 	elif mode == "wind" and int(clock * 16) % 2 == 0: col = Color(1.4, 1.05, 1.0) # 곧 때린다
 	elif burn > 0 and int(clock * 12) % 3 == 0: col = Color(1.5, .9, .7)
 	elif raged: col = Color(1.12, .92, .9)
+	if dye and flash <= 0 and frozen <= 0: col = D.DYE[dye][0] * (1.15 + .15 * sin(clock * 6) if dye == "gold" else 1.0)
+	if dye: col.a = 1
+	if tail and born <= 0: # 마디는 머리보다 먼저, 뒤에서부터
+		for i in range(tail.size() - 1, -1, -1):
+			var g: Vector2 = tail[i] * Art.U
+			var s: float = (1.0 - .07 * i) * (big if id == "churro" else 1.25)
+			Art.put(c, "shade", g, Vector2.ONE * r * 1.6, 0, Color(.16, .03, .2, .35))
+			Art.put(c, ("churrob_0" if id == "churro" else "churrokb_0"), g - Vector2(0, absf(sin(clock * 9 - i)) * 2), Vector2.ONE * s, 0, col)
 	if left: z.x = -z.x
 	Art.put(c, "%s_%d" % [id, frame() if frozen <= 0 else 8], q - Vector2(0, up), z, 0, col)
 	if frozen > 0:
