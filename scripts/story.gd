@@ -59,8 +59,8 @@ func _draw() -> void:
 	for i in 5: # 뭉게구름
 		var q := Vector2(fmod(i * 330 + t * 12, z.x + 200) - 100, 90 + i * 61 % 130)
 		for k in 3: draw_circle(q + Vector2(k * 34, -14 * (k % 2)), 30 - 4 * (k % 2), Color(1, 1, 1, .85 if not night else .25))
-	draw_rect(Rect2(0, y, z.x, z.y - y), Color("8ccc74") if not night else Color("4c7a68"))
-	for i in int(z.x / 40) + 1: draw_circle(Vector2(i * 40, y + 4), 24, Color("8ccc74") if not night else Color("4c7a68"))
+	draw_rect(Rect2(0, y, z.x, z.y - y), Color("5c8450") if not night else Color("34544c"))
+	for i in int(z.x / 40) + 1: draw_circle(Vector2(i * 40, y + 4), 24, Color("5c8450") if not night else Color("34544c"))
 	match page:
 		0:
 			Art.put(self, "b_gate", Vector2(x, y + 14), Vector2.ONE * 3)

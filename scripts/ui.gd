@@ -19,15 +19,15 @@ var tall := false       # 세로 화면
 var again := Callable() # 지금 화면을 다시 그린다 (화면을 돌렸을 때)
 var note := ""          # 대장간 결과 한 줄
 var note_col := Color.WHITE
-const INK := Color("4a2036")   # 테두리와 짙은 글씨
-const TXT := Color("5a2a44")   # 크림색 판 위의 글씨
-const DIM := Color("9a7284")
-const ROSE := Color("e8336a")  # 제목
+const INK := Color("1f1830")   # 테두리와 짙은 글씨
+const TXT := Color("43304a")   # 크림색 판 위의 글씨
+const DIM := Color("7c6a78")
+const ROSE := Color("a8323c")  # 제목
 const GOLD := Color("b87400")
 const JADE := Color("0c8c7c")
 const GOOD := Color("2a9440")
 const BAD := Color("e0402c")
-const CREAM := Color("fff6ea")
+const CREAM := Color("f9f0de")
 
 # 글꼴은 도트에 맞춰 10과 12의 배수로만 쓴다
 static var F9: Font = load("res://fonts/Galmuri9.ttf")
@@ -112,7 +112,7 @@ func _ready() -> void:
 	var ring := box(Color.TRANSPARENT, 0, 0, Color("ffd21e"), 5) # 게임패드로 고른 단추의 테
 	ring.set_expand_margin_all(5)
 	t.set_stylebox("focus", "Button", ring)
-	for k in ["grabber", "grabber_highlight", "grabber_pressed"]: t.set_stylebox(k, "VScrollBar", box(Color("ff8ab0"), 0, 0, INK, 3))
+	for k in ["grabber", "grabber_highlight", "grabber_pressed"]: t.set_stylebox(k, "VScrollBar", box(Color("d8a048"), 0, 0, INK, 3))
 	var bg := box(Color("e8ccc4"), 0)
 	bg.content_margin_left = 8
 	bg.content_margin_right = 8
@@ -210,7 +210,7 @@ func gap(to: Node, wide := true) -> void:
 	if wide: c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	else: c.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	to.add_child(c)
-# 하는 일마다 단추의 빛깔과 그림이 정해져 있다: [글의 시작, 빛깔, 그림]. 분홍은 앞으로 나아가는 일에만 쓴다
+# 하는 일마다 단추의 빛깔과 그림이 정해져 있다: [글의 시작, 빛깔, 그림]. 빨강은 앞으로 나아가는 일에만 쓴다
 const ROLE := [[".*: 끔$", "gray", ""], [".*: .*", "btn", ""], ["강화|두드리기", "blue", "u_hammer"], ["합성|레어까지", "blue", "u_join"], ["팔기|장비 팔기|모두 팔기|판매", "gold", "u_gold"], ["다른 의뢰|다시 진열|다시 뽑기|옵션|바꾸기", "grape", "u_dice"],
 	["자동 정리", "mint", "q_stash"], ["잠금|풀기", "gray", "u_lock"], ["닫기|돌아가기|취소|나가기|그만|건너뛰기|이대로", "gray", ""], ["사기|얻기", "gold", "u_gold"],
 	["착용|꺼내 입기", "", "i_armor1"], ["특수 효과", "btn", "u_power"], ["가장 강하게", "btn", "u_up"], ["출발|오르기|들어가기", "", "q_gate"], ["보상 받기", "", "u_chest"], ["전리품 표", "btn", "u_boss"], ["케이크 탑", "btn", "u_tower"], ["상점", "btn", "u_shop"]]
@@ -240,7 +240,7 @@ func dress(b: Button, k: String, pad_ := 14) -> void: # 단추의 빛깔
 	for x in ["font_color", "font_hover_color", "font_pressed_color"]: b.add_theme_color_override(x, Color.WHITE if dark else TXT)
 	b.add_theme_color_override("font_outline_color", {"red": Color("a0184a"), "blue": Color("1c3c88"), "grape": Color("48288c"), "mint": Color("14584c"), "sel": Color("38183c")}.get(k, INK))
 	b.add_theme_constant_override("outline_size", 6 if dark and not b.disabled else 0)
-func tab_(b: Button, on: bool, pad_ := 14) -> Button: # 지금 펼친 쪽은 진한 자두색. 누르면 일이 벌어지는 분홍과 섞이지 않게
+func tab_(b: Button, on: bool, pad_ := 14) -> Button: # 지금 펼친 쪽은 짙은 남색. 누르면 일이 벌어지는 빨강과 섞이지 않게
 	dress(b, "sel" if on else "btn", pad_)
 	return b
 func button(to: Node, t: String, f: Callable, main := false, off := false, z := 24) -> Button:
@@ -281,7 +281,7 @@ func rule(to: Node, w := 0.0) -> void: # 스프링클을 뿌린 줄
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.draw.connect(func():
 		var n := int(c.size.x / 24)
-		for i in n: c.draw_rect(Rect2((c.size.x - n * 24) / 2 + i * 24 + 6, 4, 12, 4), [Color("ff8ab0"), Color("ffc850"), Color("7ad0f0"), Color("9ae07a")][i % 4]))
+		for i in n: c.draw_rect(Rect2((c.size.x - n * 24) / 2 + i * 24 + 6, 4, 12, 4), [Color("d8a048"), Color("ffc850"), Color("7ad0f0"), Color("9ae07a")][i % 4]))
 	to.add_child(c)
 func flow(to: Node, gap_ := 8) -> HFlowContainer:
 	var f := HFlowContainer.new()
@@ -372,12 +372,12 @@ func wall() -> Control: # 다 덮는 메뉴의 벽지: 천천히 흐르는 체�
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_STOP
 	c.draw.connect(func():
-		c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("6a3656"))
-		for y in int(c.size.y / 60) + 1: for x in int(c.size.x / 60) + 1: if (x + y) % 2 == 0: c.draw_rect(Rect2(x * 60, y * 60, 60, 60), Color("733c5e"))
+		c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("2c3350"))
+		for y in int(c.size.y / 60) + 1: for x in int(c.size.x / 60) + 1: if (x + y) % 2 == 0: c.draw_rect(Rect2(x * 60, y * 60, 60, 60), Color("313958"))
 		for x in int(c.size.x / 60) + 1:
-			c.draw_circle(Vector2(x * 60 + 30, 0), 30, Color("ff9ab8")) # 위에서 흘러내린 딸기 크림
-			c.draw_rect(Rect2(x * 60 + 22, 0, 16, 34 + (x * 7 % 4) * 7), Color("ff9ab8"))
-			c.draw_circle(Vector2(x * 60 + 30, 34 + (x * 7 % 4) * 7), 8, Color("ff9ab8")))
+			c.draw_circle(Vector2(x * 60 + 30, 0), 30, Color("d8a060")) # 위에서 흘러내린 캐러멜
+			c.draw_rect(Rect2(x * 60 + 22, 0, 16, 34 + (x * 7 % 4) * 7), Color("d8a060"))
+			c.draw_circle(Vector2(x * 60 + 30, 34 + (x * 7 % 4) * 7), 8, Color("d8a060")))
 	return c
 func arrive(m: Control) -> void: # 새 화면은 살짝 튀어 오르며 나타난다
 	if bot: return
@@ -399,7 +399,7 @@ func screen(id: String, dim := .7) -> MarginContainer: # 화면 하나를 새로
 		get_child(-1).set_meta("sheet", true)
 	else:
 		var r := ColorRect.new()
-		r.color = Color(.24, .08, .2, dim)
+		r.color = Color(.07, .06, .14, dim)
 		r.set_meta("sheet", true)
 		r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		if dim <= 0: r.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -571,7 +571,7 @@ func ranch() -> void:
 		b.draw.connect(func():
 			Cell.frame(b, Rect2(0, 0, 144, 172), D.RCOL[D.PET[id].r], D.PET[id].r, has_)
 			b.draw_string(B11, Vector2(0, 160), "???" if not has_ else "함께" if v.save.pet == id else "레벨 %d" % v.pet_level(id), HORIZONTAL_ALIGNMENT_CENTER, 144, 24, DIM if not has_ else GOOD if v.save.pet == id else TXT)
-			if id == pal: b.draw_rect(Rect2(2, 2, 140, 168), Color("ff4a78"), false, 5))
+			if id == pal: b.draw_rect(Rect2(2, 2, 140, 168), Color("e84050"), false, 5))
 		b.pressed.connect(func():
 			pal = id
 			sfx.play("tap")
@@ -738,7 +738,7 @@ func armory(c: Node, back_: Callable) -> void: # 이번 모험에 들고 갈 무
 				b.draw_rect(Rect2(6, z.y - 31, z.x - 12, 25), Color("2a9a48"))
 				b.draw_string(F9, Vector2(0, z.y - 12), ("푹 쉼 " if fresh < 3 else "") + "★".repeat(fresh), HORIZONTAL_ALIGNMENT_CENTER, z.x, 20, Color("fff6c0"))
 			if v.save.won.has(k) and tier in v.save.won[k].t: Art.fit(b, "u_medal", Vector2(z.x - 18, 20), 28) # 이 난이도를 이 무기로 깼다
-			if k == mine: b.draw_rect(Rect2(Vector2(2, 2), z - Vector2(4, 4)), Color("ff4a78"), false, 5))
+			if k == mine: b.draw_rect(Rect2(Vector2(2, 2), z - Vector2(4, 4)), Color("e84050"), false, 5))
 		b.pressed.connect(func():
 			v.arm(k)
 			sfx.play("pick")
@@ -975,7 +975,7 @@ func intro() -> void:
 	var add := func(x: String, f: Callable, main: bool, off: bool, z: int, w: float) -> Button:
 		var o := button(to, x, f, main, off, z)
 		o.custom_minimum_size = Vector2(w if tall else w * .72, 72)
-		if main and not off: # 첫 화면의 큰 단추는 분홍 대신 귤빛
+		if main and not off: # 첫 화면의 큰 단추는 빨강 대신 귤빛
 			for k in ["normal", "hover", "pressed"]: o.add_theme_stylebox_override(k, skin("sun" + {"normal": "", "hover": "_h", "pressed": "_p"}[k], 14))
 			o.add_theme_color_override("font_outline_color", Color("8a4010"))
 		o.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1680,7 +1680,7 @@ func chips(to: Node, its: Array) -> void: # 부위 고르기와 차례. 더 좋�
 		else: b.draw.connect(func():
 			Art.fit(b, Cell.EMPTY[s], b.size / 2 - Vector2(0, 2), 30)
 			if up.has(s):
-				b.draw_circle(Vector2(b.size.x - 7, 7), 7, Color("4a2036"))
+				b.draw_circle(Vector2(b.size.x - 7, 7), 7, Color("1f1830"))
 				b.draw_circle(Vector2(b.size.x - 7, 7), 5, Color("5ad86a")))
 		b.pressed.connect(func():
 			only = s
@@ -1868,7 +1868,7 @@ func relic_cell(to: Node, id: String, z: float, n: int, f := Callable(), got := 
 		if n > 1:
 			b.draw_string_outline(B11, Vector2(0, z - 9), str(n), HORIZONTAL_ALIGNMENT_RIGHT, z - 6, 24, 8, INK)
 			b.draw_string(B11, Vector2(0, z - 9), str(n), HORIZONTAL_ALIGNMENT_RIGHT, z - 6, 24, Color("ffe070"))
-		if look == id: b.draw_rect(Rect2(1, 1, z - 2, z - 2), Color("ff4a78"), false, 4))
+		if look == id: b.draw_rect(Rect2(1, 1, z - 2, z - 2), Color("e84050"), false, 4))
 	if f.is_valid(): b.pressed.connect(f, CONNECT_DEFERRED)
 	to.add_child(b)
 	return b
@@ -2181,7 +2181,7 @@ func reroll(it: Dictionary, at := 0, old := []) -> void: # 바꿀 줄 하나를 
 	var l := col(c, 6)
 	for i in it.aff.size():
 		var o: Array = it.aff[i]
-		var hue := Color(HUE.get(o[0], "4a2036"))
+		var hue := Color(HUE.get(o[0], "1f1830"))
 		var luck := Loot.luck(it, o)
 		var new_: bool = i == at and not old.is_empty()
 		var b := Button.new()
@@ -2528,7 +2528,7 @@ func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드�
 			var head: String = D.RAR[o.r]
 			b.draw_string_outline(B11, Vector2(0, 51), head, HORIZONTAL_ALIGNMENT_CENTER, wide, 24, 8, tone.darkened(.5))
 			b.draw_string(B11, Vector2(0, 51), head, HORIZONTAL_ALIGNMENT_CENTER, wide, 24, Color.WHITE)
-			if taste == id: b.draw_rect(Rect2(6, 6, wide - 12, high - 12), Color("ff4a78"), false, 8))
+			if taste == id: b.draw_rect(Rect2(6, 6, wide - 12, high - 12), Color("e84050"), false, 8))
 		var q := col(b, 8) if not tall else col(b, 5)
 		q.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		q.offset_left = 24
@@ -2581,7 +2581,7 @@ func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드�
 				var w := wide * float(st.back)
 				var k := Rect2((wide - w) / 2, 0, w, high)
 				hold.draw_rect(k, INK)
-				hold.draw_rect(k.grow(-4), Color("ff8ab0"))
+				hold.draw_rect(k.grow(-4), Color("d8a048"))
 				if w > 60:
 					hold.draw_rect(k.grow(-16), Color("ffb8d0"))
 					Art.fit(hold, "u_q", b.size / 2, 96 if w > 200 else 48))
@@ -2734,7 +2734,7 @@ func voyage(a: int, from: int) -> void: # 막 소개: 풍경, 여정 지도, 이
 			var p := o + Vector2(i * 180, 0)
 			var r := Rect2(p - Vector2(42, 42), Vector2(84, 84))
 			c.draw_rect(r, Color(INK, k))
-			c.draw_rect(r.grow(-5), Color(Color("ffc4d8") if i <= head + .02 else Color("b89aa8"), k))
+			c.draw_rect(r.grow(-5), Color(Color("c8b088") if i <= head + .02 else Color("9a90a0"), k))
 			Art.fit(c, D.boss(v.run, i) + "_0", p, 24.0 * 72 / Atlas.AT[D.boss(v.run, i) + "_0"][3], Color(Color.WHITE if i == a and go_on >= 1 else Color(.75, .7, .75) if i < a else Color(.3, .2, .3), k))
 			if i < a: for d in [Vector2(1, 1), Vector2(1, -1)]: c.draw_line(p - d * 24, p + d * 24, Color(1, .25, .4, k), 9)
 			say.call(p + Vector2(-90, 72), D.here(v.run, i).n, 20, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, 180.0)
@@ -2997,7 +2997,7 @@ func paused() -> void:
 	button(c, "설정", func(): options(paused))
 	if not v.run: button(c, "첫 화면으로", func(): act.emit("title", null))
 	if v.run: button(c, "포기하고 마을로", func(): ask("이번 막에서 얻은 장비와 골드를 잃습니다. 포기할까요?", "포기", func(): act.emit("quit", null), paused))
-	if DisplayServer.is_touchscreen_available(): label(c, "왼쪽 화면 어디든 끌어 이동 · 적에게 다가가면 자동 공격\n오른쪽 단추: 분홍 공격, 파랑 대시, 보라 기술, 노랑 궁극기", 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	if DisplayServer.is_touchscreen_available(): label(c, "왼쪽 화면 어디든 끌어 이동 · 적에게 다가가면 자동 공격\n오른쪽 단추: 빨강 공격, 파랑 대시, 보라 기술, 노랑 궁극기", 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	else: label(c, "이동 WASD · 공격 J/왼클릭 · 대시 Space\n기술 K, L (Q, E) · 궁극기 I (R) · 가방 Tab\n게임패드: X 공격 · A 대시 · Y, B 기술 · RB 궁극기", 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 func options(from: Callable) -> void:

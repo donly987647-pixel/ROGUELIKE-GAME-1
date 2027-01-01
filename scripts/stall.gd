@@ -1,7 +1,7 @@
 class_name Stall
 extends Control
 # 솜사탕 양의 가게: 진열장에서 물건을 골라 값표를 보고 산다. 던전의 떠돌이 가게와 마을 상점이 같이 쓴다
-const INK := Color("4a2036")
+const INK := Color("1f1830")
 const HI := ["어서 와! 막 구운 물건이야", "천천히 골라. 반값도 있어!", "모험가는 언제나 환영이야"]
 const HI_TOWN := ["어서 와! 오늘 들어온 물건이야", "모험을 다녀오면 물건이 바뀌어", "필요 없는 장비는 내가 사 줄게"]
 const THANKS := ["고마워! 잘 쓰면 좋겠다", "좋은 눈이야!", "헤헤, 또 와 줘!"]
@@ -144,7 +144,7 @@ func good(r: int, i: int, n: int) -> void: # 선반 위 물건 하나. 값표까
 	b.size = Vector2(w, 176)
 	b.position = spot(r, i, n) - Vector2(w / 2, 126)
 	var poor := cost > v.purse()
-	var col: Color = Color("c8b0a8") if not left else D.tint(it) if r == 0 else D.RCOL[D.RELIC[it.id].r] if it.k == "relic" else Color("ff9ab8")
+	var col: Color = Color("c8b0a8") if not left else D.tint(it) if r == 0 else D.RCOL[D.RELIC[it.id].r] if it.k == "relic" else Color("d8a060")
 	var id := "" if not left else Icon.of(it) if r == 0 else pic_of(it)
 	b.draw.connect(func():
 		var m := Vector2(w / 2, 126)
@@ -181,7 +181,7 @@ func good(r: int, i: int, n: int) -> void: # 선반 위 물건 하나. 값표까
 		b.draw_rect(Rect2(m + Vector2(-tw / 2, 18), Vector2(tw, 34)), INK)
 		b.draw_rect(Rect2(m + Vector2(-tw / 2 + 3, 21), Vector2(tw - 6, 28)), Color("ffd84a") if half else Color("fffaf0"))
 		Art.fit(b, "u_gold", m + Vector2(-tw / 2 + 17, 35), 24)
-		b.draw_string(Ui.F9, m + Vector2(-tw / 2 + 30, 44), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("d8203c") if poor else Color("4a2036"))
+		b.draw_string(Ui.F9, m + Vector2(-tw / 2 + 30, 44), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("d8203c") if poor else Color("1f1830"))
 		if half: # 반값 딱지
 			var q := m + Vector2(32, -92)
 			var star := PackedVector2Array()
@@ -290,7 +290,7 @@ func cheer(t: String, c: Color) -> void:
 	won = t
 	won_col = c
 func burst(q: Vector2, n: int) -> void:
-	for i in n: sparks.append([q, Vector2(randf_range(-260, 260), randf_range(-460, -120)), [Color("ffd23f"), Color("ff8ab8"), Color("8ae0ff"), Color("fff6ea")].pick_random(), randf_range(.5, .9)])
+	for i in n: sparks.append([q, Vector2(randf_range(-260, 260), randf_range(-460, -120)), [Color("ffd23f"), Color("f09060"), Color("8ae0ff"), Color("f9f0de")].pick_random(), randf_range(.5, .9)])
 
 func over() -> void: # 맨 위: 날아가는 물건, 금화
 	for f in flies:
@@ -301,12 +301,12 @@ func over() -> void: # 맨 위: 날아가는 물건, 금화
 
 func _draw() -> void: # 천막 안: 줄무늬 천, 마루, 주인, 진열장
 	var s := size
-	for x in int(s.x / 80) + 1: draw_rect(Rect2(x * 80, 0, 80, s.y), Color("7a3f66") if x % 2 else Color("8a4a72"))
+	for x in int(s.x / 80) + 1: draw_rect(Rect2(x * 80, 0, 80, s.y), Color("3a3654") if x % 2 else Color("433e60"))
 	var fl := s.y - 96 if not ui.tall else L.end.y - 30
-	draw_rect(Rect2(0, fl, s.x, s.y - fl), Color("5e3048"))
+	draw_rect(Rect2(0, fl, s.x, s.y - fl), Color("54382e"))
 	for y in int((s.y - fl) / 32) + 1:
-		draw_rect(Rect2(0, fl + y * 32, s.x, 3), Color("4a2036"))
-		for x in int(s.x / 180) + 2: draw_rect(Rect2(x * 180 - (y % 2) * 90, fl + y * 32, 3, 32), Color("4a2036"))
+		draw_rect(Rect2(0, fl + y * 32, s.x, 3), Color("1f1830"))
+		for x in int(s.x / 180) + 2: draw_rect(Rect2(x * 180 - (y % 2) * 90, fl + y * 32, 3, 32), Color("1f1830"))
 	# 꼬마전구
 	var px := Vector2(0, 118)
 	for i in int(s.x / 46) + 2:
@@ -315,13 +315,13 @@ func _draw() -> void: # 천막 안: 줄무늬 천, 마루, 주인, 진열장
 		px = q
 		var on := fmod(clock * 1.4 + i * .5, 2) < 1.2
 		draw_circle(q + Vector2(0, 7), 9, Color(INK))
-		draw_circle(q + Vector2(0, 7), 6, [Color("ffd84a"), Color("ff8ab8"), Color("8ae0ff"), Color("9af0a0")][i % 4] * (1.0 if on else .6))
+		draw_circle(q + Vector2(0, 7), 6, [Color("ffd84a"), Color("f09060"), Color("8ae0ff"), Color("9af0a0")][i % 4] * (1.0 if on else .6))
 	keeper()
 	cabinet()
 	# 차양: 맨 위를 덮는다
 	var w := 64.0
 	for i in int(s.x / w) + 1:
-		var c := Color("ff6a8c") if i % 2 else Color("fff6ea")
+		var c := Color("b8404c") if i % 2 else Color("f9f0de")
 		draw_circle(Vector2(i * w + w / 2, 76), w / 2 + 3, INK)
 		draw_circle(Vector2(i * w + w / 2, 76), w / 2 - 1, c)
 		draw_rect(Rect2(i * w, 0, w, 76), c)
@@ -355,24 +355,24 @@ func keeper() -> void:
 	var b := Rect2(L.position.x + 6, 142, L.size.x - 12, 84) if not ui.tall else Rect2(290, 124, size.x - 306, 88)
 	var tail := Vector2(b.get_center().x + 20, b.end.y) if not ui.tall else Vector2(b.position.x, b.get_center().y)
 	draw_style_box(Ui.skin("card", 0), b)
-	if ui.tall: draw_colored_polygon(PackedVector2Array([tail + Vector2(6, -12), tail + Vector2(-20, 14), tail + Vector2(6, 12)]), Color("fff6ea"))
-	else: draw_colored_polygon(PackedVector2Array([tail + Vector2(-14, -7), tail + Vector2(-26, 20), tail + Vector2(10, -7)]), Color("fff6ea"))
+	if ui.tall: draw_colored_polygon(PackedVector2Array([tail + Vector2(6, -12), tail + Vector2(-20, 14), tail + Vector2(6, 12)]), Color("f9f0de"))
+	else: draw_colored_polygon(PackedVector2Array([tail + Vector2(-14, -7), tail + Vector2(-26, 20), tail + Vector2(10, -7)]), Color("f9f0de"))
 	var high := Ui.F9.get_multiline_string_size(Ui.whole(words), HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 28, 20, 2).y
-	draw_multiline_string(Ui.F9, Vector2(b.position.x + 14, b.get_center().y - high / 2 + 19), Ui.whole(words), HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 28, 20, 2, Color("5a2a44"))
+	draw_multiline_string(Ui.F9, Vector2(b.position.x + 14, b.get_center().y - high / 2 + 19), Ui.whole(words), HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 28, 20, 2, Color("43304a"))
 func s_floor() -> float: return size.y - 130 if not ui.tall else L.end.y - 14
 func cabinet() -> void:
 	var wood := Color("b8743c")
 	draw_rect(C.grow(5), INK)
 	draw_rect(C, wood)
 	draw_rect(Rect2(C.position, Vector2(C.size.x, 6)), Color("e0a060"))
-	draw_rect(Rect2(C.position + Vector2(12, 30), C.size - Vector2(24, 44)), Color("5a2f3e"))
-	for x in int((C.size.x - 24) / 36): if x % 2: draw_rect(Rect2(C.position.x + 12 + x * 36, C.position.y + 30, 36, C.size.y - 44), Color("643646"))
+	draw_rect(Rect2(C.position + Vector2(12, 30), C.size - Vector2(24, 44)), Color("3c2630"))
+	for x in int((C.size.x - 24) / 36): if x % 2: draw_rect(Rect2(C.position.x + 12 + x * 36, C.position.y + 30, 36, C.size.y - 44), Color("462c36"))
 	var plate := Rect2(C.get_center().x - 168, C.position.y - 12, 336, 44)
 	draw_rect(plate.grow(4), INK)
-	draw_rect(plate, Color("ff7aa0"))
-	draw_rect(Rect2(plate.position, Vector2(plate.size.x, 5)), Color("ffb0c8"))
+	draw_rect(plate, Color("8c3444"))
+	draw_rect(Rect2(plate.position, Vector2(plate.size.x, 5)), Color("c89058"))
 	var t := "솜사탕 양의 떠돌이 가게" if v.run else "솜사탕 양의 상점"
-	draw_string_outline(Ui.F11, plate.position + Vector2(0, 34), t, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 24, 8, Color("a01c50"))
+	draw_string_outline(Ui.F11, plate.position + Vector2(0, 34), t, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 24, 8, Color("3c1624"))
 	draw_string(Ui.F11, plate.position + Vector2(0, 34), t, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 24, Color.WHITE)
 	for y in rows: # 선반
 		draw_rect(Rect2(C.position.x + 4, y - 3, C.size.x - 8, 18), INK)

@@ -94,7 +94,7 @@ var prize := false      # 결투에서 이기면 상이 있다
 var roll_t := 0.0       # 다음 사탕이 굴러올 때까지
 var hot := false        # 곧 터질 자리에 서 있다
 const DUST := [Color("fff0d8"), Color("e8f8ff"), Color("ff9a4a"), Color("fff6ff"), Color("c8c4ff")]
-const VOID := [Color("6cc46a"), Color("9cc8ec"), Color("4a2028"), Color("8cb4f4"), Color("141030")]
+const VOID := [Color("395240"), Color("4a5869"), Color("1f151e"), Color("445069"), Color("0c0d1d")]
 
 # ---------- 화면 ----------
 var vp := SubViewport.new()
@@ -332,10 +332,10 @@ func build(rng: RandomNumberGenerator, kind: String) -> void:
 	wood.sort_custom(func(p, q): return p[1].y < q[1].y)
 	if not home: bake(rng, kind)
 	ground.queue_redraw()
-const CREAM := [Color("fff2f6"), Color("ffffff"), Color("ff9a5c"), Color("fbf8ff"), Color("8a86e0")]
-const SPONGE := [Color("f0c480"), Color("a4d4f0"), Color("8c5440"), Color("b8c4f8"), Color("3c3a88")]
-const JAM := [Color("ff8fae"), Color("ffffff"), Color("ffb450"), Color("ffe88a"), Color("ffe88a")]
-const WATER := [Color("7ce0dc"), Color("58a4ea"), Color("f0d8bc"), Color("8cb4f4"), Color("1c1650")]
+const CREAM := [Color("98949a"), Color("9a9b9f"), Color("8a634f"), Color("97979e"), Color("56557d")]
+const SPONGE := [Color("897962"), Color("6b7f8e"), Color("4d3835"), Color("727891"), Color("27274a")]
+const JAM := [Color("8b6070"), Color("9a9b9f"), Color("8d704e"), Color("948c6c"), Color("948c6c")]
+const WATER := [Color("5a8285"), Color("436181"), Color("8d847e"), Color("5d6d8b"), Color("13122d")]
 const RIM := 48 # 바닥 그림의 여백 (도트)
 func bake(rng: RandomNumberGenerator, kind: String) -> void: # 바닥 그림을 한 번만 그려 둔다
 	var z := Vector2i((half * Art.U * 2).ceil()) + Vector2i(RIM, RIM) * 2
@@ -394,14 +394,14 @@ func town() -> void:
 # 가게가 두 줄로 나란히 서고, 줄마다 앞으로 곧은 길이 지난다. 왼쪽은 장비, 오른쪽은 준비, 아래는 쉬는 공원. 순서는 바로 가기 줄의 순서다
 const PLACES := {
 	"gate": {"p": Vector2(0, -6.6), "w": 4.7, "h": 8.6, "n": "디저트 던전", "s": "던전", "i": "q_gate", "d": "모험을 떠난다", "who": "", "say": ["보라색 문 너머가 던전이에요"]},
-	"smith": {"p": Vector2(-8.5, 3.1), "w": 3.1, "h": 6.4, "n": "대장간", "s": "강화", "i": "u_hammer", "d": "강화 · 합성 · 팔기", "who": "brownie", "say": ["단단하게 구워 줄게!", "같은 장비를 모으면 한 등급 위로!", "+10까지는 안 부서져", "그 위로는 각오해야 해!", "골드만 있으면 옵션도 바꿔 줄게"]},
-	"sell": {"p": Vector2(-8.5, -6.6), "w": 3.1, "h": 5.8, "n": "상점", "s": "상점", "i": "u_shop", "d": "장비와 물건 사기", "who": "lamb", "say": ["새 물건 들어왔어!", "필요 없는 장비는 내가 살게", "뽑기 한번 해 볼래?"]},
-	"codex": {"p": Vector2(-15.6, 3.1), "w": 3.1, "h": 6.0, "n": "도감관", "s": "도감", "i": "q_codex", "d": "수집 기록과 확률표", "who": "espresso", "say": ["쉿, 도서관이에요", "아직 못 본 건 ???로 남아요"]},
-	"board": {"p": Vector2(8.5, -6.6), "w": 2.9, "h": 4.7, "n": "의뢰 게시판", "s": "의뢰", "i": "u_board", "d": "부탁을 들어주고 보상 받기", "who": "choco", "say": ["부탁이 새로 붙었어!", "도장 다섯 개면 특별 상자!"]},
-	"dojo": {"p": Vector2(8.5, 3.1), "w": 3.6, "h": 4.9, "n": "수련장", "s": "기술", "i": "q_dojo", "d": "레벨업 · 무기 기술", "who": "mochi", "say": ["하나, 둘, 쫀득!", "기술은 둘까지 가져간다", "무기마다 필살기가 달라"]},
-	"gacha": {"p": Vector2(15.6, 3.1), "w": 3.0, "h": 7.2, "n": "두근두근 뽑기방", "s": "뽑기", "i": "q_gacha", "d": "장비 뽑기 · 펫 알 뽑기", "who": "donut", "say": ["돌리면 나온다! 뭐가?", "색이 바뀌면 숨 참아!", "오늘은 느낌이 좋은걸?"]},
-	"wear": {"p": Vector2(15.6, -6.6), "w": 3.0, "h": 6.8, "n": "명예의 전당", "s": "명예", "i": "q_wear", "d": "칭호 · 현상수배 · 수집", "who": "macaron", "say": ["용사님의 업적을 새겨 드려요!", "오늘의 수배범을 확인하세요"]},
-	"pet": {"p": Vector2(-15.6, -6.6), "w": 2.4, "h": 4.6, "n": "펫 목장", "s": "펫", "i": "q_pet", "d": "알 깨우기 · 펫 고르기", "who": "waffle", "say": ["다들 착하고 귀여워요", "보스가 알을 떨어뜨린대요", "같이 다니면 쑥쑥 커요"]},
+	"smith": {"p": Vector2(-8.5, 3.1), "w": 3.1, "h": 6.4, "n": "대장간", "s": "강화", "i": "u_hammer", "d": "강화 · 합성 · 팔기", "who": "npc_smith", "say": ["단단하게 구워 줄게!", "같은 장비를 모으면 한 등급 위로!", "+10까지는 안 부서져", "그 위로는 각오해야 해!", "골드만 있으면 옵션도 바꿔 줄게"]},
+	"sell": {"p": Vector2(-8.5, -6.6), "w": 3.1, "h": 5.8, "n": "상점", "s": "상점", "i": "u_shop", "d": "장비와 물건 사기", "who": "npc_sell", "say": ["새 물건 들어왔어!", "필요 없는 장비는 내가 살게", "뽑기 한번 해 볼래?"]},
+	"codex": {"p": Vector2(-15.6, 3.1), "w": 3.1, "h": 6.0, "n": "도감관", "s": "도감", "i": "q_codex", "d": "수집 기록과 확률표", "who": "npc_codex", "say": ["쉿, 도서관이에요", "아직 못 본 건 ???로 남아요"]},
+	"board": {"p": Vector2(8.5, -6.6), "w": 2.9, "h": 4.7, "n": "의뢰 게시판", "s": "의뢰", "i": "u_board", "d": "부탁을 들어주고 보상 받기", "who": "npc_board", "say": ["부탁이 새로 붙었어!", "도장 다섯 개면 특별 상자!"]},
+	"dojo": {"p": Vector2(8.5, 3.1), "w": 3.6, "h": 4.9, "n": "수련장", "s": "기술", "i": "q_dojo", "d": "레벨업 · 무기 기술", "who": "npc_dojo", "say": ["하나, 둘, 쫀득!", "기술은 둘까지 가져간다", "무기마다 필살기가 달라"]},
+	"gacha": {"p": Vector2(15.6, 3.1), "w": 3.0, "h": 7.2, "n": "두근두근 뽑기방", "s": "뽑기", "i": "q_gacha", "d": "장비 뽑기 · 펫 알 뽑기", "who": "npc_gacha", "say": ["돌리면 나온다! 뭐가?", "색이 바뀌면 숨 참아!", "오늘은 느낌이 좋은걸?"]},
+	"wear": {"p": Vector2(15.6, -6.6), "w": 3.0, "h": 6.8, "n": "명예의 전당", "s": "명예", "i": "q_wear", "d": "칭호 · 현상수배 · 수집", "who": "npc_wear", "say": ["용사님의 업적을 새겨 드려요!", "오늘의 수배범을 확인하세요"]},
+	"pet": {"p": Vector2(-15.6, -6.6), "w": 2.4, "h": 4.6, "n": "펫 목장", "s": "펫", "i": "q_pet", "d": "알 깨우기 · 펫 고르기", "who": "npc_pet", "say": ["다들 착하고 귀여워요", "보스가 알을 떨어뜨린대요", "같이 다니면 쑥쑥 커요"]},
 }
 const POND := [Vector2(-11.6, 11.8), Vector2(5.2, 2.5)] # town.py의 POND와 같다
 const RIDE := Vector2(11.2, 12.6) # 회전목마
@@ -1416,7 +1416,7 @@ func follow(dt: float) -> void:
 # ---------- 그리기 ----------
 func draw_ground() -> void:
 	var h := half * Art.U
-	ground.draw_rect(Rect2(-h - Vector2(700, 700), h * 2 + Vector2(1400, 1400)), VOID[place] if not home else Color("9be08a"))
+	ground.draw_rect(Rect2(-h - Vector2(700, 700), h * 2 + Vector2(1400, 1400)), VOID[place] if not home else Color("7ca377"))
 	if home:
 		ground.draw_texture(Ui.art("town"), -h)
 		for d in wood: Art.put(ground, d[0], d[1] * Art.U)
@@ -1479,7 +1479,7 @@ func draw_under() -> void:
 		under.draw_arc(q, 11, 0, TAU, 24, Color(INK_, .55), 3)
 		under.draw_arc(q, 11 + (beat * 2 if hot else 0.0), 0, TAU, 24, Color(1, .95, .4, 1) if hot else Color(1, 1, 1, .85), 2 if hot else 1)
 
-const INK_ := Color("4a2036")
+const INK_ := Color("1b1428")
 func rush(o: Dictionary) -> bool: return o.dmg <= 0 # 몸이나 탄이 지나갈 길
 func order() -> Array: # 급한 것이 위로
 	var l := zones.duplicate()
@@ -1593,7 +1593,7 @@ func draw_actors() -> void:
 		if f.boss or f.hp >= f.top or f.born > 0 or f.under > 0: continue
 		var w := 26 if f.elite or f.kind == "nest" else 14
 		var q := (f.p * Art.U - Vector2(w / 2.0, f.r * 46 + 6)).round()
-		c.draw_rect(Rect2(q - Vector2(1, 1), Vector2(w + 2, 4)), Color("4a2036"))
+		c.draw_rect(Rect2(q - Vector2(1, 1), Vector2(w + 2, 4)), Color("1b1428"))
 		c.draw_rect(Rect2(q, Vector2(w * clampf(f.hp / f.top, 0, 1), 2)), Color("ffb030") if f.elite else Color("ff5070"))
 		if f.shield > 0: c.draw_rect(Rect2(q - Vector2(0, 3), Vector2(w * f.shield / (f.top * .15), 2)), Color("90e0ff"))
 
@@ -1637,7 +1637,7 @@ func festival(l: Array, c: CanvasItem) -> void: # 완주한 뒤의 마을: 등�
 			var b := Vector2(4.7, -2.7 + s * 9.5)
 			var q := (a.lerp(b, u) - Vector2(0, 2.7)) * Art.U + Vector2(0, sin(u * PI) * 14)
 			l.append([a.y + .3, func():
-				if i: c.draw_line(q, (a.lerp(b, u - .125) - Vector2(0, 2.7)) * Art.U + Vector2(0, sin((u - .125) * PI) * 14), Color("4a2036"), 1)])
+				if i: c.draw_line(q, (a.lerp(b, u - .125) - Vector2(0, 2.7)) * Art.U + Vector2(0, sin((u - .125) * PI) * 14), Color("1b1428"), 1)])
 	l.append([7.8, func():
 		Art.put(c, "shade", Vector2(0, 7.8) * Art.U, Vector2(4.4, 3), 0, Color(.2, .1, .2, .28))
 		Art.put(c, "feast", Vector2(0, 7.8) * Art.U)])
@@ -1693,7 +1693,7 @@ func draw_home() -> void: # 마을: 건물, 가게 주인, 놀러 나온 젤리�
 		if o.who: l.append([o.p.y + .7, func():
 			var q: Vector2 = (o.p + Vector2(o.w * .62, .7)) * Art.U
 			Art.put(c, "shade", q, Vector2.ONE * .9, 0, Color(.2, .1, .2, .28))
-			Art.put(c, "%s_%d" % [o.who, int(clock * 2 + absf(o.p.x)) % 2], q, Vector2(-1 if hero.p.x < o.p.x + o.w * .62 else 1, 1))])
+			Art.put(c, "%s_%d" % [o.who, 2 if fmod(clock + absf(o.p.x), 3.7) < .14 else int(clock * 1.6 + absf(o.p.x)) % 2], q, Vector2(-1 if hero.p.x < o.p.x + o.w * .62 else 1, 1))])
 	for o in rocks: if o[2]: l.append([o[0].y, func(): Art.put(c, o[2], o[0] * Art.U)])
 	life(l, c)
 	pet.show(l, c)

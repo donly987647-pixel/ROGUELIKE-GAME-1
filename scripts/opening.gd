@@ -10,11 +10,11 @@ const ACT := [
 	["macaron", 4, [["helm", "popcornhat"]], 5, "팝콘 통 모자", 14900],
 	["donut", 4, [["armor", "a_armor"], ["cape", "a_cape"]], 7, "고대 황금 누가 갑옷", 48200],
 	["cake", 4, [["helm", "o_helm"], ["weapon", "o_sword"], ["armor", "o_armor"], ["cape", "o_cape"]], 8, "태초의 장비", 999999]]
-const SKY := [ # 낮, 노을, 밤, 새벽: 하늘 여섯 줄과 땅에 입히는 빛깔
-	["7cc8ee", "98d6f2", "b6e4f4", "d4f0f2", "f0f8e4", "fff6d6", "ffffff"],
-	["5a78c8", "8a8cd4", "c8a0c8", "f4b48c", "ffc878", "ffe09a", "ffdcb0"],
-	["141a44", "1e2860", "2c3c80", "3c5498", "5070ac", "7094bc", "7484c8"],
-	["6a90d8", "8cb0e4", "b0cced", "d4dcec", "f4e4dc", "ffeec8", "e8e6fa"]]
+const SKY := [ # 노을, 밤, 새벽, 늦은 오후: 하늘 여섯 줄과 땅에 입히는 빛깔
+	["3c4c88", "5c68a0", "8c84a8", "c49c9c", "ecb88c", "fcdca0", "fff0dc"],
+	["10142e", "182046", "24305e", "344878", "4c6490", "7088a4", "8c98cc"],
+	["48588c", "6878a4", "90a0b8", "b8bcc0", "dcccb4", "f4e0b8", "e8ecf4"],
+	["4c80a8", "6c9cb8", "90b8c4", "b4ccc4", "d8dcbc", "f0e4b8", "fffae8"]]
 const DAY := 9.0     # 하늘빛 하나가 머무는 시간
 const PACE := 330.0  # 달리는 빠르기
 const GROUP := ["jelly", "cookie", "cone", "macaron", "donut"]

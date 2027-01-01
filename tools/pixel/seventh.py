@@ -46,38 +46,11 @@ def berry1(s): s.fill(s.el(0, 0, 5.4, 6) | s.poly((-5, 1), (5, 1), (0, 8)), 'ff3
 
 # ---------------- 가게 ----------------
 WOOL, WOOL2 = 'ffc4e0', 'bfe6ff'
-def sheep(mood):  # 솜사탕 양: 프레첼 뿔, 줄무늬 앞치마. 0 평소 1 눈 감음 2 기쁨 3 시무룩
-    def f(s):
-        up = 3 if mood == 2 else 0; s.up = up
-        s.fill(s.el(-22, -16, 13, 14) | s.el(22, -16, 13, 14) | s.el(-14, -26, 13, 12) | s.el(14, -26, 13, 12) | s.el(0, -16, 25, 17), WOOL, gloss=True)
-        s.fill(s.poly((-14, -26), (14, -26), (18, 2), (-18, 2)), 'fff6ea'); [s.tone(s.poly((x, -26), (x + 4, -26), (x * 1.25 + 5, 2), (x * 1.25, 2)) & s.poly((-14, -26), (14, -26), (18, 2), (-18, 2)), 'ff6a8c', .9) for x in (-13, -5, 3, 11)]
-        s.fill(s.rect(-8, -14, 8, -5, 2), 'fff0c8'); s.fill(s.heart(0, -10, 3.4), R, flat=True)
-        if mood == 2: [s.fill(s.line(6, (k * 18, -20), (k * 27, -33)), '6a4a58') for k in (-1, 1)]; [s.fill(s.el(k * 28, -35, 4), '5a3a4a') for k in (-1, 1)]
-        elif mood == 3: [s.fill(s.line(6, (k * 19, -20), (k * 21, -8)), '6a4a58') for k in (-1, 1)]
-        else: s.fill(s.line(6, (-19, -20), (-25, -10), (-19, -5)), '6a4a58'); s.fill(s.line(6, (19, -20), (27, -14), (25, -25)), '6a4a58'); s.fill(s.el(25, -27, 4), '5a3a4a')
-        for k in (-1, 1): s.fill(s.el(k * 21, -48, 8, 4.6, k * .5), '6a4a58'); s.fill(s.el(k * 21, -48, 5, 2.4, k * .5), 'ffb0c0', flat=True, edge=False)
-        s.fill(s.el(0, -46, 17, 16), 'fff0dc')
-        s.fill(s.el(-13, -60, 9, 8) | s.el(13, -60, 9, 8) | s.el(0, -66, 12, 9) | s.el(-6, -58, 8, 6) | s.el(7, -58, 8, 6), WOOL, gloss=True); s.fill(s.el(9, -67, 7, 5) | s.el(17, -60, 5, 5), WOOL2)
-        for k in (-1, 1):  # 프레첼 뿔
-            s.fill(s.ring(k * 21, -61, 8, 4), 'c8783a', gloss=True); s.fill(s.el(k * 21, -61, 2, 2), 'c8783a', edge=False); [s.dot(k * 21 + x, -61 + y, 'fffbe8') for x, y in ((-5, -3), (4, -4), (5, 3), (-3, 5))]
-        for k in (-1, 1):
-            x = k * 8
-            if mood == 0: s.fill(s.el(x, -46, 3, 4), '3b1a38', flat=True, edge=False); s.dot(x - 1, -48, 'ffffff', 2, 2); s.dot(x + 1, -44, 'c87aa0')
-            elif mood == 3: s.fill(s.el(x, -45, 3, 3.4), '3b1a38', flat=True, edge=False); s.dot(x - 1, -46, 'ffffff', 2, 1); s.fill(s.line(1.6, (x - 3, -51 + k), (x + 3, -51 - k)), '8a5a68', flat=True, edge=False)
-            else: s.fill(s.line(2, (x - 4, -44), (x, -47 if mood == 2 else -43), (x + 4, -44)), '3b1a38', flat=True, edge=False)
-            s.fill(s.el(k * 12, -39, 3, 1.8), 'ff9cae', flat=True, edge=False)
-        s.fill(s.el(0, -40, 2.2, 1.6), 'e87a90', flat=True, edge=False)
-        if mood == 2: s.fill(s.el(0, -35, 4.4, 3.4) & ~s.rect(-9, -40, 9, -36), 'd84a5a', flat=True, edge=False)
-        elif mood == 3: s.fill(s.line(1.6, (-3, -34), (0, -36), (3, -34)), '8a3048', flat=True, edge=False)
-        else: s.fill(s.line(1.6, (-4, -37), (-2, -35), (0, -37), (2, -35), (4, -37)), '8a3048', flat=True, edge=False)
-        s.fill(s.poly((-10, -30), (0, -26), (-10, -22)), GOLD); s.fill(s.poly((10, -30), (0, -26), (10, -22)), GOLD); s.fill(s.el(0, -26, 3), R, gloss=True)
-        s.up = 0
-    return f
 def shop(s):  # 던전의 좌판
     s.fill(s.rect(-26, -34, -23, 0), CARA); s.fill(s.rect(23, -34, 26, 0), CARA)
-    s.fill(s.el(-7, -18, 8, 8) | s.el(7, -18, 8, 8), WOOL, gloss=True); s.fill(s.el(0, -25, 8, 7.4), 'fff0dc'); s.fill(s.el(-6, -31, 5, 4) | s.el(6, -31, 5, 4) | s.el(0, -33, 6, 5), WOOL, gloss=True)
+    s.fill(s.el(-7, -18, 8, 8) | s.el(7, -18, 8, 8), WOOL, gloss=True); s.fill(s.el(0, -25, 8, 7.4), '54404c'); s.fill(s.el(-6, -31, 5, 4) | s.el(6, -31, 5, 4) | s.el(0, -33, 6, 5), WOOL, gloss=True)
     for k in (-1, 1): s.fill(s.ring(k * 11, -30, 4, 2.4), 'c8783a')
-    s.eyes(0, -25, 3.6, 'o'); s.mouth(0, -21, 'u')
+    [s.dot(k * 3.4, -25, 'ffe8b0', 2, 3) for k in (-1, 1)]; s.dot(0, -21.5, 'd88a98', 2, 1)
     s.fill(s.rect(-27, -14, 27, 0, 1.5), WAF); [s.tone(s.rect(x, -13, x + 1, -1), 'a8641c', .6) for x in range(-24, 27, 6)]; s.fill(s.rect(-29, -17, 29, -13, 1), W)
     for i in range(7): s.fill(s.rect(-28 + i * 8, -48, -20 + i * 8, -38) | s.el(-24 + i * 8, -38, 4, 3.4), [R, W][i % 2])
     s.fill(s.el(-19, -20, 4, 3.4), K, gloss=True); s.fill(s.el(19, -20, 4, 3.4), M, gloss=True)
@@ -104,6 +77,5 @@ def extra(add):
     mk('toy_bell', 34, 30, bell); mk('toy_post', 28, 32, post); mk('toy_curse', 38, 38, curse(False)); mk('toy_curse_x', 38, 38, curse(True))
     mk('toy_bush', 40, 30, bush(True)); mk('toy_bush_x', 40, 30, bush(False)); mk('toy_pig', 44, 34, pig); mk('strawb', 16, 20, berry1, 9)
     s = Pen(84, 32, 4, 16); arm(s); add('toy_arm', s.outline())
-    [mk(f'sheep{i}', 84, 84, sheep(i), 80) for i in range(4)]
     [mk(f'lamb_{i}', 40, 38, lamb(i)) for i in (0, 1)]
     ico('u_snack', snack); ico('u_gacha', gacha); ico('u_pack', pack); ico('u_me', person); ico('u_dice', dice)

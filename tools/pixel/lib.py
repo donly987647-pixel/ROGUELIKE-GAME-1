@@ -3,14 +3,16 @@ import colorsys, math
 import numpy as np
 from scipy.ndimage import distance_transform_edt as edt, uniform_filter, binary_dilation
 
-INK = '4a2036'
+INK = '1b1428'  # 밤처럼 짙은 외곽선
 def rgb(h): return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], float)
 def mix(a, b, k): return rgb(a) * (1 - k) + rgb(b) * k if isinstance(a, str) else a * (1 - k) + b * k
 _r = {}
-def ramp(h):  # 어두운 쪽은 보라, 밝은 쪽은 노랑으로 기운 다섯 단계
+def grade(a, sat, val, cool=0):  # 빛깔을 가라앉힌다: 채도, 밝기, 밤빛을 섞는 몫
+    g = (a @ np.array([.3, .59, .11]))[..., None]; return np.clip(((g + (a - g) * sat) * val) * (1 - cool) + rgb('1c2450') * cool, 0, 255)
+def ramp(h):  # 어두운 쪽은 깊은 남보라, 밝은 쪽은 등불빛으로 기운 다섯 단계
     if h not in _r:
         c = rgb(h)
-        _r[h] = [mix(c, rgb('3a1440'), .62), mix(c, rgb('6a2458'), .32), c, mix(c, rgb('fff2c0'), .34), mix(c, rgb('fffdf0'), .68)]
+        _r[h] = [mix(c, rgb('120c24'), .74), mix(c, rgb('2a1c4c'), .46), c, mix(c, rgb('ffe0a0'), .30), mix(c, rgb('fff0c8'), .58)]
     return _r[h]
 
 class S:
@@ -65,7 +67,7 @@ class S:
             hgt = np.sqrt(np.clip(1 - (1 - d / k) ** 2, 0, 1)) * k * .9
             hgt = uniform_filter(hgt, 3); gy, gx = np.gradient(hgt)
             l = (.55 * gx + .85 * gy + .62) / np.sqrt(gx ** 2 + gy ** 2 + 1); l = l[3:-3, 3:-3]
-            i = np.digitize(l, [.02, .42, .82, 1.02]); i = np.clip(i + lift, 0, 4)
+            i = np.digitize(l, [.12, .56, .93, 1.1]); i = np.clip(i + lift, 0, 4)
             s.a[m, :3] = np.array(R)[i[m]]
         s.a[m, 3] = 255
         if edge:  # 다른 모양 위에 얹힌 가장자리
@@ -75,7 +77,7 @@ class S:
         if gloss:
             ys, xs = np.nonzero(m); w, h = np.ptp(xs) + 1, np.ptp(ys) + 1
             gx0, gy0 = xs.min() + max(1, round(w * .22)), ys.min() + max(1, round(h * .18))
-            for dx, dy in ((0, 0), (1, 0), (0, 1)) + (((2, 0), (0, 2), (1, 1)) if min(w, h) > 12 else ()): s.px(gx0 + dx, gy0 + dy, 'ffffff', m)
+            for dx, dy in ((0, 0),) + (((1, 0),) if min(w, h) > 12 else ()): s.px(gx0 + dx, gy0 + dy, 'fff4d8', m)
         return m
     def px(s, x, y, col, m=None):  # 화면 좌표
         x, y = int(x), int(y)
@@ -86,27 +88,25 @@ class S:
         x0, y0 = round(X + s.ox - w / 2), round(Y - s.up + s.oy - h / 2)
         for i in range(w):
             for j in range(h): s.px(x0 + i, y0 + j, col)
+    def grade(s, *a): s.a[..., :3] = grade(s.a[..., :3], *a); return s
     def tone(s, m, col, k):  m = m & (s.a[..., 3] > 0); s.a[m, :3] = s.a[m, :3] * (1 - k) + rgb(col) * k
     def outline(s, col=INK, thick=1):
         on = s.a[..., 3] > 0
         for _ in range(thick): o = binary_dilation(on) & ~on; s.a[o] = [*rgb(col), 255]; on |= o
         return s
     # ---- 얼굴
-    def eyes(s, x, y, gap, kind='o', h=3, w=2, col='3a1830', blush='ff8fa8', white=False):
+    def eyes(s, x, y, gap, kind='o', h=3, w=2, col='1b1428', blush='ff8fa8', white=False):
         for k in (-1, 1):
             X = x + gap * k
-            if white and kind != 'x': s.dot(X, y, 'fff6ea', w + 2, h + 1)
-            if kind == 'o': s.dot(X, y, col, w, h); s.dot(X - (w - 1) / 2, y - (h - 1) / 2, 'ffffff')
+            if kind == 'o': s.dot(X, y, col, w, h)
             elif kind == '-': s.dot(X, y, col, w + 1, 1)
             elif kind == '^': s.dot(X, y - 1, col, 1, 1); s.dot(X - 1, y, col); s.dot(X + 1, y, col)
             elif kind == '!': s.dot(X, y, col, w, h); s.dot(X, y + .5, 'ffd24a', 1, 1); s.dot(X - k * .5, y - h / 2 - .5, col, w + 1, 1); s.dot(X + k * 1.5, y - h / 2 - 1.5, col, 1, 1)
             elif kind == 'x':
                 for i in (-1, 0, 1): s.dot(X + i, y + (0 if i == -k * 1 else (1 if i == 0 else 0)) + (abs(i) and 0), col)
                 s.dot(X + k, y - 1, col); s.dot(X + k, y + 1, col); s.dot(X - k * 0, y, col)
-            if blush: s.dot(X + k * 2.6, y + h / 2 + 1, blush, 2, 1)
-    def mouth(s, x, y, kind='u', col='3a1830'):
-        if kind == 'u': s.dot(x - 1, y, col); s.dot(x, y + 1, col); s.dot(x + 1, y, col)
-        elif kind == 'o': s.dot(x, y + .5, col, 2, 2)
+    def mouth(s, x, y, kind='u', col='1b1428'):
+        if kind == 'o': s.dot(x, y + .5, col, 2, 2)
         elif kind == 'D': s.dot(x, y, col, 5, 1); s.dot(x, y + 1, 'd84a5a', 3, 1); s.dot(x - 2, y + 1, col); s.dot(x + 2, y + 1, col); s.dot(x, y + 2, col, 3, 1)
         elif kind == 'n': s.dot(x, y, col, 3, 1); s.dot(x - 2, y + 1, col); s.dot(x + 2, y + 1, col)
     def bits(s, m, cols, n, seed=1):  # 스프링클

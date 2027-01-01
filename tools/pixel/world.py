@@ -101,28 +101,28 @@ def hexa(a, b, k): return '%02x%02x%02x' % tuple(int(round(x)) for x in mix(a, b
 def button(face, lip, hi, down=False):
     s = S(20, 20, 0, 0); y = 2 if down else 0; s.a[s.rect(0, y, 20, 20, 4)] = [*rgb(INK), 255]; s.a[s.rect(1, y + 1, 19, 19, 3)] = [*rgb(lip), 255]; s.a[s.rect(1, y + 1, 19, 16 + y / 2, 3)] = [*rgb(face), 255]; s.a[s.rect(3, y + 2, 17, y + 3.4)] = [*rgb(hi), 255]; return s
 def skins():
-    return {'panel': frame('', 32, 32, 'fff4e6', 'f0a0b8', r=6, top='ffffff', dots='ff7aa0'), 'card': frame('', 24, 24, 'fffaf0', 'e8b888', r=5, top='ffffff'), 'note': frame('', 24, 24, 'ffffff', 'd8cfc8', r=2, top='ffffff'), 'dark': frame('', 24, 24, '5a3048', '8a4a68', r=5), 'tip': frame('', 20, 20, '4a2440', 'ffb0c8', r=5),
+    return {'panel': frame('', 32, 32, 'f8eeda', 'a87a4c', r=6, top='fffaf0', dots='e8b84c'), 'card': frame('', 24, 24, 'fcf4e4', 'c09a6c', r=5, top='ffffff'), 'note': frame('', 24, 24, 'ffffff', 'd8cfc8', r=2, top='ffffff'), 'dark': frame('', 24, 24, '2a2640', '8a7050', r=5), 'tip': frame('', 20, 20, '4a2440', 'ffb0c8', r=5),
             'slot': frame('', 20, 20, 'f4dcc8', 'd8a888', r=4), 'glasscard': frame('', 32, 32, 'fff8ee', 'ffffff', r=6),
             'btn': button('ffd8a0', 'd89048', 'fff0d0'), 'btn_h': button('ffe6b8', 'e8a050', 'ffffff'), 'btn_p': button('f0c080', 'd89048', 'ffe0b0', True), 'btn_x': button('d8c8c4', 'b0a09c', 'e8dcd8'),
-            'red': button('ff6a88', 'c83058', 'ffb0c0'), 'red_h': button('ff86a0', 'd84068', 'ffd0dc'), 'red_p': button('e85070', 'c83058', 'ff90a8', True), 'sun': button('ffae3c', 'd0701c', 'ffe08a'), 'sun_h': button('ffc05c', 'dc8028', 'ffecb0'), 'sun_p': button('f09a2c', 'd0701c', 'ffc868', True), **{n + e: button(*c) for n, l in {  # 하는 일마다 다른 단추 빛깔
-                'blue': ('5a9cf0', '2c60b8', 'b4d8ff'), 'grape': ('a078f0', '6444b8', 'd8c4ff'), 'gold': ('ffcc38', 'c88414', 'fff0a0'), 'mint': ('58c8a8', '2c8a74', 'b8f4e0'), 'gray': ('eee4e4', 'b4a0a8', 'ffffff'), 'sel': ('6a3c68', '482448', 'a06c98')}.items()
+            'red': button('d84c58', '8c2438', 'f09a94'), 'red_h': button('e8646c', 'a43044', 'f8b8b0'), 'red_p': button('b83c4a', '8c2438', 'd87078', True), 'sun': button('ffae3c', 'd0701c', 'ffe08a'), 'sun_h': button('ffc05c', 'dc8028', 'ffecb0'), 'sun_p': button('f09a2c', 'd0701c', 'ffc868', True), **{n + e: button(*c) for n, l in {  # 하는 일마다 다른 단추 빛깔
+                'blue': ('5a9cf0', '2c60b8', 'b4d8ff'), 'grape': ('a078f0', '6444b8', 'd8c4ff'), 'gold': ('ffcc38', 'c88414', 'fff0a0'), 'mint': ('58c8a8', '2c8a74', 'b8f4e0'), 'gray': ('eee4e4', 'b4a0a8', 'ffffff'), 'sel': ('40365e', '261e3c', '7468a0')}.items()
                 for e, c in (('', l), ('_h', tuple(hexa(x, 'ffffff', .18) for x in l)), ('_p', (hexa(l[0], l[1], .25), l[1], hexa(l[2], l[0], .4), True)))},
-            'bar': frame('', 20, 12, '5a2a44', 'fff0e0', r=4)}
+            'bar': frame('', 20, 12, '2a2238', 'e8d8b8', r=4)}
 
 # ---------------- 풍경 480x270 ----------------
 def scene(k, props):  # 0~2 막
     w, h = 480, 270; s = S(w, h, 0, 0); y, x = np.mgrid[0:h, 0:w]
-    sky = [['7cc8f8', 'a8dcfa', 'd0ecfa', 'ffe4ee', 'ffd0e0'], ['5868b8', '7c90d8', 'a4b8ec', 'c8dcf8', 'e4f4ff'], ['4a1c3c', '78284a', 'b04048', 'e86c44', 'ffa850'], ['ff9cb8', 'ffb4c4', 'ffcccc', 'ffe0cc', 'fff0d4']][k]
+    sky = [['4a62a0', '7c86b4', 'b49cac', 'e8b49c', 'f8d4a4'], ['2c3468', '46548c', '6c80b0', '94a8c8', 'b8ccdc'], ['24142c', '481c38', '803038', 'b85038', 'e08840'], ['ff9cb8', 'ffb4c4', 'ffcccc', 'ffe0cc', 'fff0d4']][k]
     b = y / 170 * 5; dith = ((x + y) % 2) * .35; i = np.clip((b + dith).astype(int), 0, 4); s.a[..., :3] = np.array([rgb(c) for c in sky])[i]; s.a[..., 3] = 255
     r = np.random.default_rng(k + 2)
     if k == 1: [s.px(r.integers(w), r.integers(130), 'ffffff') for _ in range(120)]
     sun = s.el(370, 60, 26); s.fill(sun, ['fff0a0', 'f4f8ff', 'ffd060', 'fff6d0'][k], edge=False)
     for _ in range(6):
         cx, cy = r.integers(20, 460), r.integers(20, 100); s.fill(s.el(cx, cy, 24, 8) | s.el(cx - 12, cy + 3, 16, 6) | s.el(cx + 10, cy - 5, 13, 8), ['ffffff', 'e8f0ff', '6a2440', 'fff4f4'][k], edge=False, deep=5)
-    hills = [('f8b8d0', 'c8e8a0', '9be08a'), ('b8c8f0', 'c8e4f8', 'e4f6fd'), ('5c2438', '6a3430', '7a4634'), ('f8c0b0', 'c8e4a0', 'a8e094')][k]
+    hills = [('b08898', '8ca884', '64905c'), ('7c8cb4', '94b0c4', 'b0c8d4'), ('5c2438', '6a3430', '7a4634'), ('f8c0b0', 'c8e4a0', 'a8e094')][k]
     if k < 3:  # 먼 산: 케이크 성, 빙수 봉우리, 화산
         if k == 0:
-            for q, (ww, hh, cc) in enumerate(((46, 24, 'f4c080'), (34, 22, 'ffb0c8'), (22, 20, 'f4c080'), (10, 18, 'ff90b4'))): yy = 172 - sum((24, 22, 20, 18)[:q]); s.fill(s.rect(150 - ww, yy - hh, 150 + ww, yy, 3), cc); s.fill(s.rect(150 - ww - 2, yy - hh - 3, 150 + ww + 2, yy - hh + 4, 3), 'ffffff')
+            for q, (ww, hh, cc) in enumerate(((46, 24, 'c89868'), (34, 22, 'c08894'), (22, 20, 'c89868'), (10, 18, 'b86c80'))): yy = 172 - sum((24, 22, 20, 18)[:q]); s.fill(s.rect(150 - ww, yy - hh, 150 + ww, yy, 3), cc); s.fill(s.rect(150 - ww - 2, yy - hh - 3, 150 + ww + 2, yy - hh + 4, 3), 'ffffff')
             s.fill(s.el(150, 82, 6), 'f03050', gloss=True)
         else:
             for px_, sz in ((150, 95), (250, 62), (60, 58)):

@@ -102,11 +102,11 @@ static func titles(u: Ui, all: Node, keep: int) -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.draw.connect(func():
 			var on: bool = v.save.costume == id
-			Cell.frame(b, Rect2(Vector2.ZERO, b.size), Color("ffc850") if on else Color("ff8ab0"), 1, has_)
+			Cell.frame(b, Rect2(Vector2.ZERO, b.size), Color("ffc850") if on else Color("d8a048"), 1, has_)
 			Art.fit(b, x.ic, Vector2(40, 39), 48, Color.WHITE if has_ else Icon.DARK)
 			b.draw_string(Ui.F11, Vector2(76, 36), x.n, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 82, 24, Ui.ROSE if has_ else Ui.DIM)
 			b.draw_string(Ui.F9, Vector2(76, 62), "쓰는 중" if on else "얻음" if has_ else x.how, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 82, 20, Ui.GOOD if on else Ui.DIM)
-			if id == suit: b.draw_rect(Rect2(Vector2(2, 2), b.size - Vector2(4, 4)), Color("ff4a78"), false, 5))
+			if id == suit: b.draw_rect(Rect2(Vector2(2, 2), b.size - Vector2(4, 4)), Color("e84050"), false, 5))
 		b.pressed.connect(func():
 			suit = id
 			u.sfx.play("tap")
@@ -270,12 +270,12 @@ static func drops(u: Ui, back: Callable) -> void:
 			var c := plain(g, Vector2(106, 112) if u.tall else Vector2(150, 136))
 			c.draw.connect(func():
 				var z := c.size
-				Cell.frame(c, Rect2(Vector2.ZERO, z), Color("ff8ab0"), 1, true)
+				Cell.frame(c, Rect2(Vector2.ZERO, z), Color("d8a048"), 1, true)
 				face(c, b, Vector2(z.x / 2, z.y / 2 - 6), 80 if not u.tall else 66, Color.WHITE if v.beat(b) else Color(.45, .3, .42))
 				c.draw_string(Ui.F9, Vector2(0, z.y - 8), "%d회 토벌" % v.beat(b), HORIZONTAL_ALIGNMENT_CENTER, z.x, 20, Ui.ROSE if v.beat(b) else Ui.DIM)
 				if v.save.aim == b: Stall.tag(c, Vector2(z.x / 2, 16), "노리는 중", Color("ffe070"))
 				elif v.wanted() == b: Stall.tag(c, Vector2(z.x / 2, 16), "수배!", Color("ffe070"))
-				if b == foe: c.draw_rect(Rect2(Vector2(2, 2), z - Vector2(4, 4)), Color("ff4a78"), false, 5))
+				if b == foe: c.draw_rect(Rect2(Vector2(2, 2), z - Vector2(4, 4)), Color("e84050"), false, 5))
 			c.pressed.connect(func():
 				foe = b
 				u.sfx.play("tap")

@@ -182,7 +182,7 @@ def extra(add):
 # ---------------- 풍경 ----------------
 def scene(k, props):  # 3 구름섬, 4 달빛 주방
     w, h = 480, 270; s = S(w, h, 0, 0); y, x = np.mgrid[0:h, 0:w]; r = np.random.default_rng(k + 2)
-    sky = [['7c98f0', '9cb8f8', 'c0d0fc', 'dcd8ff', 'f4e8ff'], ['0e0c2c', '1a1848', '2a2868', '403c90', '5c54b4']][k - 3]
+    sky = [['3c4888', '6070ac', '8c94c4', 'b8a8c8', 'dcc0c4'], ['0e0c2c', '1a1848', '2a2868', '403c90', '5c54b4']][k - 3]
     i = np.clip((y / 200 * 5 + ((x + y) % 2) * .35).astype(int), 0, 4); s.a[..., :3] = np.array([rgb(c) for c in sky])[i]; s.a[..., 3] = 255
     def put(n, X, Y_, z=1):
         a, ox, oy = props[n]; a = np.repeat(np.repeat(a, z, 0), z, 1); H, W2 = a.shape[:2]

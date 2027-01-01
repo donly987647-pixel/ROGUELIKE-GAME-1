@@ -21,19 +21,19 @@ static func make(i: Dictionary, z: float, s := "") -> Cell:
 	return c
 
 static func frame(c: CanvasItem, r: Rect2, col: Color, rank: int, lit := true) -> void: # 등급 색 테두리 칸
-	c.draw_rect(r, Color("4a2036"))
+	c.draw_rect(r, Color("1f1830"))
 	c.draw_rect(r.grow(-3), col if lit else Color("c8b0a8"))
 	if lit and rank == 8: for i in 6: # 태초는 무지갯빛 테두리
 		var w := (r.size.x - 6) / 6
 		c.draw_rect(Rect2(r.position.x + 3 + w * i, r.position.y + 3, w, r.size.y - 6), Color.from_hsv(i / 6.0, .55, 1))
-	c.draw_rect(r.grow(-6 if rank < 8 else -8), Color("fff6ea").lerp(col, .16 + .045 * rank) if lit else Color("e4d4cc"))
+	c.draw_rect(r.grow(-6 if rank < 8 else -8), Color("f9f0de").lerp(col, .16 + .045 * rank) if lit else Color("e4d4cc"))
 	if lit and rank == 7: # 고대는 하늘빛 겹테
 		c.draw_rect(r.grow(-5), Color("e0fbff"), false, 2)
 		c.draw_rect(Rect2(r.position + Vector2(8, 8), Vector2(r.size.x - 16, 4)), Color(1, 1, 1, .8))
 	if lit and rank >= 4: # 전설부터는 모서리에 보석이 박힌다
 		for q in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
 			var m: Vector2 = q + (r.get_center() - q).sign() * 5
-			c.draw_rect(Rect2(m - Vector2(5, 5), Vector2(10, 10)), Color("4a2036"))
+			c.draw_rect(Rect2(m - Vector2(5, 5), Vector2(10, 10)), Color("1f1830"))
 			c.draw_rect(Rect2(m - Vector2(3, 3), Vector2(6, 6)), col.lightened(.45))
 
 const EMPTY := {"weapon": "i_sword0", "helm": "i_helm0", "armor": "i_armor0", "cape": "i_cape0", "belt": "i_belt0", "glove": "i_glove0", "boot": "i_boot0", "ring": "i_ring0", "neck": "i_neck0"}
@@ -43,13 +43,13 @@ func _draw() -> void:
 	frame(self, r, D.tint(it) if it else Color("c8b0a8"), it.r if it else 0, not it.is_empty())
 	if it and it.r >= 3: Art.fit(self, "glow", size / 2, z * .55, Color(D.tint(it), .55))
 	Art.fit(self, Icon.of(it) if it else EMPTY.get(slot, "i_ring0"), size / 2, floorf(z * .78 / 24) * 24 if z > 62 else z * .78, Color.WHITE if it else Color(.3, .15, .25, .22))
-	if sel: draw_rect(r.grow(-1), Color("ff4a78"), false, 4)
+	if sel: draw_rect(r.grow(-1), Color("e84050"), false, 4)
 	if not it: return
 	var f: Font = Ui.F11
 	if plain: return
 	if it.plus:
 		var py := 27.0 if size.x > 64 else size.y - 8 # 작은 칸에서는 품질과 겹치지 않게 아래로
-		draw_string_outline(f, Vector2(8, py), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color("4a2036"))
+		draw_string_outline(f, Vector2(8, py), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color("1f1830"))
 		draw_string(f, Vector2(8, py), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, D.plus_col(it.plus))
 	var ql: Array = D.QUAL[D.q(it)] # 품질은 오른쪽 위
 	draw_string_outline(f, Vector2(0, 27), ql[0], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 24, 8, Color("fffbee"))
@@ -65,5 +65,5 @@ func _draw() -> void:
 		draw_rect(Rect2(3, size.y - 27, size.x - 6, 24), Color("b07010"))
 		draw_string(Ui.F9, Vector2(0, size.y - 6), "최고", HORIZONTAL_ALIGNMENT_CENTER, size.x - (18 if unsafe else 0), 20, Color("fff6c0"))
 	if unsafe:
-		draw_colored_polygon(PackedVector2Array([Vector2(size.x - 28, size.y - 3), Vector2(size.x - 3, size.y - 28), Vector2(size.x - 3, size.y - 3)]), Color("4a2036"))
+		draw_colored_polygon(PackedVector2Array([Vector2(size.x - 28, size.y - 3), Vector2(size.x - 3, size.y - 28), Vector2(size.x - 3, size.y - 3)]), Color("1f1830"))
 		draw_colored_polygon(PackedVector2Array([Vector2(size.x - 21, size.y - 5), Vector2(size.x - 5, size.y - 21), Vector2(size.x - 5, size.y - 5)]), Color("ff7a3c"))

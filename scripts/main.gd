@@ -126,7 +126,7 @@ func shade(x: float, y: float, s: float) -> void:
 	var mid := Vector2(.5, .5) # 구멍은 주인공에게서 닫히고 주인공에게서 열린다
 	if hud.visible and arena.hero: mid = (arena.to_screen(arena.hero.p, .8) / get_viewport().get_visible_rect().size).clamp(Vector2(.1, .1), Vector2(.9, .9))
 	veil.material.set_shader_parameter("mid", mid)
-	veil.material.set_shader_parameter("paint", Color("ffa8c4") if not v.run else [Color("ffa8c4"), Color("8ccdf2"), Color("a8603c"), Color("b8a8f4"), Color("3c3878")][D.land(v.run)])
+	veil.material.set_shader_parameter("paint", Color("2e4a48") if not v.run else [Color("3c6448"), Color("4c7090"), Color("6c3830"), Color("5c5c98"), Color("2a2858")][D.land(v.run)])
 	fade = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if x > y else Tween.EASE_IN)
 	fade.tween_method(func(k): veil.material.set_shader_parameter("k", k), x, y, s)
 func pass_by(f: Callable) -> void: # 장막을 내리고, 바꾸고, 걷는다

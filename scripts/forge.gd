@@ -1,7 +1,7 @@
 class_name Forge
 extends Control
 # 강화 창: 받침 위의 장비, 별 20개, 성공과 파괴 확률, 그리고 두드리는 맛
-const INK := Color("4a2036")
+const INK := Color("1f1830")
 var ui: Ui
 var v: Vault
 var id := -1

@@ -1,7 +1,7 @@
 class_name Notice
 extends RefCounted
 # 알림 그리기: 주운 것 카드, 리본 현수막, 도움말 카드. 모두 크림빛 바탕에 모서리를 깎은 한 벌이다
-const INK := Color("4a2036")
+const INK := Color("1f1830")
 const CREAM := Color("fff8ec")
 const BLUE := Color("2f7de8")
 const GREEN := Color("2f9a48")
@@ -11,7 +11,7 @@ static func wide(f: Font, t: String, z: int) -> float: return f.get_string_size(
 static func stairs(c: CanvasItem, r: Rect2, k: Color, s := 3.0) -> void: # 계단으로 깎은 네모
 	for i in 3: c.draw_rect(Rect2(r.position + Vector2(s * i, s * (2 - i)), r.size - Vector2(s * i, s * (2 - i)) * 2), k)
 static func pill(c: CanvasItem, r: Rect2, fill: Color, a := 1.0, drop := 4.0) -> void: # 그림자, 테두리, 바탕, 윗줄 빛
-	if drop: stairs(c, Rect2(r.position + Vector2(0, drop), r.size), Color(.2, .06, .14, .35 * a))
+	if drop: stairs(c, Rect2(r.position + Vector2(0, drop), r.size), Color(.06, .05, .12, .35 * a))
 	stairs(c, r, Color(INK, a * a)) # 겹친 곳이 얼룩지지 않게 흐려질 때는 더 옅게
 	stairs(c, r.grow(-3), Color(fill, a * a), 2.0)
 	c.draw_rect(Rect2(r.position + Vector2(9, 5), Vector2(r.size.x - 18, 2)), Color(1, 1, 1, .55 * a))

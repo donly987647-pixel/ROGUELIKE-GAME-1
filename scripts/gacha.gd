@@ -1,7 +1,7 @@
 class_name Gacha
 extends Control
 # 두근두근 뽑기방: 캡슐이 흔들리며 색이 오르고, 등급이 높을수록 요란하게 터진다. 마을과 던전의 가게, 펫 알 깨우기, 장비 합성이 같이 쓴다
-const INK := Color("4a2036")
+const INK := Color("1f1830")
 const SAY := ["오오, 이 떨림은?", "색이 또 바뀌면 숨 참아!", "오늘은 느낌이 좋은걸", "한 번만 더… 가 아니라 열 번!"]
 const SHOUT := ["", "", "좋아!", "영웅 등장!", "전설이다!!", "유니크!!", "신화 강림!!!", "고대의 부름!!!", "태초의 빛!!!!"]
 var ui: Ui
@@ -285,9 +285,9 @@ func _draw() -> void:
 	for i in int(size.x / 64) + 1:
 		var q := Vector2(i * 64 + 30, 74 + sin(i * .9) * 5)
 		var on := int(clock * 3 + i) % 3 == 0
-		if on: Art.fit(self, "glow", q, 60, Color([Color("ffe070"), Color("8af0c0"), Color("ff9ab8")][i % 3], .6))
+		if on: Art.fit(self, "glow", q, 60, Color([Color("ffe070"), Color("8af0c0"), Color("d8a060")][i % 3], .6))
 		draw_circle(q, 7, INK)
-		draw_circle(q, 5, [Color("ffe070"), Color("8af0c0"), Color("ff9ab8")][i % 3].darkened(0.0 if on else .35))
+		draw_circle(q, 5, [Color("ffe070"), Color("8af0c0"), Color("d8a060")][i % 3].darkened(0.0 if on else .35))
 	if st != "idle": return
 	# 커다란 뽑기 기계
 	var m := Vector2((size.x - 452) / 2, size.y - 60) if not ui.tall else Vector2(size.x / 2, 590)
@@ -302,7 +302,7 @@ func _draw() -> void:
 	var s: String = SAY[int(clock / 4) % SAY.size()]
 	var w := Ui.F11.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 44
 	draw_style_box(Ui.skin("tip", 0), Rect2(m.x - w / 2, 156, w, 52))
-	draw_string(Ui.F11, Vector2(m.x - w / 2, 193), s, HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color("fff6ea"))
+	draw_string(Ui.F11, Vector2(m.x - w / 2, 193), s, HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color("f9f0de"))
 
 func show_() -> void:
 	var c := front

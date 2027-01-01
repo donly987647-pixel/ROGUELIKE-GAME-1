@@ -2,7 +2,7 @@ class_name Motion
 extends RefCounted
 # 창의 움직임: 미끄러져 들어오기, 튀어 오르기, 숫자 구르기, 날아가는 금화, 사라지는 옛 화면.
 # 시험(bot)에서는 아무것도 움직이지 않는다. 상자가 자리를 다시 잡아도 어긋나지 않게 끝나면 제자리를 다시 찾는다.
-const CANDY := [Color("ffd23f"), Color("ff8ab8"), Color("8ae0ff"), Color("fff6ea"), Color("9af08a")]
+const CANDY := [Color("ffd23f"), Color("f09060"), Color("8ae0ff"), Color("f9f0de"), Color("9af08a")]
 
 static func play(c: Control, wait: float, time: float, f: Callable) -> Tween: # f(k): k는 0에서 1로
 	var t := c.create_tween()

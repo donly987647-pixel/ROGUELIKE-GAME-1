@@ -35,8 +35,8 @@ var was := {}
 const FEST := ["축제다! 오늘은 다 같이 놀자!", "왕국을 구해 줘서 고마워요!", "케이크 먹고 가!", "보스들도 사과하러 왔대요", "불꽃놀이 좀 봐!"]
 const FULL := ["gear", "wear", "codex", "shop", "gacha", "join", "ranch", "dojo", "board", "drops", "help"] # 화면을 다 덮는 메뉴
 var bump := {}           # 방금 얻은 유물 → 남은 시간
-const INK := Color("4a2036")
-const CREAM := Color("fff6ea")
+const INK := Color("1f1830")
+const CREAM := Color("f9f0de")
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -100,7 +100,7 @@ func minimap() -> void: # 방의 생김새와 적, 문의 자리
 		for y in m.get_height(): for x in m.get_width():
 			var q := Vector2(x + .5, y + .5) / 2 - h
 			var d := a.plan.ground(q)
-			if d > -.5: m.set_pixel(x, y, Color("fff6ea") if d < .3 else Color("7cc4f0") if a.plan.pits and a.plan.deep(q) < 0 else Color("b8a48c"))
+			if d > -.5: m.set_pixel(x, y, Color("f9f0de") if d < .3 else Color("7cc4f0") if a.plan.pits and a.plan.deep(q) < 0 else Color("b8a48c"))
 		chart = ImageTexture.create_from_image(m)
 	var top: float = 152 if tall else corner().bag.end.y + 10
 	map_r = Rect2(size.x - 14 - h.x * 2 * z - 12, top, h.x * 2 * z + 12, h.y * 2 * z + 12)
@@ -231,7 +231,7 @@ func guide(dt: float) -> void:
 			v.write()
 func tip_text() -> String:
 	if v.save.seen or a.paused or a.gates: return ""
-	return [["WASD로 움직이고, 왼클릭을 누르고 있으면 공격합니다", "왼쪽 스틱으로 움직이고, X를 누르고 있으면 공격합니다", "왼쪽 화면을 끌어 움직이세요. 공격은 저절로 합니다" if v.save.opt.auto else "왼쪽 화면을 끌어 움직이고, 분홍 단추로 공격하세요"],
+	return [["WASD로 움직이고, 왼클릭을 누르고 있으면 공격합니다", "왼쪽 스틱으로 움직이고, X를 누르고 있으면 공격합니다", "왼쪽 화면을 끌어 움직이세요. 공격은 저절로 합니다" if v.save.opt.auto else "왼쪽 화면을 끌어 움직이고, 빨간 단추로 공격하세요"],
 		["빨간 바닥은 위험! Space로 피하세요", "빨간 바닥은 위험! A로 피하세요", "빨간 바닥은 위험! 파란 단추로 피하세요"],
 		["떨어진 건 다 주우세요. 보스를 잡으면 모두 내 것이 됩니다", "떨어진 건 다 주우세요. 보스를 잡으면 모두 내 것이 됩니다", "떨어진 건 다 주우세요. 보스를 잡으면 모두 내 것이 됩니다"]][tip][2 if touch else 1 if a.pad.joy else 0]
 
@@ -324,7 +324,7 @@ func plate(n: String, r: Rect2) -> void: draw_style_box(Ui.skin(n), r)
 func gauge(r: Rect2, u: float, l: float, c: Color) -> void: # 도트 막대: 짙은 테, 밝은 윗줄
 	draw_rect(r, INK)
 	var q := r.grow(-4)
-	draw_rect(q, Color("7a4458"))
+	draw_rect(q, Color("4a3a58"))
 	draw_rect(Rect2(q.position, Vector2(q.size.x * clampf(l, 0, 1), q.size.y)), Color("ffe9a0"))
 	var w := q.size.x * clampf(u, 0, 1)
 	draw_rect(Rect2(q.position, Vector2(w, q.size.y)), c)
@@ -374,7 +374,7 @@ func _draw() -> void:
 	# 얼굴, 생명력, 궁극기
 	if h.hit_t > .2 and a.fx.can_shake: draw_set_transform(Vector2(sin(a.clock * 90), cos(a.clock * 70)) * (h.hit_t - .2) * 26 * h.hit_m)
 	draw_rect(Rect2(14, 14, 68, 68), INK)
-	draw_rect(Rect2(18, 18, 60, 60), Color("ffc4d8"))
+	draw_rect(Rect2(18, 18, 60, 60), Color("c8b088"))
 	var head: Array = Atlas.AT["hero_cap_8" if h.look.hat else "hero_head_8"] if h.hurt_t > 0 or h.dead else Atlas.AT["hero_cap_0" if h.look.hat else "hero_head_0"]
 	draw_texture_rect_region(Art.tex, Rect2(20, 20, 56, 58), Rect2(head[0] + head[4] - 13, head[1] + head[5] - 35, 28, 29)) # 얼굴만 크게
 	if h.look.hat: pic("i_" + h.look.hat, Vector2(48, 30), 46)
@@ -420,7 +420,7 @@ func _draw() -> void:
 				var z := 13.0 if i == run.room else 10.0
 				draw_rect(Rect2(p - Vector2(z, z), Vector2(z, z) * 2), INK)
 				z -= 4
-				draw_rect(Rect2(p - Vector2(z, z), Vector2(z, z) * 2), Color("ff5a8a") if i == run.room else Color("ffe070") if i < run.room else Color("b890a0"))
+				draw_rect(Rect2(p - Vector2(z, z), Vector2(z, z) * 2), Color("e05058") if i == run.room else Color("ffe070") if i < run.room else Color("8c84a0"))
 		if a.timer > 0 and a.live: # 버티기와 도둑의 남은 시간
 			var hold: bool = run.kind == "hold"
 			var gp := Vector2(cx - 150, 82) if not tall else Vector2(size.x - 306, map_r.end.y + 12) # 세로에서는 미니맵 아래
@@ -502,7 +502,7 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 		var w := Ui.B11.get_string_size(o.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 32
 		var hop_ := sin(a.clock * 6) * 2 if on else 0.0
 		p.y += hop_
-		Notice.pill(self, Rect2(p.x - w / 2, p.y - 32, w, 40), Color("ffcf4a") if on else Color("ff5a8a") if id == "gate" else Notice.CREAM)
+		Notice.pill(self, Rect2(p.x - w / 2, p.y - 32, w, 40), Color("ffcf4a") if on else Color("e05058") if id == "gate" else Notice.CREAM)
 		if v.badge(id): # 배울 수 있는 레시피가 있다
 			var b := p + Vector2(w / 2 + 2, -34 + sin(a.clock * 5) * 4)
 			draw_circle(b, 16, INK)
@@ -530,7 +530,7 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 		var o: Dictionary = Arena.PLACES[id]
 		var on: bool = not touch and r.has_point(mouse)
 		draw_rect(r, INK)
-		draw_rect(r.grow(-3), Color("ff5a8a") if id == "gate" else Color("ffe9a8") if on or a.spot == id else CREAM)
+		draw_rect(r.grow(-3), Color("e05058") if id == "gate" else Color("ffe9a8") if on or a.spot == id else CREAM)
 		draw_rect(Rect2(r.position + Vector2(3, r.size.y - 9), Vector2(r.size.x - 6, 6)), Color("d83a6c") if id == "gate" else Color("e8c8a0"))
 		pic(o.i, r.position + Vector2(r.size.x / 2, 30), 40)
 		draw_string(Ui.F9, r.position + Vector2(0, 70), o.s, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 20, Color.WHITE if id == "gate" else INK)
@@ -563,7 +563,7 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 	else: t = v.todo()
 	var ty := size.y * (.74 if tall else .64 if touch else .87)
 	if Rect2(0, ty - 10, size.x, 80).intersects(Rect2(tag.position.x, tag.position.y - 110, tag.size.x, 150)): ty = tag.position.y - 200 # 용사와 이름표를 가리지 않는다
-	if t: Notice.tip(self, t, ty, ("분홍 단추" if touch else "X" if a.pad.joy else "E") if a.spot else "", Arena.PLACES[a.spot].i if a.spot else "")
+	if t: Notice.tip(self, t, ty, ("빨간 단추" if touch else "X" if a.pad.joy else "E") if a.spot else "", Arena.PLACES[a.spot].i if a.spot else "")
 	stack()
 
 func wow_draw() -> void: # 전설 이상이 나온 순간: 번쩍, 돌아가는 햇살, 아이템 그림과 이름
@@ -573,7 +573,7 @@ func wow_draw() -> void: # 전설 이상이 나온 순간: 번쩍, 돌아가는 
 	var c: Color = D.tint(it)
 	if it.r >= 6: c = Color.from_hsv(fmod(a.clock * .9, 1), .6, 1)
 	if t < .16: draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, .75 * (1 - t / .16)))
-	draw_rect(Rect2(Vector2.ZERO, size), Color(.2, .05, .18, .5 * k))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(.05, .04, .12, .55 * k))
 	var o := Vector2(size.x / 2, size.y * .36)
 	rays(self, o, 360 + 60 * it.r, Color(c, .5 * k), a.clock * .7, 8 + it.r)
 	var z := 144.0 * (1 + .7 * pow(1 - minf(1, t * 4), 2))
@@ -597,7 +597,7 @@ func doors() -> void: # 문 이름표: 종류와 얻는 것
 		var w := maxf(Notice.wide(Ui.B11, n, 24), Notice.wide(Ui.F9, s, 20)) + 26
 		var r := Rect2(roundf(clampf(p.x - w / 2, 8, size.x - w - 8)), roundf(maxf(p.y, 158 if not tall else 306) - 58 + (1 - u) * 14), w, 58)
 		if r.intersects(map_r.grow(6)): r.position.x = map_r.position.x - w - 8 # 미니맵에 가리지 않게
-		Notice.stairs(self, Rect2(r.position + Vector2(0, 4), r.size), Color(.2, .06, .14, .3 * u))
+		Notice.stairs(self, Rect2(r.position + Vector2(0, 4), r.size), Color(.06, .05, .12, .3 * u))
 		Notice.stairs(self, r, Color(INK, u))
 		Notice.stairs(self, r.grow(-3), Color(Notice.CREAM, u), 2.0)
 		var head := Rect2(r.position + Vector2(5, 3), Vector2(w - 10, 28))
@@ -622,12 +622,12 @@ func loot() -> void: # 바닥 장비의 이름표. 겹치면 위로 쌓는다
 		var c: Color = D.tint(o.it)
 		Notice.stairs(self, r.grow(2), INK, 2.0)
 		Notice.stairs(self, r, c.darkened(.1), 2.0)
-		draw_rect(r.grow(-3), Color("3a1a2e"))
+		draw_rect(r.grow(-3), Color("1e1a30"))
 		draw_rect(Rect2(r.position + Vector2(3, 3), Vector2(qw - 1, 22)), ql[3])
 		draw_string(Ui.F9, r.position + Vector2(8, 23), ql[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
 		draw_string(Ui.F9, r.position + Vector2(qw, 23), o.it.n, HORIZONTAL_ALIGNMENT_CENTER, w - qw, 20, c.lightened(.4))
 
-const KNOB := {"sword": Color("ff7a9a"), "great": Color("ff9a44"), "bow": Color("62c878"), "wand": Color("a884ff"), "dual": Color("44c0d8")}
+const KNOB := {"sword": Color("d85060"), "great": Color("ff9a44"), "bow": Color("62c878"), "wand": Color("a884ff"), "dual": Color("44c0d8")}
 func candy(p: Vector2, r: float, c: Color, kind: String) -> void: # 검 동그라미, 대검 네모, 활 나뭇잎, 마법봉 꽃, 쌍단검 땅콩
 	if kind == "sword": return draw_circle(p, r, c)
 	var l := PackedVector2Array()
@@ -661,7 +661,7 @@ func skills(h: Hero) -> void:
 		elif k == "dash": ready = h.charges > 0
 		var hit: float = tapped.get(k, 9.0)
 		if touch and hit < .25: r *= 1.0 - .12 * (1 - hit * 4)
-		var c: Color = {"atk": Color("ff7a9a"), "dash": Color("6ac8ff"), "ult": Color("ffc23a")}.get(k, Color("b890ff"))
+		var c: Color = {"atk": Color("d85060"), "dash": Color("6ac8ff"), "ult": Color("ffc23a")}.get(k, Color("b890ff"))
 		var form: String = h.kind if k == "atk" and not a.home else "sword"
 		if k == "atk" and not a.home: c = KNOB[h.kind]
 		if touch: # 동글동글한 사탕 단추. 공격 단추는 무기마다 모양과 빛깔이 다르다
@@ -685,7 +685,7 @@ func skills(h: Hero) -> void:
 			for j in h.max_charges():
 				var g := p + Vector2((j - (h.max_charges() - 1) / 2.0) * 18, -r - 6)
 				draw_rect(Rect2(g - Vector2(8, 8), Vector2(16, 16)), INK)
-				draw_rect(Rect2(g - Vector2(5, 5), Vector2(10, 10)), Color("8ae0ff") if j < h.charges else Color("6a4a5a"))
+				draw_rect(Rect2(g - Vector2(5, 5), Vector2(10, 10)), Color("8ae0ff") if j < h.charges else Color("4a4260"))
 		elif cd > 0 and k != "ult" and k != "atk": txt(p + Vector2(-40, 10), "%.1f" % h.cd[0 if k == "s1" else 1], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 80)
 		if not touch: txt(p + Vector2(-34, r + 8), keys[k], 20, Color("ffe9c0"), HORIZONTAL_ALIGNMENT_CENTER, 68)
 	if touch:
@@ -696,5 +696,5 @@ func skills(h: Hero) -> void:
 		if stick >= 0 and move(): draw_arc(s0, 78, move().angle() - .5, move().angle() + .5, 12, Color("ffe070"), 10)
 		var t := stick1 if stick >= 0 else s0
 		draw_circle(t, 36, Color(INK, .9))
-		draw_circle(t, 30, Color("ff8ab0"))
+		draw_circle(t, 30, Color("d8a048"))
 		draw_circle(t - Vector2(6, 8), 10, Color(1, 1, 1, .6))

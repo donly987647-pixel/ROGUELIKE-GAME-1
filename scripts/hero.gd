@@ -608,8 +608,9 @@ static func doll(c: CanvasItem, q: Vector2, i: int, flip: bool, o: Dictionary, z
 	var top := q + Vector2(0, HEAD[i]) * z * sq
 	var face_ := "cap" if o.hat else "head"
 	if rim:
-		Art.put(c, "hero_back%s_%d" % [face_, i], q, s, 0, col)
-		if o.hat: Art.put(c, "hat_" + o.hat, top, s, 0, col)
+		var pale := Color(col, col.a * .6)
+		Art.put(c, "hero_back%s_%d" % [face_, i], q, s, 0, pale)
+		if o.hat: Art.put(c, "hat_" + o.hat, top, s, 0, pale)
 	var lay := func(n: String, k: Color): Art.put(c, "hero_%s_%d" % [n, i], q, s, 0, col * k)
 	if o.cape and o.cape[0] != "short":
 		lay.call("cape_%s_a" % o.cape[0], o.cape[1])
