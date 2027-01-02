@@ -268,7 +268,7 @@ func bat(k: float) -> void: # 머리 위로 날아와 고드름을 떨구고 달
 	f.move((q - f.p).limit_length(1).rotated(sin(t_ * 6) * .7) * f.speed * k, k)
 	f.turn(n)
 	f.walk += k * 12
-	if l < 1.8 and ready():
+	if l < 1.15 and ready():
 		for i in 3: f.warn({"p": a.fit(f.p + (Vector2.from_angle(TAU * i / 2 + t_) * 2.1 if i else Vector2.ZERO), .4), "r": 1.35, "t": t(.75 + i * .15), "boom": true, "own": true})
 		f.wind(.35)
 func bat_go() -> void: f.cool = 2.6 / f.fast()
@@ -282,20 +282,20 @@ func seal(k: float) -> void: # 코로 눈공을 굴린다. 눈공은 벽에서 �
 func seal_go() -> void:
 	shoot(f.p + f.face * .7, f.face * 8.5, {"r": .5, "bounce": 2, "life": 3.0})
 	a.sfx.play("slam", 1.6)
-func flake(k: float) -> void: # 여섯 갈래로 얼음 바늘, 다음에는 그 사이로
+func flake(k: float) -> void: # 네 갈래로 얼음 바늘, 다음에는 그 사이로. 바늘 사이가 넓어 빗겨 서면 피한다
 	t_ += k
 	apart(k, 3.5, 6.5)
 	f.move(Vector2(0, sin(t_ * 4)) * k, k)
 	f.turn(n)
 	if l < 8 and ready():
-		d_ = n.rotated(PI / 6 * (c_ % 2))
-		for i in 6: f.warn({"p": f.p, "line": 4.5, "w": .3, "dir": d_.rotated(TAU * i / 6), "t": t(.75), "dmg": 0.0})
-		f.wind(.75)
+		d_ = n.rotated(PI / 4 * (c_ % 2))
+		for i in 4: f.warn({"p": f.p, "line": 5.5, "w": .3, "dir": d_.rotated(TAU * i / 4), "t": t(.85), "dmg": 0.0})
+		f.wind(.85)
 func flake_go() -> void:
 	c_ += 1
-	for j in 2: f.then(j * .4, func(): for i in 6: shoot(f.p, d_.rotated(TAU * i / 6 + j * PI / 6) * 6.5, {"life": 1.5}))
+	for i in 4: shoot(f.p, d_.rotated(TAU * i / 4) * 5.8, {"life": 1.5})
 	a.sfx.play("cast", 1.6)
-	f.rest(.8)
+	f.rest(1.0)
 
 # ---------- 초코 용암 화산 ----------
 func chili(k: float) -> void: # 매워서 마구 뛰어다닌다. 지나간 자리가 뜨겁다

@@ -17,7 +17,7 @@ func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	hand = a[0]
 	span = float(a[1])
-	base_seed = int(a[3]) if a.size() > 3 else 1
+	base_seed = int(a[3]) if a.size() > 3 and a[3].is_valid_int() else 1
 	if a[2].begins_with("all:"):
 		var p := a[2].substr(4).split("/")
 		var l := D.WORTH.keys()

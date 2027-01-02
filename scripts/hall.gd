@@ -118,10 +118,10 @@ static func titles(u: Ui, all: Node, keep: int) -> void:
 			u.sfx.play("relic")
 			u.act.emit("wear", null)
 			open(u), true, on)
-	elif o.has("cost"): u.button(l, "얻기  %s G" % Ui.num(o.cost), func():
+	elif o.has("cost"): u.fee(u.button(l, "얻기", func():
 		if v.buy_costume(suit):
 			u.sfx.play("unique")
-			open(u), true, v.save.gold < o.cost)
+			open(u), true, v.save.gold < o.cost), o.cost)
 	else:
 		u.label(l, "얻는 법: " + o.how, 24, Ui.TXT, HORIZONTAL_ALIGNMENT_CENTER, true)
 		if o.need[1] > 1 and o.need[0] != "tier": u.label(l, "%s / %s" % [Ui.num(mini(v.tally(o.need[0]), o.need[1])), Ui.num(o.need[1])], 24, Ui.JADE, HORIZONTAL_ALIGNMENT_CENTER)

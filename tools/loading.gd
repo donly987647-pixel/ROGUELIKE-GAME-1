@@ -35,8 +35,15 @@ func go() -> void:
 	# 길에 놓인 장비
 	await shot(Vector2i(48 * Opening.ACT.size(), 48), "loot", func(c: Control):
 		for n in Opening.ACT.size(): Art.fit(c, "i_" + Opening.ACT[n][2][0][1], Vector2(48 * n + 24, 24), 44))
-	await shot(Vector2i(1280, 260), "logo", func(c: Control): Ui.logo(c, 20.0, false))
-	await shot(Vector2i(720, 340), "logo_tall", func(c: Control): Ui.logo(c, 20.0, true))
+	# 길을 막는 적들
+	await shot(Vector2i(200 * Opening.ACT.size(), 160), "foes", func(c: Control):
+		for n in Opening.ACT.size(): Art.put(c, Opening.ACT[n][0] + "_0", Vector2(200 * n + (88 if n == 5 else 100), 156), Vector2(-2, 2) if n < 5 else Vector2(1.15, 1.15)))
+	# 콕콕 누르면 터지는 사탕
+	await shot(Vector2i(32 * 6, 32), "pop", func(c: Control):
+		for n in 6: Art.fit(c, "r_" + ["sprinkle", "cherry", "lolly", "donut", "pudding", "coin"][n], Vector2(32 * n + 16, 16), 30))
+	# 제목 두 장: 글자들이 번갈아 뛴다
+	for o in [["logo", Vector2i(1280, 262), false], ["logo_tall", Vector2i(720, 320), true]]:
+		for i in 2: await shot(o[1], o[0] + str(i), func(c: Control): Ui.logo(c, 20.0, o[2], 0.0, i))
 	# 배경: 비어 있는 진짜 방. 도트 하나가 화면의 점 하나가 되게 3분의 1로 줄인다
 	for o in [["room", Vector2i(1280, 720)], ["room_tall", Vector2i(720, 1280)]]:
 		root.size = o[1]

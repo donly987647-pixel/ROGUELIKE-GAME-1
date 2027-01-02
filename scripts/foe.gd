@@ -149,7 +149,8 @@ var home_ := Vector2.ZERO
 var goal := Vector2.ZERO # 뛰어내릴 자리
 var air := 0.0       # 공중에 떠 있는 시간
 func gone() -> bool: return dead or born > 0 or under > 0
-func fast() -> float: return a.rate * haste * (1.4 if "swift" in elite else 1.0) * (1.25 if raged else 1.0)
+const PACE := [.97, .9] # 잡몹, 정예가 다음 공격을 준비하는 빠르기
+func fast() -> float: return a.rate * haste * (1.0 if boss else PACE[1 if elite else 0]) * (1.4 if "swift" in elite else 1.0) * (1.25 if raged else 1.0)
 func ang() -> float: return atan2(face.x, face.y)
 
 func tick(dt: float) -> void:
@@ -303,8 +304,8 @@ func rest(x: float) -> void:
 	mode = "rest"
 	t = x
 
-const LATE := .16 # 잡몹은 치기 전에 이만큼 더 뜸을 들인다. 보고 피할 틈
-func late() -> float: return 0.0 if boss or elite else LATE
+const LATE := [.2, .14] # 잡몹과 정예는 치기 전에 이만큼 더 뜸을 들인다. 보고 피할 틈
+func late() -> float: return 0.0 if boss else LATE[1 if elite else 0]
 func wind(x: float) -> void:
 	mode = "wind"
 	t = x + late()
@@ -403,10 +404,10 @@ func fire(n: Vector2) -> void:
 		"shoot": a.shot({"p": p + face * .8, "v": face * 13, "r": .3, "dmg": dmg, "life": 1.4, "mesh": "orb0", "src": self})
 		"slam": # 땅을 치면 부스러기가 사방으로 튄다
 			var off := randf() * TAU
-			for i in 8: a.shot({"p": p + n * 1.6, "v": Vector2.from_angle(TAU * i / 8 + off) * 6.5, "r": .3, "dmg": dmg * .5, "life": 1.3, "mesh": "orb0", "src": self})
+			for i in 5: a.shot({"p": p + n * 1.6, "v": Vector2.from_angle(TAU * i / 5 + off) * 6.5, "r": .3, "dmg": dmg * .5, "life": 1.3, "mesh": "orb0", "src": self})
 		"fan":
 			face = n
-			for i in 5: a.shot({"p": p + n * .8, "v": n.rotated((i - 2) * .26) * 9, "r": .3, "dmg": dmg, "life": 1.6, "mesh": "orb0", "src": self})
+			for i in 3: a.shot({"p": p + n * .8, "v": n.rotated((i - 1) * .36) * 9, "r": .3, "dmg": dmg, "life": 1.6, "mesh": "orb0", "src": self})
 		"charge":
 			mode = "dash"
 			t = .42
@@ -444,7 +445,7 @@ func fire(n: Vector2) -> void:
 		"blink": cool += .8
 		"spray":
 			var off := (a.hero.p - p).angle() # 한 발은 꼭 이쪽으로
-			for i in 9: a.shot({"p": p, "v": Vector2.from_angle(TAU * i / 9 + off) * 6.5, "r": .3, "dmg": dmg, "life": 2.0, "mesh": "orb0", "src": self})
+			for i in 6: a.shot({"p": p, "v": Vector2.from_angle(TAU * i / 6 + off) * 6, "r": .3, "dmg": dmg, "life": 2.0, "mesh": "orb0", "src": self})
 			a.sfx.play("cast", .8)
 			cool += .7
 		"bomb":

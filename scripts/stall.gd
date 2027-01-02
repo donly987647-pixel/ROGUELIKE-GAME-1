@@ -103,14 +103,14 @@ func build() -> void:
 		b.position = Vector2(C.position.x, C.end.y + 14)
 		b.size = Vector2(C.size.x, 56)
 	var rc := v.restock_cost() if v.run else 0
-	if v.run: ui.button(b, "다시 진열 %s G" % short(rc), func():
+	if v.run: ui.fee(ui.button(b, "다시 진열", func():
 		if v.restock():
 			pick = -1
 			won = ""
 			speak(["짜잔! 새 물건이야", "아껴 둔 걸 꺼냈어!"], 2)
 			ui.sfx.play("coin")
 			burst(C.get_center(), 26)
-			build(), false, v.purse() < rc, 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			build(), false, v.purse() < rc, 20), rc).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if not v.run: ui.button(b, "장비 팔기", func():
 		ui.pick = -1
 		ui.den = "bag"
@@ -174,13 +174,10 @@ func good(i: int, n: int) -> void: # 선반 위 물건 하나. 값표까지 통�
 		Art.fit(b, pic_of(it), m + Vector2(0, -60 - up), 96)
 		if it.n > 1 and it.n < 99: tag(b, m + Vector2(34, -26), "×%d" % it.n, Color.WHITE)
 		# 끈에 매달린 값표
-		var t := Ui.gp(cost)
-		var tw := maxf(74, Ui.F9.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 40)
+		var t := short(cost)
+		var tw := Ui.fee_wide(t, "u_gold", 20)
 		b.draw_line(m + Vector2(0, 4), m + Vector2(0, 20), INK, 2)
-		b.draw_rect(Rect2(m + Vector2(-tw / 2, 18), Vector2(tw, 34)), INK)
-		b.draw_rect(Rect2(m + Vector2(-tw / 2 + 3, 21), Vector2(tw - 6, 28)), Color("fffaf0"))
-		Art.fit(b, "u_gold", m + Vector2(-tw / 2 + 17, 35), 24)
-		b.draw_string(Ui.F9, m + Vector2(-tw / 2 + 30, 44), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("d8203c") if poor else Color("1f1830")))
+		Ui.fee_draw(b, Rect2(m + Vector2(-tw / 2, 18), Vector2(tw, 34)), t, "u_gold", 20, poor))
 	b.pressed.connect(func():
 		pick = i
 		won = ""
@@ -223,7 +220,7 @@ func paper(d: VBoxContainer) -> void: # 고른 물건의 설명과 사기 단추
 		ui.label(s, w.n, 24, Ui.ROSE, mid, true).add_theme_font_override("font", Ui.B11)
 		ui.rich(s, w.d % roundi(40 * D.MILD) if it.k == "snack" else w.d % D.cookie(v.save.tier) if it.k == "cookie" else w.d)
 		if v.stuffed(it): ui.label(s, "도시락을 이미 싸 두었습니다" if it.k == "pack" else "지금은 배가 부릅니다", 20, Ui.DIM, mid)
-	ui.button(d, "사기  %s G" % Ui.num(cost), purchase, true, v.purse() < cost or v.stuffed(it), 24)
+	ui.fee(ui.button(d, "사기", purchase, true, v.purse() < cost or v.stuffed(it), 24), cost)
 
 func purchase() -> void:
 	var o := v.stand()

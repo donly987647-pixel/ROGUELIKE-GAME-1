@@ -79,7 +79,7 @@
 | 마을 바로 가기 | 위쪽 단추 줄 클릭 / 숫자 1~0 | 위쪽 단추 줄을 톡 |
 
 ## 구조
-- 그림은 `tools/pixel/tiny.py`(사람과 적), `horde.py`(잡몹과 정예), `folk.py`(용사와 마을 사람), `lords.py`(보스), `realm.py`(땅, 건물, 창틀)가 그린다. 로딩 화면의 그림은 `tools/loading.gd`
+- 그림은 `tools/pixel/tiny.py`(사람과 적), `horde.py`(잡몹과 정예), `folk.py`(용사와 마을 사람), `lords.py`(보스), `realm.py`(땅, 건물, 창틀)가 그린다. 로딩 화면의 그림은 `tools/loading.gd`, 이어서 `python3 tools/stack_logo.py`
 - `scripts/data.gd` **모든 수치** (드랍률, 장비, 유물, 적, 난이도)
 - `scripts/loot.gd` 등급 추첨과 아이템 생성, `vault.gd` 저장·확정·강화·상점·유물, `run.gd` 방 순서와 적 무리
 - `scripts/arena.gd` 전투 진행과 방 그리기, `hero.gd` 주인공, `moves.gd` 무기 기술과 궁극기, `foe.gd` 적과 보스, `brawl.gd` 더해진 보스 16명의 공격, `pet.gd` 펫, `plan.gd` 방의 생김새와 길 찾기, `toys.gd` 방의 장치, `rigs.gd` 보스 무대의 장치, `fx.gd` 타격 효과

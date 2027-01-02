@@ -95,7 +95,7 @@ static func own_pool(r: int, land: int, boss: String) -> String: # 그 보스만
 	return mine if D.UNIQ.values().any(func(u): return u.src == mine and u.r == r) else "boss%d" % (land + 1)
 static var arm := "" # 이 종류의 무기가 더 자주 나온다 (모험 중)
 static func plain(slot: String, r: int, rng: RandomNumberGenerator, kind := "", q := 3, x := -1) -> Dictionary: # x: 생김새
-	var it := {"slot": slot, "kind": kind, "q": q, "r": r, "u": "", "plus": 0, "lock": false, "rr": 0, "x": x if x >= 0 else rng.randi() % 3 if kind == "" else 0}
+	var it := {"slot": slot, "kind": kind, "q": q, "r": r, "u": "", "plus": 0, "lock": false, "rr": 0, "x": x if x >= 0 else rng.randi() % D.LOOK.size() if kind == "" else 0}
 	if slot == "weapon" and kind == "": it.kind = arm if arm and rng.randf() < .6 else D.KINDS[rng.randi() % D.KINDS.size()]
 	fill(it, rng)
 	var l: Array = D.NAMES[it.kind if slot == "weapon" else slot]
@@ -107,7 +107,9 @@ static func starter(kind: String, rng: RandomNumberGenerator) -> Dictionary: # �
 	var it := plain("weapon", 0, rng, kind)
 	it.aff = [["heal", 1]]
 	it.n = D.PRE.heal + " " + D.NAMES[kind][0][it.x]
+	it.gift = true # 팔지도 합치지도 못한다
 	return it
+static func given(it: Dictionary) -> bool: return it.get("gift", false)
 
 static func unique(id: String, rng: RandomNumberGenerator, q := 3) -> Dictionary:
 	var u: Dictionary = D.UNIQ[id]

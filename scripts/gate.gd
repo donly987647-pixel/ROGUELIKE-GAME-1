@@ -16,7 +16,7 @@ static func open(u: Ui, deep := false) -> void:
 	if deep: climb(u, l)
 	else: foes(u, l, me)
 	if not u.tall: # 가로 화면은 무기 칸이 좁아 난이도 밑에
-		if not l.find_child("rules", true, false): u.gap(l, false)
+		if not l.find_child("rules", true, false): stand(u, l)
 		suit(u, l, me)
 	arms(u, Desk.pane(u, r), me)
 	if u.tall: r.move_child(l.get_parent(), -1) # 난이도 화살표도 엄지 가까이
@@ -44,7 +44,7 @@ static func foes(u: Ui, l: Node, me: Callable) -> void:
 	var v := u.v
 	var k := u.tier
 	var hs := ["적 생명력", "적 공격력", "장비 드롭률", "골드"].map(func(x): return [x if u.tall else x.substr(x.rfind(" ") + 1), 0, HORIZONTAL_ALIGNMENT_CENTER])
-	Desk.table(u, l, hs, [{"c": [[Ui.times(D.tier_hp(k)), Ui.BAD], [Ui.times(D.tier_dmg(k)), Ui.BAD], ["+%s%%" % Hall.tidy(snappedf((D.drops_up(k) - 1) * 100, .1)), Ui.GOOD], ["+%d%%" % roundi((D.gold_up(k) - 1) * 100), Ui.GOOD]]}])
+	Desk.table(u, l, hs, [{"c": [[Ui.times(D.tier_hp(k) / D.tier_hp(1)), Ui.BAD if k > 1 else Ui.TXT], [Ui.times(D.tier_dmg(k) / D.tier_dmg(1)), Ui.BAD if k > 1 else Ui.TXT], ["+%s%%" % Hall.tidy(snappedf((D.drops_up(k) - 1) * 100, .1)), Ui.GOOD], ["+%d%%" % roundi((D.gold_up(k) - 1) * 100), Ui.GOOD]]}])
 	if k >= v.save.tier: u.label(l, "3막까지 깨면 난이도 %d이 열립니다" % (k + 1), 20, Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	var who: String = v.save.aim if v.save.aim else v.wanted()
 	if who: Desk.item(u, l, {"t": D.BOSS_KO[who], "s": "이 보스를 노리고 있습니다" if who == v.save.aim else "오늘의 수배범: 특별 상자", "c": Ui.ROSE, "h": 66,
@@ -127,8 +127,24 @@ static func arms(u: Ui, c: Node, me: Callable) -> void: # 이번 모험에 들�
 	u.label(h, "%s%s" % [held.n, " +%d" % held.plus if held.plus else ""], 24, D.tint(held).lightened(.22))
 	u.gap(h)
 	u.label(h, "전투력 %s" % Ui.num(pw), 24, Ui.GOLD)
-	if held.u and not D.UNIQ[held.u].has("set"): u.rich(c, D.UNIQ[held.u].d, 20, Ui.TXT, false)
+	if held.u and not D.UNIQ[held.u].has("set"):
+		u.own(c, held.u, 20, false)
+		u.rich(c, D.UNIQ[held.u].d, 20, Ui.TXT, false)
 
+static func stand(u: Ui, to: Node) -> void: # 남는 자리에는 떠날 채비를 마친 내 용사
+	var p := Control.new()
+	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.clip_contents = true
+	var t0 := Time.get_ticks_msec()
+	p.draw.connect(func():
+		if p.size.y < 130: return
+		var q := Vector2(p.size.x / 2, p.size.y / 2 + 76)
+		Art.fit(p, "glow", q - Vector2(0, 70), 150, Color(1, .75, .85, .6))
+		Art.put(p, "shade", q, Vector2(5, 5), 0, Color(.3, .1, .2, .22))
+		u.figure(p, q, (Time.get_ticks_msec() - t0) / 1000.0))
+	p.create_tween().set_loops().tween_callback(p.queue_redraw).set_delay(.08)
+	to.add_child(p)
 static func suit(u: Ui, c: Node, me: Callable) -> void:
 	var v := u.v
 	var o: Dictionary = D.COSTUME[v.save.costume] # 쓰고 있는 칭호. 여기서 바로 바꾼다

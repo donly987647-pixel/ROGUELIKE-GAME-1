@@ -122,7 +122,7 @@ func sheet() -> void: # 오른쪽(세로는 아래): 지금과 다음, 확률, �
 		sb.custom_minimum_size.y = 50
 		sb.name = "scroll"
 		ui.label(c, "성공하든 실패하든 한 장이 사라집니다" if safe else "상점에서 아주 비싸게 팝니다" if v.save.scroll < 1 else "쓰면 이번 한 번은 부서지지 않습니다", 20, Color("ffd8a0") if safe else Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
-	ui.button(c, "강화석이 모자랍니다 (%s개)" % Ui.num(pc) if v.save.stone < pc else "잠금을 풀어야 합니다" if held else "강화!  강화석 %s개" % Ui.num(pc), hit, true, v.save.stone < pc or held or st != "idle", 28).custom_minimum_size.y = 74
+	ui.fee(ui.button(c, "강화석 부족" if v.save.stone < pc else "잠금을 풀어야 합니다" if held else "강화!", hit, true, v.save.stone < pc or held or st != "idle", 28), pc, "u_stone").custom_minimum_size.y = 74
 	ui.button(c, "빠르게 두드리기: %s" % ("켬" if quick() else "끔"), func():
 		v.save.opt.quickf = not quick()
 		v.write()

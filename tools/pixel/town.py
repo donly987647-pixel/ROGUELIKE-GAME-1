@@ -89,12 +89,18 @@ def camp(k):
     return f
 def berry(s): [s.fill(s.el(x, -4, 6, 5), '58b868', gloss=True) for x in (-7, 6)]; s.fill(s.el(0, -8, 7, 6), '58b868', gloss=True); [(s.fill(s.poly((x - 3.4, y - 2), (x + 3.4, y - 2), (x, y + 4)) | s.el(x, y - 1.6, 3.4, 2), R), s.dot(x, y, Y, 1, 1)) for x, y in ((-8, -2), (0, -6), (7, -2))]
 def fence(s): [s.fill(s.rect(x - 2, -13, x + 2, 0, 1), WAF) for x in (-13, 0, 13)]; [s.fill(s.rect(-17, y, 17, y + 3), 'f8dca4') for y in (-11, -5)]
+def fencev(s): s.fill(s.rect(-1, -26, 1, 0), 'f8dca4'); [s.fill(s.rect(-2.5, y - 12, 2.5, y, 1), WAF) for y in (-12, 0)]
+def bags(s):  # 훈련장 구석의 모래주머니
+    [s.fill(s.el(x, y, 8, 4.6), c, gloss=True) for x, y, c in ((-8, -4, 'c89a64'), (8, -4, 'b88a58'), (0, -11, 'd8ac74'))]; [s.fill(s.rect(x - 1, y - 4, x + 1, y + 4), 'a04838', flat=True, edge=False) for x, y in ((-8, -4), (8, -4), (0, -11))]
+def arms(s):  # 연습용 무기 걸이
+    [s.fill(s.rect(x - 1.6, -24, x + 1.6, 0), CARA) for x in (-16, 16)]; [s.fill(s.rect(-18, y, 18, y + 3), WAF) for y in (-21, -8)]
+    s.fill(s.poly((-11, -30), (-8, -30), (-8, -8), (-11, -8)), 'f4e4c0', gloss=True); s.fill(s.rect(-13, -9, -6, -6, 1), R); s.fill(s.line(3, (0, -28), (0, -3)), CARA); s.fill(s.rect(-5, -33, 5, -24, 2), 'd8ac74', gloss=True); s.fill(s.line(2.4, (10, -31), (10, -3)), CARA); s.fill(s.poly((6.5, -30), (13.5, -30), (10, -38)), STEEL, gloss=True)
 def boat(s): s.fill(s.el(0, -4, 17, 8) & ~s.rect(-30, -30, 30, -4), Y, gloss=True); s.fill(s.line(2, (0, -6), (0, -27)), CARA); s.fill(s.poly((2, -27), (13, -11), (2, -10)), W); s.fill(s.poly((-2, -23), (-10, -10), (-2, -10)), K)
 def duck(s): s.fill(s.el(0, -5, 8, 5), 'fffaf0', gloss=True); s.fill(s.el(6, -11, 4.6), 'fffaf0', gloss=True); s.fill(s.poly((10, -12), (14, -10.6), (10, -9)), O, flat=True); s.dot(7, -12, INK, 1, 2)
 def balloon(s):  # 컵케이크 열기구
     [s.fill(s.line(1, (x, -26), (x * .5, -10)), CARA, flat=True) for x in (-14, 14)]; s.fill(s.rect(-8, -11, 8, 0, 2), WAF, gloss=True); s.fill(s.poly((-22, -48), (22, -48), (13, -24), (-13, -24)), 'ff8ab0'); [s.tone(s.poly((x, -48), (x + 5, -48), (x * .6 + 3, -24), (x * .6, -24)), W, .9) for x in (-18, -6, 6)]
     s.fill(s.el(0, -52, 26, 11), 'fff4e8', gloss=True); s.fill(s.el(0, -63, 19, 9), 'fff4e8', gloss=True); s.fill(s.el(0, -72, 11, 7), 'fff4e8', gloss=True); s.fill(s.el(0, -80, 5), R, gloss=True); [s.dot(x, y, c, 3, 1) for x, y, c in ((-14, -54, B), (4, -57, K), (14, -50, G), (-6, -65, P), (8, -66, Y))]
-PROP.update({'carousel': (carousel, 100, 108), 'horse': (horse, 26, 38), 'stall0': (stall(R, W, [R, Y, G, O, K]), 68, 62), 'stall1': (stall('58c0d8', W, [K, W, M, 'c89060', P]), 68, 62), 'arch': (arch, 96, 92), 'camp0': (camp(0), 32, 30), 'camp1': (camp(1), 32, 30), 'berry': (berry, 30, 20), 'fence': (fence, 38, 18), 'boat': (boat, 40, 32), 'duck': (duck, 32, 20), 'balloon': (balloon, 58, 90), 'flags': (lambda s: (setattr(s, 'up', 14), flag(s)), 104, 34)})
+PROP.update({'fencev': (fencev, 10, 30), 'bags': (bags, 36, 20), 'arms': (arms, 42, 44), 'carousel': (carousel, 100, 108), 'horse': (horse, 26, 38), 'stall0': (stall(R, W, [R, Y, G, O, K]), 68, 62), 'stall1': (stall('58c0d8', W, [K, W, M, 'c89060', P]), 68, 62), 'arch': (arch, 96, 92), 'camp0': (camp(0), 32, 30), 'camp1': (camp(1), 32, 30), 'berry': (berry, 30, 20), 'fence': (fence, 38, 18), 'boat': (boat, 40, 32), 'duck': (duck, 32, 20), 'balloon': (balloon, 58, 90), 'flags': (lambda s: (setattr(s, 'up', 14), flag(s)), 104, 34)})
 
 HX, HY = 20, 16
 POND = (-11.6, 11.8, 5.2, 2.5)  # arena.gd의 POND와 같다

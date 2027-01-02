@@ -9,7 +9,7 @@ const ACT := [
 	["cone", 4, [["weapon", "windblade"]], 4, "솜사탕 바람검", 5600],
 	["macaron", 4, [["helm", "popcornhat"]], 5, "팝콘 통 모자", 14900],
 	["donut", 4, [["armor", "a_armor"], ["cape", "a_cape"]], 7, "잊힌 황금 누가 갑옷", 48200],
-	["cake", 4, [["helm", "o_helm"], ["weapon", "o_sword"], ["armor", "o_armor"], ["cape", "o_cape"]], 8, "태초의 장비", 999999]]
+	["cake", 4, [["helm", "o_helm"], ["weapon", "o_sword"], ["armor", "o_armor"], ["cape", "o_cape"]], 9, "태초의 장비", 999999]]
 const ROOMS := ["fight", "horde", "boss"] # 돌아가며 보여 주는 방
 const LONG := 34.0 # 방 하나에 머무는 시간
 class Shadow extends Vault: # 보여 주기만 하는 기록

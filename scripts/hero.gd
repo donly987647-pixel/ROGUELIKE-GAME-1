@@ -548,6 +548,7 @@ func heal(n: float) -> void:
 	hp = minf(st.hp, hp + n * D.MILD)
 
 func finish() -> void: # 연타의 마지막 타격에 딸린 힘
+	Own.on(self, "last")
 	if fx("wave"): a.shot({"p": p + face, "v": face * 17, "r": 1.3, "m": 1.3, "pierce": 99, "life": .8, "mesh": "wave", "sec": true})
 	if fx("hole"): a.holes.append([a.fit(p + face * 3.6, .5), 1.5, 0.0])
 	if fx("quake"):
@@ -567,6 +568,7 @@ func graze() -> void: # 아슬아슬하게 피하면 스킬이 빨리 돌아온�
 		a.fx.text(p, "시간 정지", Color("9fe8ff"), 40, 2.8)
 	if grazed: return
 	grazed = true
+	Own.on(self, "graze")
 	a.grazes += 1
 	for i in 2: cd[i] = maxf(0, cd[i] - D.GRAZE)
 	a.v.count("grazes")

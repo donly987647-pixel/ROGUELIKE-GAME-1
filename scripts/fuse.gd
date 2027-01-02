@@ -16,7 +16,7 @@ static func page(ui: Ui, r: Node) -> void: # 왼쪽(세로는 위) 둘 이상 �
 	var d := ui.col(ui.panel(r, 20), 10)
 	if not ui.tall: d.custom_minimum_size.x = 330
 	ui.title(d, "같은 장비 3개로 랭크 올리기", 24, Color("ffa040"), HORIZONTAL_ALIGNMENT_CENTER)
-	for t in ["이름과 랭크가 모두 같은 장비 %d개를 합치면 랭크가 하나 오릅니다. C급 셋이면 B급이 됩니다." % D.JOIN, "등급은 그대로입니다. 가장 높은 랭크는 SS입니다.", "랭크가 오르면 기본 능력치와 옵션이 모두 커집니다: " + ", ".join(D.QUAL.map(func(x): return "%s %d%%" % [x[0], roundi(x[1] * 100)])) + ".", "강화는 셋 가운데 가장 높은 것을 이어받습니다.", "던전에서는 모으고 있는 장비가 더 자주 나옵니다."]: ui.label(d, "· " + t, 20, Ui.TXT, HORIZONTAL_ALIGNMENT_LEFT, true)
+	for t in ["이름과 랭크가 모두 같은 장비 %d개를 합치면 랭크가 하나 오릅니다. C급 셋이면 B급이 됩니다." % D.JOIN, "일반·희귀·영웅은 이름이 달라도 부위, 등급, 랭크가 같으면 합쳐집니다.", "등급은 그대로입니다. 가장 높은 랭크는 SS입니다.", "랭크가 오르면 기본 능력치와 옵션이 모두 커집니다: " + ", ".join(D.QUAL.map(func(x): return "%s %d%%" % [x[0], roundi(x[1] * 100)])) + ".", "강화는 셋 가운데 가장 높은 것을 이어받습니다.", "던전에서는 모으고 있는 장비가 더 자주 나옵니다."]: ui.label(d, "· " + t, 20, Ui.TXT, HORIZONTAL_ALIGNMENT_LEFT, true)
 	if ui.note: ui.label(d, ui.note, 20, ui.note_col, HORIZONTAL_ALIGNMENT_CENTER, true)
 	ui.gap(d, false)
 	var n := v.join_count()

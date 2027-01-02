@@ -56,6 +56,7 @@ func load_file() -> void:
 			reckon()
 			widen()
 			retire()
+			brand()
 			level()
 			got = true
 			had = true
@@ -72,6 +73,7 @@ func load_file() -> void:
 		save.n.ten = 1
 		save.n.par = 1
 		save.n.hand = 1
+		save.n.brand = 1
 		for k in ["wand", "dual"]: save.n["gift_" + k] = 1
 		for k in D.KINDS:
 			var it := Loot.starter(k, rng)
@@ -93,6 +95,14 @@ func fresh() -> void: # 처음부터. 하던 기록은 따로 보관하고 설�
 	had = true
 	write()
 
+func brand() -> void: # 처음 받은 무기라는 표시가 없던 때의 저장: 종류마다 하나씩 찾아 표시한다
+	if save.n.get("brand", 0): return
+	save.n.brand = 1
+	for k in D.KINDS:
+		for it in save.items + (run.bag if run else []):
+			if it.slot != "weapon" or it.kind != k or it.r or it.u or it.aff.size() != 1 or it.aff[0][0] != "heal" or it.aff[0][1] > 1: continue
+			it.gift = true
+			break
 func soften() -> void: # 처치 회복을 줄이기 전에 얻은 장비도 같은 기준으로
 	for it in save.items + (run.bag if run else []) + (save.run.bag if save.run else []):
 		for a in it.aff: if a[0] == "heal": a[1] = maxi(1, roundi(a[1] * .5))
@@ -828,7 +838,7 @@ func climb(k: Dictionary, pool: Dictionary, w: float) -> Dictionary: # 한 점�
 	return k
 
 func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 낄 장비, eq: 미리 찾아 둔 kit()
-	var s := {"atk": 8, "hp": 100, "armor": 0, "heal": 0, "crit": 5, "critd": 50, "aspd": 0, "mspd": 0, "skill": 0, "cdr": 0, "gold": 0, "luck": 0, "guard": 0, "atkp": 0, "hpp": 0, "all": 0, "kill": 0, "dashr": 0, "rest": 0, "fx": {}, "sets": {}, "kind": "sword"}
+	var s := {"atk": 8, "hp": 100, "armor": 0, "heal": 0, "crit": 5, "critd": 50, "aspd": 0, "mspd": 0, "skill": 0, "cdr": 0, "gold": 0, "luck": 0, "guard": 0, "atkp": 0, "hpp": 0, "all": 0, "kill": 0, "dashr": 0, "rest": 0, "fx": {}, "sets": {}, "own": [], "kind": "sword"}
 	for slot in D.SLOTS:
 		var it: Dictionary = swap if swap and swap.slot == slot else eq[slot] if eq else at(slot)
 		if not it: continue
@@ -837,6 +847,7 @@ func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 �
 		if it.u:
 			var u: Dictionary = D.UNIQ[it.u]
 			gift(s, u)
+			if Own.has(it.u): s.own.append(it.u)
 			if u.has("set"): s.sets[u.set] = s.sets.get(u.set, 0) + 1
 		if slot == "weapon": s.kind = it.kind
 	for k in s.sets:
@@ -879,6 +890,7 @@ static func bonus(s: Dictionary) -> Array: # [[효과, 공격 몫, 버티기 몫
 		var o: Array = D.WORTH.get(k, [0, 0])
 		var x: float = o[0] * (minf(1, s.crit / 100.0) / .3 if k in D.CRITTY else 1.0)
 		if x or o[1]: l.append([k, x, o[1] * (s.fx[k] if k == "dash1" else 1)])
+	for id in s.own: l.append(["own:" + id, Own.worth(id)[0], Own.worth(id)[1]])
 	return l
 static func mend(s: Dictionary) -> float: return .45 * (1 - exp(-.8 * (s.heal / s.hp * 100 + s.kill))) + s.mspd / 180.0 + s.dashr / 500.0 + s.rest / 40.0 # 회복하고 피하는 몫
 static func might(s: Dictionary) -> Array: # [공격의 힘, 버티는 힘]
@@ -985,14 +997,14 @@ func shatter(it: Dictionary) -> void: # 부서진 장비. 몸값은 건지고, �
 	if l: save.equip[it.slot] = l[0].id
 
 # ---------- 합성: 이름과 랭크까지 같은 장비 셋을 모아 한 랭크 위로. 등급은 그대로다 ----------
-static func twin(it: Dictionary) -> String: # 같은 장비인가: 도감의 같은 자리(이름과 생김새), 같은 등급, 같은 랭크. 앞에 붙는 말은 옵션일 뿐이다
-	return "%s %d %d" % [D.page(it), it.r, D.q(it)]
+static func twin(it: Dictionary) -> String: # 같은 장비인가: 같은 이름, 같은 등급, 같은 랭크. 흔한 것(일반, 희귀, 영웅)은 생김새가 여섯이나 되니 부위만 같으면 된다
+	return "%s %d %d" % [it.u if it.u else it.kind if it.slot == "weapon" else it.slot, it.r, D.q(it)]
 func kin(it: Dictionary) -> Array: # 합칠 수 있는 같은 장비들. 첫째가 남을 것: 입은 것, 많이 강화한 것, 좋은 것부터
 	var k := twin(it)
-	return ranked(save.items.filter(func(i): return twin(i) == k and (not i.lock or i.id == it.id)), it.id)
+	return ranked([] if Loot.given(it) else save.items.filter(func(i): return twin(i) == k and not Loot.given(i) and (not i.lock or i.id == it.id)), it.id)
 func like(it: Dictionary) -> int: # 가진 것을 통틀어 같은 장비가 몇 개인가
 	var k := twin(it)
-	return all().filter(func(i): return twin(i) == k and not i.lock).size()
+	return all().filter(func(i): return twin(i) == k and not i.lock and not Loot.given(i)).size()
 func ranked(l: Array, first := -1) -> Array:
 	var on: Array = save.equip.values()
 	l.sort_custom(func(a, b):
@@ -1034,7 +1046,7 @@ func drop_item(it: Dictionary) -> void:
 	if save.equip.get(it.slot, -1) == it.id: save.equip.erase(it.slot)
 func recipes() -> Array: # 둘 이상 모인 같은 장비들 [[장비...], ...]. 합칠 수 있는 것, 높은 등급과 랭크부터
 	var g := {}
-	for i in save.items: if not i.lock and D.q(i) < D.QUAL.size() - 1: g.get_or_add(twin(i), []).append(i)
+	for i in save.items: if not i.lock and not Loot.given(i) and D.q(i) < D.QUAL.size() - 1: g.get_or_add(twin(i), []).append(i)
 	var l: Array = g.values().filter(func(x): return x.size() > 1).map(func(x): return ranked(x))
 	l.sort_custom(func(a, b):
 		if ready(a) != ready(b): return ready(a)
@@ -1074,7 +1086,7 @@ func scrap(it: Dictionary) -> int: return roundi(D.PRICE[it.r] * D.SELL) # 부�
 var sold := [] # 되살 수 있는 최근 물건 [장비, 값]
 func value(it: Dictionary) -> int: return roundi(D.PRICE[it.r] * D.SELL * pow(D.QUAL[D.q(it)][1], 2) + D.SELL * maxi(0, spent(it, it.plus) - spent(it, int(it.get("free", 0)))))
 func safe(it: Dictionary) -> bool: # 잠갔거나 입은 것. 던전에서는 방에 들어설 때 입고 있던 것도 (꺼졌다 켜지면 그때로 돌아간다)
-	return it.lock or it.id in save.equip.values() or it.id in worn().values() or (run and it.id in save.run.get("worn", {}).values())
+	return it.lock or Loot.given(it) or it.id in save.equip.values() or it.id in worn().values() or (run and it.id in save.run.get("worn", {}).values())
 func heap(r: int) -> Array: # 한꺼번에 치울 것: r 등급 이하. 입거나 잠근 것, 강화한 것은 남기고, 갈아입을 것도 부위와 무기 종류마다 가장 좋은 하나씩 남긴다
 	var k := kit()
 	var now := score(stats())

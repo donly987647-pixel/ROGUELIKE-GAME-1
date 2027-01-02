@@ -5,7 +5,10 @@ from tiny import T, CROSS, np, rgb, INK, mix, dark, lite
 from lords import B
 from lib import S
 HX, HY = 20, 16
-POND = (-11.6, 11.8, 5.2, 2.5)
+SY = 29  # 남쪽 끝
+POND = (-16.7, 14.4, 2.7, 4.2)
+RIDE = (16.7, 13.4)
+YARD = (-13, 10, 26, 17)  # 훈련장. arena.gd의 것들과 같다
 def soft(r, n, z, wrap=True): return gaussian_filter(r.random((n, n) if isinstance(n, int) else n), z, mode='wrap')
 def over(s, k, a, v=1): s.a[k, :3] = s.a[k, :3] * (1 - v) + a * v
 # ---------------- 바닥 한 장 96x96, 벽 한 장 96x34 (윗면 8, 앞면 26) ----------------
@@ -170,11 +173,11 @@ def sheets(add):
     add('b_gate', gate())
 # ---------------- 마을 땅 ----------------
 def town():
-    w, h = HX * 32, HY * 32; s = S(w, h, 0, 0); s.a[..., 3] = 255; r = np.random.default_rng(4); t = np.tile(floor(0).a[..., :3], (h // 96 + 1, w // 96 + 1, 1))[:h, :w]; s.a[..., :3] = t; f = gaussian_filter(r.random((h, w)), 9); g = gaussian_filter(r.random((h, w)), 4)
+    w, h = HX * 32, (HY + SY) * 16; s = S(w, h, 0, 0); s.a[..., 3] = 255; r = np.random.default_rng(4); t = np.tile(floor(0).a[..., :3], (h // 96 + 1, w // 96 + 1, 1))[:h, :w]; s.a[..., :3] = t; f = gaussian_filter(r.random((h, w)), 9); g = gaussian_filter(r.random((h, w)), 4)
     P = lambda a, b: ((a + HX) * 16, (b + HY) * 16); wob = (f - f.mean()) / f.std() * 5 + (g - g.mean()) / g.std() * 2
     def path(x0, y0, x1, y1, k):  # 가장자리가 울퉁불퉁한 흙길
         (a, b), (c, d) = P(x0, y0), P(x1, y1); dx, dy = c - a, d - b; u = np.clip(((s.x - a) * dx + (s.y - b) * dy) / (dx * dx + dy * dy), 0, 1); return np.hypot(s.x - a - u * dx, s.y - b - u * dy) + wob < k * 16
-    m = path(-18, -4.7, 18, -4.7, 1.3) | path(-18, 4.9, 18, 4.9, 1.2) | path(0, -7, 0, 9, 1.7) | path(0, 9, 0, 14, 1.3) | path(-1, 9.6, -7, 13.6, 1) | path(1, 9.6, 8, 11, 1); c = P(0, .6); m |= np.hypot((s.x - c[0]) / 92, (s.y - c[1]) / 66) * 92 + wob < 92
+    m = path(-18, -4.7, 18, -4.7, 1.3) | path(-18, 4.9, 18, 4.9, 1.2) | path(0, -7, 0, 9, 1.7) | path(0, 8, 0, 11, 2.2) | path(-2, 7.6, -14.6, 9, .9) | path(2, 7.6, 15, 10, .9); c = P(0, .6); m |= np.hypot((s.x - c[0]) / 92, (s.y - c[1]) / 66) * 92 + wob < 92
     q = (np.arange(w) // 3 * 3, np.arange(h) // 3 * 3); m = m[np.ix_(q[1], q[0])]  # 물결진 가장자리를 세 칸 단위로 또렷하게
     e = binary_dilation(m, CROSS, 3) & ~m; s.a[e, :3] = rgb('3c5c40'); s.a[binary_dilation(m, CROSS) & ~m, :3] = rgb('5c3c30'); s.a[m, :3] = rgb('8c6244'); z = gaussian_filter(r.random((h, w)), 5); s.a[m & (z > np.quantile(z, .66)), :3] = rgb('7e563c'); s.a[m & (np.roll(~m, 4, 0) | np.roll(~m, 2, 0)), :3] = rgb('6c4836')
     for _ in range(900):
@@ -182,9 +185,22 @@ def town():
         if m[y:y + 2, x:x + 3].all(): s.a[y, x:x + 2, :3] = rgb('a87c58' if _ % 3 else '5c3c30')
     c = P(0, .6); plaza = np.hypot((s.x - c[0]) / 70, (s.y - c[1]) / 50) < 1; st = S(w, h, 0, 0); stones(st, 0, 0, w, h, 18, 10, '9890a0', '645c74', r, .25, .16); s.a[plaza, :3] = st.a[plaza, :3]; s.a[binary_dilation(plaza, CROSS, 2) & ~plaza, :3] = rgb('4c4058')
     px, py, rx, ry = POND; c = P(px, py); pond = np.hypot((s.x - c[0]) / (rx * 16), (s.y - c[1]) / (ry * 16)) + wob * .008 < 1; s.a[binary_dilation(pond, CROSS, 6) & ~pond, :3] = rgb('a8885c'); s.a[binary_dilation(pond, CROSS, 2) & ~pond, :3] = rgb('5c4838'); s.a[pond, :3] = rgb('4484a8'); s.a[pond & np.roll(~pond, 6, 0), :3] = rgb('30648c'); d = np.hypot((s.x - c[0]) / (rx * 16), (s.y - c[1]) / (ry * 16)); s.a[pond & (np.abs(d - .66) < .025) & (np.sin(s.x / 9) > -.1), :3] = rgb('a8e0f0')
-    c = P(11.2, 12.4); k = np.hypot((s.x - c[0]) / 60, (s.y - c[1]) / 30) < 1; s.a[binary_dilation(k, CROSS, 3) & ~k, :3] = rgb('4c4058'); s.a[k, :3] = st.a[k, :3]
-    g = binary_dilation(m | pond | k | plaza, iterations=9)
-    for _ in range(260):
+    c = P(RIDE[0], RIDE[1] - .2); k = np.hypot((s.x - c[0]) / 50, (s.y - c[1]) / 27) < 1; s.a[binary_dilation(k, CROSS, 3) & ~k, :3] = rgb('4c4058'); s.a[k, :3] = st.a[k, :3]
+    x0, y0, yw, yh = YARD; (X0, Y0), (X1, Y1) = P(x0, y0), P(x0 + yw, y0 + yh); X, Y = np.meshgrid(np.arange(w) // 2 * 2, np.arange(h) // 2 * 2); wq = wob[Y, X]  # 훈련장: 다져진 모래밭, 돌 테두리, 대련 자리의 흰 금
+    dx, dy = np.maximum(X0 + 22 - X, X - X1 + 22).clip(0), np.maximum(Y0 + 22 - Y, Y - Y1 + 22).clip(0); yard = np.hypot(dx, dy) + wq * .35 < 22
+    s.a[binary_dilation(yard, CROSS, 4) & ~yard, :3] = rgb('3c5c40'); s.a[binary_dilation(yard, CROSS, 2) & ~yard, :3] = rgb('5c3c30'); s.a[yard, :3] = rgb('b48c5c'); z = gaussian_filter(r.random((h, w)), 6)[Y, X]
+    s.a[yard & (z > np.quantile(z, .7)), :3] = rgb('a67e50'); s.a[yard & (z < np.quantile(z, .2)), :3] = rgb('c09a68'); s.a[yard & np.roll(~yard, 4, 0), :3] = rgb('8c6440')
+    for _ in range(1500):
+        x, y = r.integers(2, w - 4), r.integers(2, h - 4)
+        if yard[y:y + 2, x:x + 3].all(): s.a[y, x:x + 1 + _ % 2, :3] = rgb(['d8b480', '8c6440', '967048'][_ % 3])
+    chalk = np.zeros((h, w), bool); wear_ = gaussian_filter(r.random((h, w)), 2); wear_ = wear_ > np.quantile(wear_, .22)
+    for cx, cy, rr, n in ((0, 16.2, 62, 2), (-8.6, 17.2, 44, 1), (8.6, 17.6, 44, 1), (0, 23.4, 40, 1)):
+        c = P(cx, cy); d = np.hypot(s.x - c[0], (s.y - c[1]) / .72)
+        for i in range(n): chalk |= np.abs(d - rr + i * 7) < 1.3 - i * .5
+    for a in range(4): u, v = P(8.6, 14.2 + a * 1.7); chalk |= (np.abs(s.y - v) < 1) & (np.abs(s.x - u) < 8)
+    s.a[chalk & yard & wear_, :3] = rgb('f0dcb0')
+    g = binary_dilation(m | pond | k | plaza | yard, iterations=9)
+    for _ in range(360):
         x, y = r.integers(4, w - 8), r.integers(4, h - 8)
         if g[y, x]: continue
         a = bits([TUFT, TUFT, BLOOM, TUFT, TALL][_ % 5], {'A': '7ab060', 'b': '3c6444', 'F': ['ff9cb8', 'fff4dc', 'ffe27a'][_ % 3], 'Y': 'ffe27a'}).a; on = a[..., 3] > 0; yy, xx = np.nonzero(on)

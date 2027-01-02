@@ -19,7 +19,7 @@ static func open(u: Ui, id: String, name_: String, help: String, close: Callable
 	return all
 static func tabs(u: Ui, all: Node, l: Array, now, pick: Callable) -> void: # l: [열쇠, 글, 못 누름]
 	var n := l.size()
-	var box: Node = u.row(all, 6) if not u.tall or n < 5 else u.shelf(all, ceili(n / 2.0))
+	var box: Node = u.row(all, 6) if not u.tall or n < 6 else u.shelf(all, ceili(n / 2.0))
 	u.lower(box)
 	if box is GridContainer: for k in ["h", "v"]: box.add_theme_constant_override(k + "_separation", 6)
 	for o in l:

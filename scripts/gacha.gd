@@ -85,15 +85,25 @@ func lobby() -> void:
 	if low and not ui.docked(): ui.button(tabs, "나가기", func(): close.call()).custom_minimum_size.x = 130
 	# 설명과 확률
 	var p := ui.panel(self, 18, "card")
-	p.position = Vector2(s.x - 452, 84) if not ui.tall else Vector2(14, 600)
-	p.size = Vector2(438, s.y - 100) if not ui.tall else Vector2(s.x - 28, s.y - 684)
+	p.position = Vector2(s.x - 500, 84) if not ui.tall else Vector2(14, 600)
+	p.size = Vector2(486, s.y - 100) if not ui.tall else Vector2(s.x - 28, s.y - 684)
 	var c := ui.col(p, 8)
-	ui.title(c, g.n, 32, Color(g.c).lightened(.22))
-	ui.label(c, g.d, 20, Ui.DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
-	var q := ui.col(ui.scroll(c), 3)
+	var hd := ui.row(c, 12)
+	ui.title(hd, g.n, 32, Color(g.c).lightened(.22))
+	ui.gap(hd)
+	ui.label(hd, g.d, 20, Ui.DIM)
+	var q: Container = ui.col(ui.scroll(c), 2) if not ui.tall else GridContainer.new() # 세로 화면은 두 줄로 나눠 한눈에 보인다
+	if ui.tall:
+		q.columns = 2
+		q.add_theme_constant_override("h_separation", 36)
+		q.add_theme_constant_override("v_separation", 4)
+		ui.scroll(c).add_child(q)
 	q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var l := v.pull_odds(kind)
-	for i in range(l.size() - 1, -1, -1): if l[i] > 0: ui.line(q, D.RAR[i], Ui.pct(l[i]), D.RCOL[i].lightened(.22), 20, D.RCOL[i].lightened(.22))
+	for i in range(l.size() - 1, -1, -1):
+		if l[i] <= 0: continue
+		ui.line(q, D.RAR[i], Ui.pct(l[i]), D.RCOL[i].lightened(.22), 20, D.RCOL[i].lightened(.22))
+		(q.get_child(-1) as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if g.cap:
 		var w := ui.panel(c, 8, "card", Color("fff0c0"))
 		ui.label(w, "앞으로 %d번 안에 %s 이상 확정!" % [v.pull_left(kind), D.RAR[g.top]], 20, Color("ffa060"), HORIZONTAL_ALIGNMENT_CENTER)
@@ -102,10 +112,9 @@ func lobby() -> void:
 	ui.lower(r)
 	for n in [1, 10] if kind != "relic" else [1]:
 		var cost := v.pull_cost(kind, n)
-		var b := ui.button(r, "%d번  %s G" % [n, Stall.short(cost)], func(): go(n), n == 10 or kind == "relic", v.purse() < cost, 24)
+		var b := ui.fee(ui.button(r, "%d번" % n, func(): go(n), n == 10 or kind == "relic", v.purse() < cost, 24), cost)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if low: b.custom_minimum_size.y = 76
-		b.icon = coin()
 	if kind != "relic": ui.label(c, "10번은 한 번 값이 공짜!" + (" %s 이상 하나는 꼭 나옵니다" % D.RAR[g.ten] if l[g.ten - 1] > 0 else ""), 20, Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
 	ui.button(c, "연출 짧게 보기: %s" % ("켬" if v.save.opt.get("quick", false) else "끔"), func():
 		v.save.opt.quick = not v.save.opt.get("quick", false)
@@ -162,15 +171,15 @@ func controls() -> void: # 연출 중에는 화면 전체가 단추다
 	b.size = Vector2(minf(size.x - 28, 860), 72)
 	b.position = Vector2((size.x - b.size.x) / 2, size.y - (92 if not ui.tall else 170))
 	var junk := list.filter(func(o): return kind != "join" and o.k == "gear" and o.r < 3 and not v.run and v.find(o.it.id) and not v.safe(o.it)) # 영웅까지는 한 번에 판다
-	if junk.size() > 1: ui.button(b, "영웅까지 %d개 팔기  +%s" % [junk.size(), Stall.short(junk.reduce(func(a, o): return a + v.value(o.it), 0))], func():
+	if junk.size() > 1: ui.fee(ui.button(b, "영웅까지 %d개 팔기" % junk.size(), func():
 		for o in junk: v.sell(o.it.id, false)
 		v.write()
 		ui.sfx.play("coin")
-		build(), false, false, 24)
+		build(), false, false, 24), junk.reduce(func(a, o): return a + v.value(o.it), 0), "u_gold", "+")
 	if kind != "join" and (list[0].k != "pet" or kind == "pet" and ui.now == "gacha"):
 		var n := list.size()
 		var can: bool = v.purse() >= v.pull_cost(kind, n)
-		ui.button(b, "%d번 더  %s G" % [n, Stall.short(v.pull_cost(kind, n))], func(): go(n), false, not can, 24).custom_minimum_size = Vector2(190, 64)
+		ui.fee(ui.button(b, "%d번 더" % n, func(): go(n), false, not can, 24), v.pull_cost(kind, n)).custom_minimum_size = Vector2(190, 64)
 	ui.button(b, "좋아요!", func():
 		if ui.now != "gacha": return close.call()
 		enter("idle"), true).custom_minimum_size = Vector2(190, 64)
@@ -289,7 +298,7 @@ func _draw() -> void:
 		draw_circle(q, 5, [Color("ffe070"), Color("8af0c0"), Color("d8a060")][i % 3].darkened(0.0 if on else .35))
 	if st != "idle": return
 	# 커다란 뽑기 기계
-	var m := Vector2((size.x - 452) / 2, size.y - 60) if not ui.tall else Vector2(size.x / 2, 590)
+	var m := Vector2((size.x - 500) / 2, size.y - 60) if not ui.tall else Vector2(size.x / 2, 590)
 	draw_rect(Rect2(0, m.y - 6, size.x if ui.tall else size.x - 460, size.y - m.y + 6 if not ui.tall else 60.0), Color("5a3a78"))
 	Art.fit(self, "glow", m - Vector2(0, 250), 620, Color(Color(D.GACHA[kind].c), .35 + .1 * sin(clock * 2)))
 	Art.put(self, "shade", m, Vector2(8, 6), 0, Color(.1, 0, .1, .35))

@@ -39,6 +39,7 @@ func _ready() -> void:
 	l.add_child(veil)
 	ui.act.connect(on_act)
 	hud.pause.connect(func(): hold(ui.paused))
+	hud.leave.connect(func(): arena.walk_to("leave"))
 	hud.bag.connect(open_bag)
 	hud.relic.connect(func(id): hold(func(): ui.peek_run(id, hud.shelf()[id])))
 	hud.map.connect(func(): hold(ui.guide))
@@ -373,10 +374,12 @@ func on_boss() -> void:
 func on_died() -> void:
 	arena.paused = true
 	hud.visible = false
-	var sum := {"tier": v.run.tier, "act": v.run.act, "land": D.land(v.run), "secret": v.run.secret, "where": D.where(v.run), "deep": v.run.deep, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "by": arena.hero.last, "base": v.run.base, "xp": int(v.run.get("xp", 0)), "level": v.save.level}
 	v.count("falls")
+	var sum := tally_()
 	ui.fallen(v.lose(), sum)
 	if not bot: shade(.72, 0, .5)
+func tally_() -> Dictionary: # 끝난 모험을 한눈에 보여 줄 숫자들. 정산하기 전에 적어 둔다
+	return {"tier": v.run.tier, "act": v.run.act, "land": D.land(v.run), "secret": v.run.secret, "where": D.where(v.run), "deep": v.run.deep, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "by": arena.hero.last if arena.hero else ["", "", 0], "base": v.run.base, "xp": int(v.run.get("xp", 0)), "level": v.save.level}
 
 func on_act(id: String, arg) -> void:
 	match id:
@@ -416,8 +419,11 @@ func on_act(id: String, arg) -> void:
 			fresh = true
 			travel(-1)
 		"quit":
-			v.lose()
-			town()
+			var sum := tally_()
+			sum.quit = true
+			arena.paused = true
+			hud.visible = false
+			ui.fallen(v.lose(), sum)
 		"moon": # 달빛 문
 			sfx.play("gate", .7)
 			reward("boss", func():

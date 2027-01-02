@@ -469,7 +469,10 @@ func _init() -> void:
 	for i in 6: v.take(v.drop("elite") if i else Loot.plain("ring", 0, rng).merged({"id": 90001}))
 	var one: Dictionary = v.run.bag[0]; g0 = v.run.gold; var h0: int = v.save.gold
 	ok(v.sell(one.id) == v.value(one) and v.run.gold == g0 + v.value(one) and v.save.gold == h0 and not v.find(one.id), "주운 것은 모은 골드가 된다")
-	var mine: Dictionary = v.save.items.filter(func(i): return i.slot == "weapon" and i.id != v.save.equip.weapon)[0]
+	var first: Dictionary = v.save.items.filter(func(i): return Loot.given(i) and i.id != v.save.equip.weapon)[0]
+	ok(v.sell(first.id) == 0 and v.find(first.id) and v.kin(first).is_empty(), "처음 받은 무기는 팔지도 합치지도 못한다")
+	ok(v.recipes().all(func(g): return not g.any(func(i): return Loot.given(i))) and v.join_all().all(func(x): return x.has("it")), "한꺼번에 합성해도 처음 받은 무기는 끼지 않는다")
+	var mine := Loot.plain("weapon", 0, rng, "bow"); v.own(mine)
 	ok(v.sell(v.run.worn.weapon) == 0 and v.sell(mine.id) > 0 and v.save.gold > h0, "내 장비는 마을 골드가 되고, 입은 것은 못 판다")
 	v.leave(); v = fresh()
 	for i in 90: v.own(Loot.plain("helm", i % 4, rng))

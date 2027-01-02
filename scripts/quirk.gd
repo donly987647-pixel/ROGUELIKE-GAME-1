@@ -23,6 +23,9 @@ static func power(a: Arena, f: Foe, o: Dictionary) -> float: # 이 타격에 곱
 static func hit(a: Arena, f: Foe, o: Dictionary, crit: bool) -> void: # 직접 때렸다
 	var h := a.hero
 	f.scar += 1
+	if o.get("main"):
+		Own.on(h, "hit")
+		if crit: Own.on(h, "crit")
 	if crit and h.fx("critfeed"): h.feed(h.st.hp * .004)
 	if h.fx("knock") and randf() < .12 and not f.boss and not f.elite:
 		f.stun = maxf(f.stun, .9)
@@ -57,6 +60,7 @@ static func spray(a: Arena, at: Vector2, n: int, m: float, mesh: String) -> void
 static func kill(a: Arena, f: Foe) -> void:
 	var h := a.hero
 	var at := f.p
+	Own.on(h, "kill")
 	if h.fx("frostkill"): a.later(.06, func():
 		a.fx.ring(at, 2.8, Color("bfeeff"), .35)
 		a.fx.burst(at, Color("dff6ff"), 10, 8)
@@ -77,6 +81,7 @@ static func kill(a: Arena, f: Foe) -> void:
 			a.strike(q, 6, 1.6, {"sec": true, "mute": true, "push": 6}))
 
 static func room(a: Arena) -> void: # 방에 들어섰다
+	a.later(1.0, func(): Own.on(a.hero, "room"))
 	if a.hero.fx("lunchbox"): a.hero.plates += 1
 	if a.hero.fx("barrage"): a.later(.9, func():
 		if a.live and a.foes: spray(a, a.hero.p, 12, 1.0, "candy"))
@@ -91,6 +96,7 @@ static func cleared(a: Arena) -> void: # 방을 깼다
 
 static func dash(h: Hero) -> void:
 	var a := h.a
+	Own.on(h, "dash")
 	if h.fx("longdash"): h.dash_v *= 1.3
 	if h.fx("ambush"): h.sneak = 1.0
 	h.cut.clear()
@@ -108,6 +114,7 @@ static func rush(h: Hero) -> void: # 대시하는 동안
 
 static func skill(h: Hero, i: int) -> void: # 기술을 썼다
 	var a := h.a
+	Own.on(h, "skill")
 	if h.fx("caffeine"): h.buzz = 3.0
 	if h.fx("aftershock"):
 		var q := h.p
@@ -138,6 +145,7 @@ static func skill(h: Hero, i: int) -> void: # 기술을 썼다
 
 static func ult(h: Hero) -> void:
 	var a := h.a
+	Own.on(h, "ult")
 	if h.fx("ultbuff"): h.star = 8.0
 	if h.fx("ultclone"): for i in 3: h.clones.append([h.p + Vector2.from_angle(i * 2.1) * 1.6, 7.0, .2 + i * .12, h.face])
 	if h.fx("ultmeteor"): for i in 14: a.later(.2 + i * .14, func():
@@ -166,6 +174,7 @@ static func soften(h: Hero, dmg: float) -> float: # 맞기 직전. 0이면 피�
 	return dmg
 static func hurt(h: Hero) -> void: # 맞았다
 	var a := h.a
+	Own.on(h, "hurt")
 	if h.fx("revenge"): for i in 8: a.shot({"p": h.p, "v": Vector2.from_angle(TAU * i / 8) * 13, "r": .4, "m": 1.1, "life": 2.0, "mesh": "candy", "homing": 8.0, "sec": true, "push": 1.0})
 	if h.fx("emergency") and not h.aided and h.hp > 0 and h.hp < h.st.hp * .3:
 		h.aided = true
@@ -183,6 +192,7 @@ static func tick(h: Hero, dt: float) -> void: # 저절로 벌어지는 일
 	var a := h.a
 	for k in ["hurry", "buzz", "star", "sneak"]: h.set(k, maxf(0, h.get(k) - dt))
 	if h.fx("crowd"): h.around = a.foes.filter(func(f): return not f.gone() and f.p.distance_to(h.p) < 5.5).size()
+	Own.tick(h, dt)
 	if not a.live or a.foes.is_empty(): return
 	if h.fx("toaster") and due(h, "toast", 3, dt):
 		var t := randf() * TAU

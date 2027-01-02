@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pix
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import numpy as np
 from PIL import Image
-import cast, icons, world, more, town, land, second, third, fourth, fifth, sixth, seventh, eighth, ninth, eleventh, twelfth, thirteenth, fourteenth, fifteenth, sixteenth, candy, logo, npc, lib
+import cast, icons, world, more, town, land, second, third, fourth, fifth, sixth, seventh, eighth, ninth, eleventh, twelfth, thirteenth, fourteenth, fifteenth, sixteenth, seventeenth, candy, logo, npc, lib
 from lib import S
 from scipy.ndimage import binary_dilation
 got = {}
@@ -14,7 +14,7 @@ STICK = {*cast.FOES, *cast.BOSS, *('p_' + n for n in fifth.PETS)}  # 살아 있�
 def sticker(a, c=(255, 251, 238, 255)):
     b = np.zeros((a.shape[0] + 2, a.shape[1] + 2, 4), 'uint8'); b[1:-1, 1:-1] = a; m = b[..., 3] > 0; e = binary_dilation(m) & ~m; b[e] = c; return b
 DUSK, TOWN = (.68, .68, .10), (.84, .86, .05)  # 싸우는 땅과 마을의 어스름
-WORLD = 'big rock dec patch step set wall jar box door lamp fence hedge flags tree bench fountain arch post'.split()
+WORLD = 'big rock dec patch step set wall jar box door lamp fence fencev hedge flags tree bench fountain arch post'.split()
 def mood(n, a):  # 살아 있는 것은 또렷하게, 둘레의 것은 어스름에 가라앉힌다. 전리품은 그대로 빛난다
     k = n.split('_')[0].rstrip('0123456789'); f = a.astype(float)
     if n.rsplit('_', 1)[0] in STICK or n.startswith(('npc', 'hero_head', 'hero_cap_', 'sheep')): g = (.86, .98, .02)
