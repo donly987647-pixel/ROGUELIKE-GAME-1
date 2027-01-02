@@ -4,29 +4,25 @@ extends RefCounted
 const TABS := {"all": "모두", "have": "모은 펫", "none": "못 만난 펫"}
 static var tab := "all"
 
-static func open(u: Ui) -> void:
-	u.again = u.ranch
+static func page(u: Ui, r: BoxContainer, keep: int) -> void: # 장비 창의 펫 쪽: 모은 펫과 알, 고른 펫
 	var v := u.v
 	if not D.PET.has(u.pal): u.pal = v.save.pet if v.save.pet else D.PET.keys()[0]
-	var keep := u.seen_at("pets")
-	var all := Desk.open(u, "ranch", "펫 목장", "pet", func(): u.act.emit("close", null))
 	var has_: Dictionary = v.save.pets
 	var l := D.PET.keys()
 	l.sort_custom(func(a, b): return D.PET[a].r < D.PET[b].r if D.PET[a].r != D.PET[b].r else D.PET.keys().find(a) < D.PET.keys().find(b))
 	var of := {"all": l, "have": l.filter(func(x): return has_.has(x)), "none": l.filter(func(x): return not has_.has(x))}
-	Desk.tabs(u, all, TABS.keys().map(func(k): return [k, "%s %d" % [TABS[k], of[k].size()]]), tab, func(k):
-		tab = k
-		open(u))
-	var r := Desk.pair(u, all)
-	if u.tall: pal(u, r)
 	var side := Desk.pane(u, r)
-	eggs(u, side)
+	Desk.tabs(u, side, TABS.keys().map(func(k): return [k, "%s %d" % [TABS[k], of[k].size()]]), tab, func(k):
+		tab = k
+		u.redo())
+	if not u.tall: eggs(u, side)
 	var s := Desk.roll(u, side, "pets", keep)
 	var g := u.shelf(s, 5 if u.tall else 6)
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for id in of[tab]: tile(u, g, id)
 	if of[tab].is_empty(): u.label(s, "아직 없습니다. 보스가 떨어뜨린 알을 깨워 보세요" if tab == "have" else "모든 펫을 만났습니다!", 20, Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
-	if not u.tall: pal(u, r)
+	if u.tall: eggs(u, side) # 깨우기 단추는 목록 밑에
+	pal(u, r)
 static func tile(u: Ui, g: Node, id: String) -> void:
 	var v := u.v
 	var got: bool = v.save.pets.has(id)
@@ -43,7 +39,7 @@ static func tile(u: Ui, g: Node, id: String) -> void:
 	b.pressed.connect(func():
 		u.pal = id
 		u.sfx.play("tap")
-		open(u), CONNECT_DEFERRED)
+		u.redo(), CONNECT_DEFERRED)
 static func big(id: String, z: float) -> float: # 도트가 깨지지 않게 z 안에 꽉 차는 배수
 	var r: Array = Atlas.AT["p_%s_0" % id]
 	return clampf(floorf(z / maxf(r[2], r[3])), 1, 6)
@@ -102,4 +98,4 @@ static func pal(u: Ui, to: Node) -> void: # 고른 펫
 		v.bring(id)
 		u.sfx.play("relic")
 		u.act.emit("hatched", null)
-		open(u), not on, false, 24)
+		u.redo(), not on, false, 24)

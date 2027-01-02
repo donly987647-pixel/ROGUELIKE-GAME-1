@@ -7,7 +7,7 @@ var a: Arena
 func _init(foe: Foe) -> void:
 	f = foe
 	a = foe.a
-func t(x: float) -> float: return x / f.fast()
+func t(x: float) -> float: return (x + f.late()) / f.fast()
 func end(x: float) -> void: f.busy = x / f.fast()
 func ball(v: Vector2, o := {}) -> void:
 	var s := {"p": f.p, "v": v, "r": .32, "dmg": f.dmg * .75, "life": 3.0, "mesh": "orb0", "src": f}

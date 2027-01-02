@@ -280,8 +280,8 @@ func tick(dt: float) -> void:
 			elif want.s2 > 0 and cd[1] <= 0: skill(1)
 			elif want.atk > 0 or a.pad.hold: attack()
 		var sp: float = 6.6 * (1.0 + st.mspd / 100.0) * (1.2 if hurry > 0 else 1.0)
-		if act: sp *= act.get("mv", .25)
-		elif a.goo.any(func(o): return p.distance_to(o[0]) < o[1]): sp *= .55 # 끈적한 자국
+		if act: sp *= act.get("mv", 1.0) # 공격하면서도 걸음은 느려지지 않는다
+		if a.goo.any(func(o): return p.distance_to(o[0]) < o[1]): sp *= .55 # 끈적한 자국
 		p += mv * sp * dt + slip * dt
 		if act.is_empty() and mv.length() > .1: face = face.slerp(mv.normalized(), minf(1, dt * 18)).normalized() if absf(face.angle_to(mv)) < 3.1 else mv.normalized()
 		walk += mv.length() * dt * 13
@@ -325,8 +325,8 @@ func start_dash(mv: Vector2) -> void:
 	face = dash_dir
 	dash = .17
 	dash_v = 27.0
-	safe = maxf(safe, .26)
-	evade = .26
+	safe = maxf(safe, .36) # 피했다 싶으면 피한 것이 되게 넉넉히
+	evade = .36
 	Quirk.dash(self)
 	if fx("dashatk"): boost = 1.5
 	if fx("mines"):
@@ -351,20 +351,17 @@ func start_dash(mv: Vector2) -> void:
 	a.fx.puff(p, Color(1, 1, 1, .8), 4, .4)
 	a.sfx.play("dash")
 
-func begin(id: String, dur: float, at: float, sp := 1.0, mv := .25) -> void:
+func begin(id: String, dur: float, at: float, sp := 1.0, mv := 1.0) -> void:
 	act = {"id": id, "t": 0.0, "dur": dur, "at": at, "done": false, "sp": sp, "mv": mv}
 
 func attack() -> void:
-	var own: bool = want.atk > 0 or a.pad.hand
 	want.atk = 0
 	if link <= 0: step = 0
 	var h: Array = D.WEAPON[kind].hits[step]
-	if not own: face = aim(h[3] if far() else 6.0)
-	elif a.pad.mouse and a.pad.aim.length() > .3: face = a.pad.aim.normalized()
-	elif a.pad.move.length() > .2: face = a.pad.move.normalized() # 직접 누르면 가는 쪽으로 휘두른다. 멈춰 있으면 보던 쪽
-	begin("atk", h[0], h[1], rate(), {"bow": .55, "wand": .6, "dual": .66}.get(kind, .42))
+	face = aim(h[3] if far() else 6.0) # 손으로 눌러도 가까운 적을 향한다. 적이 없으면 가는 쪽
+	begin("atk", h[0], h[1], rate())
 	act.step = step
-	slip = face * h[5] if far() else face * reach(h[3])
+	slip = Vector2.ZERO if a.pad.move.length() > .2 else face * h[5] if far() else face * reach(h[3]) # 달리는 중에는 제 걸음 그대로, 서 있으면 한 발 내딛는다
 	step = (step + 1) % 3
 	link = h[0] / rate() + .45
 	blows += 1
@@ -376,7 +373,7 @@ func reach(z: float) -> float: # 닿지 않는 적에게는 그만큼 파고든�
 	for f in a.foes: if not f.gone() and (f.p - p).normalized().dot(face) > .5: b = minf(b, p.distance_to(f.p) - f.r)
 	return 5.0 if b > 6 else sqrt(120 * clampf(b - z * .55, .01, 1.7))
 
-func eager() -> bool: # 터치 자동 공격: 적이 닿을 거리에 있고, 달아나는 중이 아닐 때
+func eager() -> bool: # 자동 공격: 적이 닿을 거리에 있고, 달아나는 중이 아닐 때
 	var m: Vector2 = a.pad.move
 	for f in a.foes:
 		if f.gone(): continue
@@ -397,7 +394,7 @@ func skill(i: int) -> void:
 		cd[i] = 0
 		a.fx.text(p, "한 번 더!", Color("ffa0ff"), 40, 2.6)
 	face = aim(14)
-	begin("s%d" % (i + 1), .42, D.SKILL[own[i]].get("at", .05), 1.0, D.SKILL[own[i]].get("mv", .5))
+	begin("s%d" % (i + 1), .42, D.SKILL[own[i]].get("at", .05), 1.0, D.SKILL[own[i]].get("mv", 1.0))
 
 func perform() -> void:
 	var w: Dictionary = D.WEAPON[kind]
@@ -644,6 +641,7 @@ func pose(mv: Vector2, dt: float) -> void:
 			a.fx.add({"k": "puff", "p": p - mv * .3, "v": -mv * .8, "c": Color(1, 1, 1, .5), "t": .28})
 	ghosts = ghosts.filter(func(g): return g[1] > 0)
 	moving = mv.length() > .1 and act.is_empty()
+	look.stride = [2, 10, 3, 4, 11, 5][int(walk * 1.1) % 6] if act and mv.length() > .1 and act.get("mv", 1.0) > .2 else -1 # 휘두르면서도 다리는 달린다
 var moving := false
 
 func frame() -> int:
@@ -676,9 +674,11 @@ static func doll(c: CanvasItem, q: Vector2, i: int, flip: bool, o: Dictionary, z
 	l.append(["scarf", o.scarf])
 	if o.has("gem"): l.append(o.gem)
 	l.append(["cap" if o.hat else "head", Color.WHITE])
-	if rim: for e in l: if Art.has("hero_%s_o_%d" % [e[0], i]): Art.put(c, "hero_%s_o_%d" % [e[0], i], q, s, 0, col * o.rim) # 테두리는 몸 전체의 둘레에만 남는다
+	var run: int = o.get("stride", -1) if i in [6, 7, 12] and not bust else -1
+	var at_ := func(n: String) -> int: return run if run >= 0 and (n == "legs" or n == "legs_b" or n.begins_with("or_boot")) else i
+	if rim: for e in l: if Art.has("hero_%s_o_%d" % [e[0], at_.call(e[0])]): Art.put(c, "hero_%s_o_%d" % [e[0], at_.call(e[0])], q, s, 0, col * o.rim) # 테두리는 몸 전체의 둘레에만 남는다
 	if rim and o.hat and o.brim != Color(RIM[0]): Art.put(c, "l_h_" + o.hat, q + Vector2(HEAD[i][0] * (-1 if flip else 1), HEAD[i][1]) * z * sq, s, 0, col * o.brim)
-	for e in l: Art.put(c, "hero_%s_%d" % [e[0], i], q, s, 0, col * e[1])
+	for e in l: Art.put(c, "hero_%s_%d" % [e[0], at_.call(e[0])], q, s, 0, col * e[1])
 	if o.hat: Art.put(c, "h_" + o.hat, q + Vector2(HEAD[i][0] * (-1 if flip else 1), HEAD[i][1]) * z * sq, s, 0, col * o.tone)
 	if not rim or bust: return
 	for e in o.crest: if "halo" in e[0]: Art.put(c, "hero_%s_%d" % [e[0], i], q + Vector2(0, roundf(sin(now * 2.4)) * z), s, 0, col * e[1])
@@ -689,7 +689,7 @@ static func doll(c: CanvasItem, q: Vector2, i: int, flip: bool, o: Dictionary, z
 		var u := fmod(now * .8 + k * .37, 1.0)
 		var at := Vector2([-8, 7, -4, 9][k % 4], [-5, -14, -17, -3][k % 4])
 		Art.put(c, "star", q + at * z, Vector2.ONE * z * .32 * sin(u * PI), 0, Color(1, .96, .7, col.a))
-static func ring(c: CanvasItem, q: Vector2, o: Dictionary, z := 1.0) -> void: # 유물 등급부터 발밑에 등급의 빛이 감돈다
+static func ring(c: CanvasItem, q: Vector2, o: Dictionary, z := 1.0) -> void: # 유적 등급부터 발밑에 등급의 빛이 감돈다
 	if o.aura < 0: return
 	var k: Color = D.RCOL[o.aura] if o.aura < 9 else Color.from_hsv(fmod(Time.get_ticks_msec() / 2400.0, 1), .55, 1)
 	Art.put(c, "glow", q, Vector2(1.5, .7) * z * (1 + .06 * sin(Time.get_ticks_msec() * .004)), 0, Color(k, .3 + .05 * (o.aura - 4)))

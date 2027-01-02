@@ -15,7 +15,11 @@ static func open(u: Ui, deep := false) -> void:
 	step(u, l, me)
 	if deep: climb(u, l)
 	else: foes(u, l, me)
+	if not u.tall: # 가로 화면은 무기 칸이 좁아 난이도 밑에
+		if not l.find_child("rules", true, false): u.gap(l, false)
+		suit(u, l, me)
 	arms(u, Desk.pane(u, r), me)
+	if u.tall: r.move_child(l.get_parent(), -1) # 난이도 화살표도 엄지 가까이
 	var b := u.row(all, 10)
 	if not deep:
 		var d := u.button(b, "전리품 표", func(): Hall.drops(u, me), false, false, 22)
@@ -63,7 +67,7 @@ static func climb(u: Ui, l: Node) -> void:
 	Desk.table(u, l, [["이 난이도 기록", 0, L], ["모든 난이도", 0, R]], [{"c": [["%d층" % int(v.save.deep.get(str(u.tier), 0)), Ui.GOLD], ["%d층" % v.record(), Ui.GOLD]]}])
 	if u.tall: return
 	var s := Desk.roll(u, l, "rules")
-	for t in ["한 층은 방 2개와 보스 하나입니다. 끝은 없습니다.", "층이 오를수록 적이 강해집니다.", "보스를 잡을 때마다 장비가 내 것이 되고, 그때 마을로 돌아올 수 있습니다.", "최고 기록을 %d층 넘길 때마다 유물 등급 이상 장비를 받습니다." % D.DEEP_GIFT]: u.label(s, "· " + t, 20, Ui.TXT, L, true)
+	for t in ["한 층은 방 2개와 보스 하나입니다. 끝은 없습니다.", "층이 오를수록 적이 강해집니다.", "보스를 잡을 때마다 장비가 내 것이 되고, 그때 마을로 돌아올 수 있습니다.", "최고 기록을 %d층 넘길 때마다 유적 등급 이상 장비를 받습니다." % D.DEEP_GIFT]: u.label(s, "· " + t, 20, Ui.TXT, L, true)
 
 static func arms(u: Ui, c: Node, me: Callable) -> void: # 이번 모험에 들고 갈 무기: 숙련과 쉰 기운을 보고 돌려 쓰게 한다
 	var v := u.v
@@ -116,6 +120,7 @@ static func arms(u: Ui, c: Node, me: Callable) -> void: # 이번 모험에 들�
 			u.act.emit("wear", null)
 			me.call(), CONNECT_DEFERRED)
 		f.add_child(cell)
+	if u.tall: suit(u, c, me)
 	if held.is_empty(): return
 	var h := u.row(c, 8)
 	u.seal(h, held)
@@ -123,3 +128,19 @@ static func arms(u: Ui, c: Node, me: Callable) -> void: # 이번 모험에 들�
 	u.gap(h)
 	u.label(h, "전투력 %s" % Ui.num(pw), 24, Ui.GOLD)
 	if held.u and not D.UNIQ[held.u].has("set"): u.rich(c, D.UNIQ[held.u].d, 20, Ui.TXT, false)
+
+static func suit(u: Ui, c: Node, me: Callable) -> void:
+	var v := u.v
+	var o: Dictionary = D.COSTUME[v.save.costume] # 쓰고 있는 칭호. 여기서 바로 바꾼다
+	Desk.part(u, c, "칭호")
+	var sr := u.row(c, 10)
+	sr.add_child(Icon.make(o.ic, 44, Color.WHITE))
+	var sq := u.col(sr, 0)
+	sq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sq.alignment = BoxContainer.ALIGNMENT_CENTER
+	u.label(sq, o.n, 24, Ui.ROSE)
+	u.rich(sq, o.d, 20, Ui.TXT, false)
+	var sb := u.button(sr, "칭호 바꾸기", func(): Hall.swap(u, me), false, false, 20)
+	sb.name = "suit"
+	sb.custom_minimum_size = Vector2(160, 52)
+	sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER

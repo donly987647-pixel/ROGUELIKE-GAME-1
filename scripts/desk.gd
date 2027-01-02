@@ -20,13 +20,14 @@ static func open(u: Ui, id: String, name_: String, help: String, close: Callable
 static func tabs(u: Ui, all: Node, l: Array, now, pick: Callable) -> void: # l: [열쇠, 글, 못 누름]
 	var n := l.size()
 	var box: Node = u.row(all, 6) if not u.tall or n < 5 else u.shelf(all, ceili(n / 2.0))
+	u.lower(box)
 	if box is GridContainer: for k in ["h", "v"]: box.add_theme_constant_override(k + "_separation", 6)
 	for o in l:
 		var b := u.button(box, o[1], func(): pick.call(o[0]), false, o.size() > 2 and o[2], 20)
 		u.tab_(b, o[0] == now, 6)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.size_flags_stretch_ratio = 1
-		b.custom_minimum_size = Vector2(10, 48)
+		b.custom_minimum_size = Vector2(10, 48 if not u.tall else 54)
 static func pair(u: Ui, all: Node) -> BoxContainer: # 왼쪽과 오른쪽. 세로 화면에서는 위와 아래
 	var r: BoxContainer = u.col(all, 10) if u.tall else u.row(all, 12)
 	r.size_flags_vertical = Control.SIZE_EXPAND_FILL

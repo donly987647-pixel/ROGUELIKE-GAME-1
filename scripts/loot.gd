@@ -2,7 +2,7 @@ class_name Loot
 extends RefCounted
 # 등급 추첨과 아이템 생성. 화면도 저장도 모른다.
 
-# 고대부터는 이름 있는 장비다. 유물 등급 이상을 m배로, 유물에 add를 더하고 늘어난 몫은 가장 낮은 등급부터 뺀다
+# 고대부터는 이름 있는 장비다. 유적 등급 이상을 m배로, 유적에 add를 더하고 늘어난 몫은 가장 낮은 등급부터 뺀다
 static func lift(o: Array, m: float, add := 0.0) -> Array:
 	var over := add
 	for i in range(4, o.size()):
@@ -13,7 +13,7 @@ static func lift(o: Array, m: float, add := 0.0) -> Array:
 		var cut := minf(o[i], over)
 		o[i] -= cut
 		over -= cut
-	if over > 0: # 낮은 등급이 바닥나면 유물 등급부터 100%에 맞춘다
+	if over > 0: # 낮은 등급이 바닥나면 유적 등급부터 100%에 맞춘다
 		for i in range(4, o.size()):
 			var cut := minf(o[i], over)
 			o[i] -= cut
@@ -26,11 +26,11 @@ static func raw(src: String, luck: float, pity: int) -> Array: return lift(D.DRO
 static func tops(o: Array) -> float: return o.slice(4).reduce(func(a, b): return a + b, 0.0)
 static func spill(src: String, luck: float, pity: int) -> float: # 유물의 천장을 넘은 행운
 	var base: Array = D.DROP[src]
-	if tops(base) >= D.cap(src)[0]: return 0.0 # 본디 유물 등급 이상만 주는 곳
+	if tops(base) >= D.cap(src)[0]: return 0.0 # 본디 유적 등급 이상만 주는 곳
 	var m := 1.0 + luck / 100.0
 	return maxf(0, tops(base) * m + minf(D.PITY_MAX, pity * D.PITY_STEP) - D.cap(src)[0])
 static func extra(over: float) -> float: return minf(D.SPILL_MAX, over / D.SPILL) # 그 행운으로 품질을 더 뽑는 횟수
-static func rein(src: String, o: Array) -> Array: # 유물 등급 이상을 천장에 맞춘다. 전설 이상은 행운만큼 그대로 오르고 유물이 자리를 내준다
+static func rein(src: String, o: Array) -> Array: # 유적 등급 이상을 천장에 맞춘다. 전설 이상은 행운만큼 그대로 오르고 유적이 자리를 내준다
 	var all := tops(o)
 	var cap := D.cap(src)
 	if all <= cap[0] or tops(D.DROP[src]) >= cap[0]: return o
@@ -69,6 +69,9 @@ static func quality(rng: RandomNumberGenerator, twice := false, more := 0.0) -> 
 
 static func pick_unique(src: String, r: int, land: int, rng: RandomNumberGenerator, boss := "") -> String:
 	var pool := "any"
+	if src == "elite" and boss in D.CHIEF and r <= 6 and rng.randf() < D.ELITE_OWN: # 고유 정예만 주는 것
+		var own := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == "e_" + boss and D.UNIQ[k].r == r)
+		if own: return own[rng.randi() % own.size()]
 	if r == 3: pool = "any" # 고대 등급은 어디서나
 	elif r >= 7: pool = ["ancient", "myth", "origin"][r - 7]
 	elif src == "boss" and rng.randf() < own_rate(r, land, boss): pool = own_pool(r, land, boss)

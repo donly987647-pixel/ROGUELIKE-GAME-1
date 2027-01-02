@@ -24,7 +24,7 @@ var xp_was := -1         # 지난번 레벨과 경험
 var lv_show := 0
 var xp_pop := 0.0
 var lv_pop := 0.0
-var jack := []           # 유물 등급 이상 획득 [아이템, 남은 시간]
+var jack := []           # 유적 등급 이상 획득 [아이템, 남은 시간]
 var gold_pop := 0.0
 var gold_was := 0
 var ui: Ui
@@ -48,6 +48,7 @@ func note(o: Dictionary) -> void: # 왼쪽에 쌓이는 카드 하나
 	if toasts.size() > (3 if touch and not tall else 4): toasts.pop_back()
 func shore() -> float: # 카드가 쌓이기 시작하는 높이. 주인공이 왼쪽 아래에 있으면 위로 비켜 준다
 	var at := a.to_screen(a.hero.p, .6) if a.hero else Vector2.INF
+	if sill(): return minf(size.y * .53 if touch else INF, size.y - sill() - 60)
 	return size.y * .53 if touch or at.x < 540 and at.y > size.y * .55 else size.y - 100
 func gift(id: String) -> void: note({"ic": "r_" + id, "n": D.RELIC[id].n, "s": D.RAR[D.RELIC[id].r] + " 등급 유물", "c": D.RCOL[D.RELIC[id].r], "r": D.RELIC[id].r})
 func toast(it: Dictionary, up: bool, gain := 0) -> void: # gain: 자동으로 입어 오른 전투력
@@ -59,10 +60,10 @@ func junk(it: Dictionary, n: int) -> void: # 자동 정리. 잇달아 팔면 한
 		o.sold[0] += 1
 		o.sold[1] += n
 		o.n = "장비 %d개 정리" % o.sold[0]
-		o.tag = ["골드 +" + Ui.num(o.sold[1]), Notice.GOLD]
+		o.tag = ["+%s G" % Ui.num(o.sold[1]), Notice.GOLD]
 		o.t = .29
 		return
-	note({"ic": "u_gold", "n": it.n + " 정리", "c": Color("e0a838"), "big": false, "all": 2.6, "tag": ["골드 +" + Ui.num(n), Notice.GOLD], "sold": [1, n]})
+	note({"ic": "u_gold", "n": it.n + " 정리", "c": Color("e0a838"), "big": false, "all": 2.6, "tag": ["+%s G" % Ui.num(n), Notice.GOLD], "sold": [1, n]})
 func level_up(n: int) -> void:
 	lv_pop = 1.0
 	note({"ic": "u_xp", "n": "레벨 %d 달성!" % v.save.level, "s": "공격력 +%s%% · 생명력 +%s%% · 점수 %d점" % [("%.1f" % (D.GROWN.atkp * n)).trim_suffix(".0"), ("%.1f" % (D.GROWN.hpp * n)).trim_suffix(".0"), n], "c": Notice.BLUE, "all": 5.0})
@@ -73,10 +74,39 @@ func wow(it: Dictionary) -> void: # 멈춘 동안만 화면을 가린다
 
 func buttons() -> Dictionary: # 이름 → [가운데, 반지름]
 	var s := size - Vector2(0, 60 if tall else 0)
+	s.y -= sill() - (40.0 if sill() and tall else 0.0)
 	if a.home and not a.yard: return {} if not touch else {"atk": [s + Vector2(-124, -124), 80.0], "dash": [s + Vector2(-276, -84), 56.0]}
 	if touch: return {"atk": [s + Vector2(-134, -132), 80.0], "dash": [s + Vector2(-298, -92), 60.0], "s1": [s + Vector2(-276, -228), 55.0], "s2": [s + Vector2(-150, -306), 55.0], "ult": [s + Vector2(-398, -196), 53.0]}
 	var c := Vector2(s.x / 2, size.y - 62)
 	return {"atk": [c + Vector2(-184, 0), 38.0], "dash": [c + Vector2(-92, 0), 34.0], "s1": [c, 38.0], "s2": [c + Vector2(92, 0), 38.0], "ult": [c + Vector2(188, 0), 42.0]}
+func auto_at() -> Rect2: # 자동 공격 단추: 터치는 공격 단추 바로 아래, 아니면 공격 단추 왼쪽
+	if a.home and not a.yard or not buttons().has("atk"): return Rect2()
+	var b: Array = buttons().atk
+	if touch: return Rect2(b[0].x - 62, b[0].y + b[1] + 9, 124, 38)
+	if tall: return Rect2(b[0].x - 62, b[0].y - b[1] - 54, 132, 38)
+	return Rect2(b[0].x - b[1] - 148, b[0].y - 19, 132, 38)
+var auto_t := 9.0
+func flip_auto() -> void:
+	v.save.opt.auto = not v.save.opt.auto
+	v.write()
+	auto_t = 0.0
+	a.buzz(8)
+	a.sfx.play("pick", 1.3 if v.save.opt.auto else .9)
+	if a.hero: a.fx.text(a.hero.p, "자동 공격 켬" if v.save.opt.auto else "자동 공격 끔", Color("9cf0a0") if v.save.opt.auto else Color("e0d4ea"), 24, 2.6)
+func auto_button() -> void: # 밀어서 켜고 끄는 스위치 모양
+	var r := auto_at()
+	if not r.size: return
+	var on: bool = v.save.opt.auto
+	r = r.grow(3 * maxf(0, 1 - auto_t / .15))
+	Notice.pill(self, r, Color("2f9a58") if on else Color("463c58"), 1.0, 3.0)
+	var s := Rect2(r.position + Vector2(9, 10), Vector2(36, r.size.y - 20))
+	Notice.stairs(self, s, INK, 2.0)
+	Notice.stairs(self, s.grow(-2), Color("8af0a8") if on else Color("7a6c90"), 2.0)
+	var z := s.size.y + 2
+	Notice.stairs(self, Rect2(Vector2(s.end.x - z + 2 if on else s.position.x - 2, s.position.y - 1), Vector2(z, z)), INK, 2.0)
+	Notice.stairs(self, Rect2(Vector2(s.end.x - z + 4 if on else s.position.x, s.position.y + 1), Vector2(z - 4, z - 4)), Color.WHITE if on else Color("cfc4de"), 2.0)
+	var t := "AUTO" if touch or a.pad.joy else "AUTO V"
+	draw_string(Ui.F9, Vector2(s.end.x + 6, Ui.base(r, 20)), t, HORIZONTAL_ALIGNMENT_CENTER, r.end.x - s.end.x - 12, 20, Color.WHITE if on else Color("cfc4de"))
 func corner() -> Dictionary: # 오른쪽 위 단추: 멈춤, 가방
 	var z := 66.0 if touch else 56.0
 	var o := {}
@@ -133,20 +163,15 @@ func pick_relic(p: Vector2) -> bool:
 		return true
 	return false
 
-func dock() -> Dictionary: # 마을의 바로 가기 줄: 건물 이름 → 자리. 넓으면 맨 윗줄 가운데, 좁으면 그 아랫줄
-	var o := {}
-	if not a.home: return o
-	var left := 444.0
-	var right: float = corner().bag.position.x - 10
-	var y := 14.0
-	if right - left < 640:
-		left = 6
-		right = size.x - 6
-		y = 114
-	var w := minf(76, (right - left) / Arena.PLACES.size())
-	var x := (left + right - w * Arena.PLACES.size()) / 2
-	for id in Arena.PLACES: o[id] = Rect2(x + o.size() * w + 2, y, w - 4, 84)
-	return o
+func dock() -> Dictionary: return Dock.spots(size) if a.home else {} # 마을의 아래쪽 탭: 이름 → 자리
+func sill() -> float: return Dock.high(size) if a.home and not a.yard else 0.0 # 탭 줄이 차지한 높이
+var sink := 0.0          # 연습장에 들어서면 탭 줄이 아래로 내려간다
+func purse_at() -> Dictionary: # 마을 왼쪽 위: 누르는 것 → 자리
+	var x := 26 + Notice.wide(Ui.F9, "Lv %d" % v.save.level, 20) + 20.0
+	var w := Notice.wide(Ui.F11, Ui.gp(v.purse()), 24) + 46
+	return {"u_gold": Rect2(x, 14, w, 40), "u_stone": Rect2(x + w, 14, Notice.wide(Ui.F11, Ui.num(v.save.stone), 24) + 50, 40)}
+const INFO := Rect2(14, 14, 420, 92)
+signal about(id: String)
 signal visit(id: String)
 signal grow
 var still := Callable()  # 이 단추의 자판을 아직 누르고 있나
@@ -176,19 +201,29 @@ func suit_tag() -> Rect2: # 마을에서 용사 발밑에 다는 칭호 이름�
 	if not a.home or not a.hero or a.yard: return Rect2()
 	var p := a.to_screen(a.hero.p, 0)
 	var w := Notice.wide(Ui.F9, D.COSTUME[v.save.costume].n, 20) + 54
-	return Rect2(clampf(p.x - w / 2, 8, size.x - w - 8), minf(p.y + 12, size.y - 42), w, 34)
+	return Rect2(clampf(p.x - w / 2, 8, size.x - w - 8), minf(p.y + 12, size.y - sill() - 46), w, 34)
 func tap(p: Vector2) -> bool: # 마을에서 화면을 톡 눌렀다
 	if not suit_tag().grow(6).has_point(p): return a.poke(p)
 	Hall.tab = "title"
 	visit.emit("wear")
 	return true
-func hop(p: Vector2) -> bool: # 바로 가기를 눌렀다
+func hop(p: Vector2) -> bool: # 아래쪽 탭이나 왼쪽 위의 내 정보, 골드, 강화석을 눌렀다
+	if not a.home: return false
+	for id in purse_at(): if purse_at()[id].has_point(p):
+		get_viewport().set_input_as_handled()
+		about.emit(id)
+		return true
+	if INFO.has_point(p):
+		get_viewport().set_input_as_handled()
+		visit.emit("me")
+		return true
+	if a.yard: return false
 	for id in dock(): if dock()[id].has_point(p):
 		get_viewport().set_input_as_handled()
-		visit.emit(id)
+		if id == "bag": bag.emit()
+		elif id != "town": visit.emit(id)
 		return true
 	return false
-
 func _input(e: InputEvent) -> void:
 	if not visible or a.paused: return
 	var t := get_global_transform_with_canvas().affine_inverse()
@@ -202,6 +237,9 @@ func _input(e: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 					emit_signal(k)
 					return
+			if auto_at().grow(6).has_point(p):
+				get_viewport().set_input_as_handled()
+				return flip_auto()
 			if hop(p) or pick_relic(p) or grown(p): return
 			var k := under(p, 34)
 			if k:
@@ -228,6 +266,9 @@ func _input(e: InputEvent) -> void:
 			press(k)
 	elif e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION:
 		touch = false
+		if e.button_index == MOUSE_BUTTON_LEFT and auto_at().has_point(t * (e.position as Vector2)):
+			get_viewport().set_input_as_handled()
+			return flip_auto()
 		if e.button_index == MOUSE_BUTTON_LEFT and (hop(t * (e.position as Vector2)) or pick_relic(t * (e.position as Vector2)) or grown(t * (e.position as Vector2))): return
 		if e.button_index == MOUSE_BUTTON_LEFT and a.home and suit_tag().has_point(t * (e.position as Vector2)):
 			get_viewport().set_input_as_handled()
@@ -356,6 +397,7 @@ func _process(dt: float) -> void:
 	guide(dt)
 	explain(dt)
 	for k in tapped: tapped[k] += dt
+	auto_t += dt
 	for k in ping: ping[k] += dt
 	if not a.paused:
 		intro = maxf(0, intro - dt)
@@ -406,9 +448,9 @@ func worth(p: Vector2) -> void: # 맨 왼쪽 위: 레벨, 그 오른쪽에 가�
 	lv_tag(p)
 	var x := p.x + Notice.wide(Ui.F9, "Lv %d" % lv_show, 20) + 42
 	pic("u_gold", Vector2(x, p.y + 13), 30)
-	txt(Vector2(x + 22, p.y + 22), Ui.num(v.purse()), 24, Color("ffe070"))
+	txt(Vector2(x + 22, p.y + 22), Ui.gp(v.purse()), 24, Color("ffe070"))
 	if not a.home: return
-	x += Notice.wide(Ui.F11, Ui.num(v.purse()), 24) + 52
+	x += Notice.wide(Ui.F11, Ui.gp(v.purse()), 24) + 46
 	pic("u_stone", Vector2(x, p.y + 13), 30)
 	txt(Vector2(x + 20, p.y + 22), Ui.num(v.save.stone), 24, Color("a8dcff"))
 func lv_tag(p: Vector2) -> void: # p는 왼쪽 위
@@ -550,7 +592,7 @@ func _draw() -> void:
 	draw_style_box(Ui.skin("dark", 0, Color(1, 1, 1, .85)), r)
 	txt(r.position + Vector2(12, 27), "이번 막", 20, Color("ffb890"))
 	pic("u_gold", r.position + Vector2(86, 20), 24 + gold_pop * 12)
-	txt(r.position + Vector2(101, 27), Stall.short(run.gold), 20, Color("ffe070"))
+	txt(r.position + Vector2(101, 27), Stall.short(run.gold) + " G", 20, Color("ffe070"))
 	if run.stone:
 		pic("u_stone", Vector2(r.end.x - 52, r.position.y + 20), 24)
 		txt(Vector2(r.end.x - 39, r.position.y + 27), str(int(run.stone)), 20, Color("a8dcff"))
@@ -599,25 +641,30 @@ func room_card() -> void: # 방에 들어서면 어떤 방인지 잠깐 보여 �
 	Notice.ribbon(self, size.y * (.2 if not tall else .25), D.ROOM_KO[v.run.kind], "", Arena.SIGN[v.run.kind], ROOM_C.get(v.run.kind, Color("2aa09a")), card, 1.7 - card, false)
 const ROOM_C := {"fight": Color("3a86d8"), "elite": Color("e08a18"), "boss": Color("8a4ad8"), "horde": Color("d8701c"), "hold": Color("2f9a48"), "thief": Color("d89a10"), "trap": Color("2a8ac8"), "shop": Color("2f9a48"), "chest": Color("c8861c"), "spring": Color("2a9ab8"), "quarry": Color("3a78c8"), "dark": Color("4a3a88"), "rush": Color("d8503c"), "wheel": Color("c8448c"), "event": Color("6a5ad0")}
 
-func range_sign(h: Hero) -> void: # 허수아비 위의 팻말: 평소엔 이름, 때리면 초당 피해
+func veil(r: Rect2) -> float: # 용사를 가리면 비쳐 보인다
+	var q := a.to_screen(a.hero.p, .9)
+	return .22 if r.grow(6).intersects(Rect2(q - Vector2(34, 46), Vector2(68, 92))) else 1.0
+func range_sign(h: Hero) -> void: # 허수아비 위의 팻말: 평소엔 이름, 때리면 초당 피해. 뒤가 비쳐 보인다
 	var p := a.to_screen(Arena.RANGE + Vector2(0, -.9), 3.9)
-	if p.x < -200 or p.x > size.x + 200 or p.y < 130: return
+	if p.x < -200 or p.x > size.x + 200 or p.y < 130 or p.y > size.y - sill() - 12: return
 	var s := a.score
 	var on: bool = a.yard and a.clock - s.last < 6
 	if not on:
 		var w := Ui.B11.get_string_size("연습장", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 32
-		Notice.pill(self, Rect2(p.x - w / 2, p.y - 32, w, 40), Color("ffcf4a") if a.yard else Notice.PLATE)
-		draw_string(Ui.B11, p - Vector2(100, 1), "연습장", HORIZONTAL_ALIGNMENT_CENTER, 200, 24, INK if a.yard else Notice.PALE)
+		var r := Rect2(p.x - w / 2, p.y - 32, w, 40)
+		var u := veil(r) * (.7 if a.yard else 1.0)
+		Notice.pill(self, r, Color("ffcf4a") if a.yard else Notice.PLATE, u)
+		draw_string(Ui.B11, p - Vector2(100, 1), "연습장", HORIZONTAL_ALIGNMENT_CENTER, 200, 24, Color(INK if a.yard else Notice.PALE, u))
 		return
-	var r := Rect2(p.x - 150, p.y - 96, 300, 104)
-	Notice.pill(self, r, Notice.PLATE)
-	txt(r.position + Vector2(0, 28), "초당 피해", 20, Color("ffe9a0"), HORIZONTAL_ALIGNMENT_CENTER, 300)
-	Knob.big(self, r.position + Vector2(150, 52), Ui.num(roundi(a.dps())), 36, Color("ffd23f"))
-	txt(r.position + Vector2(0, 94), "가장 센 한 방 %s · %d번" % [Ui.num(roundi(s.top)), s.n], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 300)
+	var r := Rect2(p.x - 112, p.y - 78, 224, 78)
+	var u := veil(r)
+	Notice.stairs(self, r, Color(INK, .42 * u))
+	txt(r.position + Vector2(0, 40), Ui.num(roundi(a.dps())), 36, Color(Color("ffd23f"), minf(1, u * 1.6) * .9), HORIZONTAL_ALIGNMENT_CENTER, 224)
+	txt(r.position + Vector2(0, 68), "초당 피해 · 최고 %s" % Ui.num(roundi(s.top)), 20, Color(1, 1, 1, minf(1, u * 1.6) * .85), HORIZONTAL_ALIGNMENT_CENTER, 224)
 func town(h: Hero) -> void: # 마을에서 보이는 것
 	var cx := size.x / 2
 	var bars := dock()
-	var low: float = bars.gate.end.y + 46
+	var low: float = INFO.end.y + 46
 	for id in Arena.PLACES: # 건물 이름표
 		var o: Dictionary = Arena.PLACES[id]
 		var p := a.to_screen(o.p, o.h + .5)
@@ -627,14 +674,15 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 		var w := Ui.B11.get_string_size(o.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 32
 		var hop_ := sin(a.clock * 6) * 2 if on else 0.0
 		p.y += hop_
-		Notice.pill(self, Rect2(p.x - w / 2, p.y - 32, w, 40), Color("ffcf4a") if on else Color("b83c4c") if id == "gate" else Notice.PLATE)
+		var see := veil(Rect2(p.x - w / 2, p.y - 32, w, 40))
+		Notice.pill(self, Rect2(p.x - w / 2, p.y - 32, w, 40), Color("ffcf4a") if on else Color("b83c4c") if id == "gate" else Notice.PLATE, see)
 		if v.badge(id): # 배울 수 있는 레시피가 있다
 			var b := p + Vector2(w / 2 + 2, -34 + sin(a.clock * 5) * 4)
 			draw_circle(b, 16, INK)
 			draw_circle(b, 12, Color("ffd23f"))
 			draw_string(Ui.B11, b + Vector2(-20, 9), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, INK)
-		if id == "gate" and not on: txt(p - Vector2(100, 1), o.n, 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 200)
-		else: draw_string(Ui.B11, p - Vector2(100, 1), o.n, HORIZONTAL_ALIGNMENT_CENTER, 200, 24, INK if on else Notice.PALE)
+		if id == "gate" and not on: txt(p - Vector2(100, 1), o.n, 24, Color(1, 1, 1, see), HORIZONTAL_ALIGNMENT_CENTER, 200)
+		else: draw_string(Ui.B11, p - Vector2(100, 1), o.n, HORIZONTAL_ALIGNMENT_CENTER, 200, 24, Color(INK if on else Notice.PALE, see))
 	var tag := suit_tag() # 지금 쓰는 칭호
 	if tag: Notice.pill(self, tag, Color("6a3f8f"), 1.0, 3.0)
 	if tag: pic(D.COSTUME[v.save.costume].ic, tag.position + Vector2(24, 17), 26)
@@ -647,25 +695,21 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 		plate("btn", corner()[k])
 		pic("u_" + k, corner()[k].get_center() - Vector2(0, 2), 36)
 	var mouse := get_local_mouse_position()
-	for id in bars: # 바로 가기 줄
-		var r: Rect2 = bars[id]
-		var o: Dictionary = Arena.PLACES[id]
-		var on: bool = not touch and r.has_point(mouse)
-		plate(("red" if id == "gate" else "sel" if on or a.spot == id else "btn"), r)
-		pic(o.i, r.position + Vector2(r.size.x / 2, 30), 40)
-		draw_string(Ui.F9, r.position + Vector2(0, 70), o.s, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 20, INK if id != "gate" and (on or a.spot == id) else Color.WHITE)
-		if v.badge(id):
-			var b := Vector2(r.end.x - 8, r.position.y + 8 + sin(a.clock * 5) * 2)
-			draw_circle(b, 13, INK)
-			draw_circle(b, 10, Color("ffd23f"))
-			draw_string(Ui.F9, b + Vector2(-20, 7), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 20, INK)
+	sink = move_toward(sink, 1.0 if a.yard else 0.0, get_process_delta_time() * 4)
+	if sink < 1: # 아래쪽 탭
+		var y := sink * (Dock.high(size) + 30)
+		Dock.back(self, size, y)
+		for id in bars:
+			var r: Rect2 = bars[id]
+			r.position.y += y
+			Dock.cell(self, id, r, id == "town" and a.spot == "" or a.spot == id, not touch and bars[id].has_point(mouse), v.badge(id), a.clock)
 	if touch or a.yard: skills(h)
 	range_sign(h)
 	if v.save.kills == 0 and a.spot != "gate": # 처음이면 던전 쪽을 가리킨다
 		var p: Vector2
-		p = Vector2(bars.gate.get_center().x, bars.gate.end.y + 12 + absf(sin(a.clock * 4)) * 10) # 바로 가기의 던전 단추를 가리킨다
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-26, 34), p + Vector2(26, 34), p + Vector2(0, -6)]), INK)
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-17, 28), p + Vector2(17, 28), p + Vector2(0, 2)]), Color("ffe070"))
+		p = Vector2(bars.gate.get_center().x, bars.gate.position.y - 22 - absf(sin(a.clock * 4)) * 10) # 던전 탭을 가리킨다
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-26, -34), p + Vector2(26, -34), p + Vector2(0, 6)]), INK)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-17, -28), p + Vector2(17, -28), p + Vector2(0, -2)]), Color("ffe070"))
 	var t := ""
 	if a.spot:
 		var o: Dictionary = Arena.PLACES[a.spot]
@@ -682,12 +726,12 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 			draw_colored_polygon(PackedVector2Array([q + Vector2(-8, -2), q + Vector2(8, -2), q + Vector2(0, 11)]), Notice.PALE)
 			draw_string(Ui.F9, Vector2(r.position.x, Ui.base(r, 20)), s, HORIZONTAL_ALIGNMENT_CENTER, w, 20, INK)
 	else: t = v.todo()
-	var ty := size.y * (.74 if tall else .64 if touch else .87)
+	var ty := minf(size.y * (.74 if tall else .64 if touch else .87), size.y - sill() - 74)
 	if Rect2(0, ty - 10, size.x, 80).intersects(Rect2(tag.position.x, tag.position.y - 110, tag.size.x, 150)): ty = tag.position.y - 200 # 용사와 이름표를 가리지 않는다
 	if t and not a.yard: Notice.tip(self, t, ty, ("빨간 단추" if touch else "X" if a.pad.joy else "E") if a.spot else "", Arena.PLACES[a.spot].i if a.spot else "")
 	stack()
 
-func wow_draw() -> void: # 유물 등급 이상이 나온 순간: 번쩍, 돌아가는 햇살, 아이템 그림과 이름
+func wow_draw() -> void: # 유적 등급 이상이 나온 순간: 번쩍, 돌아가는 햇살, 아이템 그림과 이름
 	var it: Dictionary = jack[0]
 	var t: float = jack[2] - jack[1]
 	var k := clampf(minf(t * 7, jack[1] * 4), 0, 1)
@@ -772,8 +816,9 @@ func skills(h: Hero) -> void:
 				o.cool = h.cd[i] / maxf(.1, h.full(i))
 				o.left = h.cd[i]
 		Knob.draw(self, o)
+	auto_button()
 	if touch:
-		var s0 := stick0 if stick >= 0 else Vector2(180, size.y - (165 if not tall else 235))
+		var s0 := stick0 if stick >= 0 else Vector2(180, size.y - sill() * .8 - (165 if not tall else 235))
 		var lit := .8 if stick >= 0 else .45
 		draw_circle(s0, 78, Color(INK, .3))
 		draw_arc(s0, 78, 0, TAU, 40, Color(1, 1, 1, lit), 6)

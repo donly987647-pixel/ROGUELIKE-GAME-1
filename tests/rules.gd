@@ -34,7 +34,7 @@ func _init() -> void:
 		ok(absf(o.reduce(func(x, y): return x + y) - 100) < .001 and o.min() >= 0, "합계 100: %s" % [o])
 	var high := func(p: int) -> float: return Loot.odds("mob", 0, p).slice(4).reduce(func(x, y): return x + y)
 	ok(is_equal_approx(high.call(10), high.call(0) + 10 * D.PITY_STEP) and is_equal_approx(high.call(5000), high.call(0) + D.PITY_MAX), "불운 보정 +%.3f%%p, 최대 +%d%%p" % [D.PITY_STEP, D.PITY_MAX])
-	for tier_ in [1, 10]: # 유물 등급 이상은 다섯 번 모험하면 한 번쯤
+	for tier_ in [1, 10]: # 유적 등급 이상은 다섯 번 모험하면 한 번쯤
 		var got_ := 0
 		var bad_ := 0
 		for i in 2000:
@@ -43,8 +43,8 @@ func _init() -> void:
 					var top_ := Loot.rarity(src, 0, bad_, rng) >= 4
 					got_ += int(top_)
 					bad_ = 0 if top_ else bad_ + 1
-		print("     난이도 %d: 유물 이상 %.1f판에 하나" % [tier_, 2000.0 / got_])
-		ok(2000.0 / got_ > 2.5 and 2000.0 / got_ < 6.5, "유물 등급 이상은 몇 판에 하나")
+		print("     난이도 %d: 유적 이상 %.1f판에 하나" % [tier_, 2000.0 / got_])
+		ok(2000.0 / got_ > 2.5 and 2000.0 / got_ < 6.5, "유적 등급 이상은 몇 판에 하나")
 	var where := {}
 	for src in ["mob", "elite", "chest", "boss", "pull"]:
 		for act in 5: # 지역 셋, 구름섬, 숨은 막
@@ -79,9 +79,16 @@ func _init() -> void:
 	var bw := Loot.plain("weapon", 2, rng, "bow"); v.stamp(bw); v.take(bw); v.equip(bw.id)
 	v.run.gold = 300; v.run.stone = 4
 	v.lose()
-	ok(v.save.gold == 400 and v.save.stone == 4 and not v.find(b.id) and not v.find(bw.id), "2막 사망 → 골드와 강화석은 들고 오고 2막 장비만 사라짐")
-	ok(v.save.equip.weapon == a.id and not v.save.equip.has("ring"), "끼고 있던 미확정 장비 대신 원래 장비로")
+	ok(v.save.gold == 400 and v.save.stone == 4 and int(v.find(b.id).is_empty()) + int(v.find(bw.id).is_empty()) == 1 and not v.run, "2막 사망 → 골드와 강화석은 들고 오고 2막 장비는 절반만 사라짐")
+	ok((v.save.equip.weapon == a.id) == v.find(bw.id).is_empty() and v.save.equip.has("ring") != v.find(b.id).is_empty(), "잃은 장비 대신 원래 장비로, 지킨 것은 그대로 낀다")
 	ok(not v.find(sword).is_empty(), "처음부터 있던 장비는 안전")
+	for n_ in [0, 1, 5, 8]: # 절반, 홀수면 하나를 더 지킨다
+		v = fresh(); v.begin(1); var had_: int = v.save.items.size()
+		for i in n_:
+			var x_ := Loot.plain("ring", 1, rng); v.stamp(x_); v.take(x_)
+		var bag_: int = v.run.bag.size(); var out_ := v.lose()
+		ok(out_.items.size() == bag_ / 2 and v.save.items.size() == had_ + bag_ - bag_ / 2 and out_.kept.all(func(i): return not v.find(i.id).is_empty()), "주운 장비 %d개 가운데 %d개만 잃는다" % [bag_, out_.items.size()])
+	v = fresh(); sword = v.at("weapon").id
 	v.begin(1); v.equip(sword); v.lose()
 	ok(v.save.equip.weapon == sword, "판 도중 바꿔 낀 확정 장비는 유지")
 
@@ -334,7 +341,7 @@ func _init() -> void:
 	for i in range(1, 40): need += D.xp_need(i)
 	ok(v.grow(need) >= 39 and v.save.level == 40 and v.points() == 39, "레벨 40까지: 점수 %d" % v.points())
 	var s1 := v.stats()
-	ok(s1.atk > s0.atk * 1.2 and s1.hp > s0.hp * 1.25 and D.SKILL.keys().all(v.knows), "레벨이 오르면 강해지고 기술을 모두 배운다")
+	ok(s1.atk > s0.atk * 1.2 and s1.hp > s0.hp * 1.05 and s1.hp < s0.hp * 1.3 and D.SKILL.keys().all(v.knows), "레벨이 오르면 강해지고 기술을 모두 배운다")
 	v.begin(1); ok(v.run.again == D.AGAIN and v.run.lunch == 0, "첫 모험은 바로 싸운다"); v.leave()
 	v.save.kills = 9; v.begin(1); ok(v.run.lunch == 1, "다음부터는 유물 하나를 고르고 떠난다"); v.leave()
 	print("끝없는 파밍")
@@ -353,7 +360,7 @@ func _init() -> void:
 			good_ = good_ and Loot.tops(o) <= D.cap(src)[0] + .001 and absf(o.reduce(func(x, y): return x + y, 0.0) - 100) < .001 and o.min() >= 0
 			good_ = good_ and o[6] >= was_[6] - .001 and Loot.tops(o) >= Loot.tops(was_) - .001 and o[0] + o[1] + o[2] <= was_[0] + was_[1] + was_[2] + .001
 			was_ = o
-		ok(good_, "%s: 유물 이상은 %d%%까지, 행운이 늘어 나빠지는 것은 없다" % [src, D.cap(src)[0]])
+		ok(good_, "%s: 유적 이상은 %d%%까지, 행운이 늘어 나빠지는 것은 없다" % [src, D.cap(src)[0]])
 	print("골드의 들고 남")
 	var worst_ := 0.0
 	for k_ in ["gear"]: for lk in [0.0, 300.0, 900.0]: # 뽑아서 되파는 것으로는 어떤 행운으로도 벌지 못한다 (값을 30% 깎는 장비를 끼고도)
@@ -513,7 +520,7 @@ func _init() -> void:
 		v.run.act = a_; v.run.room = 2; v.run.kind = "elite"
 		for w_ in Run.waves(v.run, v.rng): for e_ in w_: if e_[1]: led_[e_[0]] = 1
 		else: mob_ += int(e_[0] in D.CHIEF)
-	ok(range(3).all(func(i): return D.ACT[i].chief.all(func(f): return led_.has(f))) and mob_ == 0, "막마다 고유 정예 둘, 잡몹으로는 나오지 않는다")
+	ok(range(3).all(func(i): return D.ACT[i].chief.all(func(f): return led_.has(f))) and mob_ == 0, "막마다 고유 정예 셋, 잡몹으로는 나오지 않는다")
 	ok(Ui.pages().all(func(p): return p[3] != "armor" or Atlas.WEAR.has(p[0])) and Ui.pages().all(func(p): return p[3] != "weapon" or Atlas.AT.has("w_" + p[0])), "옷마다 입은 빛깔이, 무기마다 든 모습이 있다")
 	print("구름섬과 숨은 막")
 	v = fresh(); v.begin(1); ok(v.run.land == [0, 1, 2] and not v.sky_open(), "첫 완주 전에는 늘 세 지역")

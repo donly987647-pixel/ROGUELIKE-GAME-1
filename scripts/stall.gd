@@ -31,6 +31,7 @@ func _init(u: Ui) -> void:
 	words = (HI if v.run else HI_TOWN).pick_random()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	clip_contents = true
 func _ready() -> void:
 	resized.connect(build)
 	build()
@@ -59,50 +60,50 @@ func build() -> void:
 		c.queue_free()
 	var s := size
 	if ui.tall:
-		L = Rect2(12, 96, s.x - 24, 260)
-		C = Rect2(12, 372, s.x - 24, 416)
-		R = Rect2(12, 802, s.x - 24, s.y - 802 - 14)
+		L = Rect2(12, 96, s.x - 24, 210)
+		C = Rect2(12, 322, s.x - 24, 416)
+		R = Rect2(12, 752, s.x - 24, s.y - 752 - 158)
 	else:
 		var side := clampf(s.x * .25, 300, 380)
 		L = Rect2(10, 100, side - 10, s.y - 100)
 		R = Rect2(s.x - 372, 122, 356, s.y - 136)
-		C = Rect2(side + 6, 138, R.position.x - side - 20, 490)
+		C = Rect2(side + 6, 138, R.position.x - side - 20, minf(490, s.y - 138 - 84))
 	rows = [C.position.y + 172, C.position.y + 352]
-	if not ui.tall: rows = [C.position.y + 186, C.position.y + 404]
+	if not ui.tall: rows = [C.position.y + C.size.y * .38, C.position.y + C.size.y * .824]
 	var o := v.stand()
 	# 위 줄: 돈과 나가기
 	var h := ui.row(self, 12)
 	h.position = Vector2(14, 12)
 	h.size = Vector2(s.x - 28, 58)
+	if not ui.tall:
+		ui.market(h, "shop")
+		ui.gap(h)
 	var pr := ui.row(ui.panel(h, 10, "card"), 8)
 	if v.run: ui.label(pr, "이번 막", 20, Ui.DIM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ui.money(pr, v.run.gold if v.run else v.save.gold)
 	for x in [["u_stone", v.run.stone if v.run else v.save.stone], ["u_scroll", 0 if v.run else v.save.scroll]]: if x[1] or not v.run:
-		pr.add_child(Icon.make(x[0], 34, Color.WHITE))
-		ui.label(pr, Ui.num(x[1]), 24, Color("a8dcff") if x[0] == "u_stone" else Color("ffd8a0")).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	if v.run: ui.label(pr, "마을 %s" % Ui.num(v.save.gold), 20, Ui.DIM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ui.gap(h)
+		ui.chip(pr, x[0], x[1])
+	if v.run: ui.label(pr, "마을 %s" % Ui.gp(v.save.gold), 20, Ui.DIM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if ui.tall: ui.gap(h)
 	ui.helper(h, "sell")
-	ui.button(h, "나가기", ui.leave_shop).custom_minimum_size.x = 120
+	if not ui.tall or not v.run: ui.button(h, "나가기", ui.leave_shop).custom_minimum_size.x = 120
 	# 진열
 	for i in o.wares.size(): good(i, o.wares.size())
-	# 진열장 아래(세로는 주인 옆) 단추
+	# 진열장 아래(세로는 맨 밑) 단추
 	var b := ui.row(self, 10)
 	b.alignment = BoxContainer.ALIGNMENT_CENTER
 	if ui.tall:
-		b.position = Vector2(300, 288)
-		b.size = Vector2(s.x - 316, 56)
+		b.position = Vector2(12, s.y - 144)
+		b.size = Vector2(s.x - 24, 60)
+		var t := ui.row(self, 8)
+		t.position = Vector2(14, s.y - 74)
+		t.size = Vector2(s.x - 28, 62)
+		ui.market(t, "shop")
 	else:
 		b.position = Vector2(C.position.x, C.end.y + 14)
 		b.size = Vector2(C.size.x, 56)
-	var b0 := b
-	if ui.tall: # 세로에서는 뽑기를 윗줄에 크게
-		b0 = ui.row(self, 0)
-		b0.position = Vector2(300, 222)
-		b0.size = Vector2(s.x - 316, 56)
-	ui.button(b0, "두근두근 뽑기!" if ui.tall else "뽑기방", func(): ui.gacha(func(): ui.shop()), true, false, 24).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var rc := v.restock_cost() if v.run else 0
-	if v.run: ui.button(b, "다시 진열 %s" % short(rc), func():
+	if v.run: ui.button(b, "다시 진열 %s G" % short(rc), func():
 		if v.restock():
 			pick = -1
 			won = ""
@@ -112,7 +113,9 @@ func build() -> void:
 			build(), false, v.purse() < rc, 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if not v.run: ui.button(b, "장비 팔기", func():
 		ui.pick = -1
+		ui.den = "bag"
 		ui.gear(ui.back, "bag"), false, false, 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if ui.tall and v.run: ui.button(b, "나가기", ui.leave_shop, false, false, 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# 설명
 	var p := ui.panel(self, 18, "card")
 	p.position = R.position
@@ -171,7 +174,7 @@ func good(i: int, n: int) -> void: # 선반 위 물건 하나. 값표까지 통�
 		Art.fit(b, pic_of(it), m + Vector2(0, -60 - up), 96)
 		if it.n > 1 and it.n < 99: tag(b, m + Vector2(34, -26), "×%d" % it.n, Color.WHITE)
 		# 끈에 매달린 값표
-		var t := Ui.num(cost)
+		var t := Ui.gp(cost)
 		var tw := maxf(74, Ui.F9.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 40)
 		b.draw_line(m + Vector2(0, 4), m + Vector2(0, 20), INK, 2)
 		b.draw_rect(Rect2(m + Vector2(-tw / 2, 18), Vector2(tw, 34)), INK)
@@ -220,7 +223,7 @@ func paper(d: VBoxContainer) -> void: # 고른 물건의 설명과 사기 단추
 		ui.label(s, w.n, 24, Ui.ROSE, mid, true).add_theme_font_override("font", Ui.B11)
 		ui.rich(s, w.d % roundi(40 * D.MILD) if it.k == "snack" else w.d % D.cookie(v.save.tier) if it.k == "cookie" else w.d)
 		if v.stuffed(it): ui.label(s, "도시락을 이미 싸 두었습니다" if it.k == "pack" else "지금은 배가 부릅니다", 20, Ui.DIM, mid)
-	ui.button(d, "사기  %s 골드" % Ui.num(cost), purchase, true, v.purse() < cost or v.stuffed(it), 24)
+	ui.button(d, "사기  %s G" % Ui.num(cost), purchase, true, v.purse() < cost or v.stuffed(it), 24)
 
 func purchase() -> void:
 	var o := v.stand()
@@ -234,7 +237,7 @@ func purchase() -> void:
 		"snack", "parfait": cheer("냠냠! 생명력을 채웠습니다", Ui.GOOD)
 		"stone", "stones": cheer("강화석 +%d" % D.WARE[w.k].give, Color("a8dcff"))
 		"scroll": cheer("파괴방지 주문서를 얻었습니다", Color("ffd8a0"))
-		"egg": cheer("알을 얻었습니다. 펫 목장에서 깨워 주세요", Ui.JADE)
+		"egg": cheer("알을 얻었습니다. 장비 창의 펫에서 깨워 주세요", Ui.JADE)
 		"dice": cheer("유물 다시 뽑기 +2번", Ui.JADE)
 		"cookie": cheer("경험 %d을 얻었습니다%s" % [D.cookie(v.save.tier), ". 레벨 %d!" % v.save.level if w.get("level") else ""], Ui.JADE)
 		"pack": cheer("다음 모험은 %s와 함께합니다" % D.RELIC[w.id].n, D.RCOL[D.RELIC[w.id].r].lightened(.22))

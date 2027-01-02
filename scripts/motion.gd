@@ -65,7 +65,7 @@ static func ghost(u: Ui, l: Array) -> void: # 닫힌 화면은 잠깐 남아 작
 	t.tween_property(l[-1], "position:y", 30.0, .16).as_relative().set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	t.chain().tween_callback(g.queue_free)
 
-static func roll(u: Ui, b: Label, from: float, to: float, f: Callable, time := .5) -> void: # 숫자가 차르륵 굴러간다
+static func roll(u: Ui, b: Control, from: float, to: float, f: Callable, time := .5) -> void: # 숫자가 차르륵 굴러간다
 	if u.bot or from == to: return
 	b.text = f.call(roundi(from))
 	play(b, 0, time, func(k): b.text = f.call(roundi(lerpf(from, to, soft(k)))))

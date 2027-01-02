@@ -46,12 +46,17 @@ static func art(n: String) -> Texture2D: # art/의 그림
 	if not arts.has(n): arts[n] = load("res://art/%s.png" % n)
 	return arts[n]
 const CUT := {"panel": 24, "card": 24, "note": 24, "dark": 24, "glasscard": 24}
+const CANDY := ["btn", "red", "sun", "blue", "grape", "gold", "mint", "gray", "sel"]
 static func skin(n: String, pad := 0, tint := Color.WHITE) -> StyleBoxTexture: # 늘려 쓰는 틀
 	var k := "%s%d%s" % [n, pad, tint.to_html()]
 	if not arts.has(k):
 		var s := StyleBoxTexture.new()
 		s.texture = art(n)
 		s.set_texture_margin_all(CUT.get(n, 18))
+		if n.get_slice("_", 0) in CANDY: # 과자 단추: 가로는 24씩 이어 붙여 무늬가 늘어지지 않는다
+			s.texture_margin_left = 24
+			s.texture_margin_right = 24
+			s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 		s.set_content_margin_all(pad)
 		s.modulate_color = tint
 		arts[k] = s
@@ -212,24 +217,24 @@ func gap(to: Node, wide := true) -> void:
 	else: c.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	to.add_child(c)
 # 하는 일마다 단추의 빛깔과 그림이 정해져 있다: [글의 시작, 빛깔, 그림]. 빨강은 앞으로 나아가는 일에만 쓴다
-const ROLE := [[".*: 끔$", "gray", ""], [".*: .*", "btn", ""], ["강화|두드리기", "blue", "u_hammer"], ["합성|영웅까지", "blue", "u_join"], ["팔기|장비 팔기|모두 팔기|판매", "gold", "u_gold"], ["다시 진열|다시 뽑기|옵션|바꾸기", "grape", "u_dice"],
+const ROLE := [[".*: 끔$", "gray", ""], [".*: .*", "btn", ""], ["강화|두드리기", "blue", "u_hammer"], ["합성|영웅까지", "blue", "u_join"], ["팔기|장비 팔기|모두 팔기|판매", "gold", "u_gold"], ["다시 진열|다시 뽑기|옵션|바꾸기", "grape", "u_dice"], ["두근두근|뽑기|돌리기|\\d+번 ", "grape", "q_gacha"],
 	["자동 정리", "mint", "q_stash"], ["잠금|풀기", "gray", "u_lock"], ["닫기|돌아가기|취소|나가기|그만|건너뛰기|이대로", "gray", ""], ["사기|얻기", "gold", "u_gold"],
-	["착용|꺼내 입기", "", "i_armor1"], ["특수 효과", "btn", "u_power"], ["가장 강하게", "btn", "u_up"], ["출발|오르기|들어가기", "", "q_gate"], ["보상 받기", "", "u_chest"], ["전리품 표", "btn", "u_boss"], ["케이크 탑", "btn", "u_tower"], ["상점", "btn", "u_shop"]]
+	["착용|꺼내 입기", "", "i_armor1"], ["특수 효과", "btn", "u_power"], ["전투력", "btn", "u_power"], ["가장 강하게|더 강한", "mint", "u_up"], ["알아서", "mint", "u_up"], ["깨우기|모두 깨우기", "mint", "q_pet"], ["쉬게", "gray", "q_pet"], ["가방으로", "btn", "u_bag"], ["이어서|계속|마을로|달빛", "", "q_gate"], ["허수아비", "btn", "q_dojo"], ["포기|끔|지나간다|첫 화면", "gray", ""], ["출발|오르기|들어가기", "", "q_gate"], ["보상 받기", "", "u_chest"], ["전리품 표", "btn", "u_boss"], ["케이크 탑", "btn", "u_tower"], ["상점", "btn", "u_shop"]]
 static var roles := []
 static func role(t: String) -> Array:
 	if roles.is_empty(): for o in ROLE: roles.append([RegEx.create_from_string("^(?:%s)" % o[0]), o[1], o[2]])
 	for o in roles: if o[0].search(t): return [o[1], o[2]]
 	return ["", ""]
 static var sheet_: Image
-static func sign_(n: String) -> Texture2D: # 단추에 붙는 그림
-	var k := "sign " + n
+static func sign_(n: String, big := 34.0) -> Texture2D: # 단추에 붙는 그림
+	var k := "sign %s%d" % [n, big]
 	if not arts.has(k):
 		if sheet_ == null: # 도트가 흐려지지 않게 미리 키워 둔다
 			sheet_ = Art.tex.get_image()
 			if sheet_.is_compressed(): sheet_.decompress()
 		var a: Array = Atlas.AT[n]
 		var i := sheet_.get_region(Rect2i(a[0], a[1], a[2], a[3]))
-		var z := 30.0 / maxi(a[2], a[3])
+		var z := big / maxi(a[2], a[3])
 		i.resize(roundi(a[2] * z), roundi(a[3] * z), Image.INTERPOLATE_NEAREST)
 		arts[k] = ImageTexture.create_from_image(i)
 	return arts[k]
@@ -329,7 +334,7 @@ func guard() -> void: # 전투 중 두드리던 손이 단추를 잘못 누르�
 		shut = false
 		focus())
 	t.tween_callback(g.queue_free)
-const GHOST := ["gear", "wear", "codex", "ranch", "dojo", "help", "drops", "guide"] # 닫을 때 스르르 사라지는 창
+const GHOST := ["gear", "wear", "codex", "dojo", "help", "drops", "guide"] # 닫을 때 스르르 사라지는 창
 var page := ""          # 지금 창에서 펼쳐 둔 쪽
 func turned(k: String) -> bool: # 같은 창에서 다른 쪽을 펼쳤나
 	var was := page
@@ -410,12 +415,25 @@ func screen(id: String, dim := .7) -> MarginContainer: # 화면 하나를 새로
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for k in ["left", "right"]: m.add_theme_constant_override("margin_" + k, 36 if not tall else 12)
 	for k in ["top", "bottom"]: m.add_theme_constant_override("margin_" + k, 22)
+	if docked(): # 마을의 창에는 아래에 탭이 늘 떠 있다
+		m.add_theme_constant_override("margin_top", 16 if not tall else 22)
+		m.add_theme_constant_override("margin_bottom", roundi(Dock.high(get_viewport_rect().size)) + 16)
 	m.set_meta("sheet", true)
 	add_child(m)
+	if docked(): Dock.put(self)
 	if aside and id in Hud.FULL: pass
 	elif new and id in Hud.FULL: Motion.enter.call_deferred(self, m)
 	elif new: arrive(m)
 	return m
+func lower(n: Control) -> void: # 세로 화면: 자주 누르는 줄은 엄지가 닿는 아래쪽, 내용의 밑으로 내린다
+	if not tall: return
+	var id := n.get_instance_id()
+	(func():
+		var x := instance_from_id(id) as Control
+		if x and x.get_parent(): x.get_parent().move_child(x, -1)).call_deferred()
+var at_home := Callable()
+var den := "bag"        # 장비 창을 어디로 들어왔나: bag 가방, smith 대장간
+func docked() -> bool: return v.run.is_empty() and (now == "gear" or Dock.ROOM.has(now)) and at_home.is_valid() and at_home.call()
 func center(id: String, w: float, dim := .72) -> VBoxContainer: # 가운데 판
 	var m := screen(id, dim)
 	var c := CenterContainer.new()
@@ -425,14 +443,54 @@ func center(id: String, w: float, dim := .72) -> VBoxContainer: # 가운데 판
 	p.custom_minimum_size.x = minf(w, get_viewport_rect().size.x - 24)
 	return col(p, 14)
 func money(to: Node, gold: int) -> void:
-	var r := row(to, 8)
-	r.add_child(Icon.make("u_gold", 34, Color.WHITE))
-	var b := label(r, num(gold), 24, GOLD)
+	var b := chip(to, "u_gold", gold)
 	if v.run or gold != v.save.gold: return
-	if purse >= 0 and purse != gold: Motion.roll(self, b, purse, gold, func(n): return num(n), .8 if gold > purse else .4)
+	if purse >= 0 and purse != gold: Motion.roll(self, b, purse, gold, func(n): return gp(n), .8 if gold > purse else .4)
 	purse = gold
 	if coin_at != Vector2.INF: Motion.coins.call_deferred(self, coin_at, to)
 	coin_at = Vector2.INF
+static func gp(n) -> String: return num(n) + " G"
+const PURSE := {"u_gold": Color("ffd23f"), "u_stone": Color("a8dcff"), "u_scroll": Color("ffd8a0")}
+func chip(to: Node, id: String, n) -> Button: # 가진 것 하나. 누르면 무엇인지 알려 준다
+	var b := Button.new()
+	b.text = gp(n) if id == "u_gold" else num(n)
+	b.icon = sign_(id)
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	b.add_theme_font_override("font", F11)
+	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_constant_override("h_separation", 6)
+	for k in ["font_color", "font_hover_color", "font_pressed_color"]: b.add_theme_color_override(k, PURSE[id])
+	for k in [["normal", 0.0], ["hover", .12], ["pressed", .2]]: b.add_theme_stylebox_override(k[0], box(Color(1, 1, 1, k[1]), 6, 4))
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(func():
+		sfx.play("tap")
+		leaf(about_.bind(id)), CONNECT_DEFERRED)
+	to.add_child(b)
+	return b
+const ABOUT := {
+	"u_gold": ["골드", "왕국 어디서나 쓰는 돈입니다. 쓰러져도 잃지 않습니다.", [["얻는 곳", "몬스터 처치, 장비 팔기, 현상수배"], ["쓰는 곳", "뽑기, 상점, 옵션 뽑기"]]],
+	"u_stone": ["강화석", "장비를 강화할 때 드는 돌입니다. 등급과 강화가 높을수록 많이 듭니다. 쓰러져도 잃지 않습니다.", [["얻는 곳", "정예와 보스, 광산 방, 상점"], ["쓰는 곳", "장비 강화"]]],
+	"u_scroll": ["파괴방지 주문서", "강화에 실패해도 장비가 부서지지 않게 막아 줍니다. 5강부터는 실패하면 부서질 수 있습니다.", [["얻는 곳", "보스, 상점"], ["쓰는 곳", "높은 강화"]]]}
+func about_(d: Node, id: String) -> void:
+	var o: Array = ABOUT[id]
+	var ic := Icon.make(id, 110, Color.WHITE, Color(PURSE[id], .5))
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	d.add_child(ic)
+	title(d, o[0], 32, PURSE[id], HORIZONTAL_ALIGNMENT_CENTER)
+	var n: int = {"u_gold": v.save.gold, "u_stone": v.save.stone, "u_scroll": v.save.scroll}[id]
+	label(d, "가진 것  %s" % (gp(n) if id == "u_gold" else num(n) + "개"), 24, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	rule(d)
+	label(d, o[1], 20, TXT, HORIZONTAL_ALIGNMENT_LEFT, true)
+	for x in o[2]:
+		var r := row(d, 12)
+		label(r, x[0], 20, GOLD)
+		label(r, x[1], 20, TXT, HORIZONTAL_ALIGNMENT_LEFT, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+func coin_note(id: String) -> void: # 마을에서 골드나 강화석을 눌렀다
+	again = func(): coin_note(id)
+	var c := center("coin", 480, .5)
+	about_(c, id)
+	button(c, "닫기", func(): act.emit("close", null))
 var purse := -1.0       # 마지막으로 보여 준 골드
 var coin_at := Vector2.INF # 금화가 날아오를 자리
 func paid() -> void: coin_at = get_global_mouse_position()
@@ -455,7 +513,7 @@ func unfinished() -> void: # 던전에 두고 온 모험
 	var s := "%s %s" % [D.where(v.run), "보스 처치 후" if v.run.phase == "camp" else "보스" if v.run.room == D.rooms(v.run) else "%d번째 방" % (v.run.room + 1)]
 	label(c, "%s, %s에서 멈췄습니다" % ["끝없는 탑" if v.run.deep else "난이도 %d" % v.run.tier, s], 24, TXT, HORIZONTAL_ALIGNMENT_CENTER, true)
 	button(c, "이어서 모험", func(): act.emit("resume", null), true, false, 36).custom_minimum_size.y = 78
-	button(c, "포기하고 마을에 남기", func(): ask("이번 막에서 주운 장비를 두고 갑니다. 골드는 들고 갑니다. 포기할까요?", "포기", func(): act.emit("quit", null), unfinished))
+	button(c, "포기하고 마을에 남기", func(): ask("이번 막에서 주운 장비의 절반을 무작위로 잃습니다. 골드는 들고 갑니다. 포기할까요?", "포기", func(): act.emit("quit", null), unfinished))
 	guard()
 
 func unlocked(l: Array) -> void: # 새 칭호
@@ -471,7 +529,7 @@ func unlocked(l: Array) -> void: # 새 칭호
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		q.add_child(ic)
 		label(q, D.COSTUME[id].n, 24, ROSE, HORIZONTAL_ALIGNMENT_CENTER, true)
-	label(c, "마을 명예의 전당에서 골라 쓸 수 있습니다", 20, DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	label(c, "던전 입구나 기록 탭에서 골라 쓸 수 있습니다", 20, DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
 	button(c, "닫기", func(): act.emit("close", null), true)
 	guard()
 
@@ -492,7 +550,7 @@ func creature(to: Node, id: String, z: float, live := true, got := true) -> Cont
 		c.queue_redraw()).set_delay(.05)
 	to.add_child(c)
 	return c
-func ranch() -> void: Ranch.open(self)
+func ranch() -> void: gear(Callable(), "pet")
 func litter(l: Array) -> void: # 한꺼번에 깨운 알들
 	if l.is_empty(): return
 	for o in l:
@@ -505,18 +563,26 @@ func litter(l: Array) -> void: # 한꺼번에 깨운 알들
 	g.close = ranch
 	add_child(g)
 	g.play(l)
-func gacha(from := Callable()) -> void: # 두근두근 뽑기방
+func gacha(from := Callable(), kind := "") -> void: # 상점의 뽑기 쪽
 	if from.is_valid(): gone = from
-	elif now != "gacha": gone = func(): act.emit("close", null)
+	elif now not in ["gacha", "shop"] or not gone.is_valid(): gone = func(): act.emit("close", null)
 	again = gacha
 	var old := find_child("gacha", false, false)
-	var kind: String = old.kind if old else "relic" if v.run else "gear"
+	if kind == "": kind = old.kind if old else "gear"
 	if old and old.st != "idle": return
 	screen("gacha")
 	var g := Gacha.new(self, kind)
 	g.name = "gacha"
 	g.close = func(): gone.call()
 	add_child(g)
+func market(to: Control, on: String) -> void: # 상점과 뽑기를 오가는 쪽
+	for k in ["shop"] + Gacha.kinds(v):
+		var b := button(to, "상점" if k == "shop" else D.GACHA[k].n, func():
+			if k == "shop": shop()
+			else: gacha(back, k), false, false, 22)
+		tab_(b, k == on, 8)
+		b.custom_minimum_size = Vector2(130, 56 if not tall else 62)
+		if tall: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 var gone := Callable()
 func forge(it: Dictionary) -> void: # 강화 창
 	v.lift(it)
@@ -557,7 +623,7 @@ func hatching(o: Dictionary) -> void: # 알이 흔들리다 깨지고 펫이 튀
 	var b := col(c, 10)
 	b.modulate.a = 0
 	label(b, "%s · 레벨 %d" % [D.RAR[D.PET[o.id].r], o.lv], 24, tone, HORIZONTAL_ALIGNMENT_CENTER)
-	rich(b, D.pet_say(o.id, o.lv) if o.new else "또 만났네요! 다 자란 친구라 대신 %s 골드를 얻었습니다" % num(o.gold) if o.has("gold") else "또 만났네요! 레벨 %d → %d" % [o.was, o.lv])
+	rich(b, D.pet_say(o.id, o.lv) if o.new else "또 만났네요! 다 자란 친구라 대신 %s G를 얻었습니다" % num(o.gold) if o.has("gold") else "또 만났네요! 레벨 %d → %d" % [o.was, o.lv])
 	button(b, "좋아요", func():
 		act.emit("hatched", null)
 		ranch(), true)
@@ -728,52 +794,39 @@ func about(from: Control, fill: Callable) -> void: # 첫 화면에서 누른 칸
 static func logo(c: Control, t: float, tall: bool, off := 0.0) -> void: # 로딩 화면도 이 그림을 쓴다 (tools/loading.gd)
 	var z := c.size
 	var mid := z.x / 2 + off # 왼쪽에 내 정보가 있으면 비켜 선다
-	# 제목: 글자 넷이 전리품처럼 떨어져 튄다. 글자마다 등급 빛깔이 있고, 왕관과 검과 금화가 걸려 있다
-	var big := 130 if not tall else 148
-	var rows: Array = ["줍줍용사"]
-	var tone := [Color("ffe14a"), Color("ffa63c"), Color("7cf0b4"), Color("fff8ea")]
-	var spots := []
-	for i in rows.size():
-		var step := big * .98
-		var x0: float = mid - step * rows[i].length() / 2
-		for j in rows[i].length(): spots.append([rows[i][j], Vector2(x0 + step * (j + .5), (158 if not tall else 246) + i * big * 1.2)])
-	for pass_ in 4: # 테두리를 먼저 모두 깔고 글씨를 얹는다
-		for j in spots.size():
-			var u := clampf(t * 2.2 - j * .2, 0, 1)
-			if u <= 0: continue
-			var fall := -260 * (1 - u) * (1 - u) - absf(sin(u * PI * 2)) * 30 * (1 - u)
-			var o: Vector2 = spots[j][1] + Vector2(0, fall + sin(t * 2.2 + j * .9) * 5 + [0, 7, -5, 4][j])
-			var wide := LOGO.get_string_size(spots[j][0], HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
-			c.draw_set_transform(o - Vector2(0, big * .36), [-.09, .06, -.05, .08][j] + sin(t * 1.7 + j) * .015)
-			var p := Vector2(-wide / 2, big * .36)
-			var col_: Color = tone[j]
-			match pass_:
-				0: c.draw_string_outline(LOGO, p + Vector2(0, 12), spots[j][0], HORIZONTAL_ALIGNMENT_LEFT, -1, big, 42, Color("2a1c4a"))
-				1: c.draw_string_outline(LOGO, p, spots[j][0], HORIZONTAL_ALIGNMENT_LEFT, -1, big, 26, Color("5a3a9c"))
-				2:
-					c.draw_string(LOGO, p + Vector2(0, 7), spots[j][0], HORIZONTAL_ALIGNMENT_LEFT, -1, big, col_.darkened(.28))
-					c.draw_string(LOGO, p, spots[j][0], HORIZONTAL_ALIGNMENT_LEFT, -1, big, col_)
-				3: # 글자마다 걸린 전리품
-					var w := minf(1, maxf(0, t * 2.2 - j * .2 - .9) * 4)
-					if w > 0: match j:
-						0: for k in 3: Art.put(c, "coin", Vector2(-big * .5 + k * 17, -big * .46 - k % 2 * 9), Vector2.ONE * 2.4 * w, 0)
-						1: Art.fit(c, "r_diamondsugar", Vector2(big * .4, big * .34), big * .36 * w)
-						2: Art.fit(c, "i_o_helm", Vector2(-big * .06, -big * .5), big * .36 * w)
-						3: Art.fit(c, "i_o_sword", Vector2(big * .5, big * .02), big * .62 * w)
-	c.draw_set_transform(Vector2.ZERO)
+	# 제목: 카라멜 글자 넷이 전리품처럼 떨어져 튀고, 뒤로 사탕 검이 스쳐 지나가 꽂힌다
+	var q := 3.0
+	var y := 104.0 if not tall else 150.0
+	var step := 132.0
+	var hit := clampf(t * 2.2 - 1.5, 0, 1)
+	if hit > 0: Art.put(c, "logo_sword", Vector2(mid - 18 - 620 * pow(1 - hit, 3), y + 8 + sin(t * 1.4) * 2).round(), Vector2.ONE * q)
+	for j in 4:
+		var u := clampf(t * 2.2 - j * .2, 0, 1)
+		if u <= 0: continue
+		var fall := -260 * (1 - u) * (1 - u) - absf(sin(u * PI * 2)) * 30 * (1 - u)
+		var land_ := clampf((t * 2.2 - j * .2 - 1) * 4, 0, 1)
+		var sq := 1.0 - .1 * sin(land_ * PI) # 닿을 때 살짝 눌린다
+		var p := Vector2(mid + (j - 1.5) * step, y + [-6, 6, -9, 3][j] + fall + roundf(sin(t * 2.2 + j * .9)) * q)
+		Art.put(c, "logo_%d" % j, (p + Vector2(0, 80 * (1 - sq))).round(), Vector2(q * (2 - sq), q * sq))
+	var shine := fmod(t, 4.2) * 900 - 500 # 이따금 반짝임이 칼끝으로 달린다
+	if hit >= 1 and absf(shine) < 345: Art.put(c, "spark", Vector2(mid + shine, y - 4), Vector2.ONE * 2.4, 0) if Art.has("spark") else null
 	# 리본에 쓴 작은 제목
 	var k := clampf(t * 2 - 2, 0, 1)
 	if k <= 0: return
 	var say := "디저트 왕국에서 무한파밍"
-	var sz := 28 if not tall else 34
-	var half := (BIG.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x / 2 + 30) * k
-	var y := 206.0 if not tall else 316.0
-	for e in [-1, 1]:
-		c.draw_colored_polygon(PackedVector2Array([Vector2(mid + e * (half - 14), y - 16), Vector2(mid + e * (half + 38), y - 16), Vector2(mid + e * (half + 22), y + 7), Vector2(mid + e * (half + 38), y + 30), Vector2(mid + e * (half - 14), y + 30)]), Color("ff9a50"))
-	c.draw_rect(Rect2(mid - half - 4, y - 27, half * 2 + 8, 54), INK)
-	c.draw_rect(Rect2(mid - half, y - 23, half * 2, 46), Color("ffd24a"))
-	c.draw_rect(Rect2(mid - half, y - 23, half * 2, 6), Color("fff0a8"))
-	if k >= 1: c.draw_string(BIG, Vector2(off, y + sz * .36), say, HORIZONTAL_ALIGNMENT_CENTER, z.x, sz, Color("5a2a14"))
+	var sz := 24 if not tall else 36
+	var half := snappedf((F11.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x / 2 + 22) * k, q)
+	var r: Array = Atlas.AT["logo_ribbon"]
+	var hi: float = r[3] * q
+	var ry := y + (84.0 if not tall else 96.0)
+	for e in 3: # 왼쪽, 가운데, 오른쪽
+		var src := Rect2(r[0] + [0, 24, 32][e], r[1], [24, 8, 24][e], r[3])
+		var wide := [24 * q, maxf(0, half * 2 - 24 * q), 24 * q]
+		c.draw_texture_rect_region(Art.tex, Rect2(mid - half - 12 * q + [0.0, 24 * q, 24 * q + wide[1]][e], ry, wide[e], hi), src)
+	if k >= 1:
+		var ty_ := Vector2(off, ry + 30 + sz * .36)
+		c.draw_string_outline(F11, ty_, say, HORIZONTAL_ALIGNMENT_CENTER, z.x, sz, 8, Color("5a1830"))
+		c.draw_string(F11, ty_, say, HORIZONTAL_ALIGNMENT_CENTER, z.x, sz, Color("fff4d8"))
 
 # ---------- 수련장 ----------
 var school := ""       # 수련장에서 보고 있는 무기
@@ -823,9 +876,13 @@ func dojo() -> void:
 			dojo())
 		tab_(b, k[0] == desk)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = 50
-	if desk == "level": return Hall.levels(self, all, keep)
+		b.custom_minimum_size.y = 50 if not tall else 58
+	if desk == "level":
+		lower(tabs)
+		return Hall.levels(self, all, keep)
 	var kinds := row(all, 8)
+	lower(kinds)
+	lower(tabs)
 	for k in D.KINDS:
 		var b := button(kinds, D.KIND_KO[k], func():
 			school = k
@@ -904,7 +961,7 @@ func event() -> void:
 		d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		d.alignment = BoxContainer.ALIGNMENT_CENTER
 		rich(d, x[1], 24, TXT if ok else DIM, false)
-		if x[2].has("gold"): label(d, "지금 %s 골드" % num(int(v.run.gold * x[2].gold)), 20, GOLD)
+		if x[2].has("gold"): label(d, "지금 %s" % gp(int(v.run.gold * x[2].gold)), 20, GOLD)
 		if x[2].has("lose") and ok: label(d, "녹일 유물: %s (%s)" % [D.RELIC[v.worst()].n, D.RAR[D.RELIC[v.worst()].r]], 20, D.RCOL[D.RELIC[v.worst()].r].lightened(.22))
 		if x[2].has("swap") and ok:
 			var id := v.low_relic()
@@ -937,7 +994,7 @@ func tidy(from: Callable) -> void:
 		b.custom_minimum_size.x = 140
 	button(c, "지금 것보다 약한 장비도 정리: %s" % ("켬" if o.weak else "끔"), func(): set_.call("weak", not o.weak))
 	rule(c)
-	for s in ["지금 낀 것보다 강한 장비는 언제나 남깁니다", "유물 등급부터는 정리하지 않습니다", "정리한 장비도 도감에는 기록됩니다"]: label(c, "·  " + s, 20, DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
+	for s in ["지금 낀 것보다 강한 장비는 언제나 남깁니다", "유적 등급부터는 정리하지 않습니다", "정리한 장비도 도감에는 기록됩니다"]: label(c, "·  " + s, 20, DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
 	button(c, "닫기", from, true)
 
 # ---------- 저장 옮기기 ----------
@@ -979,7 +1036,7 @@ func moving(d: Dictionary, from: Callable) -> void: # 덮어쓰기 전에 둘을
 		else: move(from, "바꾸지 못했습니다. 지금 저장은 그대로입니다.", BAD), true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 # ---------- 장비창 (가방과 판매, 대장간) ----------
-const JOB := {"bag": "장비 관리", "fuse": "합성", "me": "내 정보"}
+const JOB := {"bag": "장비 관리", "fuse": "합성", "pet": "펫", "me": "내 정보"}
 func redo() -> void: gear(Callable(), job)
 func say(t: String, c: Color, s := "", p := 1.0) -> void:
 	note = t
@@ -1110,41 +1167,38 @@ func gear(from: Callable, job_ := "bag") -> void:
 		back = from
 		only = ""
 		arm = ""
+		den = "smith" if job_ == "smith" else "bag"
 	if job_ == "smith" and not v.find(pick): pick = int(v.save.equip.get("weapon", -1)) # 대장간에 들어서면 무기부터 올려 둔다
 	job = job_ if JOB.has(job_) else "bag"
 	again = redo
 	var keep := seen_at("grid")
+	var kept := seen_at("pets")
 	var m := screen("gear")
 	var all := col(m, 10)
 	var head := row(all, 14)
 	var slim: bool = tall and not v.run # 세로 마을에서는 한 줄로 모아 장비가 보이는 자리를 넓힌다
 	if slim: head.add_theme_constant_override("separation", 7)
-	var tabs := head if not tall or slim else row(all, 8)
+	var tabs := head if not tall else row(all, 8)
+	lower(tabs)
 	for k in JOB:
-		tab_(button(tabs, "장비" if slim and k == "bag" else JOB[k], func():
+		if k == "pet" and v.run: continue # 펫은 마을에서 고른다
+		tab_(button(tabs, ("장비" if tall and k == "bag" else JOB[k]) + (" !" if k == "pet" and v.badge("pet") else ""), func():
 			note = ""
 			only = ""
 			arm = ""
 			job = k
-			redo(), false, false, 20 if slim else 22), k == job).custom_minimum_size = Vector2((96 if k == "me" else 70) if slim else 150, 54)
-	if not v.run: button(tabs, "상점", func():
-		note = ""
-		shop(), false, false, 20 if slim else 22).custom_minimum_size = Vector2(70 if slim else 110, 54)
-	if slim: for b in tabs.get_children(): dress(b, b.get_meta("tone"), 6) if b.has_meta("tone") else null
-	elif tall:
+			redo(), false, false, 22), k == job).custom_minimum_size = Vector2(130 if not tall else 100, 54 if not tall else 58)
+	if tall:
 		for b in tabs.get_children(): b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		title(head, "장비", 36)
+		title(head, {"bag": "장비", "fuse": "합성", "pet": "펫", "me": "내 정보"}.get(job, "장비"), 36)
 	gap(head)
 	var w_ := row(panel(head, 12, "card"), 12)
 	money(w_, v.save.gold)
-	if not v.run and not slim: # 가진 강화석과 주문서
-		for x in [["u_stone", v.save.stone, Color("a8dcff")], ["u_scroll", v.save.scroll, Color("ffd8a0")]]: if x[0] == "u_stone" or x[1]:
-			var g := row(w_, 6)
-			g.add_child(Icon.make(x[0], 32, Color.WHITE))
-			label(g, num(x[1]), 24, x[2])
-	if v.run: label(panel(head, 12, "card"), "이번 막 +%s" % num(v.run.gold), 24, GOLD)
+	if not v.run: # 가진 강화석과 주문서
+		for x in [["u_stone", v.save.stone, Color("a8dcff")], ["u_scroll", v.save.scroll, Color("ffd8a0")]]: if x[0] == "u_stone" or x[1]: chip(w_, x[0], x[1])
+	if v.run: label(panel(head, 12, "card"), "이번 막 +%s" % gp(v.run.gold), 24, GOLD)
 	helper(head, job)
-	button(head, "닫기", func():
+	button(tabs if tall and v.run else head, "닫기", func():
 		note = ""
 		back.call()).custom_minimum_size.x = 84 if slim else 110
 	var r: BoxContainer = col(all, 10) if tall else row(all, 14)
@@ -1156,9 +1210,10 @@ func gear(from: Callable, job_ := "bag") -> void:
 		me(r, lp, st)
 		if flip: for c in r.get_children(): Motion.slide(self, c, Vector2(60, 0), .04 * c.get_index())
 		return
-	if job == "fuse":
+	if job in ["fuse", "pet"]:
 		lp.free()
-		Fuse.page(self, r)
+		if job == "pet": Ranch.page(self, r, kept)
+		else: Fuse.page(self, r)
 		if flip: for c in r.get_children(): Motion.slide(self, c, Vector2(60, 0), .04 * c.get_index())
 		return
 	if flip: flipped.call_deferred(r)
@@ -1171,8 +1226,8 @@ func gear(from: Callable, job_ := "bag") -> void:
 	var bag: Array = (v.run.bag if v.run else []) + v.save.items
 	label(h, "%s %s개" % [(D.KIND_KO[arm] if arm else D.SLOT_KO[only]) if only else "가방", num(bag.filter(func(i): return (only == "" or i.slot == only) and (arm == "" or i.kind == arm)).size())], 24, CREAM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	gap(h)
-	if v.run: label(h, "◢ 보스를 잡아야 내 것", 20, Color("ff9a5c"))
-	elif tall or pick < 0: button(h, "자동 정리", func(): tidy(redo), false, false, 19).custom_minimum_size.y = 46
+	if v.run: label(h, "◢ 보스를 잡으면 안전", 20, Color("ff9a5c"))
+	elif pick < 0: button(h, "자동 정리", func(): tidy(redo), false, false, 19).custom_minimum_size.y = 46
 	chips(mid, bag)
 	if v.run and v.run.relics:
 		var rf := flow(mid, 5)
@@ -1189,15 +1244,15 @@ func gear(from: Callable, job_ := "bag") -> void:
 		for i in mini(v.sold.size(), 6):
 			var o: Array = v.sold[i]
 			var c := Cell.make(o[0], 54)
-			c.tooltip_text = "%s  %s 골드" % [o[0].n, num(o[1])]
+			c.tooltip_text = "%s  %s G" % [o[0].n, num(o[1])]
 			c.pressed.connect(func():
-				if v.rebuy(i): say("%s 골드에 되샀습니다" % num(o[1]), JADE, "coin")
+				if v.rebuy(i): say("%s G에 되샀습니다" % num(o[1]), JADE, "coin")
 				else: say("골드가 모자랍니다", BAD, "no")
 				redo(), CONNECT_DEFERRED)
 			q.add_child(c)
 	# 오른쪽: 고른 것
 	var rp := panel(r, 20)
-	if tall: rp.custom_minimum_size.y = clampf(get_viewport_rect().size.y * .43, 530, 690) if pick >= 0 or look else 0.0
+	if tall: rp.custom_minimum_size.y = (clampf(get_viewport_rect().size.y * .32, 404, 560) if docked() else clampf(get_viewport_rect().size.y * .43, 530, 690)) if pick >= 0 or look else 0.0
 	else: rp.custom_minimum_size.x = 516 if pick >= 0 else 324
 	var d := col(rp, 8)
 	var it := v.find(pick)
@@ -1240,8 +1295,8 @@ func bulk(to: Node) -> void: # 등급째로 한꺼번에 판다
 			say("치울 것이 없습니다", DIM, "no")
 			redo()
 			return
-		ask("%s 등급%s %s개를 %s 골드에 판매할까요?\n\n입거나 잠근 것, 강화한 것은 남습니다. 갈아입으면 더 강해지는 것과 다른 종류의 무기도 가장 좋은 것 하나씩 남습니다." % [D.RAR[i], " 이하" if i else "", num(l.size()), num(l.reduce(func(a, x): return a + v.value(x), 0))], "팔기", func():
-			say("%s 골드를 받았습니다" % num(v.sell_all(i)), GOLD, "coin")
+		ask("%s 등급%s %s개를 %s G에 판매할까요?\n\n입거나 잠근 것, 강화한 것은 남습니다. 갈아입으면 더 강해지는 것과 다른 종류의 무기도 가장 좋은 것 하나씩 남습니다." % [D.RAR[i], " 이하" if i else "", num(l.size()), num(l.reduce(func(a, x): return a + v.value(x), 0))], "팔기", func():
+			say("%s G를 받았습니다" % num(v.sell_all(i)), GOLD, "coin")
 			paid()
 			redo(), redo), 64)
 
@@ -1253,7 +1308,7 @@ func body(lp: Node, st: Dictionary) -> void: # 몸에 걸친 자리와 능력치
 	lp.custom_minimum_size.x = 324
 	var l: BoxContainer = row(lp, 18) if tall else col(lp, 5)
 	var g := Control.new()
-	var z := .84 if tall else 1.0
+	var z := (.84 if get_viewport_rect().size.y > 1400 else .74) if tall else 1.0 if not docked() else .9
 	g.custom_minimum_size = Vector2(264, 246) * z
 	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1302,7 +1357,8 @@ func body(lp: Node, st: Dictionary) -> void: # 몸에 걸친 자리와 능력치
 	var me := Control.new() # 갈아입은 모습이 바로 보인다
 	me.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	me.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	me.custom_minimum_size.y = 74
+	me.custom_minimum_size.y = 74 if tall or not docked() else 54
+	me.visible = not (tall and pick >= 0 and get_viewport_rect().size.y < 1450) # 고른 장비를 보는 동안은 가방에 자리를 내준다
 	q.add_child(me)
 	var w_ := Hero.dress(v)
 	me.draw.connect(func():
@@ -1511,6 +1567,17 @@ func me(r: Node, lp: PanelContainer, st: Dictionary) -> void: # 내 정보: 모�
 	var q := col(l, 6)
 	q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	q.alignment = BoxContainer.ALIGNMENT_CENTER if tall else BoxContainer.ALIGNMENT_BEGIN
+	var need := D.xp_need(v.save.level)
+	label(q, "레벨 %d" % v.save.level, 24, Color("9cd0ff"), HORIZONTAL_ALIGNMENT_CENTER)
+	var xb := Control.new() # 경험 막대
+	xb.custom_minimum_size.y = 24
+	xb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	xb.draw.connect(func():
+		xb.draw_rect(Rect2(Vector2.ZERO, xb.size), INK)
+		xb.draw_rect(Rect2(Vector2(3, 3), xb.size - Vector2(6, 6)), Color("4a4a78"))
+		xb.draw_rect(Rect2(3, 3, (xb.size.x - 6) * clampf(float(v.save.xp) / need, 0, 1), xb.size.y - 6), Color("3f96ea"))
+		xb.draw_string(F9, Vector2(0, base(Rect2(Vector2.ZERO, xb.size), 20)), "경험 %s / %s" % [num(v.save.xp), num(need)], HORIZONTAL_ALIGNMENT_CENTER, xb.size.x, 20, Color.WHITE))
+	q.add_child(xb)
 	title(q, "전투력 %s" % num(v.force(st)), 29, ROSE, HORIZONTAL_ALIGNMENT_CENTER)
 	halves(q, st)
 	button(q, "전투력 계산", func(): leaf(func(d): ledger(d, st)), false, false, 20).custom_minimum_size.y = 46
@@ -1518,7 +1585,7 @@ func me(r: Node, lp: PanelContainer, st: Dictionary) -> void: # 내 정보: 모�
 	rich(q, suit.d, 20)
 	if v.save.get("pet", ""): label(q, "펫 " + D.PET[v.save.pet].n, 24, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	if not tall: gap(q, false)
-	button(q, "가방으로", func():
+	if tall or not docked(): button(q, "가방으로", func():
 		job = "bag"
 		redo(), true, false, 22)
 	var s := col(scroll(r), 10)
@@ -1549,13 +1616,13 @@ func figure(p: Control, q: Vector2, c: float) -> void: # 지금 차림의 주인
 func jobs(d: Node, it: Dictionary) -> void: # 고른 장비로 할 수 있는 일
 	var on: bool = it.id in v.worn().values()
 	var wide := func(b: Button): b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var vend := func(to: Node, main: bool): wide.call(button(to, ("팔기  +%s 골드" if v.run else "팔기  %s골드") % num(v.value(it)), func():
+	var vend := func(to: Node, main: bool): wide.call(button(to, ("팔기  +%s G" if v.run else "팔기  %s G") % num(v.value(it)), func():
 		var go := func():
 			var raw := v.unsafe(it.id)
-			say("%s 골드를 받았습니다" % num(v.sell(it.id)), GOLD, "coin")
+			say("%s G를 받았습니다" % num(v.sell(it.id)), GOLD, "coin")
 			paid()
 			redo()
-		if it.r >= 4 or it.plus > 5: ask("%s%s\n%s 골드에 팔까요?" % [it.n, " +%d" % it.plus if it.plus else "", num(v.value(it))], "팔기", go, redo)
+		if it.r >= 4 or it.plus > 5: ask("%s%s\n%s G에 팔까요?" % [it.n, " +%d" % it.plus if it.plus else "", num(v.value(it))], "팔기", go, redo)
 		else: go.call(), main, v.safe(it), 20))
 	var wear := func():
 		dressed = it.slot
@@ -1666,8 +1733,7 @@ func relic_info(d: Node, id: String) -> void:
 	var ic := Icon.make("r_" + id, 120, Color.WHITE, Color(c, .5))
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	d.add_child(ic)
-	label(d, o.n, 24, c, mid, true).add_theme_font_override("font", B11)
-	label(d, "%s 등급" % D.RAR[o.r], 20, DIM, mid)
+	title(d, o.n, 29, c.lightened(.3), mid).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rule(d)
 	rich(d, o.d)
 	synergy(d, id)
@@ -1719,7 +1785,7 @@ func peek(id: String, at: Rect2) -> void:
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label(t, o.n, 20, D.RCOL[o.r].lightened(.22), HORIZONTAL_ALIGNMENT_LEFT, true).add_theme_font_override("font", B11)
 	var n := int(v.run.relics.get(id, 0)) if v.run else 0
-	label(t, "%s 유물 · %s" % [D.RAR[o.r], "지님" if n else "아직 없음"], 20, DIM)
+	label(t, "지닌 유물" if n else "아직 없는 유물", 20, DIM)
 	rich(c, o.d, 20, TXT, false)
 	if now == "peek": for k in D.pairs(id): # 싸우는 중에는 시너지가 켜졌는지도 짧게
 		var on: bool = k in v.combos()
@@ -1863,7 +1929,7 @@ func info(d: Node, it: Dictionary, st: Dictionary) -> void: # 장비창 오른�
 			var a: bool = st.sets.get(k, 0) >= i
 			var z: bool = b.sets.get(k, 0) >= i
 			if a != z: label(pc, "%s %d세트 효과가 %s" % [D.SETS[k].n, i, "켜집니다" if z else "꺼집니다"], 20, GOOD if z else BAD, HORIZONTAL_ALIGNMENT_CENTER, true)
-	if v.unsafe(it.id): label(d, "막 보스를 잡아야 내 것이 됩니다", 20, BAD, HORIZONTAL_ALIGNMENT_LEFT, true)
+	if v.unsafe(it.id): label(d, "막 보스를 잡으면 안전합니다", 20, BAD, HORIZONTAL_ALIGNMENT_LEFT, true)
 	var mine := given(it)
 	var old := given(wear)
 	var g := col(d, 0)
@@ -1914,7 +1980,7 @@ func detail(d: Node, it: Dictionary, brief := false) -> void:
 	sr.alignment = BoxContainer.ALIGNMENT_CENTER
 	seal(sr, it)
 	label(sr, what(it), 20, DIM)
-	if v.unsafe(it.id if it.has("id") else -1): label(d, "막 보스를 잡아야 내 것이 됩니다", 20, BAD, mid, true)
+	if v.unsafe(it.id if it.has("id") else -1): label(d, "막 보스를 잡으면 안전합니다", 20, BAD, mid, true)
 	rule(d)
 	for k in it.base: label(d, stat_text(k, roundi(it.base[k] * D.plus(v.plus_of(it)))), 23, TXT, mid)
 	for a in it.aff: label(d, stat_text(a[0], a[1]), 20, Color("6cb4ff"), mid, true)
@@ -1998,7 +2064,7 @@ func reroll(it: Dictionary, at := 0, old := []) -> void: # 바꿀 줄 하나를 
 	rich(c, t, 24 if old else 20)
 	var r := row(c, 10)
 	button(r, "돌아가기", redo).custom_minimum_size.x = 150
-	button(r, "옵션 뽑기  %s 골드" % num(p), func():
+	button(r, "옵션 뽑기  %s G" % num(p), func():
 		var was: Array = it.aff[at].duplicate()
 		if v.reroll(it.id, at):
 			sfx.play("forge", 1.2)
@@ -2023,24 +2089,23 @@ static func pages() -> Array: # 도감에 실리는 모든 장비 [자리, 이�
 	return l
 func found_gear() -> int: return pages().filter(func(p): return v.save.codex.has(p[0])).size()
 
-func codex(from: Callable) -> void:
-	again = func(): codex(from)
-	var c := Desk.open(self, "codex", "도감", "codex", from)
-	Desk.tabs(self, c, [["gear", "장비 %d/%d" % [found_gear(), pages().size()]], ["relic", "유물 %d/%d" % [v.save.relics.size(), D.RELIC.size()]], ["combo", "시너지 %d/%d" % [v.save.combo.size(), D.COMBO.size()]], ["pet", "펫 %d/%d" % [v.save.pets.size(), D.PET.size()]], ["wins", "기록 %d/5" % v.save.won.size()], ["odds", "확률표"]], tab, func(k):
+func codex(from: Callable) -> void: # 기록 창의 도감 쪽 (모험 중에도 볼 수 있다)
+	Hall.from = from
+	Hall.tab = "odds" if tab == "odds" else "book"
+	Hall.open(self)
+func book(c: Node) -> void: # 도감: 장비, 유물, 시너지, 펫, 완주 기록
+	if tab == "odds": tab = "gear"
+	Desk.tabs(self, c, [["gear", "장비 %d/%d" % [found_gear(), pages().size()]], ["relic", "유물 %d/%d" % [v.save.relics.size(), D.RELIC.size()]], ["combo", "시너지 %d/%d" % [v.save.combo.size(), D.COMBO.size()]], ["pet", "펫 %d/%d" % [v.save.pets.size(), D.PET.size()]], ["wins", "완주 %d/%d" % [v.save.won.size(), D.KINDS.size()]]], tab, func(k):
 		tab = k
-		codex(from))
+		Hall.open(self))
+	if tab != "wins": return Hall.book(self, c, Hall.from)
+	page_(c, codex_wins)
+func page_(c: Node, f: Callable) -> void:
 	var pn := panel(c, 22)
 	pn.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	if turned(tab): Motion.slide(self, pn, Vector2(70, 0))
 	var s := col(scroll(pn), 12)
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	match tab:
-		"gear": codex_gear(s)
-		"relic": codex_relic(s)
-		"combo": codex_combo(s)
-		"wins": codex_wins(s)
-		"pet": codex_pet(s)
-		"odds": codex_odds(s)
+	f.call(s)
 func shelf(to: Node, n: int) -> GridContainer:
 	var g := GridContainer.new()
 	g.columns = n
@@ -2048,33 +2113,6 @@ func shelf(to: Node, n: int) -> GridContainer:
 	g.add_theme_constant_override("v_separation", 10)
 	to.add_child(g)
 	return g
-func entry(g: Node, id: String, name_: String, r: int, tone: Color, got: bool, sub: String, more: Callable) -> void: # 도감 한 칸. 누르면 자세한 쪽지가 뜬다
-	var b := Button.new()
-	b.flat = true
-	b.focus_mode = Control.FOCUS_NONE
-	b.mouse_filter = Control.MOUSE_FILTER_PASS
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(112, 128)
-	b.draw.connect(func():
-		var z := b.size
-		Cell.frame(b, Rect2(Vector2.ZERO, z), tone, r, got)
-		Art.fit(b, id, Vector2(z.x / 2, 48), 62, Color.WHITE if got else Icon.DARK)
-		var t := name_ if got else "???"
-		var two := [t]
-		if F9.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x > z.x - 8 and " " in t: two = [t.substr(0, t.rfind(" ")), t.substr(t.rfind(" ") + 1)]
-		for i in two.size(): b.draw_string(F9, Vector2(4, (114 if two.size() == 1 else 98) + i * 20), two[i], HORIZONTAL_ALIGNMENT_CENTER, z.x - 8, 20, TXT if got else DIM))
-	b.pressed.connect(func():
-		sfx.play("tap")
-		leaf(func(d: Node):
-			if got: return more.call(d)
-			var ic := Icon.make(id, 120, Icon.DARK)
-			ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			d.add_child(ic)
-			label(d, "???", 24, DIM, HORIZONTAL_ALIGNMENT_CENTER)
-			label(d, sub, 20, tone.lightened(.22), HORIZONTAL_ALIGNMENT_CENTER)
-			rule(d)
-			label(d, "아직 얻지 못했습니다", 24, DIM, HORIZONTAL_ALIGNMENT_CENTER, true)), CONNECT_DEFERRED)
-	g.add_child(b)
 func leaf(f: Callable) -> void: # 화면 위에 뜨는 쪽지. 바깥을 누르면 닫힌다
 	var w := Control.new()
 	w.name = "leaf"
@@ -2127,55 +2165,6 @@ func pet_leaf(d: Node, id: String) -> void:
 	rule(d)
 	rich(d, D.pet_say(id, lv))
 	if lv < D.PET_XP.size(): rich(d, "가장 자라면: " + D.pet_say(id, D.PET_XP.size()), 20, DIM)
-func codex_gear(s: Node) -> void:
-	var all := pages()
-	var from := D.SRC_KO.keys()
-	from.append_array(D.BOSS.keys().map(func(b): return "b_" + b).filter(func(b): return D.UNIQ.values().any(func(u): return u.src == b)))
-	for src in ["plain"] + from:
-		title(s, "기본 장비" if src == "plain" else D.src_ko(src), 36)
-		if src.begins_with("set"):
-			var k: String = D.SETS.keys()[int(src) - 1]
-			rich(s, "%s 2개: %s\n4개: %s" % [D.SETS[k].n, D.SETS[k][2].d, D.SETS[k][4].d], 20, TXT, false)
-		var g := shelf(s, 5 if tall else 9)
-		for p in all:
-			if p[5] != src: continue
-			var set_: bool = src.begins_with("set")
-			var got: bool = v.save.codex.has(p[0])
-			entry(g, "i_" + p[0], p[1], p[2], D.SET_COL if set_ else D.RCOL[p[2]], got, "%s · %s" % ["지역 세트" if set_ else D.RAR[p[2]], D.KIND_KO[p[4]] if p[4] else D.SLOT_KO[p[3]]], gear_leaf.bind(p))
-func codex_relic(s: Node) -> void:
-	rich(s, "유물은 방을 정리할 때마다 상자에서 고릅니다. 한 번이라도 고르면 여기에 남습니다.", 20, TXT, false)
-	for r in D.RAR.size():
-		title(s, D.RAR[r], 36, D.RCOL[r])
-		var g := shelf(s, 5 if tall else 9)
-		for id in D.RELIC:
-			var o: Dictionary = D.RELIC[id]
-			if o.r == r: entry(g, "r_" + id, o.n, r, D.RCOL[r], v.save.relics.has(id), "%s 등급" % D.RAR[r], relic_info.bind(id))
-func codex_combo(s: Node) -> void:
-	rich(s, "짝이 맞는 유물 둘을 함께 지니면 시너지가 깨어납니다. 한 번 깨우면 여기에 남습니다.", 20, TXT, false)
-	var g := shelf(s, 1 if tall else 2)
-	for k in D.COMBO:
-		var o: Dictionary = D.COMBO[k]
-		var got: bool = v.save.combo.has(k)
-		var p := panel(g, 14, "card", Color.WHITE if got else Color(.66, .62, .7))
-		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		p.mouse_filter = Control.MOUSE_FILTER_PASS
-		var w := row(p, 8)
-		for id in o.r:
-			var seen_: bool = got or v.save.relics.has(id)
-			var cell := relic_cell(w, id, 60, 1, Callable(), seen_)
-			cell.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-			if seen_: cell.pressed.connect(func(): leaf(relic_info.bind(id)), CONNECT_DEFERRED)
-		var q := col(w, 4)
-		q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label(q, o.n if got else "???", 24, ROSE if got else DIM)
-		label(q, " + ".join(o.r.map(func(id): return D.RELIC[id].n if got or v.save.relics.has(id) else "???")), 20, DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
-		if got: rich(q, o.d, 20, TXT, false)
-func codex_pet(s: Node) -> void:
-	rich(s, "보스가 떨어뜨린 알을 마을의 펫 목장에서 깨우면 태어납니다. 알이 안 나올 때마다 다음 보스의 확률이 %d%%씩 오릅니다." % D.EGG_UP, 20, TXT, false)
-	var g := shelf(s, 5 if tall else 9)
-	for id in D.PET:
-		var o: Dictionary = D.PET[id]
-		entry(g, "p_%s_0" % id, o.n, o.r, D.RCOL[o.r], v.save.pets.has(id), "%s%s" % [D.RAR[o.r], " · 레벨 %d" % v.pet_level(id) if v.save.pets.has(id) else ""], pet_leaf.bind(id))
 func codex_wins(s: Node) -> void: # 무기마다의 완주 기록
 	rich(s, "3막 보스를 잡을 때 들고 있던 무기로 기록이 남습니다. 무기마다 처음 완주하면 경험 200과 골드를 세 배로 받습니다.", 20, TXT, false)
 	var g := shelf(s, 1 if tall else 2)
@@ -2212,18 +2201,26 @@ static func pct(x: float) -> String: return "-" if x <= 0 else ("%.4f%%" if x < 
 
 func codex_odds(s: Node) -> void: Hall.odds(self, s)
 # ---------- 판 안 ----------
-func odds_row(to: Node, o: Array, from := 0) -> void: # 등급 확률 한 줄. from 등급부터
-	var p := panel(to, 14, "tip")
-	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var r: Container = row(p, 22) if not tall else flow(p, 16)
-	if tall: r.custom_minimum_size.x = get_viewport_rect().size.x - 130
-	for i in o.size():
-		if tall and o[i] <= 0: continue
-		var q := row(r, 6)
-		label(q, D.RAR[i + from], 20, D.RCOL[i + from].lightened(.35))
-		label(q, pct(o[i]), 20, CREAM)
-
 var taste := ""          # 유물 선택 창에서 살펴보는 유물
+static func relic_card(b: Control, pane: Rect2, r: int, on: bool, hot: bool) -> void: # 글자 없이 빛깔과 장식만으로 등급을 알아보는 유물 카드
+	var t: Color = D.RCOL[r]
+	var z := b.size
+	b.draw_rect(Rect2(Vector2.ZERO, z), INK)
+	b.draw_rect(Rect2(4, 4, z.x - 8, z.y - 8), t.lightened(.3) if hot else t)
+	b.draw_rect(Rect2(4, 4, z.x - 8, 4), t.lightened(.5))
+	b.draw_rect(Rect2(4, z.y - 8, z.x - 8, 4), t.darkened(.35))
+	b.draw_rect(Rect2(12, 12, z.x - 24, z.y - 24), INK)
+	b.draw_rect(Rect2(16, 16, z.x - 32, z.y - 32), PLUM.lerp(t, .2))
+	b.draw_rect(pane, t.darkened(.5).lerp(PLUM, .1)) # 그림 자리는 짙은 등급 빛깔, 가운데로 갈수록 밝다
+	for i in 3:
+		var g := pane.grow_individual(-pane.size.x * (.14 + .1 * i), -8.0 * (i + 1), -pane.size.x * (.14 + .1 * i), -8.0 * (i + 1))
+		if g.size.y > 0: b.draw_rect(g, Color(t.lightened(.15), .2 + .08 * i))
+	if r >= 3: # 고대부터 모서리에 보석이 박히고, 귀할수록 커진다
+		var s := 8.0 + 2 * mini(r - 3, 4)
+		for c in [Vector2(8, 8), Vector2(z.x - 8, 8), Vector2(8, z.y - 8), z - Vector2(8, 8)]:
+			for k in [[s + 4, INK], [s, t.lightened(.25)], [s * .45, Color.WHITE]]: b.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k[0]), c + Vector2(k[0], 0), c + Vector2(0, k[0]), c + Vector2(-k[0], 0)]), k[1])
+	if on: # 고른 카드
+		b.draw_rect(Rect2(-5, -5, z.x + 10, z.y + 10), Color("fff3c0"), false, 8)
 func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드가 하나씩 뒤집힌다
 	again = func(): relics(l, src)
 	if taste not in l: taste = ""
@@ -2236,7 +2233,7 @@ func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드�
 	var top := 0
 	for id in l: top = maxi(top, D.RELIC[id].r)
 	var wide := 660.0 if tall else 364.0 if l.size() < 4 else 288.0
-	var high := (236.0 if l.size() < 4 else 204.0) if tall else 392.0
+	var high := (236.0 if l.size() < 4 else 204.0) if tall else 416.0
 	var cards := []
 	var fill := [Callable()]
 	var s := {"left": l.size()}
@@ -2259,39 +2256,42 @@ func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드�
 		b.size = hold.custom_minimum_size
 		b.z_index = 1 # 햇살이 옆 카드를 덮지 않게
 		b.pivot_offset = b.size / 2
-		b.add_theme_stylebox_override("normal", skin("panel", 14, Color.WHITE.lerp(tone, .12)))
-		b.add_theme_stylebox_override("hover", skin("panel", 14, Color(1.08, 1.06, 1.0).lerp(tone, .2)))
-		b.add_theme_stylebox_override("pressed", skin("panel", 14, Color(.88, .84, .84)))
-		b.draw.connect(func():
-			b.draw_rect(Rect2(18, 18, wide - 36, 42), tone)
-			b.draw_rect(Rect2(18, 18, wide - 36, 6), tone.lightened(.35))
-			var head: String = D.RAR[o.r]
-			b.draw_string_outline(B11, Vector2(0, 51), head, HORIZONTAL_ALIGNMENT_CENTER, wide, 24, 8, tone.darkened(.5))
-			b.draw_string(B11, Vector2(0, 51), head, HORIZONTAL_ALIGNMENT_CENTER, wide, 24, Color.WHITE)
-			if taste == id: b.draw_rect(Rect2(6, 6, wide - 12, high - 12), Color("ffd23f"), false, 8))
+		for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, StyleBoxEmpty.new())
+		var pane := [Rect2(16, 16, 128, high - 32) if tall else Rect2(16, 16, wide - 32, 0)] # 그림이 놓이는 등급 빛깔의 자리
+		b.draw.connect(func(): relic_card(b, pane[0], o.r, taste == id, b.is_hovered()))
 		var q := col(b, 8) if not tall else col(b, 5)
 		q.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		q.offset_left = 24
 		q.offset_right = -24
-		q.offset_top = 66
-		q.offset_bottom = -18
+		q.offset_top = 20
+		q.offset_bottom = -20
 		q.alignment = BoxContainer.ALIGNMENT_CENTER
 		var done: Array = v.would(id)
 		# 글이 길면 그림과 글씨를 줄여 카드 안에 다 들어가게 한다
-		var room := high - 84 - 32 - (0.0 if tall else 56.0 if done or D.pairs(id) else 0.0)
-		var size_ := [20, 48]
-		for k in ([[24, 0], [20, 0]] if tall else [[24, 120], [24, 96], [20, 96], [24, 72], [20, 72], [20, 48]]):
-			if tall_of(o.d, wide - (186 if tall else 52), k[0]) + (k[1] + 8 if k[1] else 0) <= room:
+		var size_ := [20, 56]
+		var room := high - 40 - 44 - 20 - (0.0 if tall else 56.0 if done or D.pairs(id) else 0.0)
+		for k in ([[24, 0], [20, 0]] if tall else [[24, 104], [24, 88], [20, 88], [24, 72], [20, 72], [20, 56]]):
+			if tall_of(o.d, wide - (208 if tall else 52), k[0]) + (k[1] + 28 if k[1] else 0) <= room:
 				size_ = k
 				break
-		var ic := Icon.make("r_" + id, 96 if tall else size_[1], Color.WHITE, Color(tone, .55))
+		var ic := Icon.make("r_" + id, 96 if tall else size_[1], Color.WHITE)
 		if tall: # 세로: 그림은 왼쪽, 글은 오른쪽
 			b.add_child(ic)
-			ic.position = Vector2(30, 68)
 			ic.size = Vector2(96, 96)
-			q.offset_left = 156
-		else: q.add_child(ic)
-		label(q, o.n, 24, tone.lightened(.22), HORIZONTAL_ALIGNMENT_CENTER, true).add_theme_font_override("font", B11)
+			ic.position = Vector2(32, 36 if done or D.pairs(id) else (high - 96) / 2)
+			q.offset_left = 164
+		else:
+			pane[0].size.y = size_[1] + 24
+			ic.position = Vector2((wide - size_[1]) / 2, 28)
+			ic.size = Vector2.ONE * size_[1]
+			b.add_child(ic)
+			q.offset_top = pane[0].end.y + 6
+		var nl := label(q, o.n, 24, tone.lightened(.42), HORIZONTAL_ALIGNMENT_CENTER, true)
+		nl.add_theme_font_override("font", BIG)
+		var big_ := 32 # 이름은 한 줄에 들어가는 가장 큰 글씨로
+		while big_ > 22 and BIG.get_string_size(o.n, HORIZONTAL_ALIGNMENT_LEFT, -1, big_).x > wide - (212 if tall else 56): big_ -= 2
+		nl.add_theme_font_size_override("font_size", big_)
+		gap_y(q, 6)
 		rich(q, o.d, size_[0])
 		q.set_meta("words", true)
 		var side := q
@@ -2300,8 +2300,8 @@ func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드�
 			side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			side.alignment = BoxContainer.ALIGNMENT_CENTER
 			b.add_child(side)
-			side.position = Vector2(12, 166)
-			side.size = Vector2(140, high - 178)
+			side.position = Vector2(16, 136)
+			side.size = Vector2(128, high - 156)
 		if done: # 고르면 시너지가 깨어난다
 			var cp := PanelContainer.new()
 			cp.add_theme_stylebox_override("panel", box(Color("a8323c"), 0, 8, INK, 3))
@@ -2384,7 +2384,6 @@ func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드�
 		eat.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
 		if pad: eat.grab_focus()
 	fill[0].call()
-	odds_row(c, Loot.relic_odds(src, v.stats().luck))
 	guard()
 
 var busy := false     # 돌림판이 도는 동안에는 나갈 수 없다
@@ -2464,6 +2463,7 @@ func shop(from := Callable()) -> void: # 던전의 떠돌이 가게와 마을 �
 	var s := Stall.new(self)
 	s.name = "stall"
 	add_child(s)
+	if docked(): s.offset_bottom = -Dock.high(get_viewport_rect().size)
 func leave_shop() -> void:
 	if v.run: act.emit("close", null)
 	else: back.call()
@@ -2634,7 +2634,7 @@ var land_ := 0 # 방금 끝낸 막의 지역. 모험이 끝난 뒤에도 뒤에 
 func extras(c: Node, got: Dictionary) -> void: # 알, 펫, 숨은 문
 	var l := []
 	if got.get("pet"): l.append(["p_%s_0" % got.pet, "%s가 따라왔습니다!" % D.PET[got.pet].n, D.RCOL[3].lightened(.45)])
-	if got.get("egg"): l.append(["egg0", "펫의 알을 주웠습니다. 펫 목장에서 깨워 주세요", Color("ffe9a8")])
+	if got.get("egg"): l.append(["egg0", "펫의 알을 주웠습니다. 장비 창의 펫에서 깨워 주세요", Color("ffe9a8")])
 	if got.get("grew") and v.save.pet: l.append(["p_%s_0" % v.save.pet, "%s 성장! 레벨 %d" % [D.PET[v.save.pet].n, v.pet_level(v.save.pet)], Color("b8f0a8")])
 	if got.get("medal"): l.append(["u_medal", "%s %d회 토벌! 모든 피해 +%s%%" % [D.BOSS_KO[got.boss], v.beat(got.boss), D.MEDAL_UP], Color("ffe070")])
 	if got.get("master"): l.append(["w_%s2" % got.master[0], "%s 숙련 %d단계! 어떤 무기를 들어도 %s +1.5%%" % [D.KIND_KO[got.master[0]], got.master[1], "공격력" if got.master[1] % 2 else "최대 생명력"], Color("a8d0ff")])
@@ -2769,15 +2769,17 @@ func fallen(lost: Dictionary, sum: Dictionary) -> void: # 사망 정산
 		r.add_child(Icon.make("u_stone", 34, Color.WHITE))
 		label(r, num(lost.stone), 24, Color("a8dcff"))
 	var won: Array = sum.won.map(func(i): return v.find(i)).filter(func(i): return not i.is_empty())
+	won.append_array(lost.get("kept", []))
 	if won: items_row(c, won, 54 if tall else 46, 12)
 	if lost.items:
-		label(c, "두고 온 장비 (%s 보스를 못 잡아서)" % sum.where, 22, BAD, HORIZONTAL_ALIGNMENT_CENTER)
+		label(c, "잃어버린 장비 (%s 보스를 못 잡아서 절반)" % sum.where, 22, BAD, HORIZONTAL_ALIGNMENT_CENTER)
 		items_row(c, lost.items, 54 if tall else 46, 12)
 	var np := panel(c, 14, "card", Color("fff0c8"))
 	var nr := row(np, 12)
 	nr.alignment = BoxContainer.ALIGNMENT_CENTER
 	nr.add_child(Icon.make("u_xp", 48, Color.WHITE))
 	var nt := col(nr, 2)
+	nt.size_flags_horizontal = Control.SIZE_EXPAND_FILL if tall else Control.SIZE_FILL
 	label(nt, "경험 +%d" % sum.xp, 24, Color("6cb4ff"))
 	label(nt, "레벨 %d → %d!  점수 %d점을 얻었습니다" % [sum.level, v.save.level, v.save.level - sum.level] if v.save.level > sum.level else "용사 레벨 %d · 져도 경험은 남습니다" % v.save.level, 20, GOOD if v.save.level > sum.level else DIM, HORIZONTAL_ALIGNMENT_LEFT, tall)
 	var br := row(c, 14)
@@ -2795,9 +2797,9 @@ func paused() -> void:
 	button(c, "장비", func(): gear(paused))
 	button(c, "설정", func(): options(paused))
 	if not v.run: button(c, "첫 화면으로", func(): act.emit("title", null))
-	if v.run: button(c, "포기하고 마을로", func(): ask("이번 막에서 주운 장비를 두고 갑니다. 골드는 들고 갑니다. 포기할까요?", "포기", func(): act.emit("quit", null), paused))
-	if DisplayServer.is_touchscreen_available(): label(c, "왼쪽 화면 어디든 끌어 이동 · 적에게 다가가면 자동 공격\n오른쪽 단추: 빨강 공격, 파랑 대시, 보라 기술, 노랑 궁극기", 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	else: label(c, "이동 WASD · 공격 J/왼클릭 · 대시 Space\n기술 K, L (Q, E) · 궁극기 I (R) · 가방 Tab\n게임패드: X 공격 · A 대시 · Y, B 기술 · RB 궁극기", 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	if v.run: button(c, "포기하고 마을로", func(): ask("이번 막에서 주운 장비의 절반을 무작위로 잃습니다. 골드는 들고 갑니다. 포기할까요?", "포기", func(): act.emit("quit", null), paused))
+	if DisplayServer.is_touchscreen_available(): label(c, "왼쪽 화면 어디든 끌어 이동 · AUTO 단추로 자동 공격\n오른쪽 단추: 빨강 공격, 파랑 대시, 보라 기술, 노랑 궁극기", 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	else: label(c, "이동 WASD · 공격 J/왼클릭 · 대시 Space\n기술 K, L (Q, E) · 궁극기 I (R) · 가방 Tab · 자동 공격 V\n게임패드: X 공격 · A 대시 · Y, B 기술 · RB 궁극기", 18, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 func options(from: Callable) -> void:
 	again = func(): options(from)
@@ -2806,7 +2808,7 @@ func options(from: Callable) -> void:
 	var o: Dictionary = v.save.opt
 	var g := shelf(c, 1 if tall else 2)
 	for k in ["h_separation", "v_separation"]: g.add_theme_constant_override(k, 14)
-	for k in [["sound", "효과음"], ["music", "음악"], ["shake", "화면 흔들림과 진동"], ["num", "피해 숫자"], ["auto", "터치 자동 공격"], ["wear", "강한 장비 자동 장착"], ["low", "낮은 화질 (느린 기기용)"]]:
+	for k in [["sound", "효과음"], ["music", "음악"], ["shake", "화면 흔들림과 진동"], ["num", "피해 숫자"], ["auto", "자동 공격"], ["wear", "강한 장비 자동 장착"], ["low", "낮은 화질 (느린 기기용)"]]:
 		button(g, "%s: %s" % [k[1], "켬" if o.get(k[0], true) else "끔"], func():
 			o[k[0]] = not o.get(k[0], true)
 			v.write()

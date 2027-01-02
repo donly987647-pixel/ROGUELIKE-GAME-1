@@ -3,7 +3,7 @@ extends Control
 # 두근두근 뽑기방: 캡슐이 흔들리며 색이 오르고, 등급이 높을수록 요란하게 터진다. 마을과 던전의 가게, 펫 알 깨우기, 장비 합성이 같이 쓴다
 const INK := Color("1f1830")
 const SAY := ["오오, 이 떨림은?", "색이 또 바뀌면 숨 참아!", "오늘은 느낌이 좋은걸", "한 번만 더… 가 아니라 열 번!"]
-const SHOUT := ["", "", "좋아!", "고대 등장!", "유물 등급이다!!", "서사!!", "전설 강림!!!", "에픽의 부름!!!", "신화 강림!!!!", "태초의 빛!!!!"]
+const SHOUT := ["", "", "좋아!", "고대 등장!", "유적 등급이다!!", "서사!!", "전설 강림!!!", "에픽의 부름!!!", "신화 강림!!!!", "태초의 빛!!!!"]
 var ui: Ui
 var v: Vault
 var kind := "gear"     # gear pet relic, 그리고 연출만 빌리는 join(합성)
@@ -49,6 +49,7 @@ func _process(dt: float) -> void:
 # ---------- 고르는 화면 ----------
 static func kinds(v: Vault) -> Array: return ["gear", "relic"] if v.run else ["gear", "pet"]
 func build() -> void:
+	offset_bottom = -Dock.high(get_viewport_rect().size) if st == "idle" and ui.docked() else 0.0 # 뽑는 동안은 온 화면을 쓴다
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
@@ -67,29 +68,25 @@ func lobby() -> void:
 	var h := ui.row(self, 12)
 	h.position = Vector2(14, 12)
 	h.size = Vector2(s.x - 28, 58)
-	if not ui.tall: ui.title(h, "두근두근 뽑기방", 36)
-	else: ui.title(h, "뽑기방", 36)
+	if ui.tall: ui.title(h, "뽑기", 36)
+	else: ui.market(h, kind)
 	ui.gap(h)
 	var pr := ui.row(ui.panel(h, 10, "card"), 8)
-	pr.add_child(Icon.make("u_gold", 34, Color.WHITE))
-	ui.label(pr, Ui.num(v.purse()), 24, Ui.GOLD)
-	if not ui.tall: ui.helper(h, "gacha")
-	ui.button(h, "나가기", func(): close.call()).custom_minimum_size.x = 110
+	ui.chip(pr, "u_gold", v.purse())
+	if not ui.tall: ui.helper(h, "sell")
+	var low: bool = ui.tall # 세로 화면은 고르는 쪽과 뽑기 단추를 아래에 모은다
+	if not low or ui.docked(): ui.button(h, "나가기", func(): close.call()).custom_minimum_size.x = 110
 	# 기계를 고르는 쪽
-	var tabs := ui.row(self, 8)
-	var wide := minf(s.x - 28, 760)
-	tabs.position = Vector2((s.x - wide) / 2 if ui.tall else 14.0, 84)
-	tabs.size = Vector2(wide if ui.tall else s.x - 480, 56)
-	for k in kinds(v):
-		var b := ui.button(tabs, D.GACHA[k].n, func():
-			kind = k
-			build(), false, false, 24)
-		ui.tab_(b, k == kind)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tabs: Control = ui.row(self, 8) if low else null
+	if low:
+		tabs.position = Vector2(14, s.y - 74)
+		tabs.size = Vector2(s.x - 28, 62)
+		ui.market(tabs, kind)
+	if low and not ui.docked(): ui.button(tabs, "나가기", func(): close.call()).custom_minimum_size.x = 130
 	# 설명과 확률
 	var p := ui.panel(self, 18, "card")
-	p.position = Vector2(s.x - 452, 84) if not ui.tall else Vector2(14, 640)
-	p.size = Vector2(438, s.y - 100) if not ui.tall else Vector2(s.x - 28, s.y - 654)
+	p.position = Vector2(s.x - 452, 84) if not ui.tall else Vector2(14, 600)
+	p.size = Vector2(438, s.y - 100) if not ui.tall else Vector2(s.x - 28, s.y - 684)
 	var c := ui.col(p, 8)
 	ui.title(c, g.n, 32, Color(g.c).lightened(.22))
 	ui.label(c, g.d, 20, Ui.DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
@@ -102,10 +99,12 @@ func lobby() -> void:
 		ui.label(w, "앞으로 %d번 안에 %s 이상 확정!" % [v.pull_left(kind), D.RAR[g.top]], 20, Color("ffa060"), HORIZONTAL_ALIGNMENT_CENTER)
 	elif kind == "relic": ui.label(c, "뽑을 때마다 값이 오릅니다. 가진 유물은 나오지 않습니다", 20, Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
 	var r := ui.row(c, 8)
+	ui.lower(r)
 	for n in [1, 10] if kind != "relic" else [1]:
 		var cost := v.pull_cost(kind, n)
-		var b := ui.button(r, "%d번  %s" % [n, Stall.short(cost)], func(): go(n), n == 10 or kind == "relic", v.purse() < cost, 24)
+		var b := ui.button(r, "%d번  %s G" % [n, Stall.short(cost)], func(): go(n), n == 10 or kind == "relic", v.purse() < cost, 24)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if low: b.custom_minimum_size.y = 76
 		b.icon = coin()
 	if kind != "relic": ui.label(c, "10번은 한 번 값이 공짜!" + (" %s 이상 하나는 꼭 나옵니다" % D.RAR[g.ten] if l[g.ten - 1] > 0 else ""), 20, Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
 	ui.button(c, "연출 짧게 보기: %s" % ("켬" if v.save.opt.get("quick", false) else "끔"), func():
@@ -171,7 +170,7 @@ func controls() -> void: # 연출 중에는 화면 전체가 단추다
 	if kind != "join" and (list[0].k != "pet" or kind == "pet" and ui.now == "gacha"):
 		var n := list.size()
 		var can: bool = v.purse() >= v.pull_cost(kind, n)
-		ui.button(b, "%d번 더  %s" % [n, Stall.short(v.pull_cost(kind, n))], func(): go(n), false, not can, 24).custom_minimum_size = Vector2(190, 64)
+		ui.button(b, "%d번 더  %s G" % [n, Stall.short(v.pull_cost(kind, n))], func(): go(n), false, not can, 24).custom_minimum_size = Vector2(190, 64)
 	ui.button(b, "좋아요!", func():
 		if ui.now != "gacha": return close.call()
 		enter("idle"), true).custom_minimum_size = Vector2(190, 64)
@@ -263,7 +262,7 @@ static func name_of(o: Dictionary) -> String: return o.it.n if o.k == "gear" els
 func under(o: Dictionary) -> String: # 이름 밑의 한 줄
 	if o.k == "gear": return "%s %s %s" % [D.quality(o.it), D.rank(o.it), D.kind_ko(o.it)]
 	if o.k == "relic": return "%s 등급 유물" % D.RAR[o.r]
-	return "%s 펫" % D.RAR[o.r] if o.new else "골드 +%s" % Ui.num(o.gold) if o.has("gold") else "레벨 %d → %d!" % [o.was, o.lv]
+	return "%s 펫" % D.RAR[o.r] if o.new else "+%s G" % Ui.num(o.gold) if o.has("gold") else "레벨 %d → %d!" % [o.was, o.lv]
 func say(c: Control, s: String, at: Vector2, z: int, col: Color, w := 1400.0, out := 12) -> void:
 	var f := Ui.LOGO if z > 40 and z != 48 else Ui.face(z)
 	c.draw_string_outline(f, at - Vector2(w / 2, 0), s, HORIZONTAL_ALIGNMENT_CENTER, w, z, out, Color(INK, col.a))

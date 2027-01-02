@@ -29,7 +29,7 @@ func go() -> void:
 			for q: Control in ui.find_children("*", "VBoxContainer", true, false).filter(func(x): return x.has_meta("words")):
 				var card: Rect2 = q.get_parent().get_global_rect()
 				for c: Control in q.get_children():
-					if c.get_global_rect().end.y > card.end.y - 6 or c.get_global_rect().position.y < card.position.y + 58: cut.append(l[j]); break
+					if c.get_global_rect().end.y > card.end.y - 14 or c.get_global_rect().position.y < card.position.y + 16: cut.append(l[j]); break
 				j += 1
 			if j != n: cut.append("카드 %d장" % j)
 		ok(cut.is_empty(), "%s 카드 %d장씩: 유물 %d개의 글이 모두 카드 안에 들어간다 %s" % [z, n, ids.size(), cut.slice(0, 12)])

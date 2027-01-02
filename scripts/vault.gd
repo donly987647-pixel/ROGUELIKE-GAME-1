@@ -15,7 +15,7 @@ func _init(file := "") -> void:
 
 static func blank() -> Dictionary:
 	return {"v": VER, "gold": 0, "items": [], "equip": {}, "tier": 1, "last": 1, "pity": 0, "codex": {}, "relics": {}, "next": 1, "run": {},
-		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": true, "melt": -1, "weak": false, "wear": true, "aim": "even"}, "seen": false,
+		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": false, "melt": -1, "weak": false, "wear": true, "aim": "even"}, "seen": false,
 		"costume": "chef", "costumes": {"chef": 1}, "n": {}, "pulls": {}, "pack": "", "skill": {}, "pair": {}, "combo": {}, "deep": {}, "won": {}, "fest": 0,
 		"market": {}, "mild": 1, "xp": 0, "level": 1, "train": {}, "wanted": {}, "aim": "",
 		"stone": 0, "scroll": 0, "egg": 0, "egg_pity": 0, "pet": "", "pets": {}, "skilled": {}, "rested": {}}
@@ -50,6 +50,9 @@ func load_file() -> void:
 			reseat()
 			if not d.has("skilled"): for k in D.KINDS: save.skilled[k] = tally("k_" + k) * 8 # 숙련이 없던 때의 저장: 잡은 보스만큼 인정한다
 			for it in save.items: if it.slot == "weapon": save.n.edge = maxi(int(save.n.get("edge", 0)), it.plus)
+			if not save.n.get("hand", 0): # 이제는 직접 치는 것이 기본이다. 자동은 전투 화면의 단추로 켠다
+				save.n.hand = 1
+				save.opt.auto = false
 			reckon()
 			widen()
 			retire()
@@ -68,6 +71,7 @@ func load_file() -> void:
 		save.n.wide = 1
 		save.n.ten = 1
 		save.n.par = 1
+		save.n.hand = 1
 		for k in ["wand", "dual"]: save.n["gift_" + k] = 1
 		for k in D.KINDS:
 			var it := Loot.starter(k, rng)
@@ -410,9 +414,9 @@ func grown() -> Dictionary: # 레벨, 메달, 도감이 주는 것
 	for k in D.KINDS: for i in master(k): for s in D.MASTER_UP[i % 2]: grown_[s] = grown_.get(s, 0.0) + D.MASTER_UP[i % 2][s]
 	for k in D.SHELF: for s in D.SHELF[k].s: grown_[s] = grown_.get(s, 0.0) + D.SHELF[k].s[s] * int(shelf(k)[0] / D.SHELF[k].each)
 	return grown_
-func drop(src: String) -> Dictionary: # 추첨과 불운 보정
+func drop(src: String, who := "") -> Dictionary: # 추첨과 불운 보정
 	Loot.arm = run.get("arm", "") # 이번 모험에 쓸 수 있는 무기가 더 자주 나온다
-	var it := Loot.roll(src, run.act, stats().luck, run.pity, rng, D.land(run), D.boss(run) if src == "boss" else "")
+	var it := Loot.roll(src, run.act, stats().luck, run.pity, rng, D.land(run), D.boss(run) if src == "boss" else who)
 	Loot.arm = ""
 	if rng.randf() < D.ECHO: it = echo(it)
 	run.pity = 0 if it.r >= 4 else run.pity + 1
@@ -436,7 +440,7 @@ func seen(it: Dictionary) -> void:
 	if it.r >= 3: count("legends")
 	save.codex[D.page(it)] = int(save.codex.get(D.page(it), 0)) + 1
 
-# 자동 정리: 줍자마자 골드로 바꿀 장비인가. 유물 등급부터와 지금보다 강한 것은 언제나 남긴다
+# 자동 정리: 줍자마자 골드로 바꿀 장비인가. 유적 등급부터와 지금보다 강한 것은 언제나 남긴다
 func junk(it: Dictionary) -> bool:
 	var o: Dictionary = save.opt
 	if it.r >= 4 or (it.r > o.melt and not o.weak): return false
@@ -544,18 +548,23 @@ func secure() -> Dictionary:
 	for o in [["myth", 6], ["antique", 7], ["genesis", 9]]: if got.items.any(func(i): return i.r >= o[1]): count(o[0])
 	return got
 
-# 죽음·포기: 이번 막에서 주운 장비만 두고 온다. 골드와 강화석은 들고 온다
+# 죽음·포기: 이번 막에서 주운 장비의 절반을 무작위로 잃는다. 하나뿐이면 지킨다. 골드와 강화석은 들고 온다
 func lose() -> Dictionary:
-	var lost := {"gold": run.gold, "stone": int(run.get("stone", 0)), "items": run.bag.duplicate()}
+	var kept: Array = run.bag.duplicate()
+	var gone := []
+	for i in kept.size() / 2: gone.append(kept.pop_at(rng.randi() % kept.size()))
+	var lost := {"gold": run.gold, "stone": int(run.get("stone", 0)), "items": gone, "kept": kept}
+	save.items.append_array(kept)
 	save.gold += run.gold
 	save.stone += lost.stone
+	run.bag = []
 	run.gold = 0
 	run.stone = 0
 	var mine: Array = save.items.map(func(i): return i.id)
 	for s in run.worn:
 		if run.worn[s] in mine: save.equip[s] = run.worn[s]
-	# 유물을 얻고 잃었다면 보정은 얻기 전으로, 아니면 쌓인 만큼 남는다
-	save.pity = maxi(save.pity, run.pity)
+	# 귀한 것을 얻고 잃었다면 보정은 얻기 전으로, 아니면 쌓인 만큼 남는다
+	save.pity = maxi(save.pity, run.pity) if not kept.any(func(i): return i.r >= 4) else run.pity
 	leave()
 	return lost
 
@@ -1046,7 +1055,7 @@ func join_all() -> Array: # 고대까지는 낮은 랭크부터 한꺼번에. �
 	var last := [] # 더 높은 것의 재료가 되었거나 또 오른 것은 한 번만
 	for i in out.size(): if save.items.any(func(x): return is_same(x, out[i].it)) and not out.slice(i + 1).any(func(x): return is_same(x.it, out[i].it)): last.append(out[i])
 	return last
-const AUTO := 4 # 유물 등급부터는 하나씩 손으로
+const AUTO := 4 # 유적 등급부터는 하나씩 손으로
 func join_count() -> int: return recipes().filter(func(x): return ready(x) and x[0].r < AUTO and cheap(x)).size()
 
 func reroll(id: int, i: int) -> bool:
@@ -1143,15 +1152,15 @@ func put_on(id: String) -> bool:
 	return true
 
 func todo() -> String: # 처음 얼마 동안 마을에서 알려 주는 다음 할 일 하나
-	if save.kills == 0: return "던전 단추를 눌러 첫 모험을 떠나세요!"
+	if save.kills == 0: return "아래의 던전을 눌러 첫 모험을 떠나세요!"
 	if save.level > 15: return ""
 	if points() > 0: return "할 일: 수련장에서 레벨 점수를 써 보세요"
-	if save.egg > 0: return "할 일: 펫 목장에서 알을 깨워 보세요"
+	if save.egg > 0: return "할 일: 장비 창의 펫에서 알을 깨워 보세요"
 	return ""
 func badge(id: String) -> bool: # 마을 건물에 볼일이 생겼다
 	match id:
 		"dojo": return points() > 0
-		"pet": return save.egg > 0
+		"bag", "pet": return save.egg > 0
 	return false
 
 # ---------- 상점 (던전의 떠돌이 가게와 마을 가게) ----------

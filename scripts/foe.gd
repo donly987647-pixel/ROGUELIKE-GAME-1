@@ -52,7 +52,7 @@ var clock := randf() * 9
 var hop := 0.0       # 공격 직후 몸을 내미는 시간
 var last_d := Vector2.ZERO # 마지막에 맞은 방향과 세기
 var last_m := 0.0
-const JAM := {"dummy": "f0d890", "ant": "c06a44", "bee": "ffd030", "sprout": "f04868", "snail": "ffa8c4", "ice": "bcecff", "mirror": "d4c8ff", "igloo": "eafaff", "bat": "94a8f4", "chili": "ff6a3c", "smore": "fff0e0", "churro": "e0943c", "volcano": "ff8a2c", "halo": "eee6ff", "teddy": "7cc8fa", "wind": "fff2c8", "ufo": "c8b4f8",
+const JAM := {"dummy": "f0d890", "frog": "f8c850", "shroom": "e8505c", "seal": "e8f0ff", "flake": "a8dcff", "crab": "f0a040", "candle": "ffb060", "brolly": "b480f0", "mouse": "ffe08a", "toadking": "e8a83c", "moose": "a8ecff", "scorpion": "ffc24a", "griffin": "ffb0d8", "ant": "c06a44", "bee": "ffd030", "sprout": "f04868", "snail": "ffa8c4", "ice": "bcecff", "mirror": "d4c8ff", "igloo": "eafaff", "bat": "94a8f4", "chili": "ff6a3c", "smore": "fff0e0", "churro": "e0943c", "volcano": "ff8a2c", "halo": "eee6ff", "teddy": "7cc8fa", "wind": "fff2c8", "ufo": "c8b4f8",
 	"antqueen": "d87c50", "honeybear": "ffc23c", "snowroll": "f4fcff", "blender": "a8e8ff", "churroking": "e89a3c", "oven": "ff8a2c", "stargazer": "b49af0", "drum": "ffe070", "nest": "e8b060", "thief": "ffd23f", "jelly": "ff4a70", "cookie": "c88848", "mallow": "ffd0dc", "donut": "ff86b0", "pop": "58b8ec", "cone": "9cf0d8", "macaron": "b888f4", "waffle": "e8ac4a", "choco": "7c4430", "popping": "ff5a4a", "espresso": "8a4a30", "brownie": "ff7a3c", "starlet": "ffe070", "bunny": "f0e4ff", "floaty": "c8b0ff", "thunder": "a8b8e8", "comet": "8cc8ff", "lamb": "e0f0ff", "moon": "f8f0d8", "whale": "a8c4ff", "night": "8a78e0", "cup": "ffd8ec", "roll": "f4c878", "boba": "c88c58", "mochi": "fff0f4", "wisp": "c87848", "fount": "7c4430", "fake": "c8f4ff", "mole": "a86a48", "gelato": "b8a0f8", "fondue": "ffb028", "cake": "ffb0c8", "sundae": "9cf0e0", "dragon": "ff8a3c",
 	"pancake": "f0b050", "queenbee": "ffd030", "toast": "c8d0dc", "rex": "ff5a70", "snowman": "f0f8ff", "penguin": "5a78c8", "yeti": "b8e8ff", "harp": "a0d8ff", "golem": "8a5038", "pepper": "ff4a30", "train": "7a4630", "kraken": "8858b8", "eclair": "ffe060", "clown": "ff90c8", "genie": "70e0e8", "ballet": "ffb8d8"} # 터질 때 튀는 색
 
@@ -303,28 +303,31 @@ func rest(x: float) -> void:
 	mode = "rest"
 	t = x
 
+const LATE := .16 # 잡몹은 치기 전에 이만큼 더 뜸을 들인다. 보고 피할 틈
+func late() -> float: return 0.0 if boss or elite else LATE
 func wind(x: float) -> void:
 	mode = "wind"
-	t = x
+	t = x + late()
 
 func start(l: float, n: Vector2) -> void:
 	var f := fast()
+	var e := late()
 	match kind:
 		"melee", "swarm", "split":
 			if l > r + 1.5: return
 			face = n
-			var w := .5 if kind == "melee" else .36
-			warn({"p": p, "r": r + 1.9, "arc": 1.7, "dir": n, "t": w / f, "swing": true})
+			var w := .66 if kind == "melee" else .56
+			warn({"p": p, "r": r + 1.9, "arc": 1.7, "dir": n, "t": (w + e) / f, "swing": true})
 			wind(w)
 		"slam":
 			if l > r + 2.6: return
 			face = n
-			warn({"p": p + n * 1.6, "r": 2.9, "t": .95 / f, "boom": true})
+			warn({"p": p + n * 1.6, "r": 2.9, "t": (.95 + e) / f, "boom": true})
 			wind(.95)
 		"shoot":
 			if l > 12: return
 			face = n
-			warn({"p": p, "line": 12.0, "w": .3, "dir": n, "t": .65 / f, "dmg": 0.0})
+			warn({"p": p, "line": 12.0, "w": .3, "dir": n, "t": (.65 + e) / f, "dmg": 0.0})
 			wind(.65)
 		"fan":
 			if l > 11: return
@@ -334,12 +337,12 @@ func start(l: float, n: Vector2) -> void:
 		"cast":
 			if l > 12: return
 			face = n
-			for i in (2 if a.v.run.act < 2 else 3): warn({"p": a.hero.p + (Vector2.from_angle(randf() * TAU) * randf_range(2.6, 4.2) if i else Vector2.ZERO), "r": 2.0, "t": 1.05 / f, "boom": true, "spare": i > 0})
+			for i in (2 if a.v.run.act < 2 else 3): warn({"p": a.hero.p + (Vector2.from_angle(randf() * TAU) * randf_range(2.6, 4.2) if i else Vector2.ZERO), "r": 2.0, "t": (1.05 + e) / f, "boom": true, "spare": i > 0})
 			wind(.8)
 		"charge":
 			if l > 10: return
 			face = n
-			warn({"p": p, "line": 9.5, "w": r * 2.2, "dir": n, "t": .7 / f, "dmg": 0.0})
+			warn({"p": p, "line": 9.5, "w": r * 2.2, "dir": n, "t": (.7 + e) / f, "dmg": 0.0})
 			wind(.7)
 		"heal": # 다친 친구가 있으면 낫게 하고, 없으면 한 발 쏜다
 			var hurt_: Array = a.foes.filter(func(g): return g != self and not g.gone() and not g.boss and g.hp < g.top * .8 and g.p.distance_to(p) < 9)
@@ -349,29 +352,29 @@ func start(l: float, n: Vector2) -> void:
 				a.fx.link(p, mend.p, Color("60e080"))
 			else:
 				if l > 12: return
-				warn({"p": p, "line": 12.0, "w": .3, "dir": n, "t": .75 / f, "dmg": 0.0})
+				warn({"p": p, "line": 12.0, "w": .3, "dir": n, "t": (.75 + e) / f, "dmg": 0.0})
 			face = n
 			wind(.9)
 		"roll":
 			if l > 12: return
 			face = n
-			warn({"p": p, "line": 12.0, "w": r * 2.2, "dir": n, "t": .8 / f, "dmg": 0.0})
+			warn({"p": p, "line": 12.0, "w": r * 2.2, "dir": n, "t": (.8 + e) / f, "dmg": 0.0})
 			wind(.8)
 		"mine": # 제자리와 가려는 곳에 펄을 떨군다
 			if l > 11: return
-			warn({"p": p, "r": 2.2, "t": 1.7 / f, "boom": true, "own": true})
-			warn({"p": a.fit(a.hero.p + a.pad.move * 2.6, .5), "r": 1.8, "t": 1.3 / f, "boom": true, "own": true})
+			warn({"p": p, "r": 2.2, "t": (1.7 + e) / f, "boom": true, "own": true})
+			warn({"p": a.fit(a.hero.p + a.pad.move * 2.6, .5), "r": 1.8, "t": (1.3 + e) / f, "boom": true, "own": true})
 			wind(.4)
 		"leap": # 뛰어올라 발밑을 찧는다
 			if l > 8.5: return
 			face = n
 			goal = a.fit(a.hero.p + a.pad.move * 1.2, r)
-			warn({"p": goal, "r": 2.1, "t": .85 / f, "boom": true, "own": true})
+			warn({"p": goal, "r": 2.1, "t": (.85 + e) / f, "boom": true, "own": true})
 			wind(.4)
 		"march": # 별이 줄지어 떨어지며 다가온다
 			if l > 13: return
 			face = n
-			for i in (5 if a.v.run.act < 2 else 6): warn({"p": a.fit(p + n * (2.4 + i * 2.3), .5), "r": 1.5, "t": (.75 + i * .2) / f, "boom": true, "spare": i > 0})
+			for i in (5 if a.v.run.act < 2 else 6): warn({"p": a.fit(p + n * (2.4 + i * 2.3), .5), "r": 1.5, "t": (.75 + i * .2 + e) / f, "boom": true, "spare": i > 0})
 			wind(.9)
 		"blink": # 사라졌다가 등 뒤에서
 			if l > 10: return
@@ -381,7 +384,7 @@ func start(l: float, n: Vector2) -> void:
 			a.fx.puff(p, Color("f0b878"), 6)
 			a.sfx.play("dash", 1.5)
 			face = (a.hero.p - p).normalized()
-			warn({"p": p, "r": r + 2.3, "arc": 1.9, "dir": face, "t": .62 / f, "swing": true})
+			warn({"p": p, "r": r + 2.3, "arc": 1.9, "dir": face, "t": (.62 + e) / f, "swing": true})
 			wind(.62)
 		"spray":
 			if l > 16: return
@@ -389,7 +392,7 @@ func start(l: float, n: Vector2) -> void:
 			wind(.9)
 		"bomb":
 			if l > 2.0: return
-			warn({"p": p, "r": 3.0, "t": .75 / f, "boom": true, "own": true})
+			warn({"p": p, "r": 3.0, "t": (.75 + e) / f, "boom": true, "own": true})
 			wind(.75)
 
 func fire(n: Vector2) -> void:
@@ -948,6 +951,10 @@ func frame() -> int:
 var stage := ""
 var stage_t := 0.0
 
+func soon() -> float: # 공격이 나갈 때까지 남은 시간. 칠 생각이 없으면 큰 수
+	if mode == "wind": return maxf(0, t / fast())
+	if swing <= 0 or plan.is_empty(): return 9.0 if swing <= 0 else 1.0
+	return plan.reduce(func(m: float, o: Array) -> float: return minf(m, o[0]), 1.0)
 func draw(c: CanvasItem) -> void:
 	var q := p * Art.U
 	var z := Vector2(big, big)
@@ -965,13 +972,25 @@ func draw(c: CanvasItem) -> void:
 		var s := maxf(0, flash) * 2.2
 		z *= Vector2(1 + s, 1 - s * .8) # 맞으면 눌렸다 펴진다
 		if flash > 0: q += last_d * 3 + Vector2(sin(clock * 90 + Time.get_ticks_msec() * .09) * 2, 0) # 맞은 쪽으로 밀리며 떤다
-		if mode == "wind" or swing > 0: q.x += sin(clock * 60) * .9 # 때리기 전에 부르르 떤다
+		var s_ := soon()
+		if s_ < 9: # 치기 전: 몸을 웅크리며 뒤로 물러났다가 부르르 떤다
+			var e := 1 - smoothstep(0.0, .45, s_)
+			var pull := .5 if boss else 1.0
+			z *= Vector2(1 + .16 * e * pull, 1 - .2 * e * pull)
+			q -= face * e * 4.0 * pull
+			q.x += sin(clock * 60) * (.5 + e)
+		elif stage == "hit" and clock - stage_t < .16 and hop >= 0 and kind != "roll": # 내지르는 순간 길게 늘어난다
+			var e := 1 - (clock - stage_t) / .16
+			z *= Vector2(1 - .12 * e, 1 + .2 * e) if absf(face.y) > absf(face.x) else Vector2(1 + .22 * e, 1 - .12 * e)
+			q += face * e * 4
+		elif pace > .6 and not boss: up = absf(sin(walk * 2.1)) * 1.6 # 걸을 때 통통
 	if air > 0: up = sin(clampf(air / .45, 0, 1) * PI) * (26 if not boss else 60)
 	if kind == "nest":
 		z *= Vector2(1.0 + .04 * sin(clock * 5) + (.1 if hop > 0 else 0.0), 1.0 - .04 * sin(clock * 5))
 		return Art.put(c, "nest%d%s" % [mini(a.place, 3), "_x" if hp < top * .5 else ""], q - Vector2(0, up), z, 0, col if flash <= 0 else Color(2, 2, 2))
 	if frozen > 0: col = Color(.55, .85, 1.5)
 	elif flash > 0: col = Color(3.5, 3.5, 3.5) if not boss else Color(1.45, 1.35, 1.35)
+	elif soon() < .18: col = Color(2.3, 1.7, 1.6) # 지금 친다!
 	elif mode == "wind" and int(clock * 16) % 2 == 0: col = Color(1.4, 1.05, 1.0) # 곧 때린다
 	elif burn > 0 and int(clock * 12) % 3 == 0: col = Color(1.5, .9, .7)
 	elif turn_t > 0: col = Color(1.5, 1.4, 1.1) if int(clock * 14) % 2 else Color(1.1, 1.05, .9)
@@ -986,6 +1005,11 @@ func draw(c: CanvasItem) -> void:
 			Art.put(c, ("churrob_0" if id == "churro" else "churrokb_0"), g - Vector2(0, absf(sin(clock * 9 - i)) * 2), Vector2.ONE * s, 0, col)
 	if left: z.x = -z.x
 	Art.put(c, "%s_%d" % [id, frame() if frozen <= 0 else 8], q - Vector2(0, up), z, 0, col)
+	if soon() < .22 and born <= 0 and frozen <= 0 and stun <= 0: # 머리 위에서 번쩍: 이때 피하면 된다
+		var e := 1 - soon() / .22
+		var g := q - Vector2(0, r * 34 + 6)
+		Art.put(c, "spark", g, Vector2.ONE * sin(e * PI) * (1.5 if not boss else 2.4), e * 1.6, Color(1.6, .5, .42))
+		Art.put(c, "spark", g, Vector2.ONE * sin(e * PI) * (.8 if not boss else 1.3), e * 1.6, Color(2, 2, 1.8))
 	if frozen > 0: Art.put(c, "frost%d" % int(r > .8), q + Vector2(0, 3), Vector2.ONE * r * (2.0 if r <= .8 else 1.15), 0, Color(1, 1, 1, .8)) # 얼음에 갇힌다
 	if turn_t <= 0 and raged and boss and frozen <= 0: # 김이 모락모락
 		for i in 3:

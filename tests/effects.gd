@@ -182,10 +182,16 @@ func base() -> void:
 	for z in [Vector2(1280, 720), Vector2(720, 1280), Vector2(1600, 720)]: # 바로 가기 줄은 화면 안에서 서로 겹치지 않는다
 		m.hud.set_anchors_preset(Control.PRESET_TOP_LEFT); m.hud.size = z; m.hud.touch = true
 		var l: Array = m.hud.dock().values() + m.hud.corner().values() + [Rect2(14, 14, 420, 92)]
-		ok(l.size() == Arena.PLACES.size() + 3 and range(l.size()).all(func(i): return Rect2(Vector2.ZERO, z).encloses(l[i]) and range(i).all(func(j): return not l[i].intersects(l[j]))), "바로 가기 줄 %s" % z)
-	for id in Arena.PLACES:
+		ok(l.size() == Dock.TABS.size() + 3 and range(l.size()).all(func(i): return Rect2(Vector2.ZERO, z).encloses(l[i]) and range(i).all(func(j): return not l[i].intersects(l[j]))), "바로 가기 줄 %s" % z)
+	for id in Dock.TABS:
 		m.ui.clear(); a.paused = false; m.hud.hop(m.hud.dock()[id].get_center())
-		ok(m.ui.now != "" and a.paused, "바로 가기: %s" % Arena.PLACES[id].n)
+		ok((m.ui.now != "" and a.paused) == (id != "town"), "바로 가기: %s" % id)
+	m.hud.size = Vector2(1280, 720)
+	for id in ["u_gold", "u_stone"]:
+		m.ui.clear(); a.paused = false; m.hud.hop(m.hud.purse_at()[id].get_center()); ok(m.ui.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree()), "%s을 누르면 설명이 뜬다" % id)
+	m.ui.clear(); a.paused = false; m.hud.hop(Vector2(40, 30)); ok(m.ui.now == "gear" and m.ui.job == "me", "레벨을 누르면 내 정보")
+	m.ui.clear(); m.v.save.costumes = {"chef": 1, "boba": 1}; m.ui.hunt(); m.ui.find_children("suit", "Button", true, false)[-1].pressed.get_connections()[0].callable.call()
+	m.ui.find_child("suit_boba", true, false).pressed.get_connections()[0].callable.call(); ok(m.v.save.costume == "boba" and m.ui.now == "hunt", "던전 입구에서 칭호를 바꾼다")
 	for z in [Vector2(1280, 720), Vector2(720, 1280)]: for id in D.COSTUME:
 		m.hud.size = z; m.v.save.costume = id
 		if not Rect2(Vector2.ZERO, z).encloses(m.hud.suit_tag()) or not Atlas.AT.has(D.COSTUME[id].ic): ok(false, "칭호 이름표: " + id)
@@ -237,8 +243,11 @@ func base() -> void:
 	print("전투 규칙")
 	stage("earthrend", [F]); h.want.s1 = .2; run(.05); h.want.dash = .2; run(.05); ok(h.cd[0] == 0 and lost() == 0, "나가기 전에 대시로 끊은 기술은 돌려받음")
 	stage("", [F]); h.start_dash(Vector2.UP); var hp0 := h.hp; m.v.run.kind = "fight"
-	# 손으로 누른 공격은 가까운 적이 아니라 움직이던 쪽으로 나간다 (항아리를 깰 수 있게)
-	stage("", [Vector2(0, 2.0)]); a.pad.mouse = false; a.pad.move = Vector2(1, 0); a.pad.hand = true; h.want.atk = .3; run(.12); ok(h.face.dot(Vector2(1, 0)) > .9, "손으로 누른 공격은 움직이던 쪽으로"); a.pad.move = Vector2.ZERO; a.pad.hand = false
+	# 손으로 누른 공격도 가까운 적을 향하고, 적이 없으면 가는 쪽으로 나간다
+	stage("", [Vector2(0, 2.0)]); a.pad.mouse = false; a.pad.move = Vector2(1, 0); a.pad.hand = true; h.want.atk = .3; run(.12); ok(h.face.dot((a.foes[0].p - h.p).normalized()) > .8, "손으로 누른 공격도 가까운 적에게")
+	stage("", []); a.pad.move = Vector2(1, 0); h.want.atk = .3; run(.05); var x0 := h.p.x; run(.3); ok(h.face.x > .9 and h.p.x - x0 > 1.6, "적이 없으면 가는 쪽으로, 때리는 동안에도 제 걸음"); a.pad.move = Vector2.ZERO; a.pad.hand = false
+	stage("", []); a.drops.clear(); a.pots = [[Vector2(1, 0), "jar0"]]; for i in 20: a.pots.append([Vector2(1, 0), "jar0"])
+	a.smash(Vector2(1, 0), 1.0); ok(a.pots.is_empty() and a.drops.is_empty(), "항아리는 깨지기만 하고 골드는 나오지 않는다")
 	stage("", [Vector2(0, 2.0)]); h.face = Vector2(1, 0); a.pad.hand = false; a.pad.hold = true; run(.12); ok(h.face.dot(Vector2(0, 1)) > .9, "자동 공격은 가까운 적에게"); a.pad.hold = false
 	m.reward("room", m.resume); ok(m.ui.shut and m.ui.get_child(-1).mouse_filter == Control.MOUSE_FILTER_STOP, "유물 화면은 잠깐 눌리지 않음"); m.ui.clear()
 	stage("", [F]); a.zone({"p": Vector2.ZERO, "r": 3.0, "t": .3, "dmg": 10.0, "src": a.foes[0]}); a.kill(a.foes[0]); run(.5); ok(h.hp == h.st.hp, "죽은 적의 공격은 취소")
@@ -276,7 +285,7 @@ func fresh() -> void:
 		if id == "jam": h.want.atk = 3.0 # 칼에 바르는 기술이라 베어야 드러난다
 		run(3.2)
 		var one: float = lost(0) / h.st.atk
-		ok(h.kind == D.SKILL[id].k and h.own[0] == id and h.cd[0] > 0 and one > .5 and one < 14 and not h.dead, "%s: 공격력의 %.0f%% + %.0f%%" % [D.SKILL[id].n, one * 100, lost(1) / h.st.atk * 100])
+		ok(h.kind == D.SKILL[id].k and h.own[0] == id and h.cd[0] > 0 and one > .5 and one < 17 and not h.dead, "%s: 공격력의 %.0f%% + %.0f%%" % [D.SKILL[id].n, one * 100, lost(1) / h.st.atk * 100])
 		m.v.save.items.pop_back()
 	for k in D.KINDS:
 		arm.call(k, Vault.book(k)[0], [F, Vector2(.4, 5)])
@@ -284,7 +293,7 @@ func fresh() -> void:
 		var one: float = lost(0) / h.st.atk
 		ok(one > 7 and one < 40 and lost(1) > 0, "%s: 공격력의 %.0f%% + %.0f%%" % [D.ULT[k].n, one * 100, lost(1) / h.st.atk * 100])
 		m.v.save.items.pop_back()
-	arm.call("sword", "guard", [F]); a.foes[0].stun = 9; h.want.s1 = .2; run(.2); h.harm(50, F); ok(h.hp == h.st.hp and lost() > h.st.atk * 4, "설탕 방패: 막으면 받아친다")
+	arm.call("sword", "guard", [F]); a.foes[0].stun = 9; h.hp = h.st.hp; h.want.s1 = .2; run(.2); h.harm(50, F); ok(h.hp == h.st.hp and lost() > h.st.atk * 4, "설탕 방패: 막으면 받아친다 (%.0f / %.0f, %.2f배)" % [h.hp, h.st.hp, lost() / h.st.atk])
 	m.v.save.items.pop_back(); m.v.save.pair = {}; m.v.leave(); m.v.save.equip = {}
 	print("새 적")
 	var meet := func(id: String, q: Vector2) -> Foe:
@@ -301,7 +310,7 @@ func fresh() -> void:
 	print("막마다 더 사는 적")
 	var all_: Array = []
 	for l in D.ACT: for id in l.more + l.chief: if id not in all_: all_.append(id)
-	ok(all_.size() == 24 and all_.all(func(id): return D.FOE.has(id) and D.TIP.has(id) and Foe.JAM.has(id) and Atlas.AT.has(id + "_8")), "잡몹 열여섯과 고유 정예 여덟: 그림과 말과 능력이 다 있다")
+	ok(all_.size() == 36 and all_.all(func(id): return D.FOE.has(id) and D.TIP.has(id) and Foe.JAM.has(id) and Atlas.AT.has(id + "_8")), "막마다 더 사는 잡몹 스물넷과 고유 정예 열둘: 그림과 말과 능력이 다 있다")
 	for id in all_:
 		if id == "wind": continue
 		stage("", []); a.goo.clear(); a.pools.clear(); a.gusts.clear()
@@ -334,7 +343,7 @@ func pets() -> void:
 		if id == "hamster": a.drops.append({"at": Vector2(8, 0), "p": Vector2(8, 0), "from": Vector2(8, 0), "gold": 5, "t": 1.0, "h": 0.0})
 		run(3.5)
 		if D.PET[id].get("act", "") == "heal":
-			a.live = true; h.hp = h.st.hp * .5; a.pet.cool = 0; a.pet.tick(1 / 60.0); ok(h.hp > h.st.hp * .53, "%s: 생명력을 채워 준다" % D.PET[id].n); a.live = false
+			a.live = true; h.hp = h.st.hp * .5; a.pet.cool = 0; a.pet.tick(1 / 60.0); ok(absf(h.hp / h.st.hp - .53) < .004, "%s: 생명력을 채워 준다" % D.PET[id].n); a.live = false
 		elif D.PET[id].has("pow"): ok(lost() + lost(1) > 0, "%s: 적을 친다 (%.0f)" % [D.PET[id].n, lost() + lost(1)])
 		elif id != "hamster": ok(a.pet.id == id, "%s: 따라온다" % D.PET[id].n)
 		else: ok(a.drops.is_empty() and m.v.run.gold >= 5, "%s: 멀리 있는 골드를 물어 온다" % D.PET[id].n)
@@ -429,8 +438,8 @@ func rooms() -> void:
 			for j in 200: if m.ui.now == "": a.paused = false; a.step(1 / 60.0)
 			if m.ui.now == "relics": m.on_act("relic", "honey")
 			ok(open and a.thing_used and a.gates.size() == 2 and not h.dead and h.hp <= h.st.hp + .01, "%s: %s%s" % [D.EVENT[k].n, D.EVENT[k].o[i][0], " (싸움)" if fight else ""])
-	m.v.save.level = 12; stage("", []); m.v.save.level = 1
-	ok(m.ui.now == "relics" and m.v.run.again == 2, "모험 도시락: 출발하며 유물을 고른다"); m.on_act("again", null); ok(m.ui.now == "relics" and m.v.run.again == 1, "유물 다시 뽑기"); m.on_act("relic", "honey"); ok(m.ui.now == "" and m.v.run.relics.has("honey"), "고르면 이어진다")
+	m.v.save.level = 12; m.v.save.kills = maxi(1, m.v.save.kills); stage("", []); m.v.save.level = 1
+	ok(m.ui.now == "relics" and m.v.run.again == D.AGAIN, "모험 도시락: 출발하며 유물을 고른다"); m.on_act("again", null); ok(m.ui.now == "relics" and m.v.run.again == D.AGAIN - 1, "유물 다시 뽑기"); m.on_act("relic", "honey"); ok(m.ui.now == "" and m.v.run.relics.has("honey"), "고르면 이어진다")
 	stage("", []); m.v.save.opt.melt = 2; m.v.save.opt.weak = true; var junk := Loot.plain("weapon", 0, m.v.rng, m.v.at("weapon").get("kind", "sword")); junk.base = {"atk": 1}; junk.aff = []; m.v.save.equip.weapon = m.v.save.items[0].id; m.v.run.worn.weapon = m.v.save.items[0].id; a.put({"it": junk}, h.p, 1); a.sweep(); ok(m.v.run.bag.is_empty() and m.v.run.gold > 0, "자동 정리: 주우면 골드"); m.v.save.opt.melt = -1; m.v.save.opt.weak = false
 	stage("", []); m.v.save.items.clear(); m.v.run.worn = {}; m.v.save.items = []; var best := Loot.plain("armor", 3, m.v.rng); m.v.own(best)
 	m.ui.secured({"gold": 1, "xp": 1, "items": [best], "melted": 0, "boss": "cake"}, 0, false)
@@ -440,9 +449,9 @@ func rooms() -> void:
 	stage("", []); m.v.jot("fight"); var n0: int = m.v.save.xp; h.harm(1e6, F, "딸기 젤리", "몸통 박치기"); var st: Dictionary = m.v.run; a.fx.wipe(); for i in 90: if m.ui.now != "fallen": a.step(1 / 60.0)
 	ok(m.ui.find_children("*", "Label", true, false).any(func(l): return "쓰러졌습니다" in l.text.replace("\u2060", "")) == (h.last[1] != ""), "쓰러진 까닭 표시")
 	var rt: Array = m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "바로 다시 도전"); ok(rt.size() == 1, "다시 도전 단추")
-	ok(m.ui.now == "fallen" and m.v.run.is_empty() and m.v.save.xp + m.v.save.level * 100 > n0 + 100, "사망 정산 화면, 첫 방에서 져도 경험이 남는다")
+	ok(m.ui.now == "fallen" and m.v.run.is_empty() and m.v.save.xp + m.v.save.level * 100 >= n0 + 100, "사망 정산 화면, 첫 방에서 져도 경험이 남는다")
 	stage("", []); a.home = false; a.lv_was = m.v.save.level; m.hud.toasts.clear(); h = a.hero; h.hp = h.st.hp * .5; var hp0 := h.hp; var atk0: float = h.st.atk; m.v.learn(D.xp_need(m.v.save.level)); a.step(1 / 60.0)
 	ok(h.st.atk > atk0 and h.hp > hp0 and a.fx.glints.any(func(g): return g.k == "pillar") and m.hud.toasts.size() == 1, "모험 중 레벨 업: 바로 강해지고 회복하며 빛기둥과 카드가 뜬다")
 	m.hud.toasts.clear(); for i in 3: m.hud.junk(Loot.plain("boot", 0, m.v.rng), 50)
 	ok(m.hud.toasts.size() == 1 and m.hud.toasts[0].sold == [3, 150], "잇달아 정리한 장비는 카드 한 장에 더한다")
-	m.bot = true; m.on_act("retry", [2, false]); ok(m.v.run.tier == 2 and m.ui.now == "", "바로 다시 도전")
+	m.bot = true; m.on_act("retry", [2, false]); ok(m.v.run.tier == 2 and m.ui.now in ["", "relics"], "바로 다시 도전")

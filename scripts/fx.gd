@@ -180,6 +180,7 @@ func draw_text(c: CanvasItem, me := Vector2.INF, roof := -INF) -> void: # roof: 
 		if absf(o.x) < 26 and o.y > -40 and o.y < 16:
 			if t[6]: p.x += (26 - absf(o.x)) * (1 if o.x >= 0 else -1) # 숫자는 옆으로
 			else: p.y -= o.y + 40 # 말은 머리 위로
+			a *= .6 # 용사 곁에서는 비쳐 보인다
 		if not t[6]: p.y = maxf(p.y, roof)
 		var f: Font = Ui.F11 if z == 12 and not t[2].ends_with("!") else Ui.B11
 		var k := 1.0 + .4 * maxf(0, 1 - t[5] / .1) # 톡 튀어나온다

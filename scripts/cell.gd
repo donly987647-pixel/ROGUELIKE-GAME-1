@@ -31,7 +31,7 @@ static func frame(c: CanvasItem, r: Rect2, col: Color, rank: int, lit := true) -
 		c.draw_rect(r.grow(-5), Color("e0fbff") if rank == 7 else Color("fff4fa"), false, 2)
 		if rank == 8: c.draw_rect(r.grow(-9), Color(1, .96, .8, .75), false, 2)
 		c.draw_rect(Rect2(r.position + Vector2(8, 8), Vector2(r.size.x - 16, 4)), Color(1, 1, 1, .8))
-	if lit and rank >= 4: # 유물 등급부터는 모서리에 보석이 박힌다
+	if lit and rank >= 4: # 유적 등급부터는 모서리에 보석이 박힌다
 		for q in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
 			var m: Vector2 = q + (r.get_center() - q).sign() * 5
 			c.draw_rect(Rect2(m - Vector2(5, 5), Vector2(10, 10)), Color("1f1830"))

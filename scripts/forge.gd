@@ -176,7 +176,7 @@ func broken() -> void:
 	c.size = Vector2(minf(520, size.x - 40), 200)
 	c.position = Vector2((size.x - c.size.x) / 2, size.y / 2 + 120)
 	c.modulate.a = 0
-	ui.label(c, "%s +%d은 부서졌습니다…\n%s 골드를 건졌습니다" % [it.n, was, Ui.num(lost)], 24, Color("fff0e0"), HORIZONTAL_ALIGNMENT_CENTER, true)
+	ui.label(c, "%s +%d은 부서졌습니다…\n%s G를 건졌습니다" % [it.n, was, Ui.num(lost)], 24, Color("fff0e0"), HORIZONTAL_ALIGNMENT_CENTER, true)
 	ui.button(c, "닫기", func(): close.call(), true)
 	c.create_tween().tween_property(c, "modulate:a", 1.0, .4).set_delay(.9)
 

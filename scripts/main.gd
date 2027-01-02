@@ -28,6 +28,7 @@ func _ready() -> void:
 	hud.visible = false
 	l.add_child(hud)
 	ui.v = v
+	ui.at_home = func(): return arena.home and not arena.hero.dead
 	ui.sfx = sfx
 	ui.bot = bot
 	l.add_child(ui)
@@ -42,6 +43,7 @@ func _ready() -> void:
 	hud.relic.connect(func(id): hold(func(): ui.peek_run(id, hud.shelf()[id])))
 	hud.map.connect(func(): hold(ui.guide))
 	hud.visit.connect(visit)
+	hud.about.connect(func(id): hold(func(): ui.coin_note(id)))
 	hud.grow.connect(func(): hold(ui.sprout))
 	hud.still = func(k): return KEYS.keys().any(func(x): return KEYS[x] == k and Input.is_physical_key_pressed(x)) or JOY.keys().any(func(x): return JOY[x] == k and Input.is_joy_button_pressed(0, x))
 	arena.got.connect(got)
@@ -171,16 +173,18 @@ func enter(id: String) -> void:
 		"gate": ui.hunt()
 		"wear":
 			Hall.suit = ""
+			Hall.from = resume
 			Hall.open(ui)
 		"codex": ui.codex(resume)
-		"gacha": ui.gacha()
+		"gacha": ui.gacha(resume)
 		"pet":
 			ui.pal = ""
-			ui.ranch()
+			ui.gear(resume, "pet")
 		"dojo":
 			if v.points() > 0: ui.desk = "level"
 			ui.dojo()
 		"sell": ui.shop(resume)
+		"town": resume()
 		_: ui.gear(resume, id)
 
 func play() -> void:
@@ -280,7 +284,7 @@ func gain(got: Dictionary, paid: int) -> void: # 만남과 돌림판이 주는 �
 	if got.has("coin"):
 		if v.rng.randf() < .5:
 			v.run.gold += paid * 2
-			shout("앞면! 골드 +%s" % Ui.num(paid * 2), Color("ffe070"))
+			shout("앞면! +%s G" % Ui.num(paid * 2), Color("ffe070"))
 		else:
 			shout("뒷면…", Color("b8c0d8"))
 			sfx.play("fall")
@@ -402,6 +406,7 @@ func on_act(id: String, arg) -> void:
 		"title": pass_by(opening)
 		"go":
 			sfx.play("gate" if arg == "gate" else "tap")
+			if arg == "town": return resume()
 			ui.now = ""
 			enter(arg)
 		"resume": pass_by(play)
@@ -493,7 +498,7 @@ func _process(dt: float) -> void:
 	arena.pad.move = m.normalized() if m else hud.move()
 	if arena.home and not arena.yard: return
 	arena.pad.hand = Input.is_physical_key_pressed(KEY_J) or Input.is_joy_button_pressed(0, JOY_BUTTON_X) or "atk" in hud.held.values() or (not hud.touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
-	arena.pad.hold = arena.pad.hand or (hud.touch and v.save.opt.auto and arena.hero.eager())
+	arena.pad.hold = arena.pad.hand or (v.save.opt.auto and arena.hero.eager())
 	if arena.pad.mouse:
 		arena.pad.aim = arena.to_ground(get_viewport().get_mouse_position()) + Vector2(0, .5) - arena.hero.p
 
@@ -515,11 +520,14 @@ func _input(e: InputEvent) -> void: # 마지막에 만진 것으로 조작 안�
 		ui.set_pad(false)
 func joy(b: int) -> void:
 	if arena.paused:
+		var d: Dock = ui.find_child("dock", false, false)
+		if d and b in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]: return d.step(1 if b == JOY_BUTTON_RIGHT_SHOULDER else -1)
 		if b == JOY_BUTTON_B or arena.home and b == JOY_BUTTON_BACK or (b in [JOY_BUTTON_START, JOY_BUTTON_BACK] and ui.now in ["paused", "gear"]): ui.cancel()
 	elif b == JOY_BUTTON_START: hold(ui.paused)
 	elif b == JOY_BUTTON_BACK: open_bag()
 	elif arena.home and b == JOY_BUTTON_Y: hold(ui.guide)
 	elif b == JOY_BUTTON_DPAD_UP and hud.bubble(): hold(ui.sprout)
+	elif b == JOY_BUTTON_LEFT_STICK and hud.auto_at().size: hud.flip_auto()
 	elif JOY.has(b): hud.press(JOY[b])
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton and e.pressed: joy(e.button_index)
@@ -545,6 +553,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if arena.home and k in [KEY_ENTER, KEY_KP_ENTER, KEY_F]: return arena.use()
 	if arena.home and k >= KEY_0 and k <= KEY_9: return visit(Arena.PLACES.keys()[(k - KEY_0 + 9) % 10]) # 숫자로 바로 가기
 	if k == KEY_T and hud.bubble(): return hold(ui.sprout)
+	if k == KEY_V and hud.auto_at().size: return hud.flip_auto()
 	if KEYS.has(k):
 		hud.touch = false
 		hud.press(KEYS[k])

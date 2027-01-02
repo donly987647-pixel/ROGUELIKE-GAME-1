@@ -67,7 +67,7 @@ func work() -> void:
 		cool = o.cd
 		if not a.live: return
 		hop = .3
-		a.hero.heal(a.hero.st.hp * .04)
+		a.hero.heal(a.hero.st.hp * .03 / D.MILD) # 적힌 그대로 3%
 		a.fx.burst(a.hero.p, Color("a8e0ff"), 16, 6, 1.4)
 		a.fx.ring(a.hero.p, 1.8, Color("a8f0c0"), .4)
 		a.sfx.play("heal", 1.4)

@@ -37,7 +37,7 @@ static func cast(h: Hero, id: String) -> void:
 # ---------- 검 ----------
 static func spin(h: Hero) -> void:
 	h.act.dur = .5
-	h.act.mv = .9
+	h.act.mv = 1.0
 	for i in 4: h.a.later(i * .11, func():
 		h.a.fx.slash(h.p, i * 1.9, 4.2, [PINK, SUN, SKY, Color.WHITE][i], .2)
 		h.a.fx.slash(h.p, i * 1.9 + PI, 4.2, Color.WHITE, .2)
@@ -90,7 +90,7 @@ static func flit(h: Hero) -> void: # 가까운 적 여섯을 차례로 베고 �
 		h.a.fx.puff(h.p))
 static func guard(h: Hero) -> void: # 막아 내면 두 배로 돌려준다
 	h.act.dur = .75
-	h.act.mv = .5
+	h.act.mv = 1.0
 	h.safe = maxf(h.safe, .8)
 	h.parry = .8
 	h.a.fx.ring(h.p, 1.8, SKY, .75)
@@ -130,7 +130,7 @@ static func leap(h: Hero) -> void:
 		if h.a.strike(h.p, 4, 4.2, {"skill": true, "push": 12, "stun": .6}) > 0: h.a.freeze(.08))
 static func whirl(h: Hero) -> void: # 걸어 다니며 도는 팽이
 	h.act.dur = 1.9
-	h.act.mv = .85
+	h.act.mv = 1.0
 	for i in 11: h.a.later(i * .165, func():
 		if h.dead or h.act.get("id", "") not in ["s1", "s2"]: return # 대시로 끊을 수 있다
 		h.a.fx.slash(h.p, i * 2.3, 4.0, SUN if i % 2 else PINK, .2)

@@ -188,6 +188,30 @@ func snail_go() -> void:
 	if f.guard >= 1: return
 	f.guard = 1.0
 	launch(f.face, 13, 9, 4)
+func frog(k: float) -> void: # 폴짝폴짝 다가오다가 표시한 자리로 뛰어내린다
+	t_ -= k
+	f.turn(n, minf(1, k * 6))
+	if t_ > 0: near(k, 1.7) # 뛰는 동안
+	elif t_ < -.45:
+		t_ = .3
+		f.hop = .3
+	if l < 7.5 and ready():
+		d_ = a.fit(f.p + (a.hero.p - f.p).limit_length(6.5), f.r)
+		f.warn({"p": d_, "r": 1.7, "t": t(1.0), "boom": true, "own": true})
+		f.wind(.6)
+func frog_go() -> void:
+	f.bound(d_, .4 / f.fast())
+	f.cool = 2.4 / f.fast()
+func shroom(k: float) -> void: # 느릿느릿 다가와 포자를 뿜는다. 포자 밭에서는 걸음이 느려진다
+	near(k)
+	f.turn(n, minf(1, k * 5))
+	if l < 3.4 and ready():
+		f.warn({"p": f.p, "r": 2.7, "t": t(.85), "boom": true, "own": true})
+		f.wind(.85)
+func shroom_go() -> void:
+	f.cool = 3.2 / f.fast()
+	for i in 5: a.goo.append([a.fit(f.p + (Vector2.from_angle(TAU * i / 4) * 1.5 if i else Vector2.ZERO), .4), 1.1, 3.6, Color("e0a8c8")])
+	a.fx.candy(f.p, 10, 5)
 
 # ---------- 민트 빙수 설원 ----------
 func ice(k: float) -> void: # 벽에 닿을 때까지 곧게 미끄러진다
@@ -248,6 +272,30 @@ func bat(k: float) -> void: # 머리 위로 날아와 고드름을 떨구고 달
 		for i in 3: f.warn({"p": a.fit(f.p + (Vector2.from_angle(TAU * i / 2 + t_) * 2.1 if i else Vector2.ZERO), .4), "r": 1.35, "t": t(.75 + i * .15), "boom": true, "own": true})
 		f.wind(.35)
 func bat_go() -> void: f.cool = 2.6 / f.fast()
+func seal(k: float) -> void: # 코로 눈공을 굴린다. 눈공은 벽에서 두 번 튕긴다
+	apart(k, 4.5, 7.5)
+	f.turn(n)
+	if l < 10 and ready():
+		f.face = n
+		f.warn({"p": f.p, "line": 9.0, "w": .9, "dir": n, "t": t(.7), "dmg": 0.0})
+		f.wind(.7)
+func seal_go() -> void:
+	shoot(f.p + f.face * .7, f.face * 8.5, {"r": .5, "bounce": 2, "life": 3.0})
+	a.sfx.play("slam", 1.6)
+func flake(k: float) -> void: # 여섯 갈래로 얼음 바늘, 다음에는 그 사이로
+	t_ += k
+	apart(k, 3.5, 6.5)
+	f.move(Vector2(0, sin(t_ * 4)) * k, k)
+	f.turn(n)
+	if l < 8 and ready():
+		d_ = n.rotated(PI / 6 * (c_ % 2))
+		for i in 6: f.warn({"p": f.p, "line": 4.5, "w": .3, "dir": d_.rotated(TAU * i / 6), "t": t(.75), "dmg": 0.0})
+		f.wind(.75)
+func flake_go() -> void:
+	c_ += 1
+	for j in 2: f.then(j * .4, func(): for i in 6: shoot(f.p, d_.rotated(TAU * i / 6 + j * PI / 6) * 6.5, {"life": 1.5}))
+	a.sfx.play("cast", 1.6)
+	f.rest(.8)
 
 # ---------- 초코 용암 화산 ----------
 func chili(k: float) -> void: # 매워서 마구 뛰어다닌다. 지나간 자리가 뜨겁다
@@ -331,7 +379,64 @@ func volcano_go() -> void:
 		a.fx.text(f.p, "헉헉…", Color("ffe0a0"), 34, 2.4))
 	f.rest(1.7)
 
+func crab(k: float) -> void: # 옆걸음으로 다가와 집게를 두 번 휘두른다
+	t_ -= k
+	if t_ <= 0:
+		t_ = randf_range(.7, 1.3)
+		f.side = -f.side
+	go(n.rotated(f.side * (1.15 if l > 2.4 else 1.5)), k, 1.0 if l > 1.8 else .4)
+	f.turn(n, minf(1, k * 8))
+	if l < f.r + 1.9 and ready(): claw(.6)
+func claw(x: float) -> void:
+	f.face = n
+	f.warn({"p": f.p, "r": f.r + 2.2, "arc": 2.0, "dir": n, "t": t(x), "swing": true})
+	f.wind(x)
+func crab_go() -> void:
+	c_ += 1
+	if c_ % 2 == 0: return f.rest(.9)
+	f.rest(.12)
+	f.then(.14, func(): claw(.45))
+func candle(k: float) -> void: # 발밑에 불씨를 던진다
+	apart(k, 5, 8)
+	f.turn(n)
+	if l < 9 and ready():
+		f.face = n
+		f.wind(.45)
+func candle_go() -> void:
+	for i in 2: f.then(i * .35, func():
+		f.warn({"p": a.fit(a.hero.p, .5), "r": 1.35, "t": t(.9), "boom": true, "pool": 2.2})
+		a.sfx.play("cast", 1.2))
+
 # ---------- 별사탕 구름섬 ----------
+func brolly(k: float) -> void: # 우산을 펴면 단단하다. 접고 빙글 돌며 날아든 뒤가 기회
+	t_ += k
+	f.guard = .35 if f.cool < 1.1 else 1.3
+	f.swing = 0
+	near(k, .9) if l > 4.5 else go(n.orthogonal() * f.side, k, .8)
+	f.turn(n, minf(1, k * 7))
+	if l < 7 and ready():
+		f.guard = 1.0
+		aim(8, 1.1, .6)
+func brolly_go() -> void:
+	launch(f.face, 17, 8)
+	f.cool = 2.8 / f.fast()
+func mouse(k: float) -> void: # 쪼르르 달려와 한 번 찌르고 달아난다
+	if t_ > 0 and c_ == 9:
+		t_ -= k
+		go(-n.rotated(sin(a.clock * 6) * .5), k)
+		f.turn(-n, minf(1, k * 10))
+		if t_ <= 0: c_ = 0
+		return
+	near(k)
+	f.turn(n, minf(1, k * 9))
+	if l < f.r + 1.4 and ready():
+		f.face = n
+		f.warn({"p": f.p, "r": f.r + 1.7, "arc": 1.1, "dir": n, "t": t(.45), "swing": true})
+		f.wind(.45)
+func mouse_go() -> void:
+	c_ = 9
+	t_ = 1.4
+	f.rest(.1)
 func halo(k: float) -> void: # 별 셋이 둘레를 돌며 지키다가 한꺼번에 날아온다
 	apart(k, 4.5, 7)
 	f.turn(n)
@@ -513,3 +618,62 @@ func drum2() -> void: # 번갈아 울리는 여덟 조각
 	var g := f.look().angle()
 	for i in 8: slice(g + TAU * i / 8, TAU / 8, 8.0, .9 + .6 * (i % 2))
 	end(1.9)
+func toadking0() -> void: # 세 번 뛰어내린다. 내려앉을 때마다 물결이 퍼진다
+	for i in 3: f.then(i * 1.05, func():
+		var g: Vector2 = a.fit(a.hero.p, f.r)
+		spot(g, 2.6, .9)
+		f.then(.46, func(): f.bound(g, .42 / f.fast()))
+		f.then(.94, func(): f.radial(8, 6.5, randf())))
+	end(3.5)
+func toadking1() -> void: # 길게 뻗는 혀
+	for i in 3: f.then(i * .6, func(): bar(f.p, f.look(), 11, 1.3, .75))
+	end(2.3)
+func toadking2() -> void: # 꺼억: 튕기는 푸딩 방울
+	a.fx.text(f.p, "꺼억!", Color("ffd870"), 44, 4)
+	for i in 2: f.then(.5 + i * .7, func(): fan(4, 7.5, .5, (i - .5) * .25, {"r": .5, "bounce": 2, "life": 3.2}))
+	end(1.9)
+func moose0() -> void: # 뿔 돌진, 멈춘 자리에서 얼음 조각
+	rush(15, 2.4, 20, .8)
+	f.then(1.7, func(): gapwave(16, 7, 2))
+	end(2.7)
+func moose1() -> void: # 빙하 도끼: 왼쪽, 오른쪽, 그리고 한 바퀴
+	var g := f.look().angle()
+	for i in 2: slice(g + (i * 2 - 1) * .8 * f.side, 1.7, 5.6, .7 + i * .5)
+	ring(f.p, 0, 4.6, 1.9)
+	end(2.5)
+func moose2() -> void: # 발을 구르면 고드름이 줄지어 솟는다
+	var g := f.look().angle()
+	for j in 5: for i in 4: spot(f.p + Vector2.from_angle(g + TAU * j / 5) * (2.4 + i * 2.1), 1.15, .75 + i * .18)
+	end(1.8)
+func scorpion0() -> void: # 꼬리로 발밑을 찌른다. 찌른 자리가 끓는다
+	for i in 5: f.then(i * .42, func(): spot(a.hero.p, 1.35, .8, {"pool": 2.6}))
+	end(3.1)
+func scorpion1() -> void: # 집게, 집게, 꼬리
+	for i in 2: f.then(i * .6, func(): f.cleave(f.r + 2.8, 1.8, .55))
+	f.then(1.2, func(): bar(f.p, f.look(), 10, 1.6, .75))
+	end(2.3)
+func scorpion2() -> void: # 모래 속으로 파고들었다가 솟구친다
+	a.fx.puff(f.p, Color("e0b070"), 12, 1.2)
+	var g: Vector2 = a.fit(a.hero.p, f.r)
+	f.under = 1.1
+	spot(g, 2.8, 1.1)
+	f.then(.9, func():
+		f.p = g
+		f.was = g)
+	f.then(1.15, func():
+		f.under = 0.0
+		f.radial(10, 7, randf()))
+	end(2.0)
+func griffin0() -> void: # 두 번 덮치고, 날아든 자리에 깃털이 퍼진다
+	for i in 2: f.then(i * 1.35, func():
+		rush(13, 2.2, 24, .7)
+		f.then(1.25, func(): f.radial(9, 6.5, randf())))
+	end(3.1)
+func griffin1() -> void: # 깃털 부채 세 번
+	for i in 3: f.then(.35 + i * .42, func(): fan(5 + i % 2, 9.5, .2))
+	end(1.9)
+func griffin2() -> void: # 날갯짓: 밀어내며 고리가 안에서 밖으로
+	a.fx.text(f.p, "휘이잉!", Color("ffd8f0"), 44, 4)
+	blow(11, 2.6, 1.3)
+	rings(3, 2.5, .85, .4)
+	end(2.1)

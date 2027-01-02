@@ -406,12 +406,9 @@ func town() -> void:
 const PLACES := {
 	"gate": {"p": Vector2(0, -6.6), "w": 4.7, "h": 5.3, "n": "디저트 던전", "s": "던전", "i": "q_gate", "d": "모험을 떠난다", "who": "", "say": ["보라색 문 너머가 던전이에요"]},
 	"smith": {"p": Vector2(-9.1, 3.1), "w": 3.1, "h": 3.1, "n": "대장간", "s": "강화", "i": "u_hammer", "d": "강화 · 합성 · 팔기", "who": "npc_smith", "say": ["단단하게 구워 줄게!", "같은 장비를 모으면 한 등급 위로!", "+4까지는 마음 놓고 두드려", "+5부터는 부서질 수도 있어!", "주문서는 아껴 쓰는 게 좋아"]},
-	"sell": {"p": Vector2(-9.3, -6.6), "w": 3.1, "h": 3.15, "n": "상점", "s": "상점", "i": "u_shop", "d": "강화석 · 주문서 · 물건 사기", "who": "npc_sell", "say": ["강화석 있어요, 강화석!", "필요 없는 장비는 내가 살게", "뽑기 한번 해 볼래?"]},
-	"codex": {"p": Vector2(-16.8, 3.1), "w": 3.1, "h": 3.15, "n": "도감관", "s": "도감", "i": "q_codex", "d": "수집 기록과 확률표", "who": "npc_codex", "say": ["쉿, 도서관이에요", "아직 못 본 건 ???로 남아요"]},
-	"gacha": {"p": Vector2(9.2, -6.6), "w": 3.0, "h": 3.4, "n": "두근두근 뽑기방", "s": "뽑기", "i": "q_gacha", "d": "장비 뽑기 · 펫 알 뽑기", "who": "npc_gacha", "say": ["돌리면 나온다! 뭐가?", "색이 바뀌면 숨 참아!", "오늘은 느낌이 좋은걸?"]},
-	"dojo": {"p": Vector2(9, 3.1), "w": 3.6, "h": 3.0, "n": "수련장", "s": "기술", "i": "q_dojo", "d": "레벨업 · 무기 기술", "who": "npc_dojo", "say": ["하나, 둘, 쫀득!", "기술은 둘까지 가져간다", "무기마다 필살기가 달라"]},
-	"wear": {"p": Vector2(16.7, -6.6), "w": 3.0, "h": 3.55, "n": "명예의 전당", "s": "명예", "i": "q_wear", "d": "칭호 · 현상수배 · 수집", "who": "npc_wear", "say": ["용사님의 업적을 새겨 드려요!", "오늘의 수배범을 확인하세요"]},
-	"pet": {"p": Vector2(-16.5, -6.6), "w": 2.4, "h": 2.75, "n": "펫 목장", "s": "펫", "i": "q_pet", "d": "알 깨우기 · 펫 고르기", "who": "npc_pet", "say": ["다들 착하고 귀여워요", "보스가 알을 떨어뜨린대요", "같이 다니면 쑥쑥 커요"]},
+	"sell": {"p": Vector2(-9.3, -6.6), "w": 3.1, "h": 3.15, "n": "상점", "s": "상점", "i": "u_shop", "d": "강화석과 물건 사기 · 뽑기", "who": "npc_sell", "say": ["강화석 있어요, 강화석!", "필요 없는 장비는 내가 살게", "뽑기 한번 해 볼래?"]},
+	"dojo": {"p": Vector2(9, 3.1), "w": 3.6, "h": 3.0, "n": "수련장", "s": "수련", "i": "q_dojo", "d": "레벨업 · 무기 기술", "who": "npc_dojo", "say": ["하나, 둘, 쫀득!", "기술은 둘까지 가져간다", "무기마다 필살기가 달라"]},
+	"wear": {"p": Vector2(9.3, -6.6), "w": 3.0, "h": 3.55, "n": "명예의 전당", "s": "기록", "i": "q_wear", "d": "칭호 · 현상수배 · 도감", "who": "npc_wear", "say": ["용사님의 업적을 새겨 드려요!", "오늘의 수배범을 확인하세요"]},
 }
 # 연습장: 고리 길 안의 허수아비 셋. 둘레에 들어서면 싸울 때와 똑같이 움직인다
 const RANGE := Vector2(0, 10.9)
@@ -465,7 +462,8 @@ const POND := [Vector2(-11.6, 11.8), Vector2(5.2, 2.5)] # town.py의 POND와 같
 const RIDE := Vector2(11.2, 12.6) # 회전목마
 const YARD := [["fountain", Vector2(0, 1.1), 1.9], ["carousel", RIDE, 2.2],
 	["lamp", Vector2(-4.7, -2.7), .3], ["lamp", Vector2(4.7, -2.7), .3], ["lamp", Vector2(-4.7, 6.8), .3], ["lamp", Vector2(4.7, 6.8), .3],
-	["bench", Vector2(-13.4, 8.8), .8], ["bench", Vector2(15.6, 14), .8], ["bench", Vector2(16, 3.6), .8], ["big0_2", Vector2(14.4, 1.4), .7], ["big0_1", Vector2(17.8, 1.9), .7],
+	["big0_1", Vector2(-15.2, -7.4), .7], ["big0_0", Vector2(-17.6, -6.2), .7], ["bench", Vector2(-15.4, -4.6), .8], ["big0_2", Vector2(15.4, -7.4), .7], ["big0_1", Vector2(17.7, -6.4), .7],
+	["big0_2", Vector2(-15.2, 2.2), .7], ["big0_0", Vector2(-17.7, 3.4), .7], ["bench", Vector2(-13.4, 8.8), .8], ["bench", Vector2(15.6, 14), .8], ["bench", Vector2(16, 3.6), .8], ["big0_2", Vector2(14.4, 1.4), .7], ["big0_1", Vector2(17.8, 1.9), .7],
 	["big0_0", Vector2(-17.8, 8.9), .7], ["big0_1", Vector2(-17.8, 13.8), .7], ["big0_0", Vector2(17.6, 9.6), .7], ["big0_1", Vector2(17.8, 13.8), .7]]
 const FOLK := [["jelly", Vector2(3.4, 4.6), 0.0], ["mallow", Vector2(-10.6, -4.4), 1.4], ["choco", Vector2(11.4, -4.4), 2.3], ["pop", Vector2(-13.4, 5), 3.6], ["popping", Vector2(12.6, 7.6), 5.2]]
 func shores() -> void: # 연못에는 못 들어간다
@@ -752,10 +750,9 @@ func smash(q: Vector2, r: float) -> void: # 병과 상자를 부순다
 	for o in pots.duplicate():
 		if o[0].distance_to(q) > r + .5: continue
 		pots.erase(o)
-		fx.burst(o[0], Color("ff5a7a") if o[1] == "jar0" else Color("c88a50") if o[1] == "box" else Color("8ad0f0"), 14, 7, .5)
-		fx.puff(o[0], Color.WHITE, 3)
+		fx.burst(o[0], Color("ff5a7a") if o[1] == "jar0" else Color("c88a50") if o[1] == "box" else Color("8ad0f0"), 22, 8, .6)
+		fx.puff(o[0], Color.WHITE, 5)
 		sfx.play("crack", randf_range(.9, 1.2))
-		if randf() < .4: put({"gold": roundi(randf_range(1, 4) * D.rich(v.run))}, o[0], 1.5)
 
 func later(t: float, f: Callable) -> void: events.append([t, f])
 func freeze(t: float) -> void: stop = maxf(stop, t)
@@ -942,7 +939,9 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 	if not own:
 		v.learn(roundi((D.XP.boss if f.boss else D.XP.elite if f.elite else D.XP.mob) * D.lesson(v.run.tier)))
 		if f.boss or f.elite: v.run.trophy = int(v.run.get("trophy", 0)) + 1
-	if f.elite and not own: v.count("elites")
+	if f.elite and not own:
+		v.count("elites")
+		if f.id in D.CHIEF: v.count("e_" + f.id)
 	if f == thief and not own: v.count("thieves")
 	if v.run.kind == "rush" and not own and live and timer > 0:
 		eaten += 1
@@ -1093,9 +1092,9 @@ func spill(f: Foe) -> void:
 	elif f.elite:
 		for i in 7: put({"gold": roundi(randf_range(6, 10) * g)}, f.p, 4)
 		pebbles(D.stones("elite", v.run), f.p, 3)
-		if randf() < D.ELITE_DROP * D.drops_up(v.run.tier): put({"it": v.drop("elite")}, f.p, 3)
+		if randf() < D.ELITE_DROP * D.drops_up(v.run.tier): put({"it": v.drop("elite", f.id)}, f.p, 3)
 	else:
-		if randf() < .44: put({"gold": roundi(randf_range(3, 7) * g)}, f.p, 2.5)
+		if randf() < .75: put({"gold": roundi(randf_range(2, 5) * g)}, f.p, 2.5) # 골드는 몬스터에게서만 나온다
 		if randf() < D.MOB_DROP * D.drops_up(v.run.tier): put({"it": v.drop("mob")}, f.p, 2.5)
 
 func pebbles(n: int, q: Vector2, wide: float) -> void: # 강화석을 몇 덩이로 나눠 떨군다
@@ -1111,7 +1110,7 @@ func put(o: Dictionary, q: Vector2, wide: float) -> void:
 		var r: int = o.it.r
 		var c: Color = D.tint(o.it)
 		var e := r - 1
-		if r >= 4: # 유물 등급부터는 온 세상이 잠깐 멈춘다
+		if r >= 4: # 유적 등급부터는 온 세상이 잠깐 멈춘다
 			if showy and live and (foes or shots or zones): # 싸우는 중이면 다 보여 줄 때까지 멈춘다. 대시를 누르면 바로 이어진다
 				hush = maxf(hush, 1.0 + .2 * (r - 4))
 				hero.want.erase("dash")

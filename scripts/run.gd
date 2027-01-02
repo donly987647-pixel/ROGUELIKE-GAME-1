@@ -60,17 +60,16 @@ static func next_act(v: Vault) -> void:
 const GUEST := .34 # 놀러 온 적의 몫
 static func elite(l: Dictionary, run: Dictionary, rng: RandomNumberGenerator) -> String: # 셋 가운데 둘은 그 막의 고유 정예. 같은 정예가 잇달아 나오지 않는다
 	if rng.randf() > .7: return l.foes[rng.randi() % 5]
-	var i := rng.randi() % 2
-	if l.chief[i] == run.get("led", ""): i = 1 - i
+	var i: int = rng.randi() % l.chief.size()
+	if l.chief[i] == run.get("led", ""): i = (i + 1 + rng.randi() % (l.chief.size() - 1)) % l.chief.size()
 	run.led = l.chief[i]
 	return l.chief[i]
 # 이 방에 나올 적 무리들. 무리마다 [적 종류, 정예 여부]
 static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var f: Array = D.here(run).foes
 	var fresh: bool = run.act == 0 and run.room == 0 and run.get("deep", 0) < 2 # 첫 방은 네 가지만
-	var guest: Array = D.here(run).more.duplicate() # 방마다 넷 가운데 둘이 놀러 온다
-	guest.remove_at(rng.randi() % 4)
-	guest.remove_at(rng.randi() % 3)
+	var guest: Array = D.here(run).more.duplicate() # 방마다 여섯 가운데 둘이 놀러 온다
+	while guest.size() > 2: guest.remove_at(rng.randi() % guest.size())
 	var one := func(r: float) -> String: # 가장 흔한 것부터 드문 것까지
 		if not fresh:
 			if r < GUEST: return guest[int(r / GUEST * 2)]

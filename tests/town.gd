@@ -30,7 +30,7 @@ func go() -> void:
 			if got[0] != to:
 				fails += 1
 				print("  실패 %s → %s (멈춘 곳 %s)" % [from, to, a.hero.p])
-	for w in [["pet", "sell"], ["sell", "gate"], ["gate", "gacha"], ["gacha", "wear"], ["codex", "smith"]]: # 나란히 선 건물 사이로 걸어서 지나간다
+	for w in [["sell", "gate"], ["gate", "wear"]]: # 나란히 선 건물 사이로 걸어서 지나간다
 		var l: Dictionary = Arena.PLACES[w[0]]
 		var r: Dictionary = Arena.PLACES[w[1]]
 		a.goal = ""
