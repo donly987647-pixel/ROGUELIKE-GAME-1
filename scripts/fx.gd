@@ -182,11 +182,15 @@ func draw_text(c: CanvasItem, me := Vector2.INF, roof := -INF) -> void: # roof: 
 			else: p.y -= o.y + 40 # 말은 머리 위로
 			a *= .6 # 용사 곁에서는 비쳐 보인다
 		if not t[6]: p.y = maxf(p.y, roof)
-		var f: Font = Ui.F11 if z == 12 and not t[2].ends_with("!") else Ui.B11
-		var k := 1.0 + .4 * maxf(0, 1 - t[5] / .1) # 톡 튀어나온다
+		var hot: bool = t[6] > 0 and t[2].ends_with("!") # 치명타
+		var f: Font = Ui.F11 if z == 12 and not t[6] else Ui.B11 # 숫자는 굵게
+		var k := 1.0 + (1.1 if hot else .5) * maxf(0, 1 - t[5] / (.14 if hot else .1)) # 톡 튀어나온다
+		if hot and not few: # 뒤에서 별이 터진다
+			var e := minf(1, t[5] / .3)
+			Art.put(c, "spark", p + Vector2(100, -4), Vector2.ONE * (2.4 + 2.2 * e), .4 + e, Color(1, .72, .2, .75 * (1 - e)))
 		c.draw_set_transform(p + Vector2(100, 0), 0, Vector2(k, k))
 		p = Vector2(-100, 0)
-		c.draw_string_outline(f, p, t[2], HORIZONTAL_ALIGNMENT_CENTER, 200, z, 4, Color(.29, .1, .2, a))
+		c.draw_string_outline(f, p, t[2], HORIZONTAL_ALIGNMENT_CENTER, 200, z, 6 if hot else 5 if t[6] else 4, Color(.45, .1, .08, a) if hot else Color(.14, .07, .16, a))
 		c.draw_string(f, p, t[2], HORIZONTAL_ALIGNMENT_CENTER, 200, z, Color(t[3], a))
 	c.draw_set_transform(Vector2.ZERO)
 

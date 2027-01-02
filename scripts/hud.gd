@@ -26,8 +26,47 @@ var lv_show := 0
 var xp_pop := 0.0
 var lv_pop := 0.0
 var jack := []           # 유적 등급 이상 획득 [아이템, 남은 시간]
-var gold_pop := 0.0
 var gold_was := 0
+var gold_show := 0.0     # 지갑의 숫자가 굴러 올라간다
+var flights := []        # 지갑, 가방, 경험 막대로 날아가는 것 {k, ic, a 떠난 곳, b 굽은 곳, t, all, c, z}
+var thump := {}          # 도착한 곳이 통통 뛴다
+func fly(k: String, at: Vector2, c: Color, ic := "", n := 1) -> void:
+	if a.home or not a.hero: return
+	var from := a.to_screen(at, .6)
+	for i in mini(n, (12 if k == "xp" else 4) if not a.fx.few else 2):
+		if flights.size() > 30: return
+		var s := Vector2.from_angle(randf() * TAU) * (randf_range(30, 90) if k != "bag" else 40.0)
+		flights.append({"k": k, "ic": ic, "a": from, "b": from + s + Vector2(0, -60), "t": -.045 * i, "all": randf_range(.5, .68), "c": c, "z": 46.0 if k == "bag" else 26.0})
+func goal(k: String) -> Vector2:
+	var r := purse()
+	match k:
+		"gold": return r.position + Vector2(24, 20)
+		"stone": return Vector2(r.end.x - 52, r.position.y + 20)
+		"bag": return corner().bag.get_center()
+	return Vector2(80 + 226 * clampf(xp_show, 0, 1), 84 + TOP)
+func flying(dt: float) -> void:
+	for o in flights.duplicate():
+		o.t += dt
+		if o.t < o.all: continue
+		flights.erase(o)
+		thump[o.k] = 1.0
+	for k in thump: thump[k] = maxf(0, thump[k] - dt * 5)
+func flown() -> void:
+	for o in flights:
+		if o.t < 0: continue
+		var to := goal(o.k)
+		for i in range(4, -1, -1): # 꼬리부터
+			var u := clampf(o.t / o.all - i * .035, 0, 1)
+			u = u * u * (1.6 - .6 * u) # 머뭇거리다 빨려 든다
+			var q: Vector2 = o.a.lerp(o.b, u).lerp(o.b.lerp(to, u), u)
+			if i: draw_rect(Rect2((q - Vector2.ONE * (5 - i)).round(), Vector2.ONE * (10 - 2 * i)), Color(o.c, .5 - .09 * i))
+			elif o.k == "xp":
+				draw_rect(Rect2((q - Vector2(6, 6)).round(), Vector2(12, 12)), Color(INK, .7))
+				draw_rect(Rect2((q - Vector2(4, 4)).round(), Vector2(8, 8)), Color("c8ecff"))
+			elif o.k == "gold": pic("coin_%d" % (int(o.t * 24) % 6), q, 36)
+			else:
+				if o.k == "bag": pic("glow", q, 40, Color(o.c, .8))
+				pic(o.ic, q, o.z * (1 - .35 * u))
 var ui: Ui
 var intro := 0.0         # 보스 등장 연출
 var card := 9.0          # 방 이름표가 나온 뒤 지난 시간
@@ -118,7 +157,7 @@ func corners() -> void:
 	var o := corner()
 	for k in ["pause", "bag"]:
 		plate("btn", o[k])
-		pic("u_" + k, o[k].get_center() - Vector2(0, 2), 36)
+		pic("u_" + k, o[k].get_center() - Vector2(0, 2 + 5 * thump.get(k, 0.0)), 36 + 16 * thump.get(k, 0.0))
 	if o.has("leave"): # 훈련장에서 나가기
 		plate("red", o.leave)
 		txt(Vector2(o.leave.position.x, Ui.base(o.leave, 24) - 2), "나가기", 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, o.leave.size.x)
@@ -421,7 +460,7 @@ func _process(dt: float) -> void:
 	toasts = toasts.filter(func(t): return t.t < t.all)
 	study(dt)
 	if banner:
-		banner[2] -= dt
+		banner[2] -= dt * (1.0 if banner[2] > 1.1 or not a.foes.any(func(f): return f.born <= 0) else 3.0) # 적이 나오면 얼른 비켜 준다
 		if banner[2] <= 0: banner = []
 	if jack:
 		jack[1] -= dt
@@ -429,7 +468,8 @@ func _process(dt: float) -> void:
 	for k in bump.keys():
 		bump[k] -= dt
 		if bump[k] <= 0: bump.erase(k)
-	gold_pop = maxf(0, gold_pop - dt * 4)
+	flying(dt)
+	if v.run: gold_show = move_toward(gold_show, v.run.gold, dt * maxf(20, absf(v.run.gold - gold_show) * 7))
 	queue_redraw()
 
 func study(dt: float) -> void: # 경험 막대: 얻으면 반짝이며 차오르고, 레벨이 오르면 끝까지 찼다가 처음부터
@@ -451,7 +491,7 @@ func xp_bar(r: Rect2) -> void: # 파란 경험 막대와 레벨 딱지
 	var q := r.grow(-3)
 	draw_rect(q, Color("4a4a78"))
 	var w := q.size.x * clampf(xp_show, 0, 1)
-	draw_rect(Rect2(q.position, Vector2(w, q.size.y)), Color("4aa8ff").lerp(Color.WHITE, maxf(xp_pop * .7, lv_pop)))
+	draw_rect(Rect2(q.position, Vector2(w, q.size.y)), Color("4aa8ff").lerp(Color.WHITE, maxf(maxf(xp_pop * .7, lv_pop), thump.get("xp", 0.0))))
 	draw_rect(Rect2(q.position, Vector2(w, 3)), Color("b8e4ff"))
 const TOP := 34 # 맨 윗줄(레벨과 골드)의 높이
 func worth(p: Vector2) -> void: # 맨 왼쪽 위: 레벨, 그 오른쪽에 가진 골드
@@ -562,6 +602,7 @@ func _draw() -> void:
 		if not tall: cx = minf(cx, purse().position.x - w / 2 - 12)
 		blag = maxf(boss.hp / boss.top, lerpf(blag, boss.hp / boss.top, .05))
 		gauge(Rect2(cx - w / 2, 12, w, 32), boss.hp / boss.top, blag, Color("c060f0") if not boss.raged else Color("ff4a3a"))
+		if not boss.raged: draw_rect(Rect2(cx - w / 2 + w * D.TURN - 2, 14, 4, 28), INK) # 여기서 두 번째 모습이 된다
 		pic("u_boss", Vector2(cx - w / 2, 27), 48)
 		txt(Vector2(cx - w / 2, 37), D.BOSS_KO[D.boss(run)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, w)
 	else: # 막과 방
@@ -595,16 +636,16 @@ func _draw() -> void:
 		Notice.tip(self, tip_, 200.0 if not tall else 388.0)
 	if card < 1.7 and not banner: room_card()
 	# 이번 막에서 모은 것
-	if run.gold != gold_was:
-		if run.gold > gold_was: gold_pop = 1
-		gold_was = run.gold
+	if run.gold < gold_was or absf(run.gold - gold_was) > 1e5: gold_show = run.gold # 썼거나 새 모험이다
+	gold_was = run.gold
 	var r := purse()
 	draw_style_box(Ui.skin("dark", 0, Color(1, 1, 1, .85)), r)
-	txt(r.position + Vector2(12, 27), "이번 막", 20, Color("ffb890"))
-	pic("u_gold", r.position + Vector2(86, 20), 24 + gold_pop * 12)
-	txt(r.position + Vector2(101, 27), Stall.short(run.gold) + " G", 20, Color("ffe070"))
+	txt(r.position + Vector2(12, 54), "이번 막", 20, Color("ffb890"))
+	var gp_: float = thump.get("gold", 0.0)
+	pic("u_gold", r.position + Vector2(24, 20 - 3 * gp_), 24 + gp_ * 12)
+	txt(r.position + Vector2(42, 27 - 2 * gp_), Stall.short(roundi(gold_show)) + " G", 20, Color("ffe070").lerp(Color.WHITE, gp_))
 	if run.stone:
-		pic("u_stone", Vector2(r.end.x - 52, r.position.y + 20), 24)
+		pic("u_stone", Vector2(r.end.x - 52, r.position.y + 20), 24 + 12 * float(thump.get("stone", 0.0)))
 		txt(Vector2(r.end.x - 39, r.position.y + 27), str(int(run.stone)), 20, Color("a8dcff"))
 	var n := D.RAR.map(func(_r): return 0)
 	for it in run.bag: n[it.r] += 1
@@ -618,6 +659,7 @@ func _draw() -> void:
 	corners()
 	draw_bubble()
 	skills(h)
+	flown()
 	if (calm() or a.yard) and touch and not v.save.n.has("noted"): # 한 번 보고 나면 더 알려 주지 않는다
 		txt(Vector2(size.x - 470, buttons().s2[0].y - 74), "꾹 누르면 기술 설명", 20, Color("fff3c0"), HORIZONTAL_ALIGNMENT_RIGHT, 450)
 	# 주운 장비
@@ -799,6 +841,11 @@ func loot() -> void: # 바닥 장비의 이름표. 겹치면 위로 쌓는다
 	for o in a.drops:
 		if not o.has("it") or o.t < .45: continue
 		var p := a.to_screen(o.at, 1.5)
+		var near: float = a.hero.p.distance_to(o.at)
+		if o.it.r < 3 and near > 4.5 and a.live: # 싸우는 동안 먼 것은 등급 빛깔만
+			p = a.to_screen(o.at, 1.7)
+			for j in 2: draw_colored_polygon(PackedVector2Array([p + Vector2(0, -9 + j * 3), p + Vector2(9 - j * 3, 0), p + Vector2(0, 9 - j * 3), p + Vector2(-9 + j * 3, 0)]), [INK, D.tint(o.it)][j])
+			continue
 		var ql: Array = D.QUAL[D.q(o.it)]
 		var qw := Ui.F9.get_string_size(ql[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 12
 		var w := Ui.F9.get_string_size(o.it.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 20 + qw
@@ -809,12 +856,13 @@ func loot() -> void: # 바닥 장비의 이름표. 겹치면 위로 쌓는다
 			r.position.y = hit[0].position.y - 30
 		put.append(r)
 		var c: Color = D.tint(o.it)
-		Notice.stairs(self, r.grow(2), INK, 2.0)
-		Notice.stairs(self, r, c.darkened(.1), 2.0)
-		draw_rect(r.grow(-3), Color("1e1a30"))
-		draw_rect(Rect2(r.position + Vector2(3, 3), Vector2(qw - 1, 22)), ql[3])
-		draw_string(Ui.F9, r.position + Vector2(8, 23), ql[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
-		draw_string(Ui.F9, r.position + Vector2(qw, 23), o.it.n, HORIZONTAL_ALIGNMENT_CENTER, w - qw, 20, c.lightened(.4))
+		var see := minf(1, (o.t - .45) * 6) * (.35 if veil(r) < 1 else 1.0) # 용사를 덮으면 비쳐 보인다
+		Notice.stairs(self, r.grow(2), Color(INK, see), 2.0)
+		Notice.stairs(self, r, Color(c.darkened(.1), see), 2.0)
+		draw_rect(r.grow(-3), Color(Color("1e1a30"), see))
+		draw_rect(Rect2(r.position + Vector2(3, 3), Vector2(qw - 1, 22)), Color(ql[3], see))
+		draw_string(Ui.F9, r.position + Vector2(8, 23), ql[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, see))
+		draw_string(Ui.F9, r.position + Vector2(qw, 23), o.it.n, HORIZONTAL_ALIGNMENT_CENTER, w - qw, 20, Color(c.lightened(.4), see))
 
 const KNOB := {"sword": Color("d85060"), "great": Color("ff9a44"), "bow": Color("62c878"), "wand": Color("a884ff"), "dual": Color("44c0d8")}
 func skills(h: Hero) -> void:

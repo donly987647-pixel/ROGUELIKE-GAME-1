@@ -6,6 +6,9 @@ var arena := Arena.new()
 var hud := Hud.new()
 var ui := Ui.new()
 var veil := ColorRect.new()
+var sign_ := Control.new() # 장막이 닫힌 동안 다음에 갈 곳의 팻말
+var post := []             # [그림, 이름, 빛깔]
+var post_k := 0.0
 var bot := false        # 시험용: 입력을 밖에서 준다
 var file := ""
 var fade: Tween
@@ -37,6 +40,10 @@ func _ready() -> void:
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_child(veil)
+	sign_.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sign_.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sign_.draw.connect(draw_sign)
+	l.add_child(sign_)
 	ui.act.connect(on_act)
 	hud.pause.connect(func(): hold(ui.paused))
 	hud.leave.connect(func(): arena.walk_to("leave"))
@@ -63,6 +70,7 @@ func _ready() -> void:
 	arena.wheel.connect(func(): hold(ui.wheel))
 	arena.event.connect(func(): hold(ui.event))
 	arena.junked.connect(hud.junk)
+	arena.taken.connect(func(k, at, c, ic, n): if not bot: hud.fly(k, at, c, ic, n))
 	arena.leveled.connect(hud.level_up)
 	arena.leave.connect(func():
 		sfx.play("gate")
@@ -124,8 +132,38 @@ func options() -> void:
 
 func lift() -> void: # 장막이 걷힌다
 	shade(1, 0, .7)
+func lift_to(ic: String, n: String, c: Color) -> void: # 팻말을 잠깐 보여 주고 걷힌다. 그동안 싸움은 시작하지 않는다
+	if bot: return lift()
+	shade(1, 0, .7, .34)
+	post = [ic, n, c]
+	post_k = 0
+	arena.paused = true
+	var t := create_tween()
+	t.tween_method(func(k):
+		post_k = k
+		sign_.queue_redraw(), 0.0, 1.0, .26)
+	t.tween_interval(.1)
+	t.tween_callback(func(): if ui.now == "" and arena.hero and not arena.hero.dead: arena.paused = false)
+	t.tween_method(func(k):
+		post_k = k
+		sign_.queue_redraw(), 1.0, 2.0, .2)
+	t.tween_callback(func():
+		post = []
+		sign_.queue_redraw())
+func draw_sign() -> void:
+	if not post: return
+	var k := Notice.ease_out(minf(1, post_k * 1.2)) if post_k <= 1 else 1 + (post_k - 1) * .5
+	var al := minf(1, post_k * 4) if post_k <= 1 else 2 - post_k
+	var o := sign_.size / 2 - Vector2(0, 34)
+	Hud.rays(sign_, o, 250 * k, Color(1, .95, .75, .22 * al), post_k * .5, 10)
+	for z in [[66, Color("1f1830")], [60, Color("fff6e0")], [52, post[2]], [44, Color("2f1f30")]]: sign_.draw_circle(o, z[0] * k, Color(z[1], al))
+	Art.fit(sign_, post[0], o, 72 * k, Color(1, 1, 1, al))
+	var w := Notice.wide(Ui.BIG, post[1], 40)
+	var at := Vector2(o.x - w / 2, o.y + 122)
+	sign_.draw_string_outline(Ui.BIG, at, post[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 14, Color(Color("1f1830"), al))
+	sign_.draw_string(Ui.BIG, at, post[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(1, 1, 1, al))
 func drop(s: float) -> void: shade(0, 1, s) # 장막이 내려온다
-func shade(x: float, y: float, s: float) -> void:
+func shade(x: float, y: float, s: float, wait := 0.0) -> void:
 	if fade: fade.kill()
 	veil.material.set_shader_parameter("wide", get_viewport().get_visible_rect().size.aspect())
 	veil.material.set_shader_parameter("k", x)
@@ -134,6 +172,7 @@ func shade(x: float, y: float, s: float) -> void:
 	veil.material.set_shader_parameter("mid", mid)
 	veil.material.set_shader_parameter("paint", Color("2e4a48") if not v.run else [Color("3c6448"), Color("4c7090"), Color("6c3830"), Color("5c5c98"), Color("2a2858")][D.land(v.run)])
 	fade = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if x > y else Tween.EASE_IN)
+	if wait: fade.tween_interval(wait)
 	fade.tween_method(func(k): veil.material.set_shader_parameter("k", k), x, y, s)
 func pass_by(f: Callable) -> void: # 장막을 내리고, 바꾸고, 걷는다
 	if bot: return f.call()
@@ -198,7 +237,8 @@ func play() -> void:
 	if not bot: arena.into = .34
 	arena.paused = false
 	sfx.song("night" if v.run.secret else "boss" if v.run.kind == "boss" and v.run.phase != "camp" else D.here(v.run).song)
-	lift()
+	if v.run.phase == "camp" or v.run.kind == "boss": lift()
+	else: lift_to(Arena.SIGN[v.run.kind], D.ROOM_KO[v.run.kind], hud.ROOM_C.get(v.run.kind, Color("2aa09a")))
 	if v.run.phase == "camp":
 		arena.paused = true
 		ui.secured({"gold": v.run.wong, "xp": 0, "items": v.run.won.map(func(i): return v.find(i)).filter(func(i): return not i.is_empty()), "melted": 0, "boss": D.boss(v.run)}, v.run.act, false)
@@ -211,7 +251,7 @@ func play() -> void:
 	elif v.run.kind == "dark": hud.say("깜깜한 창고", "가까운 곳만 보인다. 빨간 눈을 조심하라", "u_dark", hud.ROOM_C.dark)
 	elif v.run.kind == "rush": hud.say("빨리 먹기 대회", "%d초 안에 %d마리! 해내면 보물과 좋은 유물" % [D.RUSH, D.RUSH_N], "u_rush", hud.ROOM_C.rush)
 	elif v.run.room == 0 and not fresh: hud.say("%s  %s" % [D.where(v.run), D.here(v.run).n], "난이도 %d" % v.run.tier if not v.run.deep else "끝없는 탑", "u_map")
-	hud.card = 0.0 if v.run.kind != "boss" and v.run.phase != "camp" else 9.0
+	hud.card = 9.0 # 방 이름은 장막 위의 팻말이 알려 준다
 	fresh = false
 	if v.run.lunch and v.run.phase != "camp": # 모험 도시락
 		var good: bool = v.run.lunch > 1

@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pix
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import numpy as np
 from PIL import Image
-import cast, icons, world, more, town, land, second, third, fourth, fifth, sixth, seventh, eighth, ninth, eleventh, twelfth, thirteenth, fourteenth, fifteenth, sixteenth, seventeenth, candy, logo, npc, lib
+import cast, icons, world, more, town, land, second, third, fourth, fifth, sixth, seventh, eighth, ninth, eleventh, twelfth, thirteenth, fourteenth, fifteenth, sixteenth, seventeenth, eighteenth, candy, logo, npc, lib
 from lib import S
 from scipy.ndimage import binary_dilation
 got = {}
@@ -43,7 +43,7 @@ def add(n, s):  # 빈 가장자리를 잘라 낸다
     a = mood(n, np.clip(s.a, 0, 255).astype('uint8')); ys, xs = np.nonzero(a[..., 3]); y0, x0 = ys.min(), xs.min()
     if n.startswith('u_s_'): b = tile(n[4:], a[y0:ys.max() + 1, x0:xs.max() + 1]); got[n] = (b, b.shape[1] / 2, b.shape[0] / 2); return
     got[n] = (a[y0:ys.max() + 1, x0:xs.max() + 1], s.ox - x0, s.oy - y0)
-npc.extra(add); cast.sheets(add); sixth.sheets(add); icons.icons(add); world.fx_(add); land.land(add); second.extra(add); third.extra(add); fourth.extra(add); fifth.extra(add); seventh.extra(add); ninth.extra(add); twelfth.extra(add); thirteenth.extra(add); fifteenth.extra(add); sixteenth.extra(add); logo.sheets(add)
+npc.extra(add); cast.sheets(add); sixth.sheets(add); icons.icons(add); world.fx_(add); land.land(add); second.extra(add); third.extra(add); fourth.extra(add); fifth.extra(add); seventh.extra(add); ninth.extra(add); twelfth.extra(add); thirteenth.extra(add); fifteenth.extra(add); sixteenth.extra(add); eighteenth.extra(add); logo.sheets(add)
 for n, (f, w, h) in {**world.PROP, **town.PROP}.items(): s = S(w, h); f(s); add(n, s.outline())
 # ---- 작은 도트로 새로 찍은 것들이 옛 그림을 대신한다. 빛깔을 가라앉히지 않는다
 import tiny, horde, herd, lords, folk, realm

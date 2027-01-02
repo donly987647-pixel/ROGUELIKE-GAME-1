@@ -2296,6 +2296,31 @@ static func relic_card(b: Control, pane: Rect2, r: int, on: bool, hot: bool) -> 
 			for k in [[s + 4, INK], [s, t.lightened(.25)], [s * .45, Color.WHITE]]: b.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k[0]), c + Vector2(k[0], 0), c + Vector2(0, k[0]), c + Vector2(-k[0], 0)]), k[1])
 	if on: # 고른 카드
 		b.draw_rect(Rect2(-5, -5, z.x + 10, z.y + 10), Color("fff3c0"), false, 8)
+static func card_back(c: Control, wide: float, high: float, k: float) -> void: # 유물 카드 뒷면. k는 펼친 너비
+	c.draw_set_transform(Vector2(wide / 2 * (1 - k), 0), 0, Vector2(k, 1))
+	var r := Rect2(0, 0, wide, high)
+	Notice.stairs(c, r, INK, 4.0)
+	Notice.stairs(c, r.grow(-4), Color("d8962c"), 4.0)
+	c.draw_rect(Rect2(12, 4, wide - 24, 4), Color("ffe9a0"))
+	Notice.stairs(c, r.grow(-12), INK, 4.0)
+	var q := r.grow(-16)
+	c.draw_rect(q, Color("35306a"))
+	var z := 32.0 # 마름모 무늬
+	for y in int(q.size.y / z) + 1: for x in int(q.size.x / z) + 1:
+		var o := (q.get_center() + Vector2(x - int(q.size.x / z / 2), y - int(q.size.y / z / 2)) * z)
+		if not q.grow(-12).has_point(o): continue
+		var e := 9.0 if (x + y) % 2 else 5.0
+		c.draw_colored_polygon(PackedVector2Array([o - Vector2(0, e), o + Vector2(e, 0), o + Vector2(0, e), o - Vector2(e, 0)]), Color("4a4590") if (x + y) % 2 else Color("6a62b8"))
+	for i in 4: # 네 귀의 금장식
+		var o := Vector2(q.position.x if i % 2 == 0 else q.end.x, q.position.y if i < 2 else q.end.y)
+		var d := Vector2(1 if i % 2 == 0 else -1, 1 if i < 2 else -1)
+		c.draw_colored_polygon(PackedVector2Array([o, o + Vector2(34 * d.x, 0), o + Vector2(0, 34 * d.y)]), Color("d8962c"))
+		c.draw_colored_polygon(PackedVector2Array([o, o + Vector2(22 * d.x, 0), o + Vector2(0, 22 * d.y)]), Color("ffd860"))
+	c.draw_circle(r.get_center(), 86 if high > 300 else 74, Color("2a2658"))
+	c.draw_set_transform(Vector2.ZERO)
+	var s: Array = Atlas.AT.crest
+	var g := Vector2(s[2] * k, s[3]) * 3
+	c.draw_texture_rect_region(Art.tex, Rect2((r.get_center() - g / 2).round(), g), Rect2(s[0], s[1], s[2], s[3]))
 func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드가 하나씩 뒤집힌다
 	again = func(): relics(l, src)
 	if taste not in l: taste = ""
@@ -2321,7 +2346,7 @@ func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드�
 		hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hold.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		r.add_child(hold)
-		var st := {"open": false, "back": 1.0, "t": randf() * 9}
+		var st := {"open": false, "back": 1.0, "t": randf() * 9, "hot": 0.0}
 		var b := button(hold, "", func():
 			taste = id
 			for x in cards: x.queue_redraw()
@@ -2393,13 +2418,8 @@ func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드�
 		hold.draw.connect(func():
 			if st.open and o.r >= 4: Hud.rays(hold, b.size / 2, 330 + 40 * o.r, Color(tone, .55), st.t * .6, 8 + o.r)
 			if st.back > 0:
-				var w := wide * float(st.back)
-				var k := Rect2((wide - w) / 2, 0, w, high)
-				hold.draw_rect(k, INK)
-				hold.draw_rect(k.grow(-4), Color("d8a048"))
-				if w > 60:
-					hold.draw_rect(k.grow(-16), Color("ffb8d0"))
-					Art.fit(hold, "u_q", b.size / 2, 96 if w > 200 else 48))
+				if st.back >= 1 and st.hot > 0: Hud.rays(hold, b.size / 2, (260 + 30 * o.r) * float(st.hot), Color(tone, .6 * float(st.hot)), st.t, 12) # 빛이 새어 나온다
+				card_back(hold, wide, high, float(st.back)))
 		if bot:
 			st.open = true
 			st.back = 0.0
@@ -2408,11 +2428,12 @@ func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드�
 		b.disabled = true
 		hold.create_tween().set_loops().tween_callback(func():
 			st.t += .033
-			if st.open and o.r >= 4: hold.queue_redraw()).set_delay(.033)
+			if (st.open or st.hot > 0) and o.r >= 4: hold.queue_redraw()).set_delay(.033)
 		var t := hold.create_tween()
 		t.tween_interval(.2 + i * .16)
 		if o.r >= 4: # 좋은 것은 뒤집히기 전에 뜸을 들이며 떤다
 			t.tween_callback(func(): sfx.play("roll", 1 + o.r * .1))
+			for j in 6 + (o.r - 4) * 3: t.tween_callback(func(): st.hot = minf(1, st.hot + .16))
 			for j in 6 + (o.r - 4) * 3: t.tween_property(hold, "rotation", .03 if j % 2 else -.03, .045)
 			t.tween_property(hold, "rotation", 0.0, .03)
 		t.tween_method(func(x):
@@ -2420,6 +2441,7 @@ func relics(l: Array, src: String) -> void: # 상자가 열리고 유물 카드�
 			hold.queue_redraw(), 1.0, 0.0, .1)
 		t.tween_callback(func():
 			st.open = true
+			if o.r >= 2: Motion.burst(self, hold.get_global_rect().get_center(), 10 + o.r * 4, [tone, tone.lightened(.5), Color.WHITE, Color("ffe070")], 150 + 20 * o.r)
 			sfx.play(["pick", "pick", "rare", "rare", "legend", "unique", "mythic", "mythic", "mythic", "mythic"][o.r], 1 + .1 * o.r if o.r < 2 else 1.0))
 		t.tween_property(b, "scale", Vector2.ONE, .22 if o.r < 4 else .35).from(Vector2(0, 1.1)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.tween_callback(func():
