@@ -161,7 +161,6 @@ static func shout(h: Hero) -> void: # 함성: 굳히고, 힘내고, 조금 회�
 # ---------- 활 ----------
 static func fan(h: Hero) -> void:
 	for i in 9: h.arrow(h.face.rotated((i - 4) * .13), 1.15, {"pierce": 4, "skill": true, "push": 6})
-	h.slip = -h.face * 12
 static func rain(h: Hero) -> void:
 	var g := h.spot(13)
 	h.a.fx.ring(g, 3.4, Color(1, .85, .5, .8), 1.6)
@@ -178,7 +177,6 @@ static func snipe(h: Hero) -> void: # 모두 꿰뚫는 한 발
 	h.a.kick(-d * .8)
 	h.a.sfx.play("boom", 1.5)
 	h.a.shot({"p": h.p + d, "v": d * 44, "r": .8, "m": 7.0, "life": .6, "mesh": "bigarrow", "pierce": 99, "skill": true, "push": 12})
-	h.slip = -d * 16
 static func flip(h: Hero) -> void: # 뒤로 물러나며 쏘고, 있던 자리에는 폭죽
 	var g := h.p
 	for i in 5: h.arrow(h.face.rotated((i - 2) * .16), 1.1, {"pierce": 2, "skill": true, "push": 8})
@@ -219,7 +217,6 @@ const RAIN := [Color("ff7a9c"), Color("ffb84a"), Color("fff08a"), Color("9cf08a"
 static func roller(h: Hero) -> void: # 굴러가는 왕사탕. 벽에 닿거나 멈추면 터진다
 	h.a.fx.ring(h.p + h.face, 2, Color("d8a0ff"), .3)
 	h.a.shot({"p": h.p + h.face * 1.2, "v": h.face * 9.5, "r": 1.3, "m": 1.3, "pierce": 999, "life": 1.9, "mesh": "roller", "skill": true, "push": 9, "again": .4, "boom": [3.2, 2.0, true]})
-	h.slip = -h.face * 6
 static func pop(h: Hero) -> void: # 폭죽 셋
 	var g := h.spot(12)
 	for i in 3: h.a.later(.1 + i * .24, func():

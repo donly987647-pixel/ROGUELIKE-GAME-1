@@ -97,9 +97,9 @@
 ```
 godot --path .                                                                  # 실행
 godot --headless --path . -s tests/rules.gd                                     # 확률·확정·저장·강화·유물·도감 규칙
-godot --headless --fixed-fps 60 --path . -s tests/effects.gd                    # 고유 효과, 기술, 적, 보스 (끝에 -- base/new/boss(boss0~boss4)/sky/pet/room을 붙이면 그 부분만)
+godot --headless --fixed-fps 60 --path . -s tests/effects.gd                    # 고유 효과, 기술, 적, 보스 (끝에 -- base/rule/new/boss(boss0~boss4)/sky/pet/room을 붙이면 그 부분만)
 godot --headless --fixed-fps 60 --path . -s tests/toys.gd                       # 방의 장치, 자동 장착, 상점
-godot --headless --fixed-fps 60 --path . -s tests/menus.gd                      # 창: 단추가 화면 안에 있는지, 칸을 밀면 굴러가는지, 단추 빛깔 (가로, 세로, 긴 폰)
+godot --headless --fixed-fps 60 --path . -s tests/menus.gd                      # 창: 단추가 화면 안에 있는지, 칸을 밀면 굴러가는지, 단추 빛깔 (끝에 -- 1280x720, 720x1280, 720x1560, 1560x720)
 godot --headless --fixed-fps 60 --path . -s tests/pad.gd                        # 게임패드
 godot --headless --fixed-fps 30 --path . -s tests/bot.gd -- 5 1 1 up clumsy     # 봇이 5판 (난이도 확인, 끝에 bow·great를 붙이면 그 무기만, kit=gale,flit는 기술, tower는 탑, geared는 갖추고 시작, sky는 구름섬과 숨은 막까지)
 godot --headless --fixed-fps 60 --path . -s tests/plans.gd -- 720x1280          # 모든 방 모양에서 문이 한 화면에 나오고, 걸어갈 수 있고, 끼지 않는지

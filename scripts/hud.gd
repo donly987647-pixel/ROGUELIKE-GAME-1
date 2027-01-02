@@ -712,6 +712,10 @@ func stack() -> void: # 왼쪽에 쌓이는 카드
 		Notice.card(self, t, 14)
 		y -= Notice.tall(t) + 8
 
+func card_y() -> float: # 보스 이름이 놓이는 높이. 세로에서는 오른쪽 아래의 기술 단추 위로 비켜난다
+	var y := size.y * (.72 if not tall else .68)
+	if tall and touch: for b in buttons().values(): y = minf(y, b[0].y - b[1] - 120)
+	return y
 func boss_card() -> void: # 위아래가 좁아지고 보스 이름이 미끄러져 들어온다
 	var t := 2.3 - intro
 	var k := clampf(minf(t * 4, intro * 4), 0, 1)
@@ -720,7 +724,7 @@ func boss_card() -> void: # 위아래가 좁아지고 보스 이름이 미끄러
 	draw_rect(Rect2(0, size.y - b, size.x, b), INK)
 	if t < .35: return
 	var e := 1 - pow(1 - clampf((t - .35) * 3, 0, 1), 3)
-	var y := size.y * (.72 if not tall else .68)
+	var y := card_y()
 	draw_polygon(PackedVector2Array([Vector2(0, y - 56), Vector2(size.x * e, y - 72), Vector2(size.x * e, y + 48), Vector2(0, y + 60)]), PackedColorArray([Color(INK, .9 * k)]))
 	for i in 2: draw_line(Vector2(0, y - 56 + i * 116), Vector2(size.x * e, y - 72 + i * 120), Color(D.RCOL[5], k), 6)
 	txt(Vector2((1 - e) * -500, y + 6), D.BOSS_KO[D.boss(v.run)], 72 if not tall else 60, Color(1, .9, .6, k), HORIZONTAL_ALIGNMENT_CENTER, size.x)

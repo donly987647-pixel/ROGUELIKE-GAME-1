@@ -53,7 +53,7 @@ var dash_v := 0.0
 var safe := 0.0        # 무적
 var evade := 0.0       # 방금 시작한 대시의 회피 시간
 var hurt_t := 0.0
-var slip := Vector2.ZERO # 공격할 때 밀려 나가는 속도
+var slip := Vector2.ZERO # 맞고 밀려 나가는 속도
 var act := {}          # 진행 중인 동작 {id, t, dur, at, done, step}
 var step := 0
 var link := 0.0        # 연타가 이어지는 시간
@@ -302,10 +302,7 @@ func tick(dt: float) -> void:
 			elif want.s1 > 0 and cd[0] <= 0: skill(0)
 			elif want.s2 > 0 and cd[1] <= 0: skill(1)
 			elif want.atk > 0 or a.pad.hold: attack()
-		var sp: float = 6.6 * (1.0 + st.mspd / 100.0) * (1.2 if hurry > 0 else 1.0)
-		if act: sp *= act.get("mv", 1.0) # 공격하면서도 걸음은 느려지지 않는다
-		if a.goo.any(func(o): return p.distance_to(o[0]) < o[1]): sp *= .55 # 끈적한 자국
-		p += mv * sp * dt + slip * dt
+		p += mv * pace() * dt + slip * dt
 		if act.is_empty() and mv.length() > .1: face = face.slerp(mv.normalized(), minf(1, dt * 18)).normalized() if absf(face.angle_to(mv)) < 3.1 else mv.normalized()
 		walk += mv.length() * dt * 13
 	slip = slip.move_toward(Vector2.ZERO, dt * 60)
@@ -377,6 +374,17 @@ func start_dash(mv: Vector2) -> void:
 func begin(id: String, dur: float, at: float, sp := 1.0, mv := 1.0) -> void:
 	act = {"id": id, "t": 0.0, "dur": dur, "at": at, "done": false, "sp": sp, "mv": mv}
 
+func pace() -> float: # 걷는 빠르기. 공격하면서도 느려지지 않는다
+	var sp: float = 6.6 * (1.0 + st.mspd / 100.0) * (1.2 if hurry > 0 else 1.0)
+	if act: sp *= act.get("mv", 1.0)
+	if a.goo.any(func(o): return p.distance_to(o[0]) < o[1]): sp *= .55 # 끈적한 자국
+	return sp
+func glide(dt: float) -> void: # 타격감으로 화면이 멎는 찰나에도 걸음은 이어진다
+	if dead or dash > 0 or hop or a.out > 0: return
+	var mv: Vector2 = a.pad.move.limit_length(1)
+	p = a.fit(p + mv * pace() * dt, r)
+	walk += mv.length() * dt * 13
+
 func attack() -> void:
 	want.atk = 0
 	if link <= 0: step = 0
@@ -384,20 +392,14 @@ func attack() -> void:
 	face = aim(h[3] if far() else 6.0) # 손으로 눌러도 가까운 적을 향한다. 적이 없으면 가는 쪽
 	begin("atk", h[0], h[1], rate())
 	act.step = step
-	slip = Vector2.ZERO if a.pad.move.length() > .2 else face * h[5] if far() else face * reach(h[3]) # 달리는 중에는 제 걸음 그대로, 서 있으면 한 발 내딛는다
 	step = (step + 1) % 3
 	link = h[0] / rate() + .45
 	blows += 1
 	a.sfx.play({"great": "heavy", "bow": "bow", "wand": "cast"}.get(kind, "swing"), (1.3 if kind == "dual" else 1.0) + act.step * .08)
 
 func far() -> bool: return kind in D.FAR
-func reach(z: float) -> float: # 닿지 않는 적에게는 그만큼 파고든다
-	var b := 99.0
-	for f in a.foes: if not f.gone() and (f.p - p).normalized().dot(face) > .5: b = minf(b, p.distance_to(f.p) - f.r)
-	return 5.0 if b > 6 else sqrt(120 * clampf(b - z * .55, .01, 1.7))
-
 func eager() -> bool: # 자동 공격: 닿을 거리에 적이 있으면 걸으면서도, 물러나면서도 쏘고 휘두른다
-	var z: float = D.WEAPON[kind].hits[step % 3][3] + (0.0 if far() else .5)
+	var z: float = D.WEAPON[kind].hits[step % 3][3] - (0.0 if far() else .1) # 제자리에서 휘두르니 정말 닿을 때만
 	for f in a.foes: if not f.gone() and f.p.distance_to(p) - f.r < z and (not far() or a.seen(f.p)): return true
 	return false
 func near() -> float:

@@ -452,6 +452,7 @@ func dps() -> float: return score.sum / maxf(1, score.last - score.t0) # 초당 
 func spar(dt: float) -> void: # 연습장 안. 모험 중인 것처럼 꾸며 놓고 한 틱만 돌린다. 얻는 것도 잃는 것도 없다
 	if stop > 0:
 		stop -= dt
+		hero.glide(dt)
 		return
 	if slowmo > 0:
 		slowmo -= dt
@@ -1328,7 +1329,9 @@ func _process(dt: float) -> void:
 				if hush <= 0: # 다시 움직일 때 바로 맞지 않게
 					hero.safe = maxf(hero.safe, .9)
 					slowmo = maxf(slowmo, .3)
-			elif stop > 0: stop -= dt
+			elif stop > 0:
+				stop -= dt
+				hero.glide(dt)
 			else:
 				if slowmo > 0:
 					slowmo -= dt

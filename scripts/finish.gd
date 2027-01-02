@@ -83,6 +83,15 @@ static func tile(u: Ui, to: Node, ic: String, n: int, unit: String, c: Color, wa
 	Motion.play(g, wait, .8, func(k): g.text = Ui.num(roundi(n * Motion.soft(k))) + unit)
 	if ic == "u_gold": g.create_tween().tween_method(func(k): if k < 1: u.sfx.play("coin", .8 + k * .5), 0.0, 1.0, .8).set_delay(wait)
 
+static func story(u: Ui, to: Node, gap: int) -> VBoxContainer: # 결과 화면의 내용: 길면 이 안에서 밀어 본다. 단추는 이 밖, 화면 아래에 늘 서 있다
+	var s := u.scroll(to)
+	s.name = "story"
+	s.set_meta("zone", to)
+	var c := u.col(s, gap)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return c
+
 # ---------- 다음 땅으로 ----------
 static func voyage(u: Ui, a: int, from: int) -> void: # 풍경 속을 걸어 다음 땅으로 간다. 위에는 여정 지도, 아래에는 이름
 	var v := u.v
@@ -232,7 +241,8 @@ static func secured(u: Ui, got: Dictionary, a: int, up: bool) -> void: # 보스�
 			c.draw_set_transform(q, k * (2 + i % 4) + i)
 			c.draw_rect(Rect2(-7, -3, 14, 6), Arena.PEN[i % Arena.PEN.size()])
 		c.draw_set_transform(Vector2.ZERO), true)
-	var c := u.col(m, 12 if not tall else 16)
+	var all := u.col(m, 12 if not tall else 14)
+	var c := story(u, all, 12 if not tall else 16)
 	c.alignment = BoxContainer.ALIGNMENT_CENTER
 	# 머리: 물리친 보스와 도장
 	var hd := Control.new()
@@ -305,9 +315,11 @@ static func secured(u: Ui, got: Dictionary, a: int, up: bool) -> void: # 보스�
 	elif a == 2: say.call("난이도 %d 클리어!" % v.save.last + ("  다음 난이도가 열렸습니다." if up else ""), Color("ffe070"))
 	else: say.call("이제 쓰러져도 잃지 않습니다. 다음 막에서 줍는 장비만 걸립니다.", Ui.CREAM)
 	u.extras(c, got)
+	var b: BoxContainer = u.row(all, 16) if not tall else u.col(all, 12) # 가로에서는 바로 입기도 같은 줄에
+	b.alignment = BoxContainer.ALIGNMENT_CENTER
 	if v.run and v.stronger(): # 새로 얻은 것이 더 강하면 여기서 바로 입는다
-		var w2 := u.button(c, "더 강한 장비가 있습니다! 바로 입기", func(): pass, false, false, 24)
-		w2.custom_minimum_size = Vector2(440, 60)
+		var w2 := u.button(b if not tall else all, "더 강한 장비가 있습니다! 바로 입기", func(): pass, false, false, 24)
+		w2.custom_minimum_size = Vector2(440, 60) if tall else Vector2(400, 66)
 		w2.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		w2.pressed.connect(func():
 			var was := v.force(v.stats())
@@ -317,8 +329,7 @@ static func secured(u: Ui, got: Dictionary, a: int, up: bool) -> void: # 보스�
 			w2.disabled = true
 			w2.text = "갈아입었습니다! 전투력 %s → %s" % [Ui.num(was), Ui.num(v.force(v.stats()))])
 		show(u, w2, 1.1, Vector2(0, 20))
-	var b: BoxContainer = u.row(c, 16) if not tall else u.col(c, 12)
-	b.alignment = BoxContainer.ALIGNMENT_CENTER
+	if tall: all.move_child(b, -1)
 	if a == 2 and v.moonlit():
 		u.button(b, "여기서 마치기", func(): u.act.emit("ending", null), false, false, 24).custom_minimum_size = Vector2(260, 66)
 		u.button(b, "달빛 문으로 들어가기", func(): u.act.emit("moon", null), true, false, 28).custom_minimum_size = Vector2(400, 66)
@@ -339,7 +350,7 @@ static func fallen(u: Ui, lost: Dictionary, sum: Dictionary) -> void: # 가져�
 	var gave: bool = sum.get("quit", false)
 	var m := u.screen("fallen", .0)
 	u.vista(sum.land, .3, 1.06).modulate = Color(.5, .42, .6) if not gave else Color(.66, .64, .78)
-	var high := 176.0 if not tall else 300.0
+	var high := 148.0 if not tall else 300.0
 	var w := Hero.dress(v)
 	live(u, func(c: Control, t: float):
 		var z := c.size
@@ -386,9 +397,11 @@ static func fallen(u: Ui, lost: Dictionary, sum: Dictionary) -> void: # 가져�
 		show(u, l[i], .5 + i * .1, Vector2(0, 16))
 	var won: Array = sum.won.map(func(i): return v.find(i)).filter(func(i): return not i.is_empty())
 	for it in lost.get("kept", []): if not won.any(func(i): return i.id == it.id): won.append(it)
-	var mid := u.col(c, 10)
-	mid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	mid.custom_minimum_size.x = minf(1060, u.get_viewport_rect().size.x - (30 if tall else 80))
+	var foot := u.col(c, 10)
+	foot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	foot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	foot.custom_minimum_size.x = minf(1060, u.get_viewport_rect().size.x - (30 if tall else 80))
+	var mid := story(u, foot, 10)
 	var g := u.row(mid, 10)
 	tile(u, g, "u_gold", int(sum.wong + lost.gold), " G", Ui.GOLD, .8, "골드")
 	tile(u, g, "u_stone", int(lost.get("stone", 0)), "개", Color("a8dcff"), .9, "강화석")
@@ -414,7 +427,7 @@ static func fallen(u: Ui, lost: Dictionary, sum: Dictionary) -> void: # 가져�
 	var xb := Control.new()
 	xb.custom_minimum_size.y = 34
 	xb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mid.add_child(xb)
+	foot.add_child(xb)
 	var s := [1.0 if u.bot else 0.0]
 	var to: float = clampf(float(v.save.xp) / D.xp_need(v.save.level), 0, 1)
 	var was: float = 0.0 if rose > 0 else maxf(0, to - float(sum.xp) / D.xp_need(v.save.level))
@@ -431,7 +444,7 @@ static func fallen(u: Ui, lost: Dictionary, sum: Dictionary) -> void: # 가져�
 		s[0] = Motion.soft(k)
 		xb.queue_redraw())
 	show(u, xb, .95, Vector2(0, 24))
-	var br := u.row(mid, 14)
+	var br := u.row(foot, 14)
 	for o in [["마을로", "home", null, gave], ["다시 모험" if gave else "바로 다시 도전", "retry", sum.tier, not gave]]:
 		var k := u.button(br, o[0], func(): u.act.emit(o[1], o[2]), o[3], false, 24)
 		k.size_flags_horizontal = Control.SIZE_EXPAND_FILL

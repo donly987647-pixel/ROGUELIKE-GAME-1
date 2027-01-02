@@ -24,9 +24,76 @@ func inside(ui: Ui, n: String) -> void: # 굴러가는 칸 밖의 단추는 모�
 		while q and not q is ScrollContainer: q = q.get_parent()
 		if b.is_visible_in_tree() and not q and not all.encloses(b.get_global_rect()): return ok(false, "%s %s: '%s' 단추가 화면 밖 %s" % [root.size, n, b.text, b.get_global_rect()])
 	ok(true, "%s %s: 단추가 모두 화면 안" % [root.size, n])
+func ends(ui: Ui, v: Vault, n: String, l: Array) -> void: # 결과 화면: 안내와 장비가 아무리 많아도 나갈 단추는 화면 안에 온전히, 굴러가는 칸 밖에
+	await inside(ui, n)
+	var all := root.get_visible_rect()
+	for t in l:
+		var b: Array = ui.find_children("*", "Button", true, false).filter(func(x): return x.text.begins_with(t))
+		var q: Node = b[0] if b else null
+		while q and not q is ScrollContainer: q = q.get_parent()
+		ok(b.size() == 1 and not q and all.encloses(b[0].get_global_rect()) and b[0].size.y >= 50, "%s %s: '%s' 단추가 늘 보인다 %s" % [root.size, n, t, b[0].get_global_rect() if b else ""])
+	var s: ScrollContainer = ui.find_child("story", true, false)
+	ok(s.size.y >= 150 and (s.get_child(0).size.y <= s.size.y + 1 or s.get_v_scroll_bar().max_value > s.size.y), "%s %s: 내용은 줄거나 밀어서 본다 (%d / %d)" % [root.size, n, s.size.y, s.get_child(0).size.y])
+func results(ui: Ui, v: Vault) -> void:
+	var some := func(k: int) -> Array: return range(k).map(func(i):
+		var o := Loot.roll("boss", i % 3, 60, 0, v.rng)
+		v.stamp(o)
+		return o)
+	v.begin(3)
+	v.save.pet = "fox"
+	for i in [4, 12, 30]: for a in [0, 1, 2]:
+		v.run.act = a
+		v.run.moon = D.MOON if a == 2 else 0
+		v.run.done = a == 2
+		var got := {"gold": 123456, "xp": 4321, "stone": 2345, "items": some.call(i), "melted": 0, "boss": "penguin", "pet": "fox", "egg": 1, "grew": 1, "medal": 1, "master": ["sword", 7], "wanted": Loot.unique("phoenix", v.rng), "level": 2, "moon": 2}
+		for s in D.SLOTS: v.save.equip[s] = ([v.save.items.filter(func(x): return x.slot == s and x.r < 9).reduce(func(p, q): return p if p.r < q.r else q)][0]).id # 일부러 약하게 입혀 '바로 입기'까지 나오게
+		v.run.worn = v.save.equip.duplicate()
+		ui.secured(got, a, true)
+		await ends(ui, v, "%d막 클리어, 장비 %d개" % [a + 1, i], (["더 강한 장비"] if v.stronger() else []) + (["여기서 마치기", "달빛 문"] if a == 2 and v.moonlit() else ["계속"] if a == 2 else ["마을로 귀환", "다음 막"]))
+		ok(v.stronger(), "바로 입기까지 모두 나온 화면")
+	v.leave()
+	for i in [0, 12, 30]: for quit_ in [false, true]:
+		var won: Array = some.call(i)
+		ui.fallen({"gold": 99999, "stone": 888, "items": some.call(i), "kept": won}, {"tier": 12, "where": "3막 초코 용암 화산", "kills": 1234, "time": 1999.0, "by": ["초코 드래곤", "불 뿜기", 12345], "won": [], "wong": 5000, "xp": 9999, "level": v.save.level - 1, "land": 2, "quit": quit_})
+		await ends(ui, v, "%s, 장비 %d+%d개" % ["귀환" if quit_ else "쓰러짐", i, i], ["마을로", "다시 모험" if quit_ else "바로 다시 도전"])
+func colors_ok() -> void: # 용사 명부(웹)의 등급 빛깔도 게임과 수와 차례가 같다
+	var t := FileAccess.get_file_as_string("res://web/account.js")
+	var l := t.substr(t.find("const RC = [")).get_slice("]", 0).split("'").slice(1)
+	var c := range(0, l.size(), 2).map(func(i): return Color(l[i]))
+	ok(c.size() == D.RCOL.size() and range(c.size()).all(func(i): return absf(c[i].h - D.RCOL[i].h) < .09 or c[i].s < .2), "용사 명부의 등급 빛깔 %d가지" % c.size())
+func marks_ok(v: Vault) -> void: # 강화 수치와 랭크 글자는 어느 크기의 칸에서도 겹치지 않는다
+	var bad_ := []
+	for z in [50, 54, 56, 60, 62, 66, 70, 72, 76, 78, 84]: for p in [0, 5, 12, 20]: for q in D.QUAL.size(): for on in [false, true]:
+		var c := Cell.make(Loot.plain("ring", 1, v.rng, "", q), z)
+		c.it.plus = p
+		c.on = on and z >= 70 # 띠는 큰 칸에만 있다
+		c.size = Vector2(z, z)
+		var l := c.marks()
+		var box := Rect2(4, 4, z - 8, z - 8 - (21 if c.on else 0))
+		for o in l: if not box.encloses(o[0]): bad_.append([z, p, q, o[0]])
+		if l.size() > 1 and l[0][0].grow(2).intersects(l[1][0].grow(1.5)): bad_.append([z, p, q])
+		c.free()
+	ok(bad_.is_empty(), "칸의 강화 수치와 랭크가 겹치지 않는다 %s" % [bad_.slice(0, 5)])
+func words_ok(ui: Ui) -> void: # 칭호 얻는 법과 보스 등장 글이 끝까지 보인다
+	Hall.tab = "title"; Hall.open(ui); await wait(4)
+	var row: Control = ui.find_child("hall", true, false).find_children("*", "Button", true, false)[0]
+	var titles_w: float = row.size.x - 82
+	var w := 0.0
+	for id in D.COSTUME: for x in Hall.lines(D.COSTUME[id].how, titles_w): w = maxf(w, Notice.wide(Ui.F9, x, 20))
+	ok(w <= titles_w and D.COSTUME.values().all(func(x): return Hall.lines(x.how, titles_w).size() <= (2 if ui.tall else 1)), "칭호 글이 칸 안에 (%d / %d)" % [w, titles_w])
+	m.hud.touch = true
+	var z: Vector2 = m.hud.size
+	var y: float = m.hud.card_y()
+	var hit := []
+	for b in D.BOSS: for o in [[D.BOSS_SAY[b], y + 40], [D.RIG[b][1], y + 94]]:
+		var n := Notice.wide(Ui.F11, o[0], 24)
+		var r := Rect2((z.x - n) / 2, o[1] - 24, n, 30)
+		if r.position.x < 8: hit.append([b, "화면 밖"])
+		for k in m.hud.buttons(): if r.grow(m.hud.buttons()[k][1]).has_point(m.hud.buttons()[k][0]): hit.append([b, k])
+	ok(hit.is_empty() and y > z.y * .4, "보스 등장 글이 기술 단추에 가리지 않는다 %s (높이 %d)" % [hit, y])
 func go() -> void:
 	var a := OS.get_cmdline_user_args()
-	for r in [a[0]] if a else ["1280x720", "720x1280", "720x1560"]:
+	for r in [a[0]] if a else ["1280x720", "720x1280", "720x1560", "1560x720"]:
 		await process_frame # 창이 뜬 다음이라야 크기가 먹는다
 		root.size = Vector2i(int(r.split("x")[0]), int(r.split("x")[1]))
 		var f := "user://menus%s.json" % r # 크기마다 따로라서 나란히 돌려도 섞이지 않는다
@@ -42,6 +109,9 @@ func go() -> void:
 		for i in v.save.items: if i.id in v.worn().values(): i.plus = 9
 		var it: Dictionary = {}
 		for i in v.save.items: if it.is_empty() and i.id not in v.worn().values() and i.slot == "weapon" and i.aff.size() > 2: it = i
+		while it.is_empty(): # 운이 나빠 마땅한 무기가 없으면 나올 때까지
+			var w_ := Loot.roll("boss", 2, 60, 0, v.rng)
+			if w_.slot == "weapon" and w_.aff.size() > 2: v.own(w_); it = w_
 		ui.hunt(); await inside(ui, "던전 입구")
 		v.save.opt.aim = {}; v.save.opt.erase("aim")
 		ui.shop(); await inside(ui, "상점")
@@ -128,6 +198,10 @@ func go() -> void:
 			ok(sc.scroll_vertical > minf(40, (bar.max_value - bar.page) * .8) and worn == v.worn() and ui.pick == it.id and wear.scale == Vector2.ONE, "%s 밀면 설명이 굴러가고 아무것도 눌리지 않는다 (%d)" % [w[0], sc.scroll_vertical])
 		await mouse(wear.get_global_rect().get_center(), true); await mouse(wear.get_global_rect().get_center(), false); await wait(4)
 		ok(v.at("weapon").id == it.id, "밀지 않고 누르면 입는다")
+		marks_ok(v)
+		colors_ok()
+		await words_ok(ui)
+		await results(ui, v)
 		m.queue_free(); await wait(4)
 	print("모두 통과" if bad == 0 else "실패 %d" % bad)
 	quit(bad)

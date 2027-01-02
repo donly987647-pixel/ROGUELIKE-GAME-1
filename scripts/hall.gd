@@ -139,20 +139,29 @@ static func titles(u: Ui, all: Node, keep: int) -> void:
 	for id in D.COSTUME:
 		var x: Dictionary = D.COSTUME[id]
 		var has_: bool = v.save.costumes.has(id)
-		var b := plain(g, Vector2(0, 78))
+		var b := plain(g, Vector2(0, 78 if not u.tall else 98)) # 세로에서는 얻는 법이 두 줄까지
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.draw.connect(func():
 			var on: bool = v.save.costume == id
 			Cell.frame(b, Rect2(Vector2.ZERO, b.size), Color("ffc850") if on else Color("d8a048"), 1, has_)
-			Art.fit(b, x.ic, Vector2(40, 39), 48, Color.WHITE if has_ else Icon.DARK)
-			b.draw_string(Ui.F11, Vector2(76, 36), x.n, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 82, 24, Ui.ROSE if has_ else Ui.DIM)
-			b.draw_string(Ui.F9, Vector2(76, 62), "쓰는 중" if on else "얻음" if has_ else x.how, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 82, 20, Ui.GOOD if on else Ui.DIM)
+			Art.fit(b, x.ic, Vector2(40, b.size.y / 2), 48, Color.WHITE if has_ else Icon.DARK)
+			var say := lines("쓰는 중" if on else "얻음" if has_ else x.how, b.size.x - 82)
+			var y := b.size.y / 2 - (3.0 if say.size() == 1 else 15.0)
+			b.draw_string(Ui.F11, Vector2(76, y), x.n, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 82, 24, Ui.ROSE if has_ else Ui.DIM)
+			for i in say.size(): b.draw_string(Ui.F9, Vector2(76, y + 26 + i * 24), say[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Ui.GOOD if on else Ui.DIM)
 			if id == suit: b.draw_rect(Rect2(Vector2(2, 2), b.size - Vector2(4, 4)), Color("ffd23f"), false, 5))
 		b.pressed.connect(func():
 			suit = id
 			u.sfx.play("tap")
 			open(u), CONNECT_DEFERRED)
 	sc.set_deferred("scroll_vertical", keep)
+static func lines(t: String, w: float) -> Array: # 폭에 맞춰 낱말 사이에서 줄을 나눈다
+	var l := [""]
+	for x in t.split(" "):
+		var y: String = l[-1] + (" " if l[-1] else "") + x
+		if l[-1] and Notice.wide(Ui.F9, y, 20) > w: l.append(x)
+		else: l[-1] = y
+	return l
 static func plain(to: Node, z: Vector2) -> Button: # 직접 그리는 단추
 	var b := Button.new()
 	b.flat = true

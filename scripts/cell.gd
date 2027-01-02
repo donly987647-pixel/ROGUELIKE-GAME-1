@@ -38,6 +38,28 @@ static func frame(c: CanvasItem, r: Rect2, col: Color, rank: int, lit := true) -
 			c.draw_rect(Rect2(m - Vector2(3, 3), Vector2(6, 6)), col.lightened(.45))
 
 const EMPTY := {"weapon": "i_sword0", "helm": "i_helm0", "armor": "i_armor0", "cape": "i_cape0", "belt": "i_belt0", "glove": "i_glove0", "boot": "i_boot0", "ring": "i_ring0", "neck": "i_neck0"}
+const BIG := [24, 18.0, 27.0]   # 글자 크기, 숫자의 높이, 위 칸의 밑줄
+const TINY := [20, 14.0, 24.0]
+func marks() -> Array: # 왼쪽 위의 강화 수치와 오른쪽 위의 랭크: [자리, 글꼴, 크기, 글, 빛깔]. 좁으면 글자를 줄이고, 그래도 겹치면 강화 수치를 아래로 내린다
+	if it.is_empty() or plain: return []
+	var q: Array = D.QUAL[D.q(it)]
+	var t := "+%d" % it.plus
+	var wide := func(x: String, k: Array) -> float: return Notice.wide(Ui.F11 if k == BIG else Ui.F9, x, k[0])
+	var one: Array = BIG
+	var two: Array = BIG
+	var down := false
+	var m := 7.0 # 가장자리와의 사이
+	if it.plus:
+		for o in [[BIG, BIG], [TINY, BIG], [TINY, TINY]]:
+			one = o[0]
+			two = o[1]
+			m = 7.0 if two == BIG else 5.0
+			down = wide.call(t, one) + wide.call(q[0], two) + m * 2 + (10 if two == BIG else 4) > size.x
+			if not down: break
+	var w: float = wide.call(q[0], two)
+	var l := [[Rect2(size.x - m - w, two[2] - two[1], w, two[1]), Ui.F11 if two == BIG else Ui.F9, two[0], q[0], Color(q[3]).lightened(.25)]]
+	if it.plus: l.append([Rect2(m, (size.y - (34 if on or gain or best else 7)) - one[1] if down else one[2] - one[1], wide.call(t, one), one[1]), Ui.F11 if one == BIG else Ui.F9, one[0], t, D.plus_col(it.plus)])
+	return l
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var z := minf(size.x, size.y)
@@ -46,15 +68,10 @@ func _draw() -> void:
 	Art.fit(self, Icon.of(it) if it else EMPTY.get(slot, "i_ring0"), size / 2, floorf(z * .78 / 24) * 24 if z > 62 else z * .78, Color.WHITE if it else Color(1, .9, 1, .16))
 	if sel: draw_rect(r.grow(-1), Color("ffd23f"), false, 4)
 	if not it: return
-	var f: Font = Ui.F11
 	if plain: return
-	if it.plus:
-		var py := 27.0 if size.x > 64 else size.y - 8 # 작은 칸에서는 품질과 겹치지 않게 아래로
-		draw_string_outline(f, Vector2(8, py), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color("1f1830"))
-		draw_string(f, Vector2(8, py), "+%d" % it.plus, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, D.plus_col(it.plus))
-	var ql: Array = D.QUAL[D.q(it)] # 품질은 오른쪽 위
-	draw_string_outline(f, Vector2(0, 27), ql[0], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 24, 8, Color("1f1830"))
-	draw_string(f, Vector2(0, 27), ql[0], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7, 24, Color(ql[3]).lightened(.25))
+	for o in marks(): # 강화 수치와 랭크
+		draw_string_outline(o[1], o[0].position + Vector2(0, o[0].size.y), o[3], HORIZONTAL_ALIGNMENT_LEFT, -1, o[2], 8, Color("1f1830"))
+	for o in marks(): draw_string(o[1], o[0].position + Vector2(0, o[0].size.y), o[3], HORIZONTAL_ALIGNMENT_LEFT, -1, o[2], o[4])
 	if it.lock: Art.fit(self, "u_lock", Vector2(size.x - 15, size.y * .56), 22)
 	if on:
 		draw_rect(Rect2(3, size.y - 27, size.x - 6, 24), Color("2a9440"))

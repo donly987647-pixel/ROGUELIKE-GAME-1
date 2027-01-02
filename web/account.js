@@ -113,7 +113,7 @@ window.Account = (cfg) => {
   };
 
   // ---------- 마스터: 용사 명단 ----------
-  const RC = ['#bbafb2', '#76ca85', '#69aaf5', '#b080f7', '#f7a450', '#f370c8', '#f35e5a', '#38bbd4', '#ddb038'];
+  const RC = ['#bbafb2', '#76ca85', '#69aaf5', '#b080f7', '#f7a450', '#f370c8', '#f35e5a', '#38bbd4', '#b0b6ff', '#ddb038'];
   const ago = (t, now) => { if (!t) return '아직 없음'; const s = Math.max(0, (now - new Date(t)) / 1000); return s < 90 ? '방금' : s < 5400 ? Math.round(s / 60) + '분 전' : s < 129600 ? Math.round(s / 3600) + '시간 전' : Math.round(s / 86400) + '일 전'; };
   const day = t => new Date(t).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
   const arr = x => Array.isArray(x) ? x : [];
