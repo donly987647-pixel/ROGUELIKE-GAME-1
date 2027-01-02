@@ -531,6 +531,7 @@ func gauge(r: Rect2, u: float, l: float, c: Color) -> void: # 도트 막대: 짙
 	draw_rect(Rect2(q.position, Vector2(w, 4)), c.lightened(.45))
 	draw_rect(Rect2(q.position + Vector2(0, q.size.y - 4), Vector2(w, 4)), c.darkened(.18))
 
+static func boss_hp(hp: float, top: float) -> String: return "%s / %s" % [Ui.num(ceili(maxf(0, hp))), Ui.num(ceili(top))] # 남은 생명력 / 전체
 func _draw() -> void:
 	var h := a.hero
 	if a.paused and ui and ui.now in FULL: return
@@ -605,14 +606,20 @@ func _draw() -> void:
 	if boss:
 		draw_set_transform(Vector2(0, 78 + TOP if tall else 0))
 		var w := minf(620, size.x - (780 if not tall else 100))
-		if not tall: cx = minf(cx, purse().position.x - w / 2 - 12)
+		if not tall: # 왼쪽의 이름과 골드, 오른쪽의 이번 막 골드 사이에
+			var to := purse().position.x - 12
+			w = minf(w, to - 424)
+			cx = clampf(cx, 424 + w / 2, to - w / 2)
 		blag = maxf(boss.hp / boss.top, lerpf(blag, boss.hp / boss.top, .05))
 		gauge(Rect2(cx - w / 2, 12, w, 32), boss.hp / boss.top, blag, [Color("c060f0"), Color("ff3a4a")][boss.phase])
 		for i in range(boss.phase, D.TURN.size()): # 여기서 다음 모습이 된다
 			draw_rect(Rect2(cx - w / 2 + w * D.TURN[i] - 4, 14, 8, 28), INK)
 			draw_rect(Rect2(cx - w / 2 + w * D.TURN[i] - 1, 16, 2, 24), Color("ffe070"))
 		pic("u_boss", Vector2(cx - w / 2, 27), 48)
-		txt(Vector2(cx - w / 2, 37), D.BOSS_KO[D.boss(run)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, w)
+		txt(Vector2(cx - w / 2 + 30, 37), D.BOSS_KO[D.boss(run)], 20, Color.WHITE)
+		var hp_ := boss_hp(boss.hp, boss.top)
+		if Notice.wide(Ui.F9, D.BOSS_KO[D.boss(run)] + hp_, 20) > w - 60: hp_ = "%s / %s" % [Stall.short(ceili(maxf(0, boss.hp))), Stall.short(ceili(boss.top))]
+		txt(Vector2(cx - w / 2, 37), hp_, 20, Color("fff3c0"), HORIZONTAL_ALIGNMENT_RIGHT, w - 12)
 		Notice.tier(self, Vector2(cx, 64), run.tier)
 	else: # 막과 방
 		draw_set_transform(Vector2(0, 78 + TOP if tall else 0))

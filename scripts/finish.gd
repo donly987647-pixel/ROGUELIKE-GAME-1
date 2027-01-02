@@ -311,7 +311,7 @@ static func secured(u: Ui, got: Dictionary, a: int, up: bool) -> void: # 보스�
 		l.add_theme_constant_override("outline_size", 10)
 		l.add_theme_color_override("font_outline_color", INK)
 		show(u, l, 1.0, Vector2(0, 20))
-	if night: say.call("숨은 보스를 물리쳤습니다! 전용 전설 장비를 손에 넣었습니다.", Color("ffe070"))
+	if night: say.call("숨은 보스를 물리쳤습니다!" + (" 전용 전설 장비를 손에 넣었습니다!" if got.items.any(func(i): return i.u and D.UNIQ[i.u].src == "night") else ""), Color("ffe070"))
 	elif a == 2: say.call("난이도 %d 클리어!" % v.save.last + ("  다음 난이도가 열렸습니다." if up else ""), Color("ffe070"))
 	else: say.call("이제 쓰러져도 잃지 않습니다. 다음 막에서 줍는 장비만 걸립니다.", Ui.CREAM)
 	u.extras(c, got)

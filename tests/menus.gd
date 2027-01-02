@@ -16,6 +16,11 @@ func mouse(p: Vector2, down) -> void:
 	e.position = p; e.global_position = p
 	root.push_input(e, false)
 	await process_frame
+func press_(a: Vector2, b: Vector2) -> void: # 눌러서 밀고 뗀다
+	await mouse(a, null)
+	await mouse(a, true)
+	await mouse(b, null)
+	await mouse(b, false)
 func inside(ui: Ui, n: String) -> void: # 굴러가는 칸 밖의 단추는 모두 화면 안에
 	await wait(4)
 	var all := root.get_visible_rect().grow(1)
@@ -117,6 +122,11 @@ func go() -> void:
 		ui.shop(); await inside(ui, "상점")
 		ui.fitting(); await inside(ui, "어떻게 입을까")
 		ui.options(m.resume); await inside(ui, "설정")
+		var see: Control = ui.find_child("view", true, false); var sr := see.get_global_rect()
+		for i in [4, 0, 3]: # 밀어서 고른다
+			await press_(Vector2(lerpf(sr.position.x + 56, sr.end.x - 56, .5), sr.position.y + 62), Vector2(lerpf(sr.position.x + 56, sr.end.x - 56, i / 4.0), sr.position.y + 62))
+			ok(v.save.opt.view == i, "시점 %s: %s" % [Arena.VIEW[i][0], v.save.opt.view])
+		await wait(2); var far_: float = m.arena.kl; v.save.opt.view = 0; m.arena.frame(); ok(m.arena.kl < far_, "멀리 보면 작게 보인다"); v.save.opt.view = 2
 		ui.guide(); await inside(ui, "마을 지도")
 		ui.reroll(it); await inside(ui, "옵션 뽑기")
 		var o: Array = it.aff[1].duplicate(); var gold: int = v.save.gold
@@ -147,6 +157,20 @@ func go() -> void:
 		for b_ in ui.find_children("*", "Button", true, false): if b_.is_visible_in_tree() and not Rect2(Vector2.ZERO, ui.size).encloses(b_.get_global_rect()): ok(false, "첫 화면의 단추가 잘리지 않는다: " + b_.text)
 		ok(card and root.get_visible_rect().grow(2).encloses(card.get_global_rect().grow(-2)) and not ui.find_children("*", "Button", true, false).any(func(b): return b.is_visible_in_tree() and not card.is_ancestor_of(b) and b.get_global_rect().intersects(card.get_global_rect())), "첫 화면의 내 정보가 화면 안에 있고 단추를 가리지 않는다 %s" % [card.get_global_rect() if card else "없음"])
 		ui.gear(m.resume, "bag"); await inside(ui, "장비창")
+		var all_was: Array = v.save.items.duplicate() # 골라 분해와 X
+		var junk_: Array = []
+		for i in 5: junk_.append(Loot.plain("ring", 1, v.rng, "", 0, 1)); v.own(junk_[i])
+		ui.pick = junk_[0].id; ui.redo(); await inside(ui, "X가 있는 정보"); ui.find_child("cross", true, false).pressed.emit(); await wait(3)
+		ok(ui.pick < 0 and not ui.find_child("cross", true, false), "X를 누르면 정보가 닫힌다")
+		ui.find_child("sift", true, false).pressed.emit(); await inside(ui, "골라 분해")
+		for c_ in ui.find_children("*", "Button", true, false): if c_ is Cell and c_.it and (c_.it.id in [junk_[1].id, junk_[2].id] or c_.on and c_.get_parent() is FlowContainer): c_.pressed.emit()
+		await wait(3); ok(ui.sift.size() == 2 and not ui.find_child("sift_go", true, false).disabled, "누른 것만 골라지고 입은 것은 안 골라진다 %s" % ui.sift.size())
+		ui.find_child("sift_go", true, false).pressed.emit(); await wait(4)
+		ok(not v.find(junk_[1].id) and not v.find(junk_[2].id) and v.find(junk_[3].id) and not ui.sifting and ui.now == "gear", "고른 것만 한 번에 분해된다")
+		ui.pick = junk_[3].id; ui.redo(); await wait(3); ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "분해")[0].pressed.emit(); await wait(3)
+		ok(not v.find(junk_[3].id) and v.find(ui.pick) and not v.safe(v.find(ui.pick)), "하나를 분해하면 다음 장비가 이어서 뜬다")
+		ui.pick = -1; v.save.items = all_was; v.save.level += 30; ui.sprout(); await inside(ui, "능력치 올리기"); ui.find_child("up10", true, false).pressed.emit(); await inside(ui, "능력치를 올린 뒤"); v.save.level -= 30; v.save.train = {}
+		ui.gear(m.resume, "bag"); await inside(ui, "장비창 다시")
 		var few: Array = v.save.items.duplicate() # 끝없는 가방: 천 개가 넘어도 보이는 만큼만 만들고, 내리면 이어진다
 		for i in 1200: v.own(Loot.plain("ring", i % 4, v.rng))
 		ui.pick = -1; ui.gear(m.resume, "bag"); await inside(ui, "아주 큰 가방")

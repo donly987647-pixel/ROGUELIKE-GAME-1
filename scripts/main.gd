@@ -395,7 +395,6 @@ func on_boss() -> void:
 	var a: int = v.run.act
 	ui.land_ = D.land(v.run)
 	v.jot("boss")
-	if v.run.secret: v.moon_gift()
 	var xp := int(v.run.get("xp", 0))
 	var got := v.secure()
 	got.xp = xp

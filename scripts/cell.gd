@@ -8,6 +8,8 @@ var sel := false
 var gain := 0        # 바꿔 입으면 오르는 전투력
 var slot := ""
 var best := false    # 이 종류의 무기 가운데 가장 세다
+var tick := false     # 분해하려고 골랐다
+var shut := false     # 지금은 고를 수 없다
 var plain := false   # 곁에 품질 딱지가 있을 때: 글자 없이 그림만
 
 static func make(i: Dictionary, z: float, s := "") -> Cell:
@@ -69,6 +71,10 @@ func _draw() -> void:
 	if sel: draw_rect(r.grow(-1), Color("ffd23f"), false, 4)
 	if not it: return
 	if plain: return
+	if shut: draw_rect(r.grow(-3), Color(.1, .07, .15, .62))
+	if tick: # 분해할 것: 어두워지고 붉은 표가 붙는다
+		draw_rect(r.grow(-3), Color(.45, .06, .1, .5))
+		draw_rect(r.grow(-1), Color("ff5a4a"), false, 4)
 	for o in marks(): # 강화 수치와 랭크
 		draw_string_outline(o[1], o[0].position + Vector2(0, o[0].size.y), o[3], HORIZONTAL_ALIGNMENT_LEFT, -1, o[2], 8, Color("1f1830"))
 	for o in marks(): draw_string(o[1], o[0].position + Vector2(0, o[0].size.y), o[3], HORIZONTAL_ALIGNMENT_LEFT, -1, o[2], o[4])
@@ -85,3 +91,8 @@ func _draw() -> void:
 	if unsafe:
 		draw_colored_polygon(PackedVector2Array([Vector2(size.x - 28, size.y - 3), Vector2(size.x - 3, size.y - 28), Vector2(size.x - 3, size.y - 3)]), Color("1f1830"))
 		draw_colored_polygon(PackedVector2Array([Vector2(size.x - 21, size.y - 5), Vector2(size.x - 5, size.y - 21), Vector2(size.x - 5, size.y - 5)]), Color("ff7a3c"))
+	if tick:
+		var q := size / 2
+		draw_circle(q, 17, Color("1f1830"))
+		draw_circle(q, 14, Color("ff5a4a"))
+		draw_polyline(PackedVector2Array([q + Vector2(-7, 0), q + Vector2(-2, 6), q + Vector2(8, -6)]), Color.WHITE, 4)

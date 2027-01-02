@@ -172,14 +172,16 @@ func _ready() -> void:
 		o[0].draw.connect(o[1])
 
 const BEAM := [0, 26, 48, 76, 110, 150, 200, 260, 310, 380] # 등급마다 떨어진 장비의 빛기둥 높이
-const FAR := .86        # 싸울 때는 마을보다 조금 멀리서 본다
+const FAR := .9         # 싸울 때는 마을보다 조금 멀리서 본다
+const NEAR := 1.05      # 마을의 크기
+const VIEW := [["더 멀리", .8], ["멀리", .9], ["기본", 1.0], ["가까이", 1.12], ["더 가까이", 1.25]] # 설정의 시점
 func frame() -> void: # 화면 크기에 맞는 배율과 카메라
 	var win := Vector2(get_window().size)
 	var view := get_viewport().get_visible_rect().size
 	var px := win.y / view.y # 화면 1칸의 실제 픽셀
 	fx.slim = view.x < view.y
 	var k := maxf(1, maxf(roundf(win.y / 345.0), ceilf(win.x / 900)) if win.x > win.y else maxf(roundf(win.x / 285.0), ceilf(win.y / 900)))
-	if not home: k = maxf(1, k * FAR)
+	k = maxf(1, k * (NEAR if home else FAR) * VIEW[clampi(int(v.save.opt.get("view", 2)), 0, VIEW.size() - 1)][1])
 	glass.material.set_shader_parameter("k", k)
 	kl = k / px
 	var z := Vector2i((view / kl).ceil()) + Vector2i(2, 2)

@@ -88,7 +88,7 @@ static func pick_unique(src: String, r: int, land: int, rng: RandomNumberGenerat
 		if mine: return mine[rng.randi() % mine.size()]
 	return id
 
-static func own_rate(r: int, land: int, boss: String) -> float: return D.LAND_OWN if r == 4 and own_pool(r, land, boss).begins_with("boss") else D.BOSS_OWN
+static func own_rate(r: int, land: int, boss: String) -> float: return 1.0 if land >= D.NIGHT else D.LAND_OWN if r == 4 and own_pool(r, land, boss).begins_with("boss") else D.BOSS_OWN
 static func own_pool(r: int, land: int, boss: String) -> String: # 그 보스만 주는 것, 없는 등급이면 그 지역 것
 	if land >= D.NIGHT: return "night" if r == 6 else "any"
 	var mine := "b_" + boss

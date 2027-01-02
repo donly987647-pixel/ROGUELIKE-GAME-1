@@ -186,34 +186,78 @@ static func levels(u: Ui, all: Node, keep: int) -> void:
 		if v.spread(): u.sfx.play("stamp", 1.1)
 		u.act.emit("wear", null)
 		u.dojo(), true, v.points() < 1, 20).custom_minimum_size.y = 44 if not u.tall else 56
+	auto(u, hd, u.dojo).custom_minimum_size.y = 44 if not u.tall else 56
 	u.button(hd, "되돌리기", func():
 		u.ask("나눠 준 점수를 모두 거두어 다시 나눌까요?", "되돌리기", func():
 			v.forget()
 			u.act.emit("wear", null)
 			u.dojo(), u.dojo), false, v.save.train.is_empty(), 20).custom_minimum_size.y = 44 if not u.tall else 56
-	u.rich(s, "레벨이 오를 때마다 공격력 +%s%%, 최대 생명력 +%s%%, 점수 1점. 레벨에는 끝이 없습니다. 지금까지 공격력 +%s%%, 최대 생명력 +%s%%" % [tidy(D.GROWN.atkp), tidy(D.GROWN.hpp), tidy(D.GROWN.atkp * (v.save.level - 1)), tidy(D.GROWN.hpp * (v.save.level - 1))], 20, Ui.TXT, false)
+	u.rich(s, "레벨마다 공격력 +%s%%, 최대 생명력 +%s%%, 점수 1점. 지금까지 공격력 +%s%%, 최대 생명력 +%s%%" % [tidy(D.GROWN.atkp), tidy(D.GROWN.hpp), tidy(D.GROWN.atkp * (v.save.level - 1)), tidy(D.GROWN.hpp * (v.save.level - 1))], 20, Ui.TXT, false)
 	var sc := u.scroll(s)
 	var q := u.shelf(sc, 1 if u.tall else 2)
 	q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if u.tall: q.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	stats(u, q, u.dojo)
+static var got := ""   # 막 보너스를 채운 능력치
+static func stats(u: Ui, q: Node, done: Callable) -> void: # 능력치 여섯 줄: 지금과 다음 값, 오르는 전투력, 다음 보너스까지. 수련장과 모험 중의 창이 같이 쓴다
+	var v := u.v
+	var left := v.points()
 	for k in D.TRAIN:
 		var o: Dictionary = D.TRAIN[k]
 		var n := int(v.save.train.get(k, 0))
+		var one: float = o.s.values()[0]
 		var c := u.panel(q, 6, "card", Color.WHITE.lerp(Color(o.c), .14))
+		c.name = "stat_" + k
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var w := u.row(c, 10)
-		w.add_child(Icon.make(o.ic, 40, Color.WHITE))
-		var t := u.col(w, 0)
+		var ic := Icon.make(o.ic, 44, Color.WHITE)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		w.add_child(ic)
+		var t := u.col(w, 2)
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		t.alignment = BoxContainer.ALIGNMENT_CENTER
-		u.label(t, "%s  %d" % [o.n, n], 20, Color(o.c))
-		u.rich(t, o.d % tidy(o.s.values()[0] * n), 20, Ui.TXT, false)
-		for i in [1, 10]:
-			var b := u.button(w, "+%d" % i, func():
-				if v.drill(k, i): u.sfx.play("stamp", 1.1)
+		var hd := u.row(t, 8)
+		u.label(hd, "%s %d" % [o.n, n], 24, Color(o.c))
+		var up := v.worth(k) if left else 0
+		if up > 0: u.label(hd, "전투력 ▲%s" % Ui.num(up), 20, Color("9cf8a4")).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		u.rich(t, (o.d % tidy(one * n)) + (" → +%s%%" % tidy(one * (n + 1)) if left else ""), 20, Ui.TXT, false)
+		var go := u.row(t, 8)
+		var on := n % D.STEP
+		var pips := plain(go, Vector2(D.STEP * 11, 22))
+		pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pips.draw.connect(func():
+			for i in D.STEP:
+				pips.draw_rect(Rect2(i * 11, 6, 10, 12), Ui.INK)
+				pips.draw_rect(Rect2(i * 11 + 2, 8, 6, 8), Color(o.c) if i < on else Color("4a3a50")))
+		var b: String = o.m.keys()[0]
+		var st: Array = D.STAT.get(b, D.MORE.get(b, ["", true]))
+		u.label(go, "%d점: %s +%s%%" % [(n / D.STEP + 1) * D.STEP, {"guard": "피해 감소"}.get(b, st[0]), tidy(o.m[b])], 20, Ui.DIM).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		for i in [1, clampi(left, 2, 10)]:
+			var x := u.button(w, "+%d" % i, func():
+				var was := int(v.save.train.get(k, 0)) / D.STEP
+				if not v.drill(k, i): return
+				got = k if int(v.save.train.get(k, 0)) / D.STEP > was else ""
+				u.sfx.play("unique" if got else "stamp", 1.1)
 				u.act.emit("wear", null)
-				u.dojo(), i == 1, v.points() < 1)
-			b.custom_minimum_size = Vector2(68, 48)
+				done.call(), i == 1, left < i, 24)
+			x.name = "up%d" % i
+			x.custom_minimum_size = Vector2(66, 54)
+			x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if got == k: # 보너스를 채웠다: 줄이 튀어 오르며 빛난다
+			Motion.pop(u, c, 0, 1.08, .3)
+			(func(): if is_instance_valid(c): Motion.burst(u, c.get_global_rect().get_center(), 24, [Color(o.c), Color.WHITE, Color("ffd23f")], 150)).call_deferred()
+	got = ""
+static func auto(u: Ui, to: Node, done: Callable) -> Button: # 레벨이 오르면 점수를 저절로 나눌지
+	var v := u.v
+	var on: bool = v.save.opt.get("grow", false)
+	var b := u.button(to, "자동: %s" % ("켬" if on else "끔"), func():
+		v.save.opt.grow = not on
+		if not on and v.spread(): u.sfx.play("stamp", 1.1)
+		v.write()
+		u.act.emit("wear", null)
+		done.call(), false, false, 20)
+	b.name = "grow"
+	return b
 static func tidy(x: float) -> String: return str(roundi(x)) if absf(x - roundf(x)) < .05 else "%.1f" % x
 
 # ---------- 현상수배 ----------
@@ -291,7 +335,7 @@ static func chance(u: Ui, id: String, b: String) -> float: # 이 보스를 한 �
 	var p: float = o[x.r] / 100.0 / mates
 	var own := Loot.own_rate(x.r, D.region(b), b) if b else 0.0
 	if x.r < 7 and x.r > 3 and b != "": p *= own if x.src.begins_with("b") or x.src == "night" else (1 - own) * (D.SET_OWN / (1.0 + D.SET_ANY.size()) if x.src.begins_with("set") else 1.0)
-	return (1 - pow(1 - p, 3)) * 100
+	return (1 - pow(1 - p, D.BOSS_DROP)) * 100
 static func drops(u: Ui, back: Callable) -> void:
 	u.again = func(): drops(u, back)
 	var v := u.v
@@ -392,7 +436,7 @@ static func top(u: Ui, to: Node, back: Callable) -> void: # 고른 보스: 얼�
 		u.label(t, "정예 · %s. 장비를 %s%% 확률로 하나 떨어뜨립니다" % [D.TIP[foe], tidy(snappedf(minf(1, D.ELITE_DROP * D.drops_up(v.save.tier)) * 100, .1))], 20, Ui.DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
 		return
 	u.title(t, D.BOSS_KO[foe], 30)
-	u.label(t, "장비를 %d개 떨어뜨립니다%s" % [D.BOSS_DROP, " · 오늘의 수배범!" if v.wanted() == foe else ""] if land < D.NIGHT else "달빛 조각 %d개를 모으면 만납니다" % D.MOON, 20, Ui.DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
+	u.label(t, "장비를 %d개 떨어뜨립니다%s" % [D.BOSS_DROP, " · 오늘의 수배범!" if v.wanted() == foe else ""] if land < D.NIGHT else "장비를 %d개 떨어뜨립니다. 달빛 조각 %d개를 모으면 만납니다" % [D.BOSS_DROP, D.MOON], 20, Ui.DIM, HORIZONTAL_ALIGNMENT_LEFT, true)
 	if land < D.NIGHT and not v.run:
 		var on: bool = v.save.aim == foe
 		u.button(h, "노리기 그만" if on else "이 보스 노리기", func():
@@ -411,7 +455,7 @@ static func loot(u: Ui, s: Node, t: String, l: Array, b: String, back: Callable)
 		var tone: Color = D.SET_COL if o.has("set") else D.RCOL[o.r]
 		var ink := tone.lightened(.25)
 		rows.append({"c": [[o.n, ink if got else Ui.DIM], [D.RAR[o.r], D.RCOL[o.r].lightened(.25)], [D.KIND_KO[o.k] if o.has("k") else D.SLOT_KO[o.slot], Ui.TXT],
-			[("반드시" if o.src == "night" else Ui.pct(chance(u, id, b))) if b else where(o.src), Ui.CREAM]], "on": id == gem and not u.tall,
+			[Ui.pct(chance(u, id, b)) if b else where(o.src), Ui.CREAM]], "on": id == gem and not u.tall,
 			"draw": func(c, p, z):
 				Cell.frame(c, Rect2(p - Vector2(z, z) / 2, Vector2(z, z)), tone, 0, got)
 				Art.fit(c, "i_" + id, p, z - 10, Color.WHITE if got else Color(.55, .45, .55, .9)),

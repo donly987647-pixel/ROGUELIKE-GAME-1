@@ -20,7 +20,7 @@ static func page(ui: Ui, r: Node) -> void: # 왼쪽(세로는 위) 둘 이상 �
 	if ui.note: ui.label(d, ui.note, 20, ui.note_col, HORIZONTAL_ALIGNMENT_CENTER, true)
 	ui.gap(d, false)
 	var n := v.join_count()
-	var b := ui.button(d, "고대까지 모두 합성" if n else "지금은 합칠 것이 없습니다", func():
+	var b := ui.button(d, "일괄 합성" if n else "지금은 합칠 것이 없습니다", func():
 		var o := v.join_all()
 		if o: show(ui, o), n > 0, n == 0, 24)
 	b.name = "all"

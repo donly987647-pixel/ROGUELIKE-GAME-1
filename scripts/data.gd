@@ -63,7 +63,7 @@ const DEEP_OWN := .2
 const ELITE_OWN := .45 # 고유 정예가 고대~전설을 줄 때, 그 정예만 주는 것일 몫
 # 뽑기: cost 한 번 값, ten 열 번에 하나는 이 등급부터, cap번 안에 top 등급부터가 반드시 나온다
 const GACHA := {
-	"gear": {"n": "장비 뽑기", "d": "희귀부터 태초까지!", "src": "pull", "cost": 200.0, "ten": 3, "top": 4, "cap": 100, "c": "ff9a3c"},
+	"gear": {"n": "장비 뽑기", "d": "희귀부터 태초까지!", "src": "pull", "cost": 1000.0, "ten": 3, "top": 4, "cap": 100, "c": "ff9a3c"},
 	"pet": {"n": "펫 알 뽑기", "d": "알이 바로 깨어난다", "src": "", "cost": 2500.0, "ten": 2, "top": 4, "cap": 80, "c": "4fbb62"},
 	"relic": {"n": "유물 뽑기", "d": "이번 모험 동안 쓰는 유물", "src": "", "cost": 200.0, "ten": 0, "top": 9, "cap": 0, "c": "3f92f2"},
 }
@@ -955,13 +955,14 @@ static func pet_say(id: String, lv_: int) -> String: # 지금 단계의 설명
 
 # ---------- 오래 하는 재미 ----------
 # 용사 레벨: 쓰러져도 경험은 남고, 끝이 없다. 레벨마다 1점을 골라 쓴다. 이름, 설명(%s는 지금까지 오른 수), 한 점에 오르는 것, 그림
+const STEP := 10 # 한 능력치에 점수를 이만큼 모을 때마다 보너스(m)가 하나 더 붙는다
 const TRAIN := {
-	"power": {"n": "힘", "d": "공격력 +%s%%", "s": {"atkp": 1.0}, "ic": "i_sword1", "c": "ff6478"},
-	"body": {"n": "체력", "d": "최대 생명력 +%s%%", "s": {"hpp": .5}, "ic": "u_heart", "c": "72dc7c"},
-	"craft": {"n": "솜씨", "d": "스킬 피해 +%s%%", "s": {"skill": 1.5}, "ic": "r_wand", "c": "6cb4ff"},
-	"edge": {"n": "급소", "d": "치명타 피해 +%s%%", "s": {"critd": 2.0}, "ic": "r_knife", "c": "ffa040"},
-	"eye": {"n": "줍는 눈", "d": "행운 +%s%%", "s": {"luck": 1.0}, "ic": "r_clover", "c": "9ad84a"},
-	"rich": {"n": "돈 냄새", "d": "골드 획득 +%s%%", "s": {"gold": 2.0}, "ic": "u_gold", "c": "ffc850"},
+	"power": {"n": "힘", "d": "공격력 +%s%%", "s": {"atkp": 1.0}, "m": {"all": 1.0}, "ic": "i_sword1", "c": "ff6478"},
+	"body": {"n": "체력", "d": "최대 생명력 +%s%%", "s": {"hpp": .5}, "m": {"guard": 1.0}, "ic": "u_heart", "c": "72dc7c"},
+	"craft": {"n": "솜씨", "d": "스킬 피해 +%s%%", "s": {"skill": 1.5}, "m": {"cdr": 1.0}, "ic": "r_wand", "c": "6cb4ff"},
+	"edge": {"n": "급소", "d": "치명타 피해 +%s%%", "s": {"critd": 2.0}, "m": {"crit": 1.0}, "ic": "r_knife", "c": "ffa040"},
+	"eye": {"n": "줍는 눈", "d": "행운 +%s%%", "s": {"luck": 1.0}, "m": {"luck": 5.0}, "ic": "r_clover", "c": "9ad84a"},
+	"rich": {"n": "돈 냄새", "d": "골드 획득 +%s%%", "s": {"gold": 2.0}, "m": {"gold": 10.0}, "ic": "u_gold", "c": "ffc850"},
 }
 const XP := {"mob": 6, "elite": 36, "boss": 360}
 static func lesson(tier: int) -> float: return 1 + XP_UP * (tier - 1)

@@ -336,7 +336,7 @@ func _init() -> void:
 	ok(v.save.level == 2 and v.save.xp == 5 and v.stats().atk > bare_.atk and v.study_up() == 1 and v.study_up() == 0 and v.save.xp == 5, "모험 중에 레벨이 바로 오르고, 정산에서 두 번 세지 않는다")
 	v.run.erase("ups"); v.run.xp = D.xp_need(2); ok(v.study_up() == 1 and v.save.level == 3, "바로 배우기 전에 시작한 모험의 경험도 정산에서 받는다"); v.leave()
 	v = fresh(); v.save.tier = 1
-	ok(v.pull_cost("gear") == 200 and v.pull_cost("gear", 10) == 1800 and [Vault.clean(213), Vault.clean(238), Vault.clean(1130), Vault.clean(2700), Vault.clean(48200)] == [200, 250, 1100, 2500, 50000], "장비 뽑기는 200골드에서 시작하고 값은 언제나 딱 떨어진다")
+	ok(v.pull_cost("gear") == 1000 and v.pull_cost("gear", 10) == 9000 and [Vault.clean(213), Vault.clean(238), Vault.clean(1130), Vault.clean(2700), Vault.clean(48200)] == [200, 250, 1100, 2500, 50000], "장비 뽑기는 1,000골드이고 값은 언제나 딱 떨어진다")
 	v.save.n.erase("wide"); var myth_ := Loot.unique("doom", rng); myth_.base.atk = 1000; v.own(myth_); v.widen(); var did_: int = myth_.base.atk; v.widen()
 	v.save.n.erase("par"); v.level(); ok(did_ == roundi(1000 * D.RAR_MUL[myth_.r] / D.WIDER[myth_.r]) and myth_.base.atk == Loot.unique("doom", rng).base.atk, "옛 장비도 지금 나오는 것과 똑같은 힘이 된다")
 	v = fresh()
@@ -369,7 +369,7 @@ func _init() -> void:
 	var per_ := 0.0
 	for i in 4000: per_ += v.value(Loot.roll(D.GACHA.gear.src, rng.randi() % 3, 0, 0, rng))
 	per_ /= 4000
-	ok(per_ / D.GACHA.gear.cost > .8 * D.WARE.stone.give / D.WARE.stone.cost and per_ * 30 < Vault.spent({"r": 4}, 15), "뽑아서 분해하면 200 G에 강화석 %.0f개, 사면 %.0f개. 유적을 +15까지 올리는 데는 %.0f개가 든다" % [per_, 200.0 * D.WARE.stone.give / D.WARE.stone.cost, Vault.spent({"r": 4}, 15)])
+	ok(per_ / D.GACHA.gear.cost < D.WARE.stone.give / D.WARE.stone.cost and per_ * 30 < Vault.spent({"r": 4}, 15), "뽑아서 분해하는 것보다 강화석을 사는 것이 싸다: 1,000 G에 강화석 %.0f개, 사면 %.0f개. 유적을 +15까지 올리는 데는 %.0f개가 든다" % [per_, D.GACHA.gear.cost * D.WARE.stone.give / D.WARE.stone.cost, Vault.spent({"r": 4}, 15)])
 	ok(D.WARE.scroll.cost == 5000, "파괴방지 주문서는 5,000 G")
 	ok(D.lesson(40) > D.lesson(1) and D.lesson(40) < 2, "경험치도 난이도를 따라 조금 늘어난다")
 	var made_ := [0, 0]
@@ -449,6 +449,11 @@ func _init() -> void:
 	for i in 9: v.own(Loot.plain("glove", 0, rng, "", 0, 1))
 	for i in 2: v.own(Loot.plain("boot", 1, rng, "", 2, 1))
 	var all_ := v.join_all(); ok(all_.size() == 1 and D.q(all_[0].it) == 2 and all_[0].it.r == 0 and v.save.items.size() == 3 and v.join_count() == 0, "한꺼번에: F급 9개가 D급 하나가 된다")
+	v.save.items.clear(); v.save.stone = 0
+	for u_ in ["doom", "phoenix", "nighthat"]: for i in 3:
+		var x_ := Loot.unique(u_, rng, 2); x_.plus = 3 if i == 2 else 0; v.own(x_)
+	v.own(Loot.unique("doom", rng, 2)); v.save.items[-1].lock = true
+	ok(v.join_count() == 3 and v.join_all().size() == 3 and v.save.items.size() == 4 and v.join_count() == 0 and v.save.items.filter(func(i): return D.q(i) == 3 and i.plus == 3).size() == 3, "일괄 합성: 전설도 강화한 것도 한 번에, 잠근 것은 남는다")
 	var gain_ := true
 	for r_ in 10: for q_ in 7: gain_ = gain_ and v.value({"r": r_, "q": q_ + 1, "plus": 0}) <= v.value({"r": r_, "q": q_, "plus": 0}) * 3
 	for r_ in 10: for q_ in 7: gain_ = gain_ and v.value({"r": r_, "q": q_ + 1, "plus": 0}) == v.value({"r": r_, "q": q_, "plus": 0}) * 3
@@ -491,7 +496,16 @@ func _init() -> void:
 	var keep_: Array = [v.save.items[20].id, v.save.items[21].id, v.save.equip.weapon]
 	var gone := v.heap(3); g0 = v.save.stone; var gain := v.melt_all(3)
 	ok(gone.size() == 87 and v.save.items.filter(func(i): return i.slot == "weapon").size() == 5 and gain > 0 and v.save.stone == g0 + gain and keep_.all(func(i): return v.find(i)) and v.tally("sold") == gone.size(), "한꺼번에 분해 %d개: 잠근 것, 강화한 것, 입은 것, 더 좋은 것은 남는다" % gone.size())
-	v.save.gold = 600
+	v.save.items.clear(); v.save.equip = {}
+	for i in 4: v.own(Loot.plain("helm", 1, rng))
+	v.save.items[0].lock = true; v.save.equip.helm = v.save.items[1].id; g0 = v.save.stone
+	var two_ := v.value(v.save.items[2]) + v.value(v.save.items[3])
+	ok(v.melt_these(v.save.items.map(func(i): return i.id) + [-5]) == two_ and v.save.stone == g0 + two_ and v.save.items.size() == 2, "골라 분해: 잠근 것과 입은 것은 골라도 남는다")
+	v = fresh(); print("능력치 보너스")
+	v.save.level = 61; var b0_ := v.stats(); v.drill("power", 9); var b9_ := v.stats(); v.drill("power", 1); var b10_ := v.stats()
+	ok(b9_.all == b0_.all and b10_.all == b0_.all + 1 and v.worth("power") > 0 and v.save.train.power == 10 and v.worth("craft") > 0 and not v.save.train.has("craft"), "한 능력치에 10점을 모으면 보너스가 붙는다")
+	v.save.opt.grow = true; v.begin(1); v.learn(D.xp_need(61) + 1); ok(v.save.level == 62 and v.points() == 0 and v.save.train.values().reduce(func(a_, b_): return a_ + b_, 0) == 61, "자동으로 올리기: 레벨이 오르면 바로 나눈다"); v.leave()
+	v = fresh(); v.save.gold = 600
 	print("완주 기록")
 	v.begin(1); v.run.act = 2; v.run.time = 700.0; v.secure()
 	ok(v.win() and v.save.won.sword.n == 1 and v.save.won.sword.time == 700 and v.feast.first and v.run.xp >= 200 and v.save.fest == 1 and v.feast.gold > 0, "처음 완주: 기록, 선물, 축제")
@@ -558,10 +572,12 @@ func _init() -> void:
 	ok(v.run.moon >= D.MOON and v.moonlit() and v.tally("sky") == 2 and v.tally("boss0") == 1, "달빛 조각 둘이면 숨은 문이 열린다")
 	var had_: int = v.save.items.size(); v.run.boss = [5, 5, 5]; v.win(); v.into_night(); ok(v.run.secret and D.boss(v.run) == "night" and D.land(v.run) == D.NIGHT and v.save.items.size() == had_, "들어가기 전에 3막 전리품은 이미 내 것")
 	var w3 := Vault.new(F); ok(w3.run and w3.run.secret and D.boss(w3.run) == "night", "숨은 막에서도 이어진다")
-	var gift := v.moon_gift(); var last := v.secure(); ok(gift.r == 6 and D.UNIQ[gift.u].src == "night" and v.find(gift.id) and last.get("pet") == "owl" and v.save.pets.has("owl") and v.tally("boss2") == 1 and v.tally("b_night") == 1, "숨은 보스는 전용 신화와 부엉이를 준다")
-	var gifts := {gift.u: 1}
-	for i in 2: gifts[v.moon_gift().u] = 1
-	ok(gifts.size() == 3 and Vault.sound(v.save), "아직 없는 전용 신화부터")
+	var last := v.secure(); ok(v.save.items.size() == had_ and last.get("pet") == "owl" and v.save.pets.has("owl") and v.tally("boss2") == 1 and v.tally("b_night") == 1, "숨은 보스도 전용 장비를 거저 주지는 않는다. 부엉이는 따라온다")
+	var legend_ := [0.0, 0.0] # 다른 보스와 똑같은 전설 확률이고, 전설이면 모두 이 보스의 것
+	legend_[0] = Loot.odds("boss", 0.0)[6]
+	var moons_ := {}
+	for i in 60: moons_[Loot.pick_unique("boss", 6, D.NIGHT, v.rng, "night")] = 1
+	ok(moons_.size() == 3 and moons_.keys().all(func(u): return D.UNIQ[u].src == "night") and legend_[0] < 1 and Loot.own_rate(6, 0, "cake") == D.BOSS_OWN and Vault.sound(v.save), "밤의 파티셰 세트는 다른 보스처럼 전설이 나올 때만 (%.2f%%)" % legend_[0])
 	print("펫")
 	v = fresh(); v.begin(1); var g1 := v.secure(); ok(g1.get("egg") and v.save.egg == 1 and v.badge("pet"), "첫 보스는 반드시 알을 준다")
 	v.leave(); var born := v.hatch(); ok(born.new and v.save.pets.has(born.id) and v.save.pet == born.id and v.save.egg == 0 and v.hatch().is_empty(), "알을 깨우면 펫이 태어나 따라온다")

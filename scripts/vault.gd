@@ -15,7 +15,7 @@ func _init(file := "") -> void:
 
 static func blank() -> Dictionary:
 	return {"v": VER, "gold": 0, "items": [], "equip": {}, "tier": 1, "last": 1, "pity": 0, "codex": {}, "relics": {}, "next": 1, "run": {},
-		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": false, "melt": -1, "weak": false, "wear": true, "aim": "even"}, "seen": false,
+		"runs": 0, "wins": 0, "kills": 0, "opt": {"shake": true, "sound": true, "music": true, "low": false, "auto": false, "melt": -1, "weak": false, "wear": true, "aim": "even", "view": 2, "grow": false}, "seen": false,
 		"costume": "chef", "costumes": {"chef": 1}, "n": {}, "pulls": {}, "pack": "", "skill": {}, "pair": {}, "combo": {}, "won": {}, "fest": 0,
 		"market": {}, "mild": 1, "xp": 0, "level": 1, "train": {}, "wanted": {}, "aim": "",
 		"stone": 0, "scroll": 0, "egg": 0, "egg_pity": 0, "pet": "", "pets": {}, "skilled": {}, "rested": {}}
@@ -389,6 +389,7 @@ func grow(n: int) -> int: # 경험을 얻는다. 레벨에는 끝이 없다
 	while save.xp >= D.xp_need(save.level):
 		save.xp -= D.xp_need(save.level)
 		save.level += 1
+	if save.level > was and save.opt.get("grow", false): share_out() # 점수를 저절로 나눈다
 	return save.level - was
 func lunch() -> int: return 0 if save.kills == 0 else 2 if save.wins else 1 # 출발할 때 고르는 유물: 한 번 완주하면 좋은 것
 func jot(kind: String) -> int: # 방을 깨고 얻은 경험. 져도 잃지 않는다
@@ -415,15 +416,24 @@ func drill(k: String, n := 1) -> bool: # 점수를 쓴다
 	save.train[k] = int(save.train.get(k, 0)) + n
 	write()
 	return true
-func spread() -> bool: # 남은 점수를 싸움에 쓰는 네 가지에 고르게 나눈다. 가장 적은 것부터 채운다
-	var n := points()
-	if n < 1: return false
-	var l := ["power", "body", "craft", "edge"]
-	for i in n:
-		var k: String = l.reduce(func(x, y): return y if int(save.train.get(y, 0)) < int(save.train.get(x, 0)) else x)
-		save.train[k] = int(save.train.get(k, 0)) + 1
+func spread() -> bool:
+	if points() < 1: return false
+	share_out()
 	write()
 	return true
+func share_out() -> void: # 남은 점수를 싸움에 쓰는 네 가지에 고르게 나눈다. 가장 적은 것부터 채운다
+	var l := ["power", "body", "craft", "edge"]
+	for i in maxi(0, points()):
+		var k: String = l.reduce(func(x, y): return y if int(save.train.get(y, 0)) < int(save.train.get(x, 0)) else x)
+		save.train[k] = int(save.train.get(k, 0)) + 1
+func worth(k: String) -> int: # 이 능력치를 1 올리면 오르는 전투력
+	var was := force(stats())
+	var n := int(save.train.get(k, 0))
+	save.train[k] = n + 1
+	var now := force(stats())
+	save.train[k] = n
+	if n == 0: save.train.erase(k)
+	return now - was
 func forget() -> bool: # 모두 거두어 다시 나눈다
 	if run or save.train.is_empty(): return false
 	save.train = {}
@@ -446,7 +456,10 @@ func grown() -> Dictionary: # 레벨, 메달, 도감이 주는 것
 	if key == grown_key: return grown_
 	grown_key = key
 	grown_ = {"all": medals() * D.MEDAL_UP}
-	for k in D.TRAIN: for s in D.TRAIN[k].s: grown_[s] = grown_.get(s, 0.0) + D.TRAIN[k].s[s] * int(save.train.get(k, 0))
+	for k in D.TRAIN:
+		var n := int(save.train.get(k, 0))
+		for s in D.TRAIN[k].s: grown_[s] = grown_.get(s, 0.0) + D.TRAIN[k].s[s] * n
+		for s in D.TRAIN[k].m: grown_[s] = grown_.get(s, 0.0) + D.TRAIN[k].m[s] * (n / D.STEP)
 	for s in D.GROWN: grown_[s] = grown_.get(s, 0.0) + D.GROWN[s] * (save.level - 1)
 	for k in D.KINDS: for i in master(k): for s in D.MASTER_UP[i % 2]: grown_[s] = grown_.get(s, 0.0) + D.MASTER_UP[i % 2][s]
 	for k in D.SHELF: for s in D.SHELF[k].s: grown_[s] = grown_.get(s, 0.0) + D.SHELF[k].s[s] * int(shelf(k)[0] / D.SHELF[k].each)
@@ -625,14 +638,6 @@ func into_night() -> void: # 확정한 것은 이미 내 것이다. 져도 잃�
 	run.room = D.ROOMS
 	run.hp = minf(stats().hp, run.hp + stats().hp * .6)
 	checkpoint()
-func moon_gift() -> Dictionary: # 숨은 보스는 전용 전설을 반드시 준다. 덜 가진 것부터
-	var l := D.UNIQ.keys().filter(func(k): return D.UNIQ[k].src == "night")
-	var least: int = l.map(func(k): return int(save.codex.get(k, 0))).min()
-	l = l.filter(func(k): return int(save.codex.get(k, 0)) == least)
-	var it := Loot.unique(l[rng.randi() % l.size()], rng, Loot.quality(rng, true))
-	stamp(it)
-	take(it)
-	return it
 
 # ---------- 펫 ----------
 func pet_level(id: String) -> int: return D.pet_lv(int(save.pets.get(id, 0))) if save.pets.has(id) else 0
@@ -1132,20 +1137,19 @@ func recipes() -> Array: # 둘 이상 모인 같은 장비들 [[장비...], ...]
 		return a.size() > b.size() if a.size() != b.size() else twin(a[0]) < twin(b[0]))
 	return l
 static func ready(l: Array) -> bool: return l.size() >= D.JOIN and D.q(l[0]) < D.QUAL.size() - 1
-func cheap(l: Array) -> bool: return picks_of(l).slice(1).all(func(i): return i.plus == 0) # 재료에 강화한 것이 없다
-func join_all() -> Array: # 고대까지는 낮은 랭크부터 한꺼번에. 강화한 것이 재료로 쓰이는 일은 없다
+func join_all() -> Array: # 등급을 가리지 않고 낮은 랭크부터 한꺼번에. 재료에 들어간 강화석은 모두 돌려받는다
 	var out := []
 	for q in D.QUAL.size() - 1: for x in recipes():
-		if D.q(x[0]) != q or x[0].r >= AUTO: continue
-		while ready(x) and cheap(x):
+		if D.q(x[0]) != q: continue
+		while ready(x):
 			out.append(join(x[0].id, false))
 			x = kin(x[1]) if x.size() > D.JOIN else []
 	if out: write()
 	var last := [] # 더 높은 것의 재료가 되었거나 또 오른 것은 한 번만
 	for i in out.size(): if save.items.any(func(x): return is_same(x, out[i].it)) and not out.slice(i + 1).any(func(x): return is_same(x.it, out[i].it)): last.append(out[i])
 	return last
-const AUTO := 4 # 유적 등급부터는 하나씩 손으로
-func join_count() -> int: return recipes().filter(func(x): return ready(x) and x[0].r < AUTO and cheap(x)).size()
+const AUTO := 4 # 유적 등급부터는 하나씩 합칠 때 한 번 물어본다
+func join_count() -> int: return recipes().filter(func(x): return ready(x)).size()
 
 func reroll(id: int, i: int) -> bool:
 	var it := find(id)
@@ -1188,9 +1192,10 @@ func melt(id: int, keep := true) -> int: # 여러 개를 분해할 때는 저장
 	save.stone += g
 	if keep: write()
 	return g
-func melt_all(r: int) -> int: # r 등급 이하 모두
+func melt_all(r: int) -> int: return melt_these(heap(r).map(func(i): return i.id)) # r 등급 이하 모두
+func melt_these(ids: Array) -> int: # 골라 둔 것 모두
 	var g := 0
-	for it in heap(r): g += melt(it.id, false)
+	for id in ids: g += melt(id, false)
 	write()
 	return g
 
