@@ -1,63 +1,86 @@
-"""배경음악을 합성해 music/*.wav로 저장한다: python3 tools/make_music.py (numpy 필요)"""
-import wave
+"""배경음악 5곡을 만든다: python3 tools/make_music.py → music/*.wav (외부 음원 없음. 옛 게임기 소리)"""
+import wave, os
 import numpy as np
 R = 22050
-rng = np.random.default_rng(7)
+rng = np.random.default_rng(3)
 f = lambda n: 440 * 2 ** ((n - 69) / 12)
 
-def note(n, d, kind, vol):
-    t = np.arange(int(d * R)) / R
-    p = f(n) * t
-    if kind == 'bass': w = 2 * np.abs(2 * (p % 1) - 1) - 1 + .35 * np.sign(np.sin(2 * np.pi * p)); e = np.exp(-t * 4)
-    elif kind == 'lead':
-        p = f(n) * t + .004 * np.sin(2 * np.pi * 5.5 * t)
-        w = sum(np.sin(2 * np.pi * p * k) / k for k in (1, 3, 5)); e = np.exp(-t * 2.6)
-    elif kind == 'pluck': w = sum(np.sin(2 * np.pi * p * k) / k ** 1.3 for k in (1, 2, 3, 4)); e = np.exp(-t * 9)
-    else: w = sum(np.sin(2 * np.pi * p * (1 + c)) for c in (-.003, 0, .003)) / 2; e = np.minimum(1, t * 8) * .8
-    e = e * np.minimum(1, t * 300) * np.minimum(1, (d - t) * 60)
-    return w * e * vol
+def note(buf, t, n, d, kind, vol):
+    m = int(d * R); x = np.arange(m) / R; h = f(n); w = 2 * np.pi * h * x
+    if kind == 'lead':   # 네모파에 떨림
+        w = w + .018 * h / 50 * np.sin(2 * np.pi * 5.5 * x) * np.minimum(1, x * 4)
+        s = sum(np.sin(w * k) / k * np.sin(np.pi * k * .3) for k in range(1, 10) if h * k < 9000) * np.exp(-x * 2.2) * np.minimum(1, x * 200)
+    elif kind == 'arp': s = sum(np.sin(w * k) / k for k in (1, 3, 5) if h * k < 9000) * np.exp(-x * 11)
+    elif kind == 'bell': s = (np.sin(w) + .4 * np.sin(w * 2) + .25 * np.sin(w * 3.98)) * np.exp(-x * 5)
+    elif kind == 'bass': s = (2 / np.pi) * np.arcsin(np.sin(w)) * np.exp(-x * 3.5) * 1.3
+    elif kind == 'pad': s = (np.sin(w) + np.sin(w * 1.004) + .3 * np.sin(w * 2)) / 2 * np.minimum(1, x * 3)
+    elif kind == 'drum': s = np.sin(2 * np.pi * (46 * x + 8 * (1 - np.exp(-x * 30)))) * np.exp(-x * 11) * 1.5
+    else: s = np.diff(rng.standard_normal(m), prepend=0) * np.exp(-x * (55 if kind == 'hat' else 20)) * .5
+    s *= np.minimum(1, (d - x) / min(.03, d / 2))
+    i = (int(t * R) + np.arange(m)) % len(buf)   # 끝을 넘으면 앞으로 돌려 이음매를 없앤다
+    np.add.at(buf, i, s * vol)
 
-def kick(): t = np.arange(int(.2 * R)) / R; return np.sin(2 * np.pi * (45 * t + 7 * (1 - np.exp(-t * 28)))) * np.exp(-t * 16) * .75
-def snare(): t = np.arange(int(.16 * R)) / R; return (rng.normal(size=t.size) * .28 + np.sin(2 * np.pi * 190 * t) * .3) * np.exp(-t * 24)
-def hat(o): t = np.arange(int((.12 if o else .04) * R)) / R; return np.diff(rng.normal(size=t.size), prepend=0) * np.exp(-t * (25 if o else 90)) * .09
-
-def song(name, bpm, chords, tunes, minor=False):
-    beat = 60 / bpm; bars = len(chords); out = np.zeros(int(round(bars * 4 * beat * R)))
-    def put(at, w):
-        i = int(at * beat * R); idx = (i + np.arange(w.size)) % out.size  # 끝소리는 앞으로 이어 붙여 이음매를 없앤다
-        out[idx] += w
-    for b, (root, minor3) in enumerate(chords):
-        tri = [0, 3 if minor3 else 4, 7]; at = b * 4
-        for i in range(8): put(at + i / 2, note(root - 24 + (12 if i % 4 == 3 else 7 if i % 8 == 6 else 0), beat * .48, 'bass', .26))
-        for k in tri: put(at, note(root + k, beat * 4, 'pad', .035))
-        for i in range(16):
-            put(at + i / 4, note(root + 12 + (tri + [12])[[0, 1, 2, 3, 2, 1, 2, 1][i % 8]], beat * .24, 'pluck', .05))
-            put(at + i / 4, hat(i % 4 == 2))
-        for i in (0, 2) if b % 4 != 3 else (0, 1.5, 2, 3.5): put(at + i, kick())
-        for i in (1, 3) if b % 8 != 7 else (1, 3, 3.25, 3.5, 3.75): put(at + i, snare())
-        x = at
-        for n, d in tunes[b % len(tunes)]:
-            if n: put(x, note(n, beat * d * .95, 'lead', .15))
-            x += d
-    out = np.tanh(out * 1.15); out *= .8 / np.abs(out).max()
+# tune: 마디마다 8분음표 여덟 칸. 숫자는 으뜸음에서 센 음계 자리(1~7, 위 옥타브는 8~), . 쉼, - 늘임
+def song(name, bpm, key, scale, chords, tune, beat, lead='lead', swing=0.0, soft=1.0):
+    e = 30 / bpm; bars = len(tune); L = int(bars * 8 * e * R); a = np.zeros(L)
+    at = lambda i: (i + (swing if i % 2 else 0)) * e
+    deg = lambda k: key + 12 * ((k - 1) // 7) + scale[(k - 1) % 7]
+    for b in range(bars):
+        c = chords[b % len(chords)]; tri = [deg(c), deg(c + 2), deg(c + 4)]
+        for n in tri: note(a, at(b * 8), n - 12, 8 * e, 'pad', .045)
+        for i in range(8):
+            u = at(b * 8 + i)
+            for j in range(2): note(a, u + j * e / 2, tri[(i * 2 + j) % 3] + 12 * ((i + j) % 2), .16, 'arp', .035 * soft)
+            if beat[0][i] == 'x': note(a, u, 0, .3, 'drum', .4)
+            if beat[1][i] == 'x': note(a, u, 0, .2, 'snare', .14)
+            if beat[2][i] == 'x': note(a, u, 0, .06, 'hat', .06)
+            if beat[3][i] != '.': note(a, u, tri[0] - 24 + int(beat[3][i]) * 12 + (7 if beat[3][i] == '2' else 0) - (12 if beat[3][i] == '2' else 0), e * .95, 'bass', .26)
+        ln = tune[b].split(); i = 0
+        while i < 8:
+            if ln[i] not in '.-':
+                d = 1
+                while i + d < 8 and ln[i + d] == '-': d += 1
+                note(a, at(b * 8 + i), deg(int(ln[i])) + 12, e * d * (1.0 if d > 1 else .85) + .05, lead, .15)
+            i += 1
+    a = a + np.roll(a, int(e * 1.5 * R)) * .2 + np.roll(a, int(e * 3 * R)) * .09
+    a = np.tanh(a * 1.3); a = a / np.abs(a).max() * .8
+    os.makedirs('music', exist_ok=True)
     with wave.open(f'music/{name}.wav', 'wb') as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((out * 32767).astype('<i2').tobytes())
-    print(name, round(out.size / R, 1), '초')
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((a * 32000).astype('<i2').tobytes())
 
-C, D, E, F, G, A, B = 60, 62, 64, 65, 67, 69, 71
-o = 12
-song('beach', 152, [(C, 0), (G - o, 0), (A - o, 1), (F, 0), (C, 0), (G - o, 0), (F, 0), (G - o, 0), (A - o, 1), (F, 0), (C, 0), (G - o, 0), (A - o, 1), (F, 0), (G - o, 0), (G - o, 0)], [
-    [(G + o, 1), (E + o, .5), (G + o, .5), (C + 24, 1), (B + o, .5), (A + o, .5)], [(B + o, 1.5), (G + o, .5), (D + o, 1), (G + o, 1)],
-    [(A + o, 1), (G + o, .5), (E + o, .5), (A + o, 1), (B + o, .5), (C + 24, .5)], [(A + o, 1.5), (F + o, .5), (C + o, 1), (0, 1)],
-    [(E + o, .5), (G + o, .5), (C + 24, 1), (D + 24, .5), (C + 24, .5), (G + o, 1)], [(D + 24, 1), (B + o, 1), (G + o, 1), (B + o, 1)],
-    [(C + 24, .5), (A + o, .5), (F + o, 1), (A + o, .5), (C + 24, .5), (A + o, 1)], [(B + o, .5), (C + 24, .5), (D + 24, 1), (B + o, 1), (0, 1)]])
-song('maple', 140, [(D, 1), (D, 1), (F, 0), (G, 0), (D, 1), (C, 0), (A - o, 1), (A - o, 1), (F, 0), (C, 0), (G, 0), (D, 1), (F, 0), (C, 0), (A - o, 1), (A - o, 1)], [
-    [(D + o, 1), (F + o, .5), (G + o, .5), (A + o, 1.5), (G + o, .5)], [(A + o, .5), (C + 24, .5), (A + o, 1), (G + o, .5), (F + o, .5), (D + o, 1)],
-    [(F + o, 1), (A + o, 1), (C + 24, 1), (A + o, 1)], [(G + o, 1.5), (A + o, .5), (G + o, .5), (F + o, .5), (D + o, 1)],
-    [(D + 24, 1), (C + 24, .5), (A + o, .5), (G + o, 1), (A + o, 1)], [(G + o, .5), (E + o, .5), (C + o, 1), (E + o, 1), (G + o, 1)],
-    [(A + o, 2), (E + o, 1), (G + o, 1)], [(A + o, .5), (G + o, .5), (E + o, .5), (C + o, .5), (A, 1), (0, 1)]])
-song('neon', 164, [(A - o, 1), (A - o, 1), (F - o, 0), (F - o, 0), (C, 0), (C, 0), (G - o, 0), (G - o, 0), (F - o, 0), (G - o, 0), (A - o, 1), (A - o, 1), (F - o, 0), (G - o, 0), (E - o, 0), (E - o, 0)], [
-    [(A + o, .75), (A + o, .75), (C + 24, .5), (B + o, .5), (A + o, .5), (E + o, 1)], [(0, .5), (E + o, .5), (G + o, .5), (A + o, 1.5), (0, 1)],
-    [(A + o, .75), (A + o, .75), (C + 24, .5), (D + 24, .5), (C + 24, .5), (A + o, 1)], [(0, .5), (C + 24, .5), (A + o, .5), (F + o, 1.5), (0, 1)],
-    [(G + o, .75), (G + o, .75), (E + o, .5), (G + o, .5), (C + 24, .5), (E + 24, 1)], [(D + 24, .5), (C + 24, .5), (G + o, 1), (E + o, 1), (0, 1)],
-    [(D + 24, .75), (B + o, .75), (G + o, .5), (B + o, 1), (D + 24, 1)], [(E + 24, .5), (D + 24, .5), (B + o, .5), (G + 13, .5), (E + o, 1), (0, 1)]])
+maj = [0, 2, 4, 5, 7, 9, 11]; mino = [0, 2, 3, 5, 7, 8, 10]; harm = [0, 2, 3, 5, 7, 8, 11]; lyd = [0, 2, 4, 6, 7, 9, 11]
+song('town', 92, 60, maj, [1, 6, 4, 5], [
+    '5 - 3 5 6 - 5 -', '3 - 1 3 5 - - .', '4 - 6 8 6 - 4 -', '5 - 4 3 2 - - .',
+    '5 - 3 5 8 - 7 -', '6 - 5 3 5 - - .', '4 5 6 4 3 - 2 -', '1 - 3 - 1 - - .',
+    '8 - 7 8 9 - 5 -', '6 - 7 6 5 - 3 -', '4 - 3 4 6 - 8 -', '7 - 6 - 5 - - .',
+    '8 - 7 8 10 - 9 -', '8 - 6 5 3 - 5 -', '4 - 6 - 5 - 7 -', '8 - - - . . . .'], ['x...x...', '..x...x.', 'xxxxxxxx', '1.2.1.2.'], 'bell', .16, .8)
+song('meadow', 138, 62, maj, [1, 5, 6, 4], [
+    '1 3 5 3 8 - 5 .', '7 - 5 - 2 3 2 .', '6 5 3 1 3 - 6 .', '4 5 6 8 6 - 5 .',
+    '1 3 5 3 8 - 10 .', '9 - 7 - 5 7 9 .', '8 7 6 3 6 - 8 .', '6 5 4 2 1 - - .',
+    '10 - 8 10 12 - 10 8', '9 - 7 9 11 - 9 7', '8 - 6 8 10 - 8 6', '6 8 6 4 5 - - .',
+    '10 10 . 8 12 - 10 8', '9 9 . 7 11 - 9 .', '8 7 6 5 6 8 10 8', '9 - 7 - 8 - - .'], ['x..xx...', '..x...x.', 'xxxxxxxx', '1.121.12'])
+song('snow', 126, 64, lyd, [1, 2, 6, 5], [
+    '5 . 8 . 7 5 . 3', '4 . 6 . 9 - 8 .', '6 . 8 . 10 8 . 6', '7 - 5 - 9 - - .',
+    '5 . 8 . 7 5 . 10', '9 . 6 . 4 - 6 .', '8 6 5 3 6 - 5 .', '2 - 5 - 7 - - .',
+    '12 - 11 10 8 - 5 .', '9 - 8 6 4 - 6 .', '10 - 9 8 6 - 3 .', '7 8 9 7 5 - - .',
+    '12 - 11 10 12 - 8 .', '13 - 11 9 6 - 4 .', '8 . 6 . 10 . 8 .', '9 - 7 - 5 - - .'], ['x...x.x.', '..x...x.', '.xx.xxx.', '1..12.1.'], 'bell')
+song('volcano', 150, 57, harm, [1, 1, 6, 5], [
+    '1 1 5 1 8 - 7 5', '6 5 3 5 1 - - .', '6 6 8 6 10 - 8 6', '7 - 5 - 9 7 5 .',
+    '1 1 5 1 8 - 10 8', '9 8 7 5 3 - 5 .', '8 8 6 8 13 - 10 8', '7 9 7 5 7 - - .',
+    '8 10 12 10 8 5 3 5', '8 10 12 - 15 - 12 .', '13 10 8 6 8 10 13 .', '12 - 11 - 9 - 7 .',
+    '8 10 12 10 8 5 3 5', '10 8 7 8 5 - 3 .', '6 8 10 8 13 12 10 8', '7 8 9 7 8 - - .'], ['x.xxx.x.', '..x...xx', 'xxxxxxxx', '11211121'])
+song('boss', 168, 60, harm, [1, 6, 4, 5], [
+    '1 . 1 5 . 1 8 .', '6 . 6 8 . 6 10 .', '4 . 4 8 . 6 11 .', '5 7 9 7 12 - 11 9',
+    '8 . 8 7 8 . 5 .', '10 . 8 6 8 . 3 .', '11 . 10 8 6 . 4 .', '9 7 5 7 9 11 12 .',
+    '15 - 12 - 10 - 8 -', '13 - 10 - 8 - 6 -', '11 - 13 - 15 - 11 -', '12 11 9 7 9 11 12 14',
+    '15 14 15 12 10 12 8 .', '13 12 13 10 8 10 6 .', '11 10 11 8 6 8 4 .', '5 7 9 11 12 - - .'], ['xx.xx.x.', '..x...x.', 'xxxxxxxx', '11111112'])
+song('sky', 120, 65, lyd, [1, 5, 2, 4], [
+    '3 - 5 - 8 - 7 5', '9 - 7 - 5 - - .', '6 - 4 - 9 - 8 6', '8 - 6 - 4 - - .',
+    '3 - 5 - 8 - 10 8', '9 - 11 - 9 7 5 .', '6 8 9 8 6 - 4 .', '4 6 8 - 6 - - .',
+    '10 - 12 - 10 - 8 -', '9 - 11 - 9 - 7 -', '9 - 8 6 4 - 6 .', '8 - 6 - 8 11 - .',
+    '12 - 10 - 8 10 12 -', '14 - 12 11 9 - 7 .', '6 - 9 - 8 6 4 .', '6 - 8 - 4 - - .'], ['x.....x.', '..x...x.', 'x.xxx.xx', '1.5.1.5.'], 'bell', .1, .7)
+song('night', 156, 61, harm, [1, 4, 6, 5], [
+    '1 - . 5 - . 8 -', '7 - . 4 - . 6 -', '6 - . 3 - . 8 -', '7 9 7 5 7 - . .',
+    '8 - 7 8 5 - 3 -', '8 - 6 8 4 - 1 -', '10 - 8 10 6 - 3 -', '9 7 5 4 2 - . .',
+    '12 - 10 8 12 - 10 8', '11 - 8 6 11 - 8 6', '13 - 10 8 13 - 10 8', '12 11 9 7 5 7 9 11',
+    '15 - . 12 - . 10 -', '13 - . 11 - . 8 -', '10 8 6 8 10 13 15 -', '14 12 11 9 11 - - .'], ['x..x..x.', '..x...x.', 'x.x.x.x.', '1..11.1.'])

@@ -1,97 +1,81 @@
 class_name Sfx
 extends Node
-# 효과음과 엔진 소리를 실행할 때 직접 합성한다. 외부 음원 파일이 없다.
-var sounds := {}
+# 효과음은 켤 때 직접 합성한다. 배경음악은 tools/make_music.py가 만든 파일.
+var bank := {}
 var voices: Array[AudioStreamPlayer] = []
-var engine := AudioStreamPlayer.new()
-var screech := AudioStreamPlayer.new()
 var music := AudioStreamPlayer.new()
-var mute := false
+var on := true
+var tune := true
 var turn := 0
 var last := {}
+var now := ""
 
 func _ready() -> void:
-	sounds = {
-		"count": tone([520, 520], .16, .35), "go": tone([1040, 1040], .5, .4), "boost": tone([160, 620], .55, .4, .55), "snap": tone([300, 780], .2, .3, .4),
-		"stock": tone([660, 880, 1320], .24, .3), "coin": tone([1180, 1760], .1, .18), "wall": tone([150, 60], .18, .4, .6), "bump": tone([200, 120], .1, .3, .4),
-		"hit": tone([700, 90], .6, .4, .3), "block": tone([900, 1400], .18, .3), "box": tone([600, 760, 900, 1200], .26, .25), "use": tone([420, 840], .14, .3),
-		"rocket": tone([1200, 900, 1200, 900], .5, .3), "storm": tone([120, 40], .5, .45, .8), "lap": tone([784, 988, 1175], .35, .3), "jump": tone([260, 700], .3, .3), "pad": tone([300, 900], .35, .35, .3), "turn": tone([500, 400], .2, .3), "finish": tone([523, 659, 784, 1047], .7, .35),
-		"pick": tone([523, 659, 784, 1047], .4, .28), "tap": tone([500, 620], .05, .2), "over": tone([392, 311, 247, 165], .9, .35),
+	# [주파수들, 길이, 크기, 잡음 섞기, 저역 통과]
+	var l := {
+		"swing": [[500, 140], .13, .3, .92, .25], "heavy": [[260, 70], .26, .45, .9, .14], "bow": [[900, 300], .1, .28, .6, .4], "dash": [[380, 900], .14, .26, .55, .5],
+		"gate": [[330, 520], .3, .35, .3, .5], "stamp": [[130, 36], .5, .9, .4, .2], "thud": [[88, 32], .3, .85, .3, .16], "crack": [[420, 90], .16, .4, .85, .45],
+		"punch": [[170, 48], .1, .7, .3, .2], "hit": [[340, 120], .11, .6, .35, .5], "crit": [[760, 150], .17, .62, .35, .6], "die": [[300, 900], .13, .34, .25, .7], "hurt": [[420, 120], .26, .55, .3, .4],
+		"slam": [[95, 34], .36, .6, .6, .12], "boom": [[110, 28], .6, .8, .6, .12], "bolt": [[1400, 90], .24, .4, .75, .6], "skill": [[180, 620], .3, .38, .35, .5], "cast": [[620, 380], .16, .22, .2, .5],
+		"ult": [[70, 520], .8, .6, .4, .4], "roar": [[210, 70], .9, .7, .45, .16], "fall": [[300, 40], 1.3, .6, .2, .3], "coin": [[1500, 2100], .08, .14, 0, 1], "pick": [[520, 780], .12, .25, 0, 1],
+		"rare": [[659, 880, 1175], .35, .3, 0, 1], "legend": [[523, 659, 784, 1047, 1319, 1568], 1.0, .4, 0, 1], "unique": [[440, 554, 659, 880, 1109, 1319, 1760], 1.3, .42, 0, 1], "mythic": [[392, 523, 659, 784, 1047, 1319, 1568, 2093, 2637], 1.9, .44, 0, 1],
+		"graze": [[1200, 2400], .16, .22, .05, 1], "roll": [[900, 1000], .05, .2, .2, .8], "chest": [[300, 760], .3, .3, .3, .6],
+		"clear": [[440, 554, 659], .5, .3, 0, 1], "heal": [[523, 659, 784, 1047], .6, .28, 0, 1], "tap": [[620, 480], .05, .2, .1, .7], "no": [[200, 150], .16, .3, .1, .4], "forge": [[1900, 1500], .3, .35, .3, .8],
+		"level": [[392, 523, 659, 784, 1047, 1319], .9, .4, 0, 1], "secure": [[262, 392, 523, 659, 784, 1047, 1319, 1568], 1.8, .42, 0, 1], "jackpot": [[784, 988, 1175, 1568, 1976, 2349, 3136], 1.5, .4, .02, 1], "relic": [[587, 740, 880, 1175], .55, .3, 0, 1],
 	}
-	for i in 8:
+	for k in l: bank[k] = make(l[k][0], l[k][1], l[k][2], l[k][3], l[k][4])
+	for i in 14:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		voices.append(p)
-	engine.stream = loop_wave(0.0)
-	screech.stream = loop_wave(.8)
 	add_child(music)
-	music.volume_db = -11
-	add_child(engine)
-	add_child(screech)
+	music.volume_db = -10
 
-func pack(n: int, f: Callable) -> AudioStreamWAV:
+func make(fs: Array, dur: float, vol: float, noise: float, low: float) -> AudioStreamWAV:
+	var n := int(dur * 22050)
 	var data := PackedByteArray()
 	data.resize(n * 2)
-	for i in n: data.encode_s16(i * 2, int(clampf(f.call(i), -1, 1) * 32000))
+	var ph := 0.0
+	var lp := 0.0
+	var many := fs.size() > 2
+	for i in n:
+		var u := float(i) / n
+		var s := 0.0
+		if many: # 음을 차례로 쌓는 종소리
+			for j in fs.size():
+				var t := float(i) / 22050 - dur * .55 * j / fs.size()
+				if t > 0: s += sin(t * fs[j] * TAU) * exp(-t * 5.0 / dur) * .42
+		else:
+			ph += lerpf(fs[0], fs[1], sqrt(u)) / 22050
+			s = (sin(ph * TAU) + .4 * sin(ph * TAU * 2.02)) * (1.0 - noise) + randf_range(-1, 1) * noise
+			s *= pow(1.0 - u, 1.8) * minf(1, i / 60.0)
+		lp += (s - lp) * low
+		data.encode_s16(i * 2, int(clampf(lp * vol * (1.0 + (1.0 - low) * 1.6), -1, 1) * 32000))
 	var w := AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_16_BITS
 	w.mix_rate = 22050
 	w.data = data
 	return w
 
-func tone(freqs: Array, dur: float, vol: float, noise := 0.0) -> AudioStreamWAV:
-	var n := int(dur * 22050)
-	var ph := [0.0]
-	return pack(n, func(i):
-		var k := float(i) / n
-		ph[0] += (lerpf(freqs[0], freqs[1], k) if freqs.size() == 2 else float(freqs[mini(int(k * freqs.size()), freqs.size() - 1)])) / 22050
-		return ((1.0 - 4.0 * absf(fposmod(ph[0], 1.0) - .5)) * (1.0 - noise) + randf_range(-1, 1) * noise) * vol * pow(1.0 - k, 1.4))
+func play(id: String, pitch := 1.0) -> void:
+	var t := Time.get_ticks_msec()
+	if not on or t - last.get(id, -99) < 45: return
+	last[id] = t
+	var p := voices[turn % voices.size()]
+	turn += 1
+	p.stream = bank[id]
+	p.pitch_scale = pitch
+	p.volume_db = -5
+	p.play()
 
-func loop_wave(noise: float) -> AudioStreamWAV:
-	var n := 8820 # 0.4초. 100Hz의 정수배라 이음매가 없다
-	var w := pack(n, func(i):
-		var p: float = i * 100.0 / 22050
-		if noise > 0: return (randf_range(-1, 1) * .5 + sin(p * 9 * TAU) * .4) * .35
-		return (fposmod(p, 1.0) - .5) * .5 + sin(p * TAU) * .3 + (fposmod(p * 1.5, 1.0) - .5) * .25)
-	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	w.loop_end = n
-	return w
-
-# 대륙별 배경음악. 같은 곡이면 이어서 튼다
-func song(id: String, pitch := 1.0) -> void:
-	if music.get_meta("id", "") != id:
+func song(id: String) -> void:
+	if id != now:
+		now = id
 		var w: AudioStreamWAV = load("res://music/%s.wav" % id)
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_begin = 0
-		w.loop_end = int(round(w.get_length() * w.mix_rate))
+		w.loop_end = int(w.get_length() * w.mix_rate)
 		music.stop()
 		music.stream = w
-		music.set_meta("id", id)
-	music.pitch_scale = pitch
-	if mute: music.stop()
+	if not tune: music.stop()
 	elif not music.playing: music.play()
-
-func drive(on: bool, speed: float, drift: bool, boost: bool) -> void:
-	on = on and not mute
-	if on != engine.playing:
-		if on: engine.play()
-		else: engine.stop()
-	if on:
-		engine.pitch_scale = .55 + speed / 34.0 * 1.0 + (.35 if boost else 0.0)
-		engine.volume_db = -24
-	drift = drift and on
-	if drift != screech.playing:
-		if drift: screech.play()
-		else: screech.stop()
-	screech.volume_db = -20
-
-func play(id: String, pitch := 1.0) -> void:
-	var now := Time.get_ticks_msec()
-	if mute or not sounds.has(id) or now - last.get(id, -99) < 60: return
-	last[id] = now
-	var v := voices[turn % voices.size()]
-	turn += 1
-	v.stream = sounds[id]
-	v.pitch_scale = pitch
-	v.volume_db = -4
-	v.play()
