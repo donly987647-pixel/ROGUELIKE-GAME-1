@@ -37,8 +37,12 @@ var plan: Array = [] # 보스의 예약 행동 [남은 시간, 할 일]
 var busy := 0.0
 var last := -1
 var raged := false
-var turn_t := 0.0     # 두 번째 모습으로 바뀌는 중. 다치지 않는다
-func due() -> bool: return boss and not raged and hp <= top * D.TURN # 이제 바뀔 차례다
+var phase := 0        # 보스의 모습: 0, 1, 2
+var moves := 0        # 마지막 모습이 된 뒤 공격한 횟수
+var finale: Finale
+var turn_t := 0.0     # 다음 모습으로 바뀌는 중. 다치지 않는다
+func floor_() -> float: return top * D.TURN[phase] if boss and phase < D.TURN.size() else 0.0 # 아무리 세게 맞아도 여기서 멈추고 모습을 바꾼다
+func due() -> bool: return boss and phase < D.TURN.size() and hp <= floor_() + top * .0001 # 이제 바뀔 차례다
 var swing := 0.0
 var haste := 1.0      # 생명력이 줄수록 빨라지는 보스
 var bounce := 0       # 이번 돌진에서 벽에 튕기는 횟수
@@ -150,7 +154,7 @@ var goal := Vector2.ZERO # 뛰어내릴 자리
 var air := 0.0       # 공중에 떠 있는 시간
 func gone() -> bool: return dead or born > 0 or under > 0
 const PACE := [.97, .9] # 잡몹, 정예가 다음 공격을 준비하는 빠르기
-func fast() -> float: return a.rate * haste * (1.0 if boss else PACE[1 if elite else 0]) * (1.4 if "swift" in elite else 1.0) * (1.25 if raged else 1.0)
+func fast() -> float: return a.rate * haste * (1.0 if boss else PACE[1 if elite else 0]) * (1.4 if "swift" in elite else 1.0) * ([1.0, 1.2, 1.3][phase] if boss else 1.25 if raged else 1.0)
 func ang() -> float: return atan2(face.x, face.y)
 
 func tick(dt: float) -> void:
@@ -338,7 +342,7 @@ func start(l: float, n: Vector2) -> void:
 		"cast":
 			if l > 12: return
 			face = n
-			for i in (2 if a.v.run.act < 2 else 3): warn({"p": a.hero.p + (Vector2.from_angle(randf() * TAU) * randf_range(2.6, 4.2) if i else Vector2.ZERO), "r": 2.0, "t": (1.05 + e) / f, "boom": true, "spare": i > 0})
+			for i in (1 if id == "macaron" else 2 if a.v.run.act < 2 else 3): warn({"p": a.hero.p + (Vector2.from_angle(randf() * TAU) * randf_range(2.6, 4.2) if i else Vector2.ZERO), "r": 2.0, "t": (1.05 + e) / f, "boom": true, "spare": i > 0})
 			wind(.8)
 		"charge":
 			if l > 10: return
@@ -363,7 +367,7 @@ func start(l: float, n: Vector2) -> void:
 			wind(.8)
 		"mine": # 제자리와 가려는 곳에 펄을 떨군다
 			if l > 11: return
-			warn({"p": p, "r": 2.2, "t": (1.7 + e) / f, "boom": true, "own": true})
+			if id != "boba": warn({"p": p, "r": 2.2, "t": (1.7 + e) / f, "boom": true, "own": true})
 			warn({"p": a.fit(a.hero.p + a.pad.move * 2.6, .5), "r": 1.8, "t": (1.3 + e) / f, "boom": true, "own": true})
 			wind(.4)
 		"leap": # 뛰어올라 발밑을 찧는다
@@ -472,6 +476,8 @@ func think_boss(k: float) -> void:
 			if dead: return
 	if due():
 		raged = true
+		phase += 1
+		moves = 0
 		turn_t = D.TURN_T
 		plan.clear()
 		if under > 0: rise()
@@ -479,13 +485,16 @@ func think_boss(k: float) -> void:
 		busy = D.TURN_T * fast()
 		mode = "move"
 		air = 0
-		a.fx.ring(p, 9, Color(1, .85, .35, 1), .8)
+		a.fx.ring(p, 9, Color(1, .85, .35, 1) if phase == 1 else Color(1, .4, .45, 1), .8)
+		a.fx.ring(p, 14, Color(1, 1, .9, .8), 1.1)
 		a.fx.candy(p, 60, 14)
 		a.fx.jolt(1.0)
-		a.sfx.play("roar")
-		a.fx.text(p, "두 번째 모습!", Color("ffd040"), 70, r * 3.4)
-		if id == "dragon": r *= 1.1
-		if a.v.run.tier >= 7: # 부하를 부른다
+		a.slowmo = maxf(a.slowmo, .25)
+		a.sfx.play("roar", 1.0 if phase == 1 else .8)
+		a.fx.text(p, "두 번째 모습!" if phase == 1 else "마지막 모습!", Color("ffd040") if phase == 1 else Color("ff7a6a"), 70, r * 3.4)
+		if phase == 2: finale = Finale.new(self)
+		if id == "dragon" and phase == 1: r *= 1.1
+		if phase == 1 and a.v.run.tier >= 7: # 부하를 부른다
 			for i in 6: a.spawn(D.here(a.v.run).small[i % 2], a.fit(p + Vector2.from_angle(TAU * i / 6) * 4.5, .5))
 	if mode == "dash":
 		t -= k
@@ -520,9 +529,11 @@ func think_boss(k: float) -> void:
 	if i == last: i = (i + 1) % n
 	last = i
 	swing = 1
-	if brawl: brawl.call("%s%d" % [id, i])
+	moves += 1
+	if finale and moves % 3 == 1: finale.go() # 마지막 모습이 되면 곧바로, 그 뒤로는 세 번에 한 번
+	elif brawl: brawl.call("%s%d" % [id, i])
 	else: call("%s%d" % [id, i])
-	cool = .5 if raged else .9
+	cool = [.9, .6, .5][phase]
 
 func wall(got: Vector2, go: Vector2) -> void: # 돌진하다 벽에 닿았다
 	if got.distance_to(go) < go.length() * .4 or t <= 0: return
@@ -998,6 +1009,7 @@ func draw(c: CanvasItem) -> void:
 	elif mode == "wind" and int(clock * 16) % 2 == 0: col = Color(1.4, 1.05, 1.0) # 곧 때린다
 	elif burn > 0 and int(clock * 12) % 3 == 0: col = Color(1.5, .9, .7)
 	elif turn_t > 0: col = Color(1.5, 1.4, 1.1) if int(clock * 14) % 2 else Color(1.1, 1.05, .9)
+	elif phase > 1: col = Color(1.34, .84, .74).lerp(Color(1.16, .74, .8), .5 + .5 * sin(clock * 5))
 	elif raged: col = Color(1.2, .88, .84)
 	if dye and flash <= 0 and frozen <= 0: col = D.DYE[dye][0] * (1.15 + .15 * sin(clock * 6) if dye == "gold" else 1.0)
 	if dye: col.a = 1
@@ -1007,6 +1019,13 @@ func draw(c: CanvasItem) -> void:
 			var s: float = (1.0 - .07 * i) * (big if id == "churro" else 1.25)
 			Art.put(c, "shade", g, Vector2.ONE * r * 1.6, 0, Color(.16, .03, .2, .35))
 			Art.put(c, ("churrob_0" if id == "churro" else "churrokb_0"), g - Vector2(0, absf(sin(clock * 9 - i)) * 2), Vector2.ONE * s, 0, col)
+	if boss and phase > 0 and turn_t <= 0 and frozen <= 0 and not dead: # 모습이 바뀐 보스는 기운을 두른다: 둘째는 금빛, 마지막은 붉은 불티
+		var k := Color("ffb040") if phase == 1 else Color("ff4a5c")
+		Art.put(c, "pool", q - Vector2(0, r * 9), Vector2(1.5, 1.2) * r * (1.5 + .12 * sin(clock * 4)), 0, Color(k, .3 + .08 * phase))
+		if not a.fx.few: for i in 5 * phase:
+			var w := fmod(clock * (.5 + .1 * (i % 3)) + i * .37, 1.0)
+			var b := (q + Vector2(sin(i * 2.7) * r * 17 + sin(clock * 3 + i) * 3, 6 - w * r * 46)).round()
+			c.draw_rect(Rect2(b, Vector2.ONE * (3 if w < .5 else 2)), Color(k.lerp(Color("ffe8a0"), 1 - w), sin(w * PI)))
 	if left: z.x = -z.x
 	Art.put(c, "%s_%d" % [id, frame() if frozen <= 0 else 8], q - Vector2(0, up), z, 0, col)
 	if soon() < .22 and born <= 0 and frozen <= 0 and stun <= 0: # 머리 위에서 번쩍: 이때 피하면 된다

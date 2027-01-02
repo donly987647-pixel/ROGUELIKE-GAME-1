@@ -837,8 +837,42 @@ func climb(k: Dictionary, pool: Dictionary, w: float) -> Dictionary: # 한 점�
 		if now == was: break
 	return k
 
+static func naught() -> Dictionary: return {"atk": 0, "hp": 0, "armor": 0, "heal": 0, "crit": 0, "critd": 0, "aspd": 0, "mspd": 0, "skill": 0, "cdr": 0, "gold": 0, "luck": 0, "guard": 0, "atkp": 0, "hpp": 0, "all": 0, "kill": 0, "dashr": 0, "rest": 0, "fx": {}, "sets": {}, "own": [], "kind": "sword"}
+static func tidy_(x: float) -> String: return Ui.num(roundi(x)) if absf(x) >= 100 else ("%.1f" % x).trim_suffix(".0")
+func parts(k: String) -> Array: # 이 능력치가 어디서 왔나: [[이름, 값]...]
+	var l := {}
+	for n in ["맨몸", "장비", "지역 세트", "유물", "이번 모험", "칭호", "레벨과 훈련", "펫"]: l[n] = naught()
+	l["맨몸"].merge({"atk": 8, "hp": 100, "crit": 5, "critd": 50}, true)
+	var sets := {}
+	for slot in D.SLOTS:
+		var it := at(slot)
+		if not it: continue
+		var g := gear(it)
+		for x in g: l["장비"][x] += g[x]
+		if it.u: gift(l["장비"], D.UNIQ[it.u])
+		if it.u and D.UNIQ[it.u].has("set"): sets[D.UNIQ[it.u].set] = sets.get(D.UNIQ[it.u].set, 0) + 1
+	for x in sets: for n in [2, 4]: if sets[x] >= n: gift(l["지역 세트"], D.SETS[x][n])
+	if run:
+		for b in run.relics: gift(l["유물"], D.RELIC[b], run.relics[b])
+		for x in combos(): gift(l["유물"], D.COMBO[x])
+		for x in run.mod: l["이번 모험"][x] += run.mod[x]
+		for x in D.REST_UP: l["이번 모험"][x] += D.REST_UP[x] * int(run.get("rested", 0))
+	gift(l["칭호"], D.COSTUME[save.costume])
+	var up := grown()
+	for x in up: l["레벨과 훈련"][x] += up[x]
+	if save.pet and D.PET.has(save.pet): for x in D.PET[save.pet].get("s", {}): l["펫"][x] += D.pet_num(D.PET[save.pet].s[x], pet_level(save.pet))
+	var more: String = {"atk": "atkp", "hp": "hpp"}.get(k, "")
+	var pc := "%" if D.STAT.get(k, D.MORE.get(k))[1] else ""
+	var o := []
+	for n in l:
+		var t := []
+		if l[n][k]: t.append("+%s%s" % [tidy_(l[n][k]), pc])
+		if more and l[n][more]: t.append("+%s%%" % tidy_(l[n][more]))
+		if t: o.append([n, "  ".join(t)])
+	return o
 func stats(swap := {}, eq := {}) -> Dictionary: # swap: 비교용으로 바꿔 낄 장비, eq: 미리 찾아 둔 kit()
-	var s := {"atk": 8, "hp": 100, "armor": 0, "heal": 0, "crit": 5, "critd": 50, "aspd": 0, "mspd": 0, "skill": 0, "cdr": 0, "gold": 0, "luck": 0, "guard": 0, "atkp": 0, "hpp": 0, "all": 0, "kill": 0, "dashr": 0, "rest": 0, "fx": {}, "sets": {}, "own": [], "kind": "sword"}
+	var s := naught()
+	s.merge({"atk": 8, "hp": 100, "crit": 5, "critd": 50}, true)
 	for slot in D.SLOTS:
 		var it: Dictionary = swap if swap and swap.slot == slot else eq[slot] if eq else at(slot)
 		if not it: continue

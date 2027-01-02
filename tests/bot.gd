@@ -148,7 +148,7 @@ func _process(_dt: float) -> bool:
 	elif ui.now == "event":
 		var l := range(D.EVENT[v.run.event].o.size()).filter(func(i): return v.can(D.EVENT[v.run.event].o[i]))
 		if l and v.run.hp > v.stats().hp * .4: m.on_act("choose", l[randi() % l.size()])
-		else: m.on_act("close", null)
+		else: m.on_act("pass", null)
 	elif ui.now == "secured":
 		print("   %s 확정: 보관 %d개 골드 %d | %.0f초" % [D.where(v.run) if v.run else "3막", v.save.items.size(), v.save.gold, clock])
 		if v.moonlit(): m.on_act("moon", null)
@@ -200,7 +200,7 @@ func play(dt: float) -> void:
 		h = a.hero
 	room_t += dt
 	if a.foes.any(func(f): return f.boss and f.born <= 0 if v.run.kind == "boss" else true): fight += dt
-	for f in a.foes: if f.boss and v.run.kind == "boss": lord = maxi(lord, 2 if f.raged else 1)
+	for f in a.foes: if f.boss and v.run.kind == "boss": lord = maxi(lord, f.phase + 1)
 	if god: h.hp = h.st.hp
 	if room_t > 240:
 		print("실패: 방에서 막힘 ", k, " 적 ", a.foes.size(), " 물결 ", a.waves.size(), " 문 ", a.gates.size())
@@ -228,7 +228,7 @@ func play(dt: float) -> void:
 			h.want.s1 = .1
 			h.want.s2 = .1
 			if a.foes.size() > 2 or near.boss: h.want.ult = .1
-	elif a.thing and not a.thing_used and v.run.kind not in ["shop", "event"] or (a.thing and v.run.kind in ["shop", "event"] and not a.thing_near and room_t < 3): mv = (Vector2(0, 0) - h.p).normalized()
+	elif a.thing and not a.thing_used and v.run.kind != "shop" or (a.thing and v.run.kind == "shop" and not a.thing_near and room_t < 3): mv = (Vector2(0, 0) - h.p).normalized()
 	elif a.gates and room_t > 2.5:
 		goal_ = a.gates[0][1]
 		mv = (goal_ - h.p).normalized()

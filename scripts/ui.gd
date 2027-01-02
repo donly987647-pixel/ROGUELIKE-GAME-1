@@ -217,7 +217,7 @@ func gap(to: Node, wide := true) -> void:
 	else: c.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	to.add_child(c)
 # 하는 일마다 단추의 빛깔과 그림이 정해져 있다: [글의 시작, 빛깔, 그림]. 빨강은 앞으로 나아가는 일에만 쓴다
-const ROLE := [[".*: 끔$", "gray", ""], [".*: .*", "btn", ""], ["강화|두드리기", "blue", "u_hammer"], ["합성|영웅까지", "blue", "u_join"], ["팔기|장비 팔기|모두 팔기|판매", "gold", "u_gold"], ["다시 진열|다시 뽑기|옵션|바꾸기", "grape", "u_dice"], ["두근두근|뽑기|돌리기|\\d+번 ", "grape", "q_gacha"],
+const ROLE := [["다음 막|바로 다시", "red", ""], [".*: 끔$", "gray", ""], [".*: .*", "btn", ""], ["강화|두드리기", "blue", "u_hammer"], ["합성|영웅까지", "blue", "u_join"], ["팔기|장비 팔기|모두 팔기|판매", "gold", "u_gold"], ["다시 진열|다시 뽑기|옵션|바꾸기", "grape", "u_dice"], ["두근두근|뽑기|돌리기|\\d+번 ", "grape", "q_gacha"],
 	["자동 정리", "mint", "q_stash"], ["잠금|풀기", "gray", "u_lock"], ["닫기|돌아가기|취소|나가기|그만|건너뛰기|이대로", "gray", ""], ["사기|얻기", "gold", "u_gold"],
 	["착용|꺼내 입기", "", "i_armor1"], ["특수 효과", "btn", "u_power"], ["전투력", "btn", "u_power"], ["가장 강하게|더 강한", "mint", "u_up"], ["알아서", "mint", "u_up"], ["깨우기|모두 깨우기", "mint", "q_pet"], ["쉬게", "gray", "q_pet"], ["가방으로", "btn", "u_bag"], ["이어서|계속|마을로|달빛", "", "q_gate"], ["허수아비", "btn", "q_dojo"], ["포기|끔|지나간다|첫 화면", "gray", ""], ["출발|오르기|들어가기", "", "q_gate"], ["보상 받기", "", "u_chest"], ["전리품 표", "btn", "u_boss"], ["케이크 탑", "btn", "u_tower"], ["상점", "btn", "u_shop"]]
 static var roles := []
@@ -371,13 +371,19 @@ func turned(k: String) -> bool: # 같은 창에서 다른 쪽을 펼쳤나
 	var was := page
 	page = now + "/" + k
 	return not bot and was.begins_with(now + "/") and was != page
+var sway := 0           # 마을의 탭을 바꾸는 중: 새 탭이 오른쪽이면 1, 왼쪽이면 -1
 func clear(next := "") -> void:
-	if not bot and now in GHOST and now != next and next not in ["ask", "reroll", "fitting"] and not v.save.opt.low:
+	if sway and not bot and not v.save.opt.low and next in ["", "gear"] + Dock.ROOM.keys():
+		var l := get_children().filter(func(c): return c.has_meta("sheet") and not (next and c.has_meta("wall")))
+		for c in l: remove_child(c)
+		if l: Motion.away(self, l, sway)
+	elif not bot and now in GHOST and now != next and next not in ["ask", "reroll", "fitting"] and not v.save.opt.low:
 		var l := []
 		for c in get_children(): if c.has_meta("sheet"): l.append(c)
 		for c in l: remove_child(c)
 		if l: Motion.ghost(self, l)
 	if now != next: page = ""
+	if next == "": sway = 0
 	now = ""
 	shut = false
 	for c in get_children():
@@ -401,7 +407,7 @@ func set_pad(on: bool) -> void:
 func cancel() -> void: # 게임패드의 뒤로 단추
 	if shut: return
 	for b in picks():
-		if b.text in ["닫기", "돌아가기", "취소", "나가기", "계속하기", "지나간다"]:
+		if b.text in ["닫기", "돌아가기", "취소", "나가기", "계속하기"]:
 			b.pressed.emit()
 			return
 func wall() -> Control: # 다 덮는 메뉴의 벽지: 천천히 흐르는 체크무늬
@@ -426,6 +432,7 @@ func arrive(m: Control) -> void: # 새 화면은 살짝 튀어 오르며 나타�
 	t.tween_property(m, "modulate:a", 1.0, .1)
 func screen(id: String, dim := .7) -> MarginContainer: # 화면 하나를 새로 깐다
 	var new := now != id
+	var bare := get_children().filter(func(c): return c.has_meta("wall")).is_empty() # 마을에서 곧장 들어왔다
 	var aside := now in ["ask", "reroll", "fitting"] # 잠깐 물어본 뒤 돌아온 것이면 조용히
 	var at := picks().find(get_viewport().gui_get_focus_owner()) if pad and now == id else -1
 	clear(id)
@@ -434,6 +441,7 @@ func screen(id: String, dim := .7) -> MarginContainer: # 화면 하나를 새로
 	if id in Hud.FULL:
 		add_child(wall())
 		get_child(-1).set_meta("sheet", true)
+		get_child(-1).set_meta("wall", true)
 	else:
 		var r := ColorRect.new()
 		r.color = Color(.07, .06, .14, dim)
@@ -452,7 +460,11 @@ func screen(id: String, dim := .7) -> MarginContainer: # 화면 하나를 새로
 	m.set_meta("sheet", true)
 	add_child(m)
 	if docked(): Dock.put(self)
-	if aside and id in Hud.FULL: pass
+	var way := sway
+	sway = 0
+	if way and not v.save.opt.low:
+		Motion.glide(self, get_children().filter(func(c): return c.has_meta("sheet") and (bare or not c.has_meta("wall"))), way)
+	elif aside and id in Hud.FULL: pass
 	elif new and id in Hud.FULL: Motion.enter.call_deferred(self, m)
 	elif new: arrive(m)
 	return m
@@ -533,8 +545,15 @@ func items_row(to: Node, l: Array, z := 62.0, top := 16) -> void: # 장비 묶�
 	to.add_child(f)
 	l = l.duplicate()
 	l.sort_custom(func(a, b): return a.r > b.r)
-	for i in mini(top, l.size()): f.add_child(Cell.make(l[i], z))
+	for i in mini(top, l.size()):
+		var k := Cell.make(l[i], z)
+		k.pressed.connect(func(): inspect(l[i])) # 누르면 자세히
+		f.add_child(k)
 	if l.size() > top: label(f, "외 %d개" % (l.size() - top), 22, DIM)
+
+func inspect(it: Dictionary) -> void: # 전리품 하나를 자세히
+	sfx.play("tap")
+	leaf(func(d): detail(d, it, not tall))
 
 # ---------- 마을 ----------
 func unfinished() -> void: # 던전에 두고 온 모험
@@ -1025,7 +1044,7 @@ func event() -> void:
 		var b := button(r, x[0], func(): act.emit("choose", i), i == 0, not ok)
 		b.custom_minimum_size.x = 190
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	button(c, "지나간다", func(): act.emit("close", null))
+	button(c, "그냥 지나간다", func(): act.emit("pass", null))
 	guard()
 
 # ---------- 자동 정리 ----------
@@ -1660,10 +1679,57 @@ func me(r: Node, lp: PanelContainer, st: Dictionary) -> void: # 내 정보: 모�
 		for k in o[2]:
 			var x: Array = ["초당 피해", false] if k == "dps" else D.STAT.get(k, D.MORE.get(k))
 			var n: float = dps(st) if k == "dps" else float(st[k])
-			line(c, x[0].replace("받는 피해 감소", "피해 감소").replace("대시 회복 속도", "대시 회복").replace("처치 시 회복", "처치 회복"), num(roundi(n)) + ("%" if x[1] else "") + (" + %s%%" % str(snappedf(st.kill, .01)) if k == "heal" and st.kill else ""), Color(HUE.get(k, "ff6478")) if n or k == "heal" and st.kill else DIM, 24)
-	label(s, "처치 회복은 1초에 최대 생명력의 %s%%까지만 찹니다" % str(D.SIP[0] * 100), 20, CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+			stat_row(c, k, x[0].replace("받는 피해 감소", "피해 감소").replace("대시 회복 속도", "대시 회복").replace("처치 시 회복", "처치 회복"), num(roundi(n)) + ("%" if x[1] else "") + (" + %s%%" % str(snappedf(st.kill, .01)) if k == "heal" and st.kill else ""), Color(HUE.get(k, "ff6478")) if n or k == "heal" and st.kill else DIM)
+	label(s, "능력치를 누르면 자세한 설명이 나옵니다", 20, CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
 	var b := panel(s, 18, "card")
 	powers(col(b, 6), st)
+func stat_row(to: Node, k: String, a: String, b: String, c: Color) -> void: # 누르면 설명이 뜨는 능력치 한 줄
+	var x := Hall.plain(to, Vector2(Notice.wide(F9, a, 20) + Notice.wide(F9, b, 24) + 34, 40 if tall else 36))
+	x.name = "stat_" + k
+	x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	x.draw.connect(func():
+		var r := Rect2(Vector2.ZERO, x.size)
+		x.draw_rect(r.grow_individual(0, -2, 0, -2), Color(1, 1, 1, .14 if x.is_hovered() or x.button_pressed else .05))
+		x.draw_rect(Rect2(0, 4, 3, r.size.y - 8), Color(c, .8))
+		x.draw_string(F9, Vector2(10, base(r, 20)), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TXT)
+		x.draw_string(F9, Vector2(0, base(r, 24)), b, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 20, 24, c)
+		x.draw_string(F9, Vector2(0, base(r, 20)), ">", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 4, 20, DIM))
+	x.pressed.connect(func():
+		sfx.play("tap")
+		leaf(func(d): stat_leaf(d, k)))
+func stat_leaf(d: Node, k: String) -> void: # 능력치 하나: 무슨 뜻이고, 지금 얼마나 듣고, 어디서 왔나
+	var st := v.stats()
+	var c := Color(HUE.get(k, "ff6478"))
+	var x: Array = ["초당 피해", false] if k == "dps" else D.STAT.get(k, D.MORE.get(k))
+	var n: float = dps(st) if k == "dps" else float(st[k])
+	title(d, x[0], 30, c, HORIZONTAL_ALIGNMENT_CENTER)
+	label(d, num(roundi(n)) + ("%" if x[1] else ""), 36, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	rule(d)
+	var hit: float = D.WEAPON[st.kind].hits[0][2] * D.HAND[st.kind] * st.atk
+	var beat: float = D.WEAPON[st.kind].hits.reduce(func(s, h): return s + h[0], 0.0) / 3
+	var say_: Array = {
+		"atk": ["모든 피해의 바탕입니다. 기본 공격, 기술, 궁극기가 모두 이 값에 곱해집니다.", "기본 공격 한 대에 약 %s 피해" % num(roundi(hit))],
+		"dps": ["쉬지 않고 때렸을 때 1초에 주는 평균 피해입니다. 공격력, 치명타, 공격 속도, 기술을 모두 함께 셈합니다.", ""],
+		"crit": ["때릴 때마다 이 확률로 치명타가 터져 훨씬 아프게 들어갑니다.", "약 %s번에 한 번 터집니다" % ("%.1f" % (100 / maxf(1, st.crit)))],
+		"critd": ["치명타가 터졌을 때 덧붙는 피해입니다. 치명타 확률이 높을수록 값집니다.", "치명타는 보통 공격의 %.2f배" % (1 + st.critd / 100.0)],
+		"aspd": ["기본 공격을 휘두르는 빠르기입니다. 궁극기도 그만큼 빨리 찹니다.", "1초에 약 %.1f번 공격" % ((1 + st.aspd / 100.0) / beat)],
+		"skill": ["기술과 궁극기의 피해만 올립니다. 기본 공격에는 듣지 않습니다.", "기술 피해 %.2f배" % (1 + st.skill / 100.0)],
+		"all": ["기본 공격, 기술, 궁극기, 특수 효과까지 모든 피해에 마지막으로 한 번 더 곱합니다.", "모든 피해 %.2f배" % (1 + st.all / 100.0)],
+		"hp": ["다 떨어지면 쓰러집니다. 회복하는 양도 최대 생명력을 따라 커집니다.", ""],
+		"armor": ["맞을 때의 피해를 줄입니다. %d이면 절반이 되고, 쌓을수록 오르는 폭은 작아집니다." % D.TOUGH, "지금 받는 피해 %.1f%% 감소" % (st.armor / (st.armor + D.TOUGH) * 100)],
+		"heal": ["적을 쓰러뜨릴 때마다 되찾는 생명력입니다. 1초에 최대 생명력의 %s%%까지만 찹니다." % str(D.SIP[0] * 100), "지금은 1초에 최대 %s까지" % num(roundi(st.hp * D.SIP[0]))],
+		"guard": ["방어력으로 줄이고 남은 피해를 한 번 더 줄입니다. 유물과 칭호에서 얻습니다.", ""],
+		"mspd": ["걷는 빠르기입니다. 빨라지면 바닥 예고에서 벗어나기 쉽습니다.", ""],
+		"cdr": ["기술을 다시 쓸 때까지의 시간을 줄입니다.", "10초짜리 기술이 %.1f초" % (10 * (1 - st.cdr / 100.0))],
+		"dashr": ["대시가 다시 차는 빠르기입니다.", "한 번 차는 데 %.2f초" % (.9 / (1 + st.dashr / 100.0))],
+		"gold": ["몬스터와 상자에서 나오는 골드가 늘어납니다.", "골드 %.2f배" % (1 + st.gold / 100.0)],
+		"luck": ["유적 등급 이상의 장비와 유물이 나올 확률을 높입니다. 행운 100%면 그 확률이 두 배입니다.", "막 보스의 유적 등급 이상 %.2f%%" % Loot.tops(Loot.odds("boss")) + (" → %.2f%%" % Loot.tops(Loot.odds("boss", st.luck)) if st.luck else "")]}[k]
+	label(d, say_[0], 20, TXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+	if say_[1]: label(d, say_[1], 24, c, HORIZONTAL_ALIGNMENT_CENTER, true)
+	if D.CAP.has(k): label(d, "최대 %d%%까지 오릅니다" % D.CAP[k], 20, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	if k == "dps": return
+	rule(d)
+	for o in v.parts(k): line(d, o[0], o[1], c)
 func figure(p: Control, q: Vector2, c: float) -> void: # 지금 차림의 주인공과 펫
 	var w := Hero.dress(v)
 	Hero.armed(p, q, 9 if fmod(c, 2.9) < .13 else int(c * 2.4) % 2, false, w, 5.0)
@@ -2519,7 +2585,7 @@ func wheel() -> void: # 행운 돌림판: 한 번 돌려 멈춘 칸의 것을 �
 	var r := row(c, 12)
 	var go := button(r, "돌리기!", func(): pass, true, false, 28)
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var no := button(r, "지나간다", func(): act.emit("close", null))
+	var no := button(r, "닫기", func(): act.emit("close", null))
 	go.pressed.connect(func():
 		if busy: return
 		busy = true
@@ -2579,153 +2645,9 @@ func vista(a: int, dim: float, zoom := 1.0) -> TextureRect: # 막의 풍경을 �
 	if zoom != 1: t.create_tween().tween_property(t, "scale", Vector2.ONE * zoom, 9.0).from(Vector2.ONE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	return t
 
-func voyage(a: int, from: int) -> void: # 막 소개: 풍경, 여정 지도, 이름
-	again = func(): voyage(a, from)
-	screen("voyage", 0)
-	var land: Dictionary = D.here(v.run)
-	vista(D.land(v.run), 1.0, 1.12)
-	var c := Control.new()
-	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(c)
-	var s := {"t": 0.0, "gone": false}
-	var go := func():
-		if s.gone or s.t < .7: return
-		s.gone = true
-		act.emit("arrive", null)
-	c.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed: go.call())
-	c.draw.connect(func():
-		var z := c.size
-		var t: float = s.t
-		var say := func(p: Vector2, x: String, n: int, k: Color, al := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0):
-			c.draw_string_outline(face(n), p, x, al, w, n, 10 if n < 30 else 22, Color(INK, k.a))
-			c.draw_string(face(n), p, x, al, w, n, k)
-		var show := func(at: float) -> float: return clampf((t - at) * 2.6, 0, 1)
-		var hop := func(at: float) -> float: # 통통 튀며 나타난다
-			var u := clampf((t - at) * 2.2, 0, 1)
-			return -abs(sin(u * PI * 2)) * 26 * (1 - u)
-		var y := z.y - (250 if not tall else 360)
-		c.draw_rect(Rect2(0, y - 24 + 300 * (1 - show.call(.1)), z.x, 420), Color(INK, .72))
-		for i in int(z.x / 48) + 1: c.draw_circle(Vector2(i * 48 + 24, y - 24 + 300 * (1 - show.call(.1))), 24, Color(INK, .72))
-		say.call(Vector2(70, y + 40 + hop.call(.35)), ("끝없는 탑  " if v.run.deep else "") + D.where(v.run), 36, Color(1, .88, .45, show.call(.35)))
-		say.call(Vector2(66, y + 120 + hop.call(.55)), land.n, 72, Color(1, 1, 1, show.call(.55)))
-		var line: String = land.say
-		var cut := line.find(". ") + 1 if tall else line.length()
-		say.call(Vector2(70, y + 168), line.substr(0, cut), 24, Color(1, .9, .92, show.call(1.0)))
-		say.call(Vector2(70, y + 200), line.substr(cut + 1), 24, Color(1, .9, .92, show.call(1.0)))
-		# 여정: 꼬마 파티시에가 다음 땅으로 걸어간다
-		var k: float = show.call(.4)
-		var o := Vector2(z.x - 470, 130)
-		if v.run.secret: # 달빛 문 너머: 여정 지도에 없는 곳
-			var p := Vector2(z.x - 170, 150) if not tall else Vector2(z.x / 2, 210)
-			for i in 12: Art.put(c, "spark", p + Vector2.from_angle(t * .5 + i * TAU / 12) * (104 + 8 * sin(t * 3 + i)), Vector2.ONE * 4, t * 2, Color(1, .94, .62, k))
-			Art.fit(c, "night_0", p, 48, Color(.25, .22, .5, k).lerp(Color.WHITE, smoothstep(1.4, 2.4, t) * k))
-			return
-		var go_on := smoothstep(.9, 2.4, t)
-		var head := lerpf(maxf(from, 0), a, go_on)
-		for i in 2: for j in 7: c.draw_rect(Rect2(o + Vector2(i * 180 + 50 + j * 13, -4), Vector2(8, 8)), Color(INK if i * 180 + 50 + j * 13 > head * 180 else Color.WHITE, k))
-		for i in 3:
-			var p := o + Vector2(i * 180, 0)
-			var r := Rect2(p - Vector2(42, 42), Vector2(84, 84))
-			c.draw_rect(r, Color(INK, k))
-			c.draw_rect(r.grow(-5), Color(Color("c8b088") if i <= head + .02 else Color("9a90a0"), k))
-			Art.fit(c, D.boss(v.run, i) + "_0", p, 24.0 * 72 / Atlas.AT[D.boss(v.run, i) + "_0"][3], Color(Color.WHITE if i == a and go_on >= 1 else Color(.75, .7, .75) if i < a else Color(.3, .2, .3), k))
-			if i < a: for d in [Vector2(1, 1), Vector2(1, -1)]: c.draw_line(p - d * 24, p + d * 24, Color(1, .25, .4, k), 9)
-			say.call(p + Vector2(-90, 72), D.here(v.run, i).n, 20, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, 180.0)
-		var w := Hero.dress(v)
-		Hero.armed(c, o + Vector2(head * 180, -46), 2 + int(t * 8) % 4 if go_on > 0 and go_on < 1 and head > 0 else int(t * 2) % 2, false, w, 2.0, Color(1, 1, 1, k)))
-	var m := MarginContainer.new() # 게임패드와 손가락 모두 누를 수 있는 단추
-	m.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	m.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	m.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	m.add_theme_constant_override("margin_right", 60)
-	m.add_theme_constant_override("margin_bottom", 48)
-	add_child(m)
-	var b := button(m, "들어가기", go, true, false, 36)
-	b.custom_minimum_size = Vector2(260, 74)
-	b.modulate.a = 0
-	b.create_tween().tween_property(b, "modulate:a", 1.0, .4).set_delay(1.1)
-	var w := c.create_tween()
-	w.tween_method(func(x):
-		s.t = x
-		c.queue_redraw(), 0.0, 7.0, 7.0)
-	w.tween_callback(go)
-	sfx.play("chest", .8)
+func voyage(a: int, from: int) -> void: Finish.voyage(self, a, from)
 
-func secured(got: Dictionary, a: int, up: bool) -> void: # 막 보스 처치: 전리품을 하나씩 펼쳐 보인다
-	again = func(): secured(got, a, up)
-	var m := screen("secured", .0)
-	var night: bool = got.boss == "night"
-	vista(D.NIGHT if night else D.land(v.run, a) if v.run else land_, .8, 1.06)
-	var c := col(m, 14)
-	c.alignment = BoxContainer.ALIGNMENT_CENTER
-	title(c, "%s 처치!" % D.BOSS_KO[got.boss], 36, INK, HORIZONTAL_ALIGNMENT_CENTER)
-	var t := title(c, "%s 전리품 확정" % ("숨은 보스" if night else D.where(v.run) if v.run else "%d막" % (a + 1)), 60 if tall and night else 72, ROSE, HORIZONTAL_ALIGNMENT_CENTER)
-	t.modulate.a = 0
-	t.resized.connect(func(): t.pivot_offset = t.size / 2)
-	var w := t.create_tween() # 도장처럼 내려찍힌다
-	w.tween_interval(.25)
-	w.tween_property(t, "scale", Vector2.ONE, .2).from(Vector2.ONE * 2.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	w.parallel().tween_property(t, "modulate:a", 1.0, .12)
-	w.tween_callback(func(): sfx.play("stamp"))
-	rule(c)
-	var pm := panel(c, 16, "card")
-	pm.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var r := row(pm, 10)
-	r.add_child(Icon.make("u_gold", 48, Color.WHITE))
-	var g := label(r, "0", 34, GOLD)
-	r.add_child(Icon.make("u_xp", 48, Color.WHITE))
-	label(r, num(got.get("xp", 0)), 34, Color("6cb4ff"))
-	if got.get("stone"):
-		r.add_child(Icon.make("u_stone", 48, Color.WHITE))
-		label(r, num(got.stone), 34, Color("a8dcff"))
-	c.create_tween().tween_method(func(k): # 차르륵 올라간다
-		g.text = num(got.gold * k)
-		if k < 1: sfx.play("coin", .8 + k * .5), 0.0, 1.0, .9).set_delay(.5).set_ease(Tween.EASE_OUT)
-	items_row(c, got.items, 78, 20)
-	var f: Control = c.get_child(-1)
-	for i in f.get_child_count(): # 낮은 등급부터 차례로, 좋은 것은 맨 끝에
-		var k: Control = f.get_child(i)
-		var n := f.get_child_count() - 1 - i
-		k.pivot_offset = Vector2(39, 39)
-		k.modulate.a = 0
-		var q := k.create_tween()
-		q.tween_interval(.7 + n * .07)
-		q.tween_callback(func(): sfx.play("legend" if i < got.items.size() and i == 0 and got.items.any(func(it): return it.r >= 4) else "pick", 1.0 if i == 0 else .9 + n * .03))
-		q.tween_property(k, "scale", Vector2.ONE, .22).from(Vector2.ONE * 1.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		q.parallel().tween_property(k, "modulate:a", 1.0, .1)
-	var deep: int = v.run.deep if v.run else 0
-	if deep:
-		label(c, "새 기록! %d층" % deep if got.get("record") else "이제 쓰러져도 잃지 않습니다", 24, Color("ffe070") if got.get("record") else CREAM, HORIZONTAL_ALIGNMENT_CENTER)
-		if got.get("gift"): label(c, "%d층 기록 선물: %s" % [deep, got.gift.n], 24, D.tint(got.gift).lightened(.3), HORIZONTAL_ALIGNMENT_CENTER, true).add_theme_constant_override("outline_size", 10)
-	elif night: label(c, "숨은 보스를 물리쳤습니다! 전용 전설 장비를 손에 넣었습니다.", 24, Color("ffe070"), HORIZONTAL_ALIGNMENT_CENTER, true).add_theme_constant_override("outline_size", 10)
-	elif a == 2: label(c, "난이도 %d 클리어!" % v.save.last + ("  다음 난이도가 열렸습니다." if up else ""), 24, Color("ffe070"), HORIZONTAL_ALIGNMENT_CENTER)
-	else: label(c, "이제 쓰러져도 잃지 않습니다. 다음 막에서 줍는 장비만 걸립니다.", 24, CREAM, HORIZONTAL_ALIGNMENT_CENTER, true).add_theme_constant_override("outline_size", 10)
-	c.get_child(-1).add_theme_color_override("font_outline_color", INK)
-	extras(c, got)
-	if v.run and v.stronger(): # 새로 얻은 것이 더 강하면 여기서 바로 입는다
-		var w2 := button(c, "더 강한 장비가 있습니다! 바로 입기", func(): pass, false, false, 24)
-		w2.custom_minimum_size = Vector2(440, 60)
-		w2.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		w2.pressed.connect(func():
-			var was := v.force(v.stats())
-			v.best_set()
-			act.emit("wear", null)
-			sfx.play("rare")
-			w2.disabled = true
-			w2.text = "갈아입었습니다! 전투력 %s → %s" % [num(was), num(v.force(v.stats()))])
-	var b: BoxContainer = row(c, 16) if not tall else col(c, 12)
-	b.alignment = BoxContainer.ALIGNMENT_CENTER
-	if a == 2 and v.moonlit():
-		button(b, "여기서 마치기", func(): act.emit("ending", null), false, false, 24).custom_minimum_size = Vector2(260, 66)
-		button(b, "달빛 문으로 들어가기", func(): act.emit("moon", null), true, false, 28).custom_minimum_size = Vector2(400, 66)
-	elif a == 2 and not deep: button(b, "계속", func(): act.emit("ending", null), true, false, 28).custom_minimum_size = Vector2(320, 66)
-	else:
-		button(b, "마을로 귀환", func(): act.emit("home", null), false, false, 24).custom_minimum_size = Vector2(260, 66)
-		button(b, "%d층으로" % (deep + 1) if deep else "다음 막: %s" % D.here(v.run, a + 1).n, func(): act.emit("next", null), true, false, 28).custom_minimum_size = Vector2(380, 66)
-	b.modulate.a = 0
-	b.create_tween().tween_property(b, "modulate:a", 1.0, .3).set_delay(.9)
-	guard()
+func secured(got: Dictionary, a: int, up: bool) -> void: Finish.secured(self, got, a, up)
 
 var land_ := 0 # 방금 끝낸 막의 지역. 모험이 끝난 뒤에도 뒤에 깔 풍경을 안다
 func extras(c: Node, got: Dictionary) -> void: # 알, 펫, 숨은 문
@@ -2850,36 +2772,8 @@ func party(c: Control, t: float) -> void: # 엔딩의 잔치: 불꽃, 색종이,
 	Art.put(c, "shade", Vector2(z.x / 2 - 60, y), Vector2(k, k), 0, Color(.2, .05, .2, .3))
 	Hero.armed(c, Vector2(z.x / 2 - 60, y - absf(sin(t * 5)) * 30), int(t * 4) % 2, false, w, k)
 
-func fallen(lost: Dictionary, sum: Dictionary) -> void: # 쓰러지거나 포기한 모험의 정산: 가져온 것과 잃어버린 것
-	again = func(): fallen(lost, sum)
-	var gave: bool = sum.get("quit", false)
-	var c := center("fallen", 1040 if not tall else 680, .2)
-	vista(sum.land, .3).modulate = Color(.62, .5, .66) if not gave else Color(.6, .58, .72)
-	title(c, "마을로 돌아왔습니다" if gave else "배탈이 났어요...", 60 if tall else 48, Color("7ab8f0") if gave else Color("9a7af0"), HORIZONTAL_ALIGNMENT_CENTER)
-	label(c, "%s · %s · 처치 %d · %d분 %02d초" % ["끝없는 탑" if sum.deep else "난이도 %d" % sum.tier, sum.where, sum.kills, int(sum.time) / 60, int(sum.time) % 60], 21, DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	if sum.by[1] and not gave: label(c, "%s%s에 %s 피해를 입고 쓰러졌습니다" % [sum.by[0] + "의 " if sum.by[0] else "", sum.by[1], num(sum.by[2])], 22, Color("ffa060"), HORIZONTAL_ALIGNMENT_CENTER, true)
-	var won: Array = sum.won.map(func(i): return v.find(i)).filter(func(i): return not i.is_empty())
-	for it in lost.get("kept", []): if not won.any(func(i): return i.id == it.id): won.append(it)
-	var r: BoxContainer = row(c, 14) if not tall else col(c, 12)
-	var z := 54 if tall else 50
-	var a := haul(r, "가져온 것", "u_chest", GOOD)
-	for o in [["u_gold", "골드", num(sum.wong + lost.gold), "G", GOLD], ["u_stone", "강화석", num(int(lost.get("stone", 0))), "개", Color("a8dcff")], ["u_xp", "경험", "+" + num(sum.xp), "", Color("8cc8ff")]]: tally_row(a, o)
-	tally_row(a, ["i_sword0", "장비", str(won.size()), "개", TXT])
-	if won: items_row(a, won, z, 14 if tall else 12)
-	var b := haul(r, "잃어버린 것", "u_lock", BAD)
-	tally_row(b, ["i_sword0", "장비", str(lost.items.size()), "개", BAD if lost.items else TXT])
-	if lost.items:
-		items_row(b, lost.items, z, 14 if tall else 12)
-		label(b, "%s 보스를 못 잡아 주운 장비의 절반이 사라졌습니다" % sum.where, 20, DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
-	else: label(b, "잃어버린 장비가 없습니다", 20, GOOD, HORIZONTAL_ALIGNMENT_CENTER, true)
-	label(b, "골드, 강화석, 경험은 잃지 않습니다", 20, DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
-	label(c, "레벨 %d → %d!  점수 %d점을 얻었습니다" % [sum.level, v.save.level, v.save.level - sum.level] if v.save.level > sum.level else "용사 레벨 %d" % v.save.level, 24, GOOD if v.save.level > sum.level else Color("9cd0ff"), HORIZONTAL_ALIGNMENT_CENTER)
-	var br := row(c, 14)
-	for o in [["마을로", "home", null, gave], ["다시 모험" if gave else "바로 다시 도전", "retry", [sum.base, sum.deep > 0], not gave]]:
-		var k := button(br, o[0], func(): act.emit(o[1], o[2]), o[3], false, 24)
-		k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		k.custom_minimum_size.y = 62 if tall else 54
-	guard()
+func fallen(lost: Dictionary, sum: Dictionary) -> void: Finish.fallen(self, lost, sum)
+
 func haul(to: Node, t: String, ic: String, c: Color) -> VBoxContainer: # 정산 창의 한 칸: 머리띠와 그 아래 내용
 	var p := panel(to, 14, "card")
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2917,7 +2811,7 @@ func options(from: Callable) -> void:
 	title(c, "설정", 42, ROSE, HORIZONTAL_ALIGNMENT_CENTER)
 	var o: Dictionary = v.save.opt
 	var g := shelf(c, 1 if tall else 2)
-	for k in [["sound", "r_speaker", "효과음", "때리고 줍는 소리"], ["music", "r_jukebox", "음악", "마을과 던전의 배경 음악"], ["shake", "r_drum", "화면 흔들림", "때릴 때 흔들림과 진동"], ["num", "u_s_atk", "피해 숫자", "때릴 때 뜨는 숫자"],
+	for k in [["sound", "r_speaker", "효과음", "때리고 줍는 소리"], ["music", "r_jukebox", "음악", "마을과 던전의 배경 음악"], ["shake", "r_drum", "화면 흔들림", "때릴 때 흔들림과 진동"], ["num", "u_s_atk", "피해 숫자", "때릴 때 뜨는 숫자"], ["names", "u_note", "아이템 이름", "바닥 장비의 이름을 늘 보기"],
 			["auto", "u_s_dance", "자동 공격", "가까운 적을 알아서 공격"], ["wear", "u_up", "자동 장착", "더 강한 장비를 바로 입기"], ["low", "r_snail" if Art.has("r_snail") else "u_s_flit", "낮은 화질", "느린 기기에서 켜세요"]]:
 		switch(g, k[1], k[2], k[3], o.get(k[0], true), func():
 			o[k[0]] = not o.get(k[0], true)

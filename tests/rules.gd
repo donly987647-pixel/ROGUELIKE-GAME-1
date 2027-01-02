@@ -392,7 +392,7 @@ func _init() -> void:
 	var bo1 := Loot.plain("weapon", 2, rng, "bow"); var bo2 := Loot.plain("weapon", 0, rng, "bow"); v.stamp(bo1); v.stamp(bo2); v.save.items.append(bo1); v.save.items.append(bo2)
 	v.bear(bo2.id); ok(v.at("weapon").id == bo2.id and bo2 in v.save.items, "가장 센 것이 아니어도 골라 든다")
 	v.arm("sword"); v.arm("bow"); ok(v.at("weapon").id == bo2.id, "종류를 바꿨다 돌아와도 고른 무기를 기억한다")
-	v.bear(v.armed("bow")[0].id); v.arm("sword"); var bo3 := Loot.plain("weapon", 4, rng, "bow"); v.stamp(bo3); v.save.items.append(bo3); v.arm("bow"); ok(v.at("weapon").id == bo3.id, "가장 센 것을 골랐으면 더 센 것이 생겼을 때 그것을 든다")
+	v.bear(v.armed("bow")[0].id); v.arm("sword"); var bo3 := Loot.plain("weapon", 4, rng, "bow", 5); v.stamp(bo3); v.save.items.append(bo3); v.arm("bow"); ok(v.at("weapon").id == bo3.id, "가장 센 것을 골랐으면 더 센 것이 생겼을 때 그것을 든다")
 	v.save.items = v.save.items.filter(func(i): return i.kind != "wand"); v.arm("wand"); ok(v.at("weapon").kind == "wand", "없는 종류는 빌려준다")
 	v.begin(1); var axe_ := Loot.unique("doom", rng); v.stamp(axe_); v.take(axe_); v.equip(axe_.id); v.arm("bow")
 	ok(v.run.arm == "wand" and v.at("weapon").kind == "wand" and v.barred(axe_) and v.wear(axe_) == 0, "모험 중에는 다른 종류를 못 든다")

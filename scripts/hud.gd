@@ -85,7 +85,8 @@ func _ready() -> void:
 func note(o: Dictionary) -> void: # 왼쪽에 쌓이는 카드 하나
 	o.merge({"s": "", "r": -1, "t": 0.0, "all": 4.0, "tag": [], "big": true, "y": shore()})
 	toasts.push_front(o)
-	if toasts.size() > (3 if touch and not tall else 4): toasts.pop_back()
+	if toasts.size() > (3 if touch or tall else 4): toasts.pop_back()
+	if tall and a and not a.home: o.all = minf(o.all, 2.8)
 func shore() -> float: # 카드가 쌓이기 시작하는 높이. 주인공이 왼쪽 아래에 있으면 위로 비켜 준다
 	var at := a.to_screen(a.hero.p, .6) if a.hero else Vector2.INF
 	if sill(): return minf(size.y * .53 if touch else INF, size.y - sill() - 60)
@@ -558,6 +559,7 @@ func _draw() -> void:
 	var far := []
 	for f in a.foes: if f.born <= 0: far.append([f.p, Color("ffe070") if f == a.thief else Color("ff5070") if not f.elite else Color("ffb030")])
 	for g in a.gates: far.append([g[1], Color("ffe070")])
+	if a.locked: far.append([Vector2(0, -1.5), Color("d8a0ff")])
 	for q in far:
 		var p := a.to_screen(q[0], .8)
 		var rc := Rect2(Vector2.ZERO, size).grow(-8)
@@ -601,8 +603,10 @@ func _draw() -> void:
 		var w := minf(620, size.x - (780 if not tall else 100))
 		if not tall: cx = minf(cx, purse().position.x - w / 2 - 12)
 		blag = maxf(boss.hp / boss.top, lerpf(blag, boss.hp / boss.top, .05))
-		gauge(Rect2(cx - w / 2, 12, w, 32), boss.hp / boss.top, blag, Color("c060f0") if not boss.raged else Color("ff4a3a"))
-		if not boss.raged: draw_rect(Rect2(cx - w / 2 + w * D.TURN - 2, 14, 4, 28), INK) # 여기서 두 번째 모습이 된다
+		gauge(Rect2(cx - w / 2, 12, w, 32), boss.hp / boss.top, blag, [Color("c060f0"), Color("ff8a2c"), Color("ff3a4a")][boss.phase])
+		for i in range(boss.phase, D.TURN.size()): # 여기서 다음 모습이 된다
+			draw_rect(Rect2(cx - w / 2 + w * D.TURN[i] - 4, 14, 8, 28), INK)
+			draw_rect(Rect2(cx - w / 2 + w * D.TURN[i] - 1, 16, 2, 24), Color("ffe070"))
 		pic("u_boss", Vector2(cx - w / 2, 27), 48)
 		txt(Vector2(cx - w / 2, 37), D.BOSS_KO[D.boss(run)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, w)
 	else: # 막과 방
@@ -632,6 +636,7 @@ func _draw() -> void:
 		return
 	var tip_ := tip_text()
 	if not tip_ and a.hint[1] > 0 and not a.gates: tip_ = a.hint[0] # 문이 열리면 문 이름표가 먼저다
+	if not tip_ and a.locked and not a.thing_near: tip_ = {"chest": "상자를 열면 다음 문이 열립니다", "wheel": "돌림판을 돌리면 다음 문이 열립니다"}.get(run.kind, "여기서 볼일을 마치면 다음 문이 열립니다")
 	if tip_ and not banner and not jack:
 		Notice.tip(self, tip_, 200.0 if not tall else 388.0)
 	if card < 1.7 and not banner: room_card()
@@ -650,6 +655,7 @@ func _draw() -> void:
 	var n := D.RAR.map(func(_r): return 0)
 	for it in run.bag: n[it.r] += 1
 	var show := range(D.RAR.size() - 1, -1, -1).filter(func(i): return n[i]).slice(0, 3 if tall else 4) # 주운 장비는 귀한 등급부터
+	if tall: gains(r)
 	for i in show.size():
 		var q := r.position + Vector2(90 + i * 38, 46)
 		draw_rect(Rect2(q - Vector2(8, 8), Vector2(16, 16)), INK)
@@ -666,7 +672,30 @@ func _draw() -> void:
 	stack()
 	if jack: wow_draw()
 	elif banner: Notice.ribbon(self, size.y * (.24 if not tall else .27), banner[0], banner[1], banner[3], banner[4], 2.4 - banner[2], banner[2])
+var earned := [0.0, 0.0, 0, 0] # 방금 번 골드와 그 나이, 지난번 골드와 강화석
+func gains(r: Rect2) -> void: # 좁은 화면: 번 만큼이 지갑 밑에 떴다 사라진다
+	var g := roundi(v.run.gold)
+	if g > earned[2] and g - earned[2] < 1e5 and earned[2] >= 0:
+		earned[0] = (earned[0] if earned[1] > 0 else 0.0) + g - earned[2]
+		earned[1] = 1.1
+	earned[2] = g
+	if earned[1] <= 0: return
+	earned[1] -= get_process_delta_time()
+	var k := clampf(earned[1] * 3, 0, 1)
+	txt(Vector2(r.position.x + 24, r.end.y + 24 - 6 * k), "+%s G" % Ui.num(roundi(earned[0])), 20, Color(1, .9, .45, k))
 func stack() -> void: # 왼쪽에 쌓이는 카드
+	if tall and not a.home: # 좁은 화면의 전투: 유물 줄 밑에 얇은 한 줄로. 가운데의 용사를 가리지 않는다
+		var top := 184.0 + TOP
+		for q in shelf().values(): top = maxf(top, q.end.y + 10)
+		for t in toasts:
+			if t.t <= get_process_delta_time() * 2: t.y = top + 30
+			t.y = lerpf(t.y, top + 38, .25)
+			var big: bool = t.big
+			t.big = false
+			Notice.card(self, t, 10)
+			t.big = big
+			top += 44
+		return
 	var y := shore()
 	for t in toasts:
 		t.y = lerpf(t.y, y, .25)
@@ -765,6 +794,8 @@ func town(h: Hero) -> void: # 마을에서 보이는 것
 	if sink < 1: # 아래쪽 탭
 		var y := sink * (Dock.high(size) + 30)
 		Dock.back(self, size, y)
+		if not a.paused: Dock.glide(a.spot if Dock.TABS.has(a.spot) else "town", get_process_delta_time())
+		Dock.pick(self, bars, y)
 		for id in bars:
 			var r: Rect2 = bars[id]
 			r.position.y += y
@@ -842,7 +873,7 @@ func loot() -> void: # 바닥 장비의 이름표. 겹치면 위로 쌓는다
 		if not o.has("it") or o.t < .45: continue
 		var p := a.to_screen(o.at, 1.5)
 		var near: float = a.hero.p.distance_to(o.at)
-		if o.it.r < 3 and near > 4.5 and a.live: # 싸우는 동안 먼 것은 등급 빛깔만
+		if o.it.r < 3 and near > 4.5 and a.live and not v.save.opt.get("names", true): # 이름을 꺼 두면 먼 것은 등급 빛깔만
 			p = a.to_screen(o.at, 1.7)
 			for j in 2: draw_colored_polygon(PackedVector2Array([p + Vector2(0, -9 + j * 3), p + Vector2(9 - j * 3, 0), p + Vector2(0, 9 - j * 3), p + Vector2(-9 + j * 3, 0)]), [INK, D.tint(o.it)][j])
 			continue
@@ -856,7 +887,7 @@ func loot() -> void: # 바닥 장비의 이름표. 겹치면 위로 쌓는다
 			r.position.y = hit[0].position.y - 30
 		put.append(r)
 		var c: Color = D.tint(o.it)
-		var see := minf(1, (o.t - .45) * 6) * (.35 if veil(r) < 1 else 1.0) # 용사를 덮으면 비쳐 보인다
+		var see := minf(1, (o.t - .45) * 6) * (.3 if veil(r) < 1 else .72 if a.live and o.it.r < 3 else 1.0) # 용사를 덮으면 비쳐 보인다. 싸우는 동안 흔한 것은 옅게
 		Notice.stairs(self, r.grow(2), Color(INK, see), 2.0)
 		Notice.stairs(self, r, Color(c.darkened(.1), see), 2.0)
 		draw_rect(r.grow(-3), Color(Color("1e1a30"), see))

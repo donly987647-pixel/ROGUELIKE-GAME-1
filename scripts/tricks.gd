@@ -229,15 +229,13 @@ func mirror(k: float) -> void: # 주인공의 걸음을 좌우로 뒤집어 따�
 	if m.length() > .1: go(Vector2(-m.x, m.y), k, 1.5)
 	elif l > 8: near(k, .7)
 	f.turn(n)
-	if l < 12 and ready(): # 비춘 자리에서도 함께 쏜다
+	if l < 12 and ready():
 		f.face = n
-		d_ = a.fit(a.hero.p * 2 - f.p, .5)
-		for q in [f.p, d_]: f.warn({"p": q, "line": 12.0, "w": .3, "dir": (a.hero.p - q).normalized(), "t": t(.8), "dmg": 0.0})
-		a.fx.ring(d_, 1.2, Color("d8c8ff"), .8)
+		f.warn({"p": f.p, "line": 12.0, "w": .3, "dir": n, "t": t(.8), "dmg": 0.0})
 		f.wind(.8)
 func mirror_go() -> void:
-	for q in [f.p, d_]: shoot(q, (a.hero.p - q).normalized() * 9.5)
-	a.fx.star(d_, Color("e8dcff"), 1.0, .4)
+	shoot(f.p, f.face * 9)
+	a.fx.star(f.p + f.face * .7, Color("e8dcff"), 1.0, .4)
 	a.sfx.play("cast", 1.5)
 func igloo(k: float) -> void: # 닫혀 있으면 거의 안 다친다. 문을 연 동안이 기회
 	t_ += k
@@ -259,8 +257,8 @@ func igloo(k: float) -> void: # 닫혀 있으면 거의 안 다친다. 문을 �
 		f.swing = 0
 func igloo_go() -> void:
 	t_ = 0
-	for i in 4: f.then(i * .22, func():
-		for j in 3: shoot(f.p + n * .8, n.rotated((j - 1) * .3 + sin(i * 2.0) * .12) * 8.5)
+	for i in 3: f.then(i * .34, func(): # 한 발씩 세 번
+		shoot(f.p + n * .8, n * 8)
 		a.sfx.play("cast", 1.3))
 func bat(k: float) -> void: # 머리 위로 날아와 고드름을 떨구고 달아난다
 	t_ += k
@@ -269,10 +267,10 @@ func bat(k: float) -> void: # 머리 위로 날아와 고드름을 떨구고 달
 	f.turn(n)
 	f.walk += k * 12
 	if l < 1.15 and ready():
-		for i in 3: f.warn({"p": a.fit(f.p + (Vector2.from_angle(TAU * i / 2 + t_) * 2.1 if i else Vector2.ZERO), .4), "r": 1.35, "t": t(.75 + i * .15), "boom": true, "own": true})
+		for i in 2: f.warn({"p": a.fit(f.p + (Vector2.from_angle(t_) * 2.3 if i else Vector2.ZERO), .4), "r": 1.35, "t": t(.75 + i * .15), "boom": true, "own": true})
 		f.wind(.35)
-func bat_go() -> void: f.cool = 2.6 / f.fast()
-func seal(k: float) -> void: # 코로 눈공을 굴린다. 눈공은 벽에서 두 번 튕긴다
+func bat_go() -> void: f.cool = 3.0 / f.fast()
+func seal(k: float) -> void: # 코로 눈공을 굴린다. 눈공은 벽에서 한 번 튕긴다
 	apart(k, 4.5, 7.5)
 	f.turn(n)
 	if l < 10 and ready():
@@ -280,7 +278,7 @@ func seal(k: float) -> void: # 코로 눈공을 굴린다. 눈공은 벽에서 �
 		f.warn({"p": f.p, "line": 9.0, "w": .9, "dir": n, "t": t(.7), "dmg": 0.0})
 		f.wind(.7)
 func seal_go() -> void:
-	shoot(f.p + f.face * .7, f.face * 8.5, {"r": .5, "bounce": 2, "life": 3.0})
+	shoot(f.p + f.face * .7, f.face * 8.5, {"r": .5, "bounce": 1, "life": 2.4})
 	a.sfx.play("slam", 1.6)
 func flake(k: float) -> void: # 내 쪽으로 얼음 바늘 셋. 길이 먼저 보인다
 	t_ += k
@@ -295,6 +293,7 @@ func flake_go() -> void:
 	for i in 3: shoot(f.p, d_.rotated((i - 1) * .45) * 5.8, {"life": 1.5})
 	a.sfx.play("cast", 1.6)
 	f.rest(1.0)
+	f.cool = 2.6 / f.fast()
 
 # ---------- 초코 용암 화산 ----------
 func chili(k: float) -> void: # 매워서 마구 뛰어다닌다. 지나간 자리가 뜨겁다

@@ -51,6 +51,25 @@ static func enter(u: Ui, m: Control) -> void: # 온 화면을 덮는 창: 머리
 		else: slide(u, c, Vector2(0, 46), .03 + i * .045, .3)
 		i += 1
 
+static func glide(u: Ui, l: Array, way: int) -> void: # 탭을 바꿨다: 새 창이 그쪽 옆에서 미끄러져 들어온다
+	if u.bot: return
+	var far := u.size.x * way
+	for c in l:
+		c.position.x = far
+		play(c, 0, .34, func(k): c.position.x = far * (1 - ease_(k)))
+static func ease_(k: float) -> float: return 1 - pow(1 - k, 4)
+static func away(u: Ui, l: Array, way: int) -> void: # 옛 창은 반대쪽으로 밀려 나간다
+	var g := Control.new()
+	g.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	g.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	g.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	g.theme = u.theme
+	for c in l: g.add_child(c)
+	u.add_sibling(g)
+	u.get_parent().move_child(g, u.get_index()) # 새 창과 탭 줄의 밑
+	var far := -u.size.x * way
+	play(g, 0, .34, func(k): g.position.x = far * ease_(k)).tween_callback(g.queue_free)
+
 static func ghost(u: Ui, l: Array) -> void: # 닫힌 화면은 잠깐 남아 작아지며 사라진다
 	var g := Control.new()
 	g.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

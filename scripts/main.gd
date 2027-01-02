@@ -93,7 +93,7 @@ func got(it: Dictionary) -> void: # 장비를 주웠거나 샀다. 더 강하면
 	if n:
 		arena.hero.rearm()
 		arena.pet.set_up()
-		arena.fx.text(arena.hero.p, "장비 교체 ▲%s" % Ui.num(n), Color("9cf0a0"), 30, 3.4)
+		if not hud.tall: arena.fx.text(arena.hero.p, "장비 교체 ▲%s" % Ui.num(n), Color("9cf0a0"), 30, 3.4)
 		sfx.play("rare", 1.4)
 	gifts()
 	hud.toast(it, n == 0 and v.better(it, v.kit(), v.score(v.stats())), n)
@@ -206,6 +206,7 @@ func greet() -> void: # 마을에 들어서면 알려 줄 것
 	sfx.play("unique")
 	hold(func(): ui.unlocked(l))
 func visit(id: String) -> void: # 마을 건물에 들어간다
+	ui.sway = 1
 	sfx.play("gate" if id == "gate" else "tap")
 	hold(func(): enter(id))
 func enter(id: String) -> void:
@@ -263,7 +264,9 @@ func hold(f: Callable) -> void:
 	arena.paused = true
 	hud.release()
 	f.call()
-func open_bag() -> void: hold(func(): ui.gear(resume, "bag"))
+func open_bag() -> void:
+	if arena.home: ui.sway = 1
+	hold(func(): ui.gear(resume, "bag"))
 func resume() -> void:
 	ui.clear()
 	arena.hero.refresh()
@@ -274,7 +277,7 @@ func on_clear() -> void:
 	var n := v.jot(v.run.kind)
 	v.count("room_" + v.run.kind)
 	Quirk.cleared(arena)
-	arena.fx.text(arena.hero.p, "경험 +%d" % n, Color("a8e0ff"), 24, 3.0)
+	if not hud.tall: arena.fx.text(arena.hero.p, "경험 +%d" % n, Color("a8e0ff"), 24, 3.0)
 	var go := func():
 		resume()
 		arena.open_gates()
@@ -449,6 +452,7 @@ func on_act(id: String, arg) -> void:
 		"title": pass_by(opening)
 		"go":
 			sfx.play("gate" if arg == "gate" else "tap")
+			ui.sway = signi(Dock.TABS.find(arg) - Dock.TABS.find(Dock.lit(ui)))
 			if arg == "town": return resume()
 			ui.now = ""
 			enter(arg)
@@ -504,6 +508,10 @@ func on_act(id: String, arg) -> void:
 			ui.taste = ""
 			ui.relics(v.relic_choices(chest), chest)
 		"choose": choose(arg)
+		"pass": # 만남을 그냥 지나친다. 문은 열린다
+			arena.thing_used = true
+			v.run.event = ""
+			resume()
 		"moved": # 저장을 바꿨다
 			options()
 			ui.tier = v.save.last

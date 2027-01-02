@@ -13,6 +13,7 @@ var can_num := true # 피해 숫자
 var few := false   # 낮은 화질
 var edge := 2      # 칼 궤적의 생김새: 2 보통, 3 묵직하게(대검), 4 가늘게(쌍단검)
 
+var slim := false # 좁은 세로 화면: 용사 위에 뜨는 것을 줄인다
 func wipe() -> void:
 	bits.clear()
 	glints.clear()

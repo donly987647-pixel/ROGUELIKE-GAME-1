@@ -54,6 +54,7 @@ var fx := Fx.new()
 var pet := Pet.new(self) # 따라다니는 펫
 var thing := ""       # 상인·상자·샘·돌림판의 그림
 var thing_used := false
+var locked := false      # 상자, 돌림판, 만남을 마쳐야 문이 열리는 방
 var thing_near := false
 var live := false     # 전투 진행 중
 var paused := true
@@ -174,6 +175,7 @@ func frame() -> void: # 화면 크기에 맞는 배율과 카메라
 	var win := Vector2(get_window().size)
 	var view := get_viewport().get_visible_rect().size
 	var px := win.y / view.y # 화면 1칸의 실제 픽셀
+	fx.slim = view.x < view.y
 	var k := maxf(1, maxf(roundf(win.y / 345.0), ceilf(win.x / 900)) if win.x > win.y else maxf(roundf(win.x / 285.0), ceilf(win.y / 900)))
 	if not home: k = maxf(1, k * FAR)
 	glass.material.set_shader_parameter("k", k)
@@ -203,6 +205,10 @@ func sleep(on: bool) -> void: # 첫 화면이 다른 전투를 보여 주는 동
 	mood.visible = not on
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
 func to_screen(p: Vector2, h := 0.0) -> Vector2: return (p * Art.U - Vector2(0, h * Art.U) - origin) * kl
+func seen(p: Vector2) -> bool: return Rect2(origin, Vector2(get_viewport().get_visible_rect().size) / kl).grow(-4).has_point(p * Art.U) if kl else true # 지금 화면 안인가
+func shut(p: Vector2, q: Vector2) -> bool: # 바위가 탄을 막나
+	for o in rocks: if Geometry2D.get_closest_point_to_segment(o[0], p, q).distance_to(o[0]) < o[1] * .8: return true
+	return false
 func to_ground(q: Vector2) -> Vector2: return (q / kl + origin) / Art.U
 
 func quality(low: bool) -> void: fx.few = low
@@ -248,10 +254,11 @@ func start() -> void:
 	hero.p = plan.into
 	pet.set_up()
 	look = hero.p
-	mood.material.set_shader_parameter("tint", [Color(.16, .22, .42, .3), Color(.16, .2, .5, .34), Color(.16, .02, .08, .5), Color(.2, .14, .46, .3), Color(.05, .03, .2, .5)][place])
+	mood.material.set_shader_parameter("tint", [Color(.16, .22, .42, .22), Color(.16, .2, .5, .25), Color(.16, .02, .08, .38), Color(.2, .14, .46, .22), Color(.05, .03, .2, .4)][place])
 	shown = 0
 	out = 0
 	thing_used = false
+	locked = false
 	thing_near = false
 	if run.phase == "camp": return
 	if hero.fx("roomult"): hero.ult = minf(100, hero.ult + 35)
@@ -280,7 +287,8 @@ func start() -> void:
 		thing = "ev_wheel" if kind == "wheel" else kind if kind != "event" else EV[run.event] if run.event else "ev_cake"
 		thing_used = kind == "event" and not run.event
 		rocks.append([Vector2(0, -1.5), 1.2, ""])
-		open_gates()
+		locked = kind in D.MUST and not thing_used # 볼일을 마쳐야 다음 문이 열린다
+		if not locked: open_gates()
 	plan.chart(rocks) # 좌판과 보스 장치까지 넣어 길을 다시 잰다
 
 func clutter(rng: RandomNumberGenerator) -> void: # 벽 가까이에 모아 둔 잼 병과 상자. 부수면 이따금 골드가 나온다
@@ -401,7 +409,7 @@ func town() -> void:
 	add_child(hero)
 	hero.setup(self)
 	hero.p = Vector2(0, -4.9)
-	mood.material.set_shader_parameter("tint", Color(.2, .1, .5, .42) if v.save.fest else Color(.3, .16, .4, .28))
+	mood.material.set_shader_parameter("tint", Color(.2, .1, .5, .42) if v.save.fest else Color(.3, .16, .4, .2))
 	hero.left = false
 	look = Vector2(0, -5.8)
 	spot = ""
@@ -619,6 +627,7 @@ const EV := {"fairy": "ev_fairy", "oven": "ev_oven", "twins": "ev_twins", "trade
 	"peddler": "ev_peddler", "coin": "ev_coin", "well": "ev_well", "statue": "ev_statue", "brood": "ev_brood", "library": "ev_library", "melter": "ev_melter"}
 func duel(n: int, win: bool) -> void: # 만남이 싸움으로 바뀐다
 	gates.clear()
+	locked = false # 이기면 열린다
 	prize = win
 	for i in n:
 		var f := spawn(Run.elite(D.ACT[place], v.run, v.rng), Vector2((i * 2 - n + 1) * 4.0, -half.y * .55), true)
@@ -840,13 +849,13 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 		x *= f.guard
 		if not o.get("dot") and not o.get("mute") and randf() < .4: fx.text(f.p, "팅!", Color("d0ecff"), 30, 2.0)
 	elif f.guard > 1: x *= f.guard
-	if f.boss and not f.raged and f.hp - x <= f.top * D.TURN: # 아무리 세게 때려도 두 번째 모습을 건너뛰지 못한다
-		x = f.hp - f.top * D.TURN
+	if f.boss and f.floor_() > 0 and f.hp - x <= f.floor_(): # 아무리 세게 때려도 다음 모습을 건너뛰지 못한다
+		x = maxf(0, f.hp - f.floor_())
 		f.stun = 0
 		f.slow = 0
 	if gauge: gauge["ult" if o.get("ult") else "skill" if o.get("skill") else "etc" if o.get("sec") or o.get("dot") else "main"] += clampf(x, 0, f.hp) / st.atk
 	f.hp -= x
-	if f.boss and f.hp - f.top * D.TURN < .01 and not f.raged: f.hp = f.top * D.TURN
+	if f.boss and f.floor_() > 0 and f.hp - f.floor_() < .01: f.hp = f.floor_()
 	if f == thief and randf() < .5: put({"gold": roundi(randf_range(2, 5) * D.rich(v.run))}, f.p, 2.0) # 맞을 때마다 금화를 흘린다
 	f.last_d = d
 	f.last_m = x / f.top
@@ -1169,12 +1178,12 @@ func gather(o: Dictionary) -> void:
 	if o.has("gold"):
 		v.run.gold += o.gold
 		taken.emit("gold", o.at, Color("ffd84a"), "", o.get("heap", 0) + 1)
-		fx.coin(hero.p, o.gold)
+		if not fx.slim: fx.coin(hero.p, o.gold) # 좁은 화면에서는 지갑 밑에만 뜬다
 		sfx.play("coin", randf_range(.95, 1.1))
 	elif o.has("stone"):
 		v.run.stone += o.stone
 		taken.emit("stone", o.at, Color("8ad0ff"), "stone", mini(o.stone, 3))
-		fx.text(hero.p, "강화석 +%d" % o.stone, Color("8ad0ff"), 26, 2.1)
+		if not fx.slim: fx.text(hero.p, "강화석 +%d" % o.stone, Color("8ad0ff"), 26, 2.1)
 		sfx.play("crack", 1.9)
 	elif o.has("snack"):
 		hero.heal(hero.st.hp * o.snack)
@@ -1329,10 +1338,10 @@ func level_up() -> void: # 그 자리에서 강해지고 숨을 돌린다
 	lv_was = v.save.level
 	hero.st = v.stats()
 	hero.heal(hero.st.hp * D.LEVEL_HEAL)
-	fx.add({"k": "pillar", "p": hero.p, "c": Color("8ad0ff"), "t": 1.1})
-	for i in 3: later(i * .13, func(): fx.ring(hero.p, 2.4 + i * 1.3, [Color("8ad0ff"), Color("ffe070"), Color.WHITE][i], .5))
-	fx.candy(hero.p, 34, 10)
-	fx.text(hero.p, "레벨 업!", Color("ffe878"), 60, 3.6)
+	for i in 3: later(i * .13, func(): fx.ring(hero.p, 2.4 + i * 1.3, [Color("8ad0ff"), Color("ffe070"), Color.WHITE][i], .5)) # 발밑의 고리는 몸을 가리지 않는다
+	for i in 10: fx.burst(hero.p + Vector2.from_angle(TAU * i / 10) * 1.5, [Color("8ad0ff"), Color("ffe070")][i % 2], 1, .6, .2, 2, .8, -.55) # 둘레에서만 떠오른다
+	if not fx.slim: fx.candy(hero.p, 18, 11)
+	fx.text(hero.p, "레벨 업!", Color("ffe878"), 42 if fx.slim else 60, 4.4)
 	sfx.play("level")
 	buzz(30)
 	leveled.emit(n)
@@ -1431,6 +1440,9 @@ func step(dt: float) -> void:
 	for o in zones: if (o.dmg > 0 or o.get("w", 0.0) > 1 or o.has("path")) and o.t < .8 and inside(o, hero.p, hero.r): hot = true
 	for o in pools: if hero.p.distance_to(o[0]) < o[1]: hot = true
 	if thing: visit()
+	if locked and thing_used and not live:
+		locked = false
+		later(.55, open_gates)
 	if into > 0: # 문에서 걸어 들어온다
 		into -= dt
 		if into > .15:

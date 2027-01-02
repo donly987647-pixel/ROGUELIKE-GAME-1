@@ -179,7 +179,9 @@ func aim(reach: float) -> Vector2: # 마우스 방향, 아니면 가까운 적
 		var o: Vector2 = f.p - p
 		var s := o.length() - f.r
 		if s > reach: continue
-		if d.length() > .3: s += (1.0 - o.normalized().dot(d.normalized())) * 3.0
+		if d.length() > .3 and a.pad.get("hand", false): s += (1.0 - o.normalized().dot(d.normalized())) * 3.0 # 손으로 누를 때는 가려는 쪽을 먼저. 자동은 그저 가까운 것부터
+		if far() and not a.seen(f.p): s += 20
+		elif far() and s < bs and s > 3 and a.shut(p, f.p): s += 9 # 바위 뒤에 숨은 것보다 맞힐 수 있는 것을 먼저
 		if s < bs:
 			bs = s
 			best = f
@@ -373,14 +375,10 @@ func reach(z: float) -> float: # 닿지 않는 적에게는 그만큼 파고든�
 	for f in a.foes: if not f.gone() and (f.p - p).normalized().dot(face) > .5: b = minf(b, p.distance_to(f.p) - f.r)
 	return 5.0 if b > 6 else sqrt(120 * clampf(b - z * .55, .01, 1.7))
 
-func eager() -> bool: # 자동 공격: 적이 닿을 거리에 있고, 달아나는 중이 아닐 때
-	var m: Vector2 = a.pad.move
-	for f in a.foes:
-		if f.gone(): continue
-		var d: Vector2 = f.p - p
-		if d.length() - f.r < (11.0 if far() else 2.8 if kind == "dual" else 3.2) and (m.length() < .2 or m.normalized().dot(d.normalized()) > .35): return true
+func eager() -> bool: # 자동 공격: 닿을 거리에 적이 있으면 걸으면서도, 물러나면서도 쏘고 휘두른다
+	var z: float = D.WEAPON[kind].hits[step % 3][3] + (0.0 if far() else .5)
+	for f in a.foes: if not f.gone() and f.p.distance_to(p) - f.r < z and (not far() or a.seen(f.p)): return true
 	return false
-
 func near() -> float:
 	var b := 99.0
 	for f in a.foes: if not f.gone(): b = minf(b, p.distance_to(f.p) - f.r)
