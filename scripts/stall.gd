@@ -3,7 +3,7 @@ extends Control
 # 솜사탕 양의 가게: 진열장에서 물건을 골라 값표를 보고 산다. 던전의 떠돌이 가게와 마을 상점이 같이 쓴다
 const INK := Color("1f1830")
 const HI := ["어서 와! 막 구운 물건이야", "천천히 골라. 유물도 있어!", "모험가는 언제나 환영이야"]
-const HI_TOWN := ["어서 와! 강화석 찾으러 왔지?", "주문서는 정말 귀해. 높은 강화에 아껴 써!", "필요 없는 장비는 내가 사 줄게"]
+const HI_TOWN := ["어서 와! 강화석 찾으러 왔지?", "주문서는 정말 귀해. 높은 강화에 아껴 써!", "필요 없는 장비는 분해해 줄게!"]
 const THANKS := ["고마워! 잘 쓰면 좋겠다", "좋은 눈이야!", "헤헤, 또 와 줘!"]
 const POOR := ["앗, 골드가 모자라…", "조금만 더 모아 올래?"]
 const RARE := ["그건 정말 귀한 거야!", "나도 아끼던 물건인데…"]
@@ -111,7 +111,7 @@ func build() -> void:
 			ui.sfx.play("coin")
 			burst(C.get_center(), 26)
 			build(), false, v.purse() < rc, 20), rc).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if not v.run: ui.button(b, "장비 팔기", func():
+	if not v.run: ui.button(b, "장비 분해", func():
 		ui.pick = -1
 		ui.den = "bag"
 		ui.gear(ui.back, "bag"), false, false, 20).size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -307,7 +307,7 @@ func keeper() -> void:
 		draw_rect(k.grow(2), Color("e0a060"))
 		draw_rect(k, Color("2f4a44"))
 		draw_string(Ui.F9, k.position + Vector2(0, 30), "떠돌이 가게" if v.run else "강화석 상점", HORIZONTAL_ALIGNMENT_CENTER, k.size.x, 20, Color("ffd84a"))
-		draw_string(Ui.F9, k.position + Vector2(8, 62), "유물 팝니다" if v.run else "장비도 사 드려요", HORIZONTAL_ALIGNMENT_CENTER, k.size.x - 16, 20, Color("f4fff8"))
+		draw_string(Ui.F9, k.position + Vector2(8, 62), "유물 팝니다" if v.run else "장비 분해해 드려요", HORIZONTAL_ALIGNMENT_CENTER, k.size.x - 16, 20, Color("f4fff8"))
 	# 말풍선
 	var b := Rect2(L.position.x + 6, 142, L.size.x - 12, 84) if not ui.tall else Rect2(290, 124, size.x - 306, 88)
 	var tail := Vector2(b.get_center().x + 20, b.end.y) if not ui.tall else Vector2(b.position.x, b.get_center().y)

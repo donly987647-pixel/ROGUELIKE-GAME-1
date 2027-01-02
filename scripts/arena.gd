@@ -17,7 +17,6 @@ signal wheel
 signal event
 signal junked(it: Dictionary, n: int) # 자동 정리로 받은 골드
 signal leveled(n: int)
-signal opened
 signal visited(id: String) # 마을 건물에 들어감
 
 var v: Vault
@@ -54,6 +53,9 @@ var fx := Fx.new()
 var pet := Pet.new(self) # 따라다니는 펫
 var thing := ""       # 상인·상자·샘·돌림판의 그림
 var thing_used := false
+var owed := false        # 이 방이 줄 유물을 아직 주지 않았다
+var owe := 0.0           # 조금 뒤에 유물을 고르게 한다
+signal treat
 var locked := false      # 상자, 돌림판, 만남을 마쳐야 문이 열리는 방
 var thing_near := false
 var live := false     # 전투 진행 중
@@ -258,6 +260,8 @@ func start() -> void:
 	shown = 0
 	out = 0
 	thing_used = false
+	owed = false
+	owe = 0
 	locked = false
 	thing_near = false
 	if run.phase == "camp": return
@@ -288,6 +292,7 @@ func start() -> void:
 		thing_used = kind == "event" and not run.event
 		rocks.append([Vector2(0, -1.5), 1.2, ""])
 		locked = kind in D.MUST and not thing_used # 볼일을 마쳐야 다음 문이 열린다
+		owed = locked
 		if not locked: open_gates()
 	plan.chart(rocks) # 좌판과 보스 장치까지 넣어 길을 다시 잰다
 
@@ -420,7 +425,7 @@ func town() -> void:
 # 가게가 두 줄로 나란히 서고, 줄마다 앞으로 곧은 길이 지난다. 왼쪽은 장비, 오른쪽은 준비, 아래는 쉬는 공원. 순서는 바로 가기 줄의 순서다
 const PLACES := {
 	"gate": {"p": Vector2(0, -6.6), "w": 4.7, "h": 5.3, "n": "디저트 던전", "s": "던전", "i": "q_gate", "d": "모험을 떠난다", "who": "", "say": ["보라색 문 너머가 던전이에요"]},
-	"smith": {"p": Vector2(-9.1, 3.1), "w": 3.1, "h": 3.1, "n": "대장간", "s": "강화", "i": "u_hammer", "d": "강화 · 합성 · 팔기", "who": "npc_smith", "say": ["단단하게 구워 줄게!", "같은 장비를 모으면 한 등급 위로!", "+4까지는 마음 놓고 두드려", "+5부터는 부서질 수도 있어!", "주문서는 아껴 쓰는 게 좋아"]},
+	"smith": {"p": Vector2(-9.1, 3.1), "w": 3.1, "h": 3.1, "n": "대장간", "s": "강화", "i": "u_hammer", "d": "강화 · 합성 · 분해", "who": "npc_smith", "say": ["단단하게 구워 줄게!", "같은 장비를 모으면 한 등급 위로!", "+4까지는 마음 놓고 두드려", "+5부터는 부서질 수도 있어!", "주문서는 아껴 쓰는 게 좋아"]},
 	"sell": {"p": Vector2(-9.3, -6.6), "w": 3.1, "h": 3.15, "n": "상점", "s": "상점", "i": "u_shop", "d": "강화석과 물건 사기 · 뽑기", "who": "npc_sell", "say": ["강화석 있어요, 강화석!", "필요 없는 장비는 내가 살게", "뽑기 한번 해 볼래?"]},
 	"dojo": {"p": Vector2(9, 3.1), "w": 3.6, "h": 3.0, "n": "수련장", "s": "수련", "i": "q_dojo", "d": "레벨업 · 무기 기술", "who": "npc_dojo", "say": ["하나, 둘, 쫀득!", "기술은 둘까지 가져간다", "무기마다 필살기가 달라"]},
 	"wear": {"p": Vector2(9.3, -6.6), "w": 3.0, "h": 3.55, "n": "명예의 전당", "s": "기록", "i": "q_wear", "d": "칭호 · 현상수배 · 도감", "who": "npc_wear", "say": ["용사님의 업적을 새겨 드려요!", "오늘의 수배범을 확인하세요"]},
@@ -892,26 +897,26 @@ func hurt(f: Foe, m: float, o := {}, d := Vector2.ZERO) -> void:
 		if f.boss: f.slow = 2.5
 		else: f.chill()
 		fx.burst(f.p, Color("bfeeff"), 10, 6)
-	if o.get("main") and hero.fx("double") and randf() < .25:
+	if o.get("main") and hero.fx("double") and randf() < .25 and hero.wake("double"):
 		var twin := f.get_instance_id()
 		later(.09, func(): if is_instance_id_valid(twin): hurt(instance_from_id(twin), m, {"sec": true}, d))
 	if not o.get("sec") and not o.get("dot"):
 		hits += 1
 		Quirk.hit(self, f, o, crit)
-		if hero.fx("chain") and hits % 5 == 0: chain(f)
-		if hero.fx("pulse") and hits % 12 == 0: # 북소리
+		if hero.fx("chain") and hits % 5 == 0 and hero.wake("chain"): chain(f)
+		if hero.fx("pulse") and hits % 12 == 0 and hero.wake("pulse"): # 북소리
 			fx.ring(hero.p, 5.2, Color("ffd860"), .4)
 			fx.disc(hero.p, 5.0, Color(1, .9, .5, .5), .25)
 			sfx.play("slam", 1.5)
 			strike(hero.p, 5.2, 2.4, {"sec": true, "mute": true, "push": 7})
-		if crit and hero.fx("critarrow") and o.get("main"):
+		if crit and hero.fx("critarrow") and o.get("main") and hero.wake("critarrow"):
 			var who := f.get_instance_id() # 그사이 죽어 사라질 수 있다
 			for i in 3: later(.05 + i * .05, func(): if is_instance_id_valid(who): hero.arrow((instance_from_id(who).p - hero.p).normalized().rotated((i - 1) * .2), .5, {"pierce": 1, "sec": true}))
-		if crit and hero.fx("critboom"):
+		if crit and hero.fx("critboom") and hero.wake("critboom"):
 			fx.disc(f.p, 2.6, Color("b8f0ff"), .3)
 			fx.candy(f.p, 8, 7)
 			strike(f.p, 2.6, .62, {"sec": true, "mute": true})
-	if hero.fx("execute") and not f.boss and not f.elite and f.hp > 0 and f.hp < f.top * .25:
+	if hero.fx("execute") and not f.boss and not f.elite and f.hp > 0 and f.hp < f.top * .25 and hero.wake("execute"):
 		f.hp = 0
 		fx.text(f.p, "싹둑!", Color("ff90c0"), 40, 2.4)
 	if f.hp <= 0: kill(f)
@@ -983,15 +988,15 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 		hero.feed(hero.st.heal + hero.st.hp * (hero.st.kill / 100.0 + (D.FEAST if hero.fx("feast") else 0.0)))
 		hero.stack += 1
 		Quirk.kill(self, f)
-		if hero.fx("plate") and hero.stack % 12 == 0 and hero.plates < 3:
+		if hero.fx("plate") and hero.stack % 12 == 0 and hero.plates < 3 and hero.wake("plate"):
 			hero.plates += 1
 			fx.text(hero.p, "방패 +1", Color("ffe0a0"), 40, 2.4)
 			fx.ring(hero.p, 2.2, Color("ffe0a0"), .4)
 			sfx.play("crack", 1.6)
-		if hero.fx("goldkill") and randf() < .15:
+		if hero.fx("goldkill") and randf() < .15 and hero.wake("goldkill"):
 			for i in 4: put({"gold": roundi(randf_range(4, 8) * D.rich(v.run))}, f.p, 3)
 			sfx.play("coin", 1.3)
-		if hero.fx("popkill"):
+		if hero.fx("popkill") and hero.wake("popkill"):
 			var g := f.p
 			later(.08, func():
 				fx.disc(g, 2.4, Color("fff0b0"), .28)
@@ -999,7 +1004,7 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 				sfx.play("crack", 1.5)
 				strike(g, 2.4, .9, {"sec": true, "mute": true, "push": 3}))
 		if hero.fx("reset"): for i in 2: hero.cd[i] = maxf(0, hero.cd[i] - 1)
-		if hero.fx("souls"): shot({"p": f.p, "v": Vector2.from_angle(randf() * TAU) * 12, "r": .5, "m": 1.6, "life": 2.5, "mesh": "soul", "homing": 9.0, "pierce": 1, "sec": true})
+		if hero.fx("souls") and hero.wake("souls"): shot({"p": f.p, "v": Vector2.from_angle(randf() * TAU) * 12, "r": .5, "m": 1.6, "life": 2.5, "mesh": "soul", "homing": 9.0, "pierce": 1, "sec": true})
 	if f.kind == "nest":
 		fx.disc(f.p, 3.0, Color("fff0b0"), .4)
 		fx.candy(f.p, 40, 12)
@@ -1440,7 +1445,13 @@ func step(dt: float) -> void:
 	for o in zones: if (o.dmg > 0 or o.get("w", 0.0) > 1 or o.has("path")) and o.t < .8 and inside(o, hero.p, hero.r): hot = true
 	for o in pools: if hero.p.distance_to(o[0]) < o[1]: hot = true
 	if thing: visit()
-	if locked and thing_used and not live:
+	if owe > 0 and not live:
+		owe -= dt
+		if owe <= 0:
+			owed = false
+			treat.emit()
+			return
+	if locked and thing_used and not owed and not live:
 		locked = false
 		later(.55, open_gates)
 	if into > 0: # 문에서 걸어 들어온다
@@ -1528,6 +1539,7 @@ func visit() -> void: # 상인·상자·샘에 다가감
 					fx.burst(hero.p, Color("ff8fa0"), 40, 7)
 					fx.text(hero.p, "생명력 회복", Color("ff9aa4"), 50, 2.6)
 					sfx.play("heal")
+					owe = 1.1
 			"chest":
 				if not thing_used:
 					thing_used = true
@@ -1538,7 +1550,7 @@ func visit() -> void: # 상인·상자·샘에 다가감
 					pebbles(D.stones("chest", v.run), Vector2(0, .5), 3)
 					fx.burst(Vector2(0, -1), Color("ffcf5a"), 40, 9)
 					sfx.play("rare")
-					opened.emit()
+					owe = 1.1
 	thing_near = near
 
 func gaze(to: Vector2) -> Vector2: # 방 밖이 너무 많이 보이지 않게 잡은 화면 가운데
@@ -1754,6 +1766,7 @@ func draw_actors() -> void:
 	for o in l: o[1].call()
 	for o in falls: Art.put(c, "meteor", o[0] * Art.U + Vector2(150, -300) * o[1], Vector2.ONE * 1.4)
 	Own.high(c, self)
+	hero.signs_(c)
 	if v.run.get("kind", "") == "dark" and not gates: gloom(c)
 	for f in foes: # 생명력 막대
 		if v.run.get("kind", "") == "dark" and not gates and f.p.distance_to(hero.p) > D.SIGHT: continue
@@ -1913,6 +1926,7 @@ func draw_home() -> void: # 마을: 건물, 가게 주인, 놀러 나온 젤리�
 	for o in l: o[1].call()
 	for o in falls: Art.put(c, "meteor", o[0] * Art.U + Vector2(150, -300) * o[1], Vector2.ONE * 1.4)
 	Own.high(c, self)
+	hero.signs_(c)
 	sky_life(c)
 	if v.save.fest: # 어스름 위로 등불과 불꽃만 빛난다
 		c.draw_rect(Rect2(-half * Art.U * 2, half * Art.U * 4), Color(.17, .07, .4, .4))

@@ -220,6 +220,7 @@ static func cast(h: Hero, id: String) -> void:
 	var to := best.p if best else h.p + h.face * 4
 	var d := (to - h.p).normalized() if to.distance_to(h.p) > .2 else h.face
 	if a.gauge: a.gauge["n" + str(g[1])] = a.gauge.get("n" + str(g[1]), 0) + 1
+	h.sign_("i_" + id) # 어느 장비가 낸 힘인지 비춘다
 	a.fx.ring(h.p, 1.7, c, .3)
 	if a.clock > a.said: # 이름은 어쩌다 한 번만 띄워 화면을 어지럽히지 않는다
 		a.said = a.clock + 2.5

@@ -14,6 +14,7 @@ func log_(v: Vault, k: String) -> void: # 지난번 뒤로 늘거나 준 골드�
 var since := {}   # 부위마다 [장비 번호, 낀 모험, 등급]
 var made := [0, 0, 0, 0, 0, 0, 0, 0, 0] # 합성으로 얻은 랭크마다의 수
 var still := false
+var got_stone := 0 # 분해로 얻은 강화석
 var worn_ := {}   # 아직 끼고 있는 것
 var lived := {}   # 등급마다 [낀 모험 수의 합, 바꾼 횟수] (난이도 1~10)
 func age(v: Vault, i: int) -> void: # 한 점을 몇 판이나 입는가
@@ -85,12 +86,12 @@ func _initialize() -> void:
 		if v.save.tier > shown and v.save.tier % (1 if v.save.tier < 12 else 5) == 0:
 			shown = v.save.tier
 			var g := v.at("weapon")
-			print("모험 %4d | 난이도 %3d 레벨 %3d 전투력 %s 골드 %s | 무기 %s %s급 +%d | 공격 %.2f 버팀 %.2f 행운 %d" % [i + 1, v.save.tier, v.save.level, Ui.num(v.force(v.stats())), Ui.num(v.save.gold), D.RAR[g.r], D.QUAL[D.q(g)][0], g.plus, part(v, v.save.tier, 2)[0], part(v, v.save.tier, 2)[1], v.stats().luck])
+			print("모험 %4d | 난이도 %3d 레벨 %3d 전투력 %s 골드 %s 강화석 %s | 무기 %s %s급 +%d | 공격 %.2f 버팀 %.2f 행운 %d" % [i + 1, v.save.tier, v.save.level, Ui.num(v.force(v.stats())), Ui.num(v.save.gold), Ui.num(v.save.stone), D.RAR[g.r], D.QUAL[D.q(g)][0], g.plus, part(v, v.save.tier, 2)[0], part(v, v.save.tier, 2)[1], v.stats().luck])
 	for r in worn_: print("아직 %s %.1f판째 (%d번)" % [D.RAR[r], worn_[r][0] / float(worn_[r][1]), worn_[r][1]])
 	for r in lived: print("수명 %s %.1f판 (%d번)" % [D.RAR[r], lived[r][0] / float(lived[r][1]), lived[r][1]])
 	for b in book: print("장부 난이도 %d~ 모험 %d: %s" % [b, book[b][0], ", ".join(book[b][1].keys().map(func(k): return "%s %.0f" % [k, book[b][1][k] / book[b][0]]))])
 	print("난이도마다 든 판 수: %s" % [per.keys().map(func(k): return "%d:%d" % [k, per[k]])])
-	print("남은 골드 %.0f" % (v.save.gold))
+	print("남은 골드 %.0f 강화석 %d, 분해로 한 판에 %d개, 가장 싼 다음 강화 %d" % [v.save.gold, v.save.stone, got_stone / n, v.save.equip.values().map(func(x): return v.plus_cost(v.find(x))).min()])
 	print("합성으로 만든 것 (한 판마다, F부터): %s" % [made.map(func(x): return snappedf(x / float(n), .01))])
 	print("끝 %d번 | 난이도 %d 레벨 %d 골드 %s 강화 %s 등급 %s" % [n, v.save.tier, v.save.level, Ui.num(v.save.gold), v.save.equip.values().map(func(x): return v.find(x).plus), v.save.equip.values().map(func(x): return D.RAR[v.find(x).r] + D.QUAL[D.q(v.find(x))][0])])
 	quit()
@@ -117,8 +118,8 @@ func town(v: Vault) -> void:
 	for o in v.join_all(): made[D.q(o.it)] += 1
 	for x in v.recipes(): if Vault.ready(x): made[D.q(v.join(x[0].id).it)] += 1
 	v.best_set()
-	for it in v.heap(0): v.sell(it.id, false) # 일반은 판다. 희귀부터는 합성하려고 모은다
-	log_(v, "팔기")
+	for it in v.heap(9): # 낀 것보다 등급이 낮은 것은 분해한다. 같은 등급부터는 합성하려고 모은다
+		if it.r < v.at(it.slot).get("r", 0): got_stone += v.melt(it.id, false)
 	while v.points() > 0: v.drill(["power", "body", "edge", "craft", "rich"][v.rng.randi() % 5], mini(v.points(), 3))
 	v.hatch_all()
 	log_(v, "펫")
@@ -129,7 +130,7 @@ func town(v: Vault) -> void:
 	while v.save.tier < 6 and v.spend(roundi(D.WARE.stone.cost)): v.save.stone += D.WARE.stone.give
 	log_(v, "강화석")
 	for turn in 400: # 가장 싼 강화부터. +10 뒤로는 부서질 수 있어 조심한다
-		var l: Array = v.save.equip.values().map(func(x): return v.find(x)).filter(func(x): return x and x.plus < (8 if x.r < 6 else 12 if v.save.scroll else 10) and not x.lock)
+		var l: Array = v.save.equip.values().map(func(x): return v.find(x)).filter(func(x): return x and x.plus < (10 if x.r < 6 else 12) and not x.lock)
 		if l.is_empty(): break
 		l.sort_custom(func(x, y): return v.plus_cost(x) < v.plus_cost(y))
 		if v.enhance(l[0].id, v.save.scroll > 0 and l[0].plus >= 9) == -1: break

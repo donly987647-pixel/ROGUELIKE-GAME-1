@@ -13,7 +13,7 @@ var beats := 0         # 몇 번 두드렸나
 var bits := []         # [자리, 속도, 색, 남은 시간, 크기]
 var quake := 0.0
 var flash := 0.0
-var lost := 0          # 부서지고 건진 골드
+var lost := 0          # 부서지고 건진 강화석
 var was := 0           # 두드리기 전 단계
 var sure := {}         # 파괴 위험을 알고 두드리기로 한 단계
 var front: Control
@@ -121,7 +121,7 @@ func sheet() -> void: # 오른쪽(세로는 아래): 지금과 다음, 확률, �
 			build(), false, v.save.scroll < 1, 20)
 		sb.custom_minimum_size.y = 50
 		sb.name = "scroll"
-		ui.label(c, "성공하든 실패하든 한 장이 사라집니다" if safe else "상점에서 아주 비싸게 팝니다" if v.save.scroll < 1 else "쓰면 이번 한 번은 부서지지 않습니다", 20, Color("ffd8a0") if safe else Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
+		ui.label(c, "성공하든 실패하든 한 장이 사라집니다" if safe else "상점에서 팝니다" if v.save.scroll < 1 else "쓰면 이번 한 번은 부서지지 않습니다", 20, Color("ffd8a0") if safe else Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
 	ui.fee(ui.button(c, "강화석 부족" if v.save.stone < pc else "잠금을 풀어야 합니다" if held else "강화!", hit, true, v.save.stone < pc or held or st != "idle", 28), pc, "u_stone").custom_minimum_size.y = 74
 	ui.button(c, "빠르게 두드리기: %s" % ("켬" if quick() else "끔"), func():
 		v.save.opt.quickf = not quick()
@@ -176,7 +176,7 @@ func broken() -> void:
 	c.size = Vector2(minf(520, size.x - 40), 200)
 	c.position = Vector2((size.x - c.size.x) / 2, size.y / 2 + 120)
 	c.modulate.a = 0
-	ui.label(c, "%s +%d은 부서졌습니다…\n%s G를 건졌습니다" % [it.n, was, Ui.num(lost)], 24, Color("fff0e0"), HORIZONTAL_ALIGNMENT_CENTER, true)
+	ui.label(c, "%s +%d은 부서졌습니다…\n강화석 %s개를 건졌습니다" % [it.n, was, Ui.num(lost)], 24, Color("fff0e0"), HORIZONTAL_ALIGNMENT_CENTER, true)
 	ui.button(c, "닫기", func(): close.call(), true)
 	c.create_tween().tween_property(c, "modulate:a", 1.0, .4).set_delay(.9)
 

@@ -146,7 +146,7 @@ window.Account = (cfg) => {
   return {
     start: async () => { if (!await resume()) await ask(); mem.set('_last', 1); },
     // ---------- 게임이 부르는 것 ----------
-    id: () => me.id, code: () => box.code || '',
+    id: () => me.id, who: () => me.name || '', code: () => box.code || '',
     save: (code, sum) => { if (dead) return; box = { rev: box.rev, by: page, code, sum: JSON.parse(sum), dirty: true }; keep(); if (!timer) timer = setTimeout(push, wait); },
     title: on => chip(!!on),
     broken: () => { dead = true; halt('저장을 읽지 못했어요', '기록은 서버에 그대로 있습니다. 게임이 새로워졌을 수 있으니 새로 고쳐 주세요.'); },

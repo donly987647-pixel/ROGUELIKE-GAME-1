@@ -43,7 +43,6 @@ func _initialize() -> void:
 	up = "up" in a
 	for k in D.KINDS: if k in a: only = k
 	if a.size() > 1 and only: file += "_" + only
-	if "tower" in a: file += "_tower"
 	clumsy = "clumsy" in a
 	for t in a: if t.begins_with("kit="): kit = t.substr(4).split(",")
 	m = load("res://scripts/main.gd").new()
@@ -84,7 +83,7 @@ func town() -> void:
 	while v.points() > 0: v.drill(D.TRAIN.keys()[randi() % D.TRAIN.size()], 1)
 	v.join_all()
 	best()
-	v.sell_all(0)
+	v.melt_all(0)
 	v.hatch_all()
 	best()
 
@@ -131,7 +130,7 @@ func _process(_dt: float) -> bool:
 		if "sky" in OS.get_cmdline_user_args(): # 구름섬과 숨은 막까지 가 본다
 			v.save.wins = maxi(1, v.save.wins)
 			v.save.n.erase("sky")
-		m.on_act("climb" if "tower" in OS.get_cmdline_user_args() else "begin", tier)
+		m.on_act("begin", tier)
 		if "sky" in OS.get_cmdline_user_args(): v.run.moon = 3
 	elif ui.now == "relics":
 		var l := ui.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("card"))

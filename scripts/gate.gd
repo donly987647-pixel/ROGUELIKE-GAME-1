@@ -1,32 +1,29 @@
 class_name Gate
 extends RefCounted
-# 디저트 던전과 케이크 탑의 입구: 왼쪽은 어디로, 오른쪽은 무엇을 들고
+# 디저트 던전의 입구: 왼쪽은 어디로, 오른쪽은 무엇을 들고
 const L := HORIZONTAL_ALIGNMENT_LEFT
 const R := HORIZONTAL_ALIGNMENT_RIGHT
 
-static func open(u: Ui, deep := false) -> void:
+static func open(u: Ui) -> void:
 	var v := u.v
 	u.tier = clampi(u.tier, 1, v.save.tier)
-	var me := func(): open(u, deep)
+	var me := func(): open(u)
 	u.again = me
-	var all := Desk.open(u, "tower" if deep else "hunt", "끝없는 케이크 탑" if deep else "디저트 던전", "tower" if deep else "gate", (func(): open(u)) if deep else func(): u.act.emit("close", null))
+	var all := Desk.open(u, "hunt", "디저트 던전", "gate", func(): u.act.emit("close", null))
 	var r := Desk.pair(u, all)
 	var l := Desk.pane(u, r, 420, not u.tall)
 	step(u, l, me)
-	if deep: climb(u, l)
-	else: foes(u, l, me)
+	foes(u, l, me)
 	if not u.tall: # 가로 화면은 무기 칸이 좁아 난이도 밑에
 		if not l.find_child("rules", true, false): stand(u, l)
 		suit(u, l, me)
 	arms(u, Desk.pane(u, r), me)
 	if u.tall: r.move_child(l.get_parent(), -1) # 난이도 화살표도 엄지 가까이
 	var b := u.row(all, 10)
-	if not deep:
-		var d := u.button(b, "전리품 표", func(): Hall.drops(u, me), false, false, 22)
-		var t := u.button(b, "케이크 탑" if v.tower_open() else "탑: 3막 깨면", func(): open(u, true), false, not v.tower_open(), 22)
-		for x in [d, t]: x.custom_minimum_size = Vector2(0 if u.tall else 204, 64)
-		for x in [d, t]: if u.tall: x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var go := u.button(b, "오르기" if deep else "출발", func(): u.act.emit("climb" if deep else "begin", u.tier), true, false, 28)
+	var d := u.button(b, "전리품 표", func(): Hall.drops(u, me), false, false, 22)
+	d.custom_minimum_size = Vector2(0 if u.tall else 204, 64)
+	if u.tall: d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var go := u.button(b, "출발", func(): u.act.emit("begin", u.tier), true, false, 28)
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	go.size_flags_stretch_ratio = 1.4
 	go.custom_minimum_size.y = 64
@@ -35,8 +32,12 @@ static func step(u: Ui, to: Node, me: Callable) -> void: # 난이도 고르기
 	u.button(r, "◀", func():
 		u.tier -= 1
 		me.call(), false, u.tier <= 1).custom_minimum_size.x = 64
-	var t := u.title(r, "난이도 %d" % u.tier, 36, Ui.ROSE, HORIZONTAL_ALIGNMENT_CENTER)
+	var t := Control.new() # '난이도'는 고딕, 숫자는 통통한 금빛 글씨로
+	t.custom_minimum_size = Vector2(190, 64)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.draw.connect(func(): Notice.tier(t, t.size / 2, u.tier, 54, true))
+	r.add_child(t)
 	u.button(r, "▶", func():
 		u.tier += 1
 		me.call(), false, u.tier >= u.v.save.tier).custom_minimum_size.x = 64
@@ -45,6 +46,7 @@ static func foes(u: Ui, l: Node, me: Callable) -> void:
 	var k := u.tier
 	var hs := ["적 생명력", "적 공격력", "장비 드롭률", "골드"].map(func(x): return [x if u.tall else x.substr(x.rfind(" ") + 1), 0, HORIZONTAL_ALIGNMENT_CENTER])
 	Desk.table(u, l, hs, [{"c": [[Ui.times(D.tier_hp(k) / D.tier_hp(1)), Ui.BAD if k > 1 else Ui.TXT], [Ui.times(D.tier_dmg(k) / D.tier_dmg(1)), Ui.BAD if k > 1 else Ui.TXT], ["+%s%%" % Hall.tidy(snappedf((D.drops_up(k) - 1) * 100, .1)), Ui.GOOD], ["+%d%%" % roundi((D.gold_up(k) - 1) * 100), Ui.GOOD]]}])
+	advise(u, l, k)
 	if k >= v.save.tier: u.label(l, "3막까지 깨면 난이도 %d이 열립니다" % (k + 1), 20, Ui.DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	var who: String = v.save.aim if v.save.aim else v.wanted()
 	if who: Desk.item(u, l, {"t": D.BOSS_KO[who], "s": "이 보스를 노리고 있습니다" if who == v.save.aim else "오늘의 수배범: 특별 상자", "c": Ui.ROSE, "h": 66,
@@ -62,13 +64,6 @@ static func foes(u: Ui, l: Node, me: Callable) -> void:
 	var s := Desk.roll(u, l, "rules")
 	s.add_theme_constant_override("separation", 4)
 	for x in on: u.label(s, "· " + x, 20, Color("ffa08a"), L, true)
-static func climb(u: Ui, l: Node) -> void:
-	var v := u.v
-	Desk.table(u, l, [["이 난이도 기록", 0, L], ["모든 난이도", 0, R]], [{"c": [["%d층" % int(v.save.deep.get(str(u.tier), 0)), Ui.GOLD], ["%d층" % v.record(), Ui.GOLD]]}])
-	if u.tall: return
-	var s := Desk.roll(u, l, "rules")
-	for t in ["한 층은 방 2개와 보스 하나입니다. 끝은 없습니다.", "층이 오를수록 적이 강해집니다.", "보스를 잡을 때마다 장비가 내 것이 되고, 그때 마을로 돌아올 수 있습니다.", "최고 기록을 %d층 넘길 때마다 유적 등급 이상 장비를 받습니다." % D.DEEP_GIFT]: u.label(s, "· " + t, 20, Ui.TXT, L, true)
-
 static func arms(u: Ui, c: Node, me: Callable) -> void: # 이번 모험에 들고 갈 무기: 숙련과 쉰 기운을 보고 돌려 쓰게 한다
 	var v := u.v
 	var mine: String = v.at("weapon").get("kind", "")
@@ -131,6 +126,25 @@ static func arms(u: Ui, c: Node, me: Callable) -> void: # 이번 모험에 들�
 		u.own(c, held.u, 20, false)
 		u.rich(c, D.UNIQ[held.u].d, 20, Ui.TXT, false)
 
+static func advise(u: Ui, l: Node, k: int) -> void: # 권장 전투력과 지금 내 전투력
+	var need := D.advised(k)
+	var mine := u.v.force(u.v.stats())
+	var ok := mine >= need
+	var c := Color("7ad86a") if ok else Color("ffc850") if mine >= need * .6 else Color("ff8a6a")
+	var p := Control.new()
+	p.name = "advise"
+	p.custom_minimum_size.y = 66
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.draw.connect(func():
+		var z := p.size
+		p.draw_rect(Rect2(Vector2.ZERO, z), Desk.DARK)
+		p.draw_rect(Rect2(3, 3, z.x - 6, z.y - 6), Color("3a2c48"))
+		p.draw_string(Ui.F9, Vector2(14, 25), "권장 전투력", L, -1, 20, Ui.DIM)
+		p.draw_string(Ui.F9, Vector2(0, 25), "내 전투력", R, z.x - 14, 20, Ui.DIM)
+		p.draw_string(Ui.F11, Vector2(14, 53), Ui.num(need), L, -1, 24, Ui.GOLD)
+		p.draw_string(Ui.F11, Vector2(0, 53), Ui.num(mine), R, z.x - 14, 24, c)
+		p.draw_string(Ui.F9, Vector2(0, 42), "쉽게 깹니다" if ok else "해볼 만합니다" if mine >= need * .6 else "잘 피해야 합니다" if mine >= need * .35 or k == 1 else "아직 벅찹니다", HORIZONTAL_ALIGNMENT_CENTER, z.x, 20, c))
+	l.add_child(p)
 static func stand(u: Ui, to: Node) -> void: # 남는 자리에는 떠날 채비를 마친 내 용사
 	var p := Control.new()
 	p.size_flags_vertical = Control.SIZE_EXPAND_FILL

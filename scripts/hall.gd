@@ -253,7 +253,7 @@ static func rewards(u: Ui, all: Node) -> void:
 	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var s := u.col(u.scroll(p), 14)
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	u.rich(s, "도감에 새로 실릴 때마다 영원한 힘이 쌓입니다. 팔아도 기록은 남습니다.", 20, Ui.TXT, false)
+	u.rich(s, "도감에 새로 실릴 때마다 영원한 힘이 쌓입니다. 분해해도 기록은 남습니다.", 20, Ui.TXT, false)
 	for k in D.SHELF:
 		var o: Dictionary = D.SHELF[k]
 		var h := v.shelf(k)

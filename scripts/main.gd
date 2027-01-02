@@ -70,6 +70,7 @@ func _ready() -> void:
 	arena.wheel.connect(func(): hold(ui.wheel))
 	arena.event.connect(func(): hold(ui.event))
 	arena.junked.connect(hud.junk)
+	arena.treat.connect(func(): reward("room", resume)) # 상자, 샘, 만남에서도 유물을 하나 고른다
 	arena.taken.connect(func(k, at, c, ic, n): if not bot: hud.fly(k, at, c, ic, n))
 	arena.leveled.connect(hud.level_up)
 	arena.leave.connect(func():
@@ -251,7 +252,7 @@ func play() -> void:
 	elif v.run.kind == "quarry": hud.say("강화석 광산", "반짝이는 바위를 쳐서 깨라", "u_quarry", hud.ROOM_C.quarry)
 	elif v.run.kind == "dark": hud.say("깜깜한 창고", "가까운 곳만 보인다. 빨간 눈을 조심하라", "u_dark", hud.ROOM_C.dark)
 	elif v.run.kind == "rush": hud.say("빨리 먹기 대회", "%d초 안에 %d마리! 해내면 보물과 좋은 유물" % [D.RUSH, D.RUSH_N], "u_rush", hud.ROOM_C.rush)
-	elif v.run.room == 0 and not fresh: hud.say("%s  %s" % [D.where(v.run), D.here(v.run).n], "난이도 %d" % v.run.tier if not v.run.deep else "끝없는 탑", "u_map")
+	elif v.run.room == 0 and not fresh: hud.say("%s  %s" % [D.where(v.run), D.here(v.run).n], "난이도 %d" % v.run.tier, "u_map")
 	hud.card = 9.0 # 방 이름은 장막 위의 팻말이 알려 준다
 	fresh = false
 	if v.run.lunch and v.run.phase != "camp": # 모험 도시락
@@ -283,9 +284,9 @@ func on_clear() -> void:
 		arena.open_gates()
 	if v.run.kind == "event":
 		v.run.event = ""
-		if not arena.prize: return go.call()
+		if not arena.prize: return reward("room", go)
 	if v.train(D.PET_ROOM): arena.grow()
-	if v.run.kind in D.GOOD_ROOMS and not v.run.deep and not v.run.good: # 숨은 보스로 가는 실마리
+	if v.run.kind in D.GOOD_ROOMS and not v.run.good: # 숨은 보스로 가는 실마리
 		v.run.good = 1
 		hud.bump.moon = 1.0
 		arena.fx.text(arena.hero.p, "달빛이 어렸다", Color("c8c0ff"), 28, 4.2)
@@ -315,6 +316,7 @@ func choose(i: int) -> void: # 수상한 만남에서 고른 것
 			awake(v.combos().filter(func(k): return l[1] in D.COMBO[k].r))
 			shout("%s → %s" % [D.RELIC[l[0]].n, D.RELIC[l[1]].n], Color("d8b0ff"))
 	gain(got, purse - int(v.run.gold))
+	arena.owe = 1.3 # 무엇을 골랐든 유물 하나는 덤으로
 func shout(t: String, c: Color) -> void: # 주인공 머리 위에 크게
 	var p := arena.hero.p
 	arena.fx.text(p, t, c, 36, 2.8)
@@ -324,7 +326,7 @@ func shout(t: String, c: Color) -> void: # 주인공 머리 위에 크게
 func gain(got: Dictionary, paid: int) -> void: # 만남과 돌림판이 주는 것. paid는 건 골드
 	var h := arena.hero
 	if got.has("duel"): return arena.duel(got.duel, true)
-	if got.has("wish"): got = [{"heal": .5}, {"xp": 300}, {"stone": 10}][v.rng.randi() % 3]
+	if got.has("wish"): got = [{"heal": .5}, {"xp": 300}, {"stone": 50}][v.rng.randi() % 3]
 	if got.has("coin"):
 		if v.rng.randf() < .5:
 			v.run.gold += paid * 2
@@ -364,7 +366,7 @@ func gain(got: Dictionary, paid: int) -> void: # 만남과 돌림판이 주는 �
 		v.learn(got.xp)
 		shout("경험 +%d" % got.xp, Color("a8e0ff"))
 	h.refresh()
-	if got.has("relic"): reward(got.relic, resume)
+	if got.has("relic"): reward(got.relic, resume if not got.has("twice") else func(): reward(got.relic, resume))
 func awake(l: Array) -> void: # 유물 조합이 깨어났다
 	if l.is_empty(): return
 	for k in l: for id in D.COMBO[k].r: hud.bump[id] = 1.0
@@ -399,7 +401,7 @@ func on_boss() -> void:
 	got.xp = xp
 	var up := false
 	if v.run.secret: v.leave()
-	elif a == 2 and not v.run.deep:
+	elif a == 2:
 		up = v.win()
 		ui.tier = v.save.tier
 		if v.moonlit(): # 달빛 조각을 다 모았다: 떠나기 전에 문이 하나 더 있다
@@ -422,16 +424,12 @@ func on_died() -> void:
 	ui.fallen(v.lose(), sum)
 	if not bot: shade(.72, 0, .5)
 func tally_() -> Dictionary: # 끝난 모험을 한눈에 보여 줄 숫자들. 정산하기 전에 적어 둔다
-	return {"tier": v.run.tier, "act": v.run.act, "land": D.land(v.run), "secret": v.run.secret, "where": D.where(v.run), "deep": v.run.deep, "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "by": arena.hero.last if arena.hero else ["", "", 0], "base": v.run.base, "xp": int(v.run.get("xp", 0)), "level": v.save.level}
+	return {"tier": v.run.tier, "act": v.run.act, "land": D.land(v.run), "secret": v.run.secret, "where": D.where(v.run), "kills": v.run.kills, "time": v.run.time, "won": v.run.won, "wong": v.run.wong, "by": arena.hero.last if arena.hero else ["", "", 0], "xp": int(v.run.get("xp", 0)), "level": v.save.level}
 
 func on_act(id: String, arg) -> void:
 	match id:
 		"begin":
 			v.begin(arg)
-			fresh = true
-			travel(-1)
-		"climb":
-			v.begin(arg, true)
 			fresh = true
 			travel(-1)
 		"enter": pass_by(town)
@@ -459,7 +457,7 @@ func on_act(id: String, arg) -> void:
 		"resume": pass_by(play)
 		"arrive": pass_by(play)
 		"retry": # 쓰러진 난이도에 곧바로 다시
-			v.begin(arg[0], arg[1])
+			v.begin(arg)
 			fresh = true
 			travel(-1)
 		"quit":
@@ -508,8 +506,9 @@ func on_act(id: String, arg) -> void:
 			ui.taste = ""
 			ui.relics(v.relic_choices(chest), chest)
 		"choose": choose(arg)
-		"pass": # 만남을 그냥 지나친다. 문은 열린다
+		"pass": # 만남을 그냥 지나친다. 그래도 유물은 하나 고른다
 			arena.thing_used = true
+			arena.owe = .5
 			v.run.event = ""
 			resume()
 		"moved": # 저장을 바꿨다
@@ -523,6 +522,7 @@ func on_act(id: String, arg) -> void:
 		"bought": got(arg)
 		"spun": # 돌림판이 멈췄다
 			arena.thing_used = true
+			arena.owed = false
 			resume()
 			gain(D.WHEEL[arg][4], 0)
 		"close": resume()

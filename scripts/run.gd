@@ -42,18 +42,12 @@ static func enter(v: Vault, kind: String) -> void:
 	v.checkpoint()
 
 static func next_act(v: Vault) -> void:
-	if v.run.get("deep", 0): # 탑: 세 땅을 돌고 돌며 오른다
-		v.run.deep += 1
-		v.run.act = (v.run.deep - 1) % 3
-		if v.run.act == 0:
-			v.run.tier += 1
-			v.route()
-	else: v.run.act += 1
+	v.run.act += 1
 	v.run.room = 0
 	v.run.kind = "fight"
 	v.run.phase = "room"
 	v.run.once = {}
-	v.run.shops = 0 if not v.run.get("deep", 0) else v.run.deep % 2 # 탑에서는 두 층에 한 번
+	v.run.shops = 0
 	v.run.hp = minf(v.stats().hp, v.run.hp + v.stats().hp * .5 * D.MILD)
 	v.checkpoint()
 
@@ -67,7 +61,7 @@ static func elite(l: Dictionary, run: Dictionary, rng: RandomNumberGenerator) ->
 # 이 방에 나올 적 무리들. 무리마다 [적 종류, 정예 여부]
 static func waves(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var f: Array = D.here(run).foes
-	var fresh: bool = run.act == 0 and run.room == 0 and run.get("deep", 0) < 2 # 첫 방은 네 가지만
+	var fresh: bool = run.act == 0 and run.room == 0 # 첫 방은 네 가지만
 	var guest: Array = D.here(run).more.duplicate() # 방마다 여섯 가운데 둘이 놀러 온다
 	while guest.size() > 2: guest.remove_at(rng.randi() % guest.size())
 	var one := func(r: float) -> String: # 가장 흔한 것부터 드문 것까지

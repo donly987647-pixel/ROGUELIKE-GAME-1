@@ -1,7 +1,7 @@
 class_name Desk
 extends RefCounted
 # 마을 창들이 함께 쓰는 틀: 머리줄, 쪽 이름표, 왼쪽 목록과 오른쪽 내용, 소제목, 표.
-# 전리품 표, 던전 입구, 탑, 펫 목장, 명예의 전당, 도감이 모두 이것으로 그려진다
+# 전리품 표, 던전 입구, 펫 목장, 명예의 전당, 도감이 모두 이것으로 그려진다
 const DARK := Color("1f1830")
 const HEAD := Color("46365a")
 const BAND := [Color("2c2238"), Color("352a44")]  # 표의 줄은 두 빛깔이 번갈아 놓인다

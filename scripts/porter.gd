@@ -19,6 +19,13 @@ static func desk() -> String: # 이 계정의 저장을 펼쳐 두고 그 길을
 		f.store_string(JSON.stringify(d))
 		f.close()
 	return p
+static var who_ := ""
+static func who() -> String: # 로그인한 아이디. 계정이 없는 판에서는 용사
+	if not who_:
+		var a := online()
+		who_ = str(a.who()) if a else ""
+		if not who_ or who_ == "<null>": who_ = "용사"
+	return who_
 static func title(on: bool) -> void: # 첫 화면에만 이름표를 단다
 	var a := online()
 	if a: a.title(on)

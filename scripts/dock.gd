@@ -3,7 +3,7 @@ extends Control
 # 마을의 아래쪽 탭 줄. 마을 화면에서도, 가게 창 안에서도 같은 자리에 떠 있어 눌러서 바로 오간다
 const TABS := ["town", "bag", "sell", "gate", "dojo", "wear"] # 강화와 펫은 장비에, 뽑기는 상점에, 도감은 기록에 들어 있다
 const MORE := {"town": ["마을", "u_home"], "bag": ["장비", "u_bag"]}
-const ROOM := {"hunt": "gate", "tower": "gate", "drops": "gate", "shop": "sell", "gacha": "sell", "dojo": "dojo", "wear": "wear"} # 창마다 불이 켜지는 탭. 장비 창은 쪽에 따라 다르다
+const ROOM := {"hunt": "gate", "drops": "gate", "shop": "sell", "gacha": "sell", "dojo": "dojo", "wear": "wear"} # 창마다 불이 켜지는 탭. 장비 창은 쪽에 따라 다르다
 const INK := Color("1f1830")
 static func name_(id: String) -> String: return MORE[id][0] if MORE.has(id) else Arena.PLACES[id].s
 static func icon(id: String) -> String: return MORE[id][1] if MORE.has(id) else Arena.PLACES[id].i
@@ -90,7 +90,7 @@ func build() -> void:
 		b.pressed.connect(func(): go(id), CONNECT_DEFERRED)
 	queue_redraw()
 func go(id: String) -> void:
-	if ui.shut or id == on_ and ui.now not in ["drops", "tower"]: return
+	if ui.shut or id == on_ and ui.now not in ["drops"]: return
 	ui.note = ""
 	ui.act.emit("go", id)
 func step(n: int) -> void: # 게임패드의 어깨 단추로 옆 탭

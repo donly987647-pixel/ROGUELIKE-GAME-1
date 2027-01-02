@@ -148,7 +148,7 @@ static func voyage(u: Ui, a: int, from: int) -> void: # 풍경 속을 걸어 다
 		var y := road - (196 if not tall else 300)
 		var k1: float = at_.call(.35)
 		var ins := func(k: float) -> float: return -70 * pow(1 - k, 3)
-		say.call(Vector2(66 + ins.call(k1), y), ("끝없는 탑  " if v.run.deep else "") + D.where(v.run), 36, Color(1, .88, .45, k1))
+		say.call(Vector2(66 + ins.call(k1), y), D.where(v.run), 36, Color(1, .88, .45, k1))
 		var k2: float = at_.call(.55)
 		say.call(Vector2(62 + ins.call(k2) * 1.6, y + 78), land.n, 72, Color(1, 1, 1, k2))
 		var line := Motion.soft(clampf((t - .8) * 1.8, 0, 1)) * minf(z.x - 130, Notice.wide(Ui.face(72), land.n, 72) + 20)
@@ -296,16 +296,12 @@ static func secured(u: Ui, got: Dictionary, a: int, up: bool) -> void: # 보스�
 	u.items_row(q, got.items, (78 if n <= 8 else 66) if not tall else 78 if n <= 14 else 66, 20 if not tall else 28)
 	show(u, p, .65)
 	deal(u, q.get_child(-1), 1.0)
-	var deep: int = v.run.deep if v.run else 0
 	var say := func(x: String, k: Color):
 		var l := u.label(c, x, 24, k, HORIZONTAL_ALIGNMENT_CENTER, true)
 		l.add_theme_constant_override("outline_size", 10)
 		l.add_theme_color_override("font_outline_color", INK)
 		show(u, l, 1.0, Vector2(0, 20))
-	if deep:
-		say.call("새 기록! %d층" % deep if got.get("record") else "이제 쓰러져도 잃지 않습니다", Color("ffe070") if got.get("record") else Ui.CREAM)
-		if got.get("gift"): say.call("%d층 기록 선물: %s" % [deep, got.gift.n], D.tint(got.gift).lightened(.3))
-	elif night: say.call("숨은 보스를 물리쳤습니다! 전용 전설 장비를 손에 넣었습니다.", Color("ffe070"))
+	if night: say.call("숨은 보스를 물리쳤습니다! 전용 전설 장비를 손에 넣었습니다.", Color("ffe070"))
 	elif a == 2: say.call("난이도 %d 클리어!" % v.save.last + ("  다음 난이도가 열렸습니다." if up else ""), Color("ffe070"))
 	else: say.call("이제 쓰러져도 잃지 않습니다. 다음 막에서 줍는 장비만 걸립니다.", Ui.CREAM)
 	u.extras(c, got)
@@ -326,10 +322,10 @@ static func secured(u: Ui, got: Dictionary, a: int, up: bool) -> void: # 보스�
 	if a == 2 and v.moonlit():
 		u.button(b, "여기서 마치기", func(): u.act.emit("ending", null), false, false, 24).custom_minimum_size = Vector2(260, 66)
 		u.button(b, "달빛 문으로 들어가기", func(): u.act.emit("moon", null), true, false, 28).custom_minimum_size = Vector2(400, 66)
-	elif a == 2 and not deep: u.button(b, "계속", func(): u.act.emit("ending", null), true, false, 28).custom_minimum_size = Vector2(320, 66)
+	elif a == 2: u.button(b, "계속", func(): u.act.emit("ending", null), true, false, 28).custom_minimum_size = Vector2(320, 66)
 	else:
 		u.button(b, "마을로 귀환", func(): u.act.emit("home", null), false, false, 24).custom_minimum_size = Vector2(260, 66)
-		u.button(b, "%d층으로" % (deep + 1) if deep else "다음 막: %s" % D.here(v.run, a + 1).n, func(): u.act.emit("next", null), true, false, 28).custom_minimum_size = Vector2(380, 66)
+		u.button(b, "다음 막: %s" % D.here(v.run, a + 1).n, func(): u.act.emit("next", null), true, false, 28).custom_minimum_size = Vector2(380, 66)
 	if not u.bot:
 		b.modulate.a = 0
 		b.create_tween().tween_property(b, "modulate:a", 1.0, .3).set_delay(1.0)
@@ -381,7 +377,7 @@ static func fallen(u: Ui, lost: Dictionary, sum: Dictionary) -> void: # 가져�
 	c.alignment = BoxContainer.ALIGNMENT_BEGIN
 	var t := u.title(c, "마을로 돌아왔습니다" if gave else "배탈이 났어요...", 60 if tall else 48, Color("9cd0ff") if gave else Color("c8a8ff"), HORIZONTAL_ALIGNMENT_CENTER)
 	stamp(u, t, .35, "tap" if gave else "fall")
-	var info := "%s · %s · 처치 %d · %d분 %02d초" % ["끝없는 탑" if sum.deep else "난이도 %d" % sum.tier, sum.where, sum.kills, int(sum.time) / 60, int(sum.time) % 60]
+	var info := "%s · %s · 처치 %d · %d분 %02d초" % ["난이도 %d" % sum.tier, sum.where, sum.kills, int(sum.time) / 60, int(sum.time) % 60]
 	var l := [u.label(c, info, 20, Ui.CREAM, HORIZONTAL_ALIGNMENT_CENTER)]
 	if sum.by[1] and not gave: l.append(u.label(c, "%s%s에 %s 피해를 입고 쓰러졌습니다" % [sum.by[0] + "의 " if sum.by[0] else "", sum.by[1], Ui.num(sum.by[2])], 22, Color("ffb070"), HORIZONTAL_ALIGNMENT_CENTER, true))
 	for i in l.size():
@@ -436,7 +432,7 @@ static func fallen(u: Ui, lost: Dictionary, sum: Dictionary) -> void: # 가져�
 		xb.queue_redraw())
 	show(u, xb, .95, Vector2(0, 24))
 	var br := u.row(mid, 14)
-	for o in [["마을로", "home", null, gave], ["다시 모험" if gave else "바로 다시 도전", "retry", [sum.base, sum.deep > 0], not gave]]:
+	for o in [["마을로", "home", null, gave], ["다시 모험" if gave else "바로 다시 도전", "retry", sum.tier, not gave]]:
 		var k := u.button(br, o[0], func(): u.act.emit(o[1], o[2]), o[3], false, 24)
 		k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		k.custom_minimum_size.y = 68 if tall else 56

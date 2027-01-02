@@ -27,17 +27,17 @@ static func hit(a: Arena, f: Foe, o: Dictionary, crit: bool) -> void: # 직접 �
 		Own.on(h, "hit")
 		if crit: Own.on(h, "crit")
 	if crit and h.fx("critfeed"): h.feed(h.st.hp * .004)
-	if h.fx("knock") and randf() < .12 and not f.boss and not f.elite:
+	if h.fx("knock") and randf() < .12 and not f.boss and not f.elite and h.wake("knock"):
 		f.stun = maxf(f.stun, .9)
 		a.calm(f)
 		if f.mode == "wind": f.rest(.3)
 		a.fx.text(f.p, "뿅!", Color("ffe070"), 34, 2.2)
-	if crit and h.fx("icecrit") and not f.boss and randf() < .25: f.chill()
+	if crit and h.fx("icecrit") and not f.boss and randf() < .25 and h.wake("icecrit"): f.chill()
 	if h.fx("tempo") and o.get("main") and not o.get("sec"): # 기본 공격 10번마다
 		h.taps += 1
-		if h.taps % 10 == 0: h.buzz = 3.0
-	if crit and h.fx("splinter") and randf() < .25: spray(a, f.p, 2, .7, "orb1")
-	if h.fx("mark") and not f.primed:
+		if h.taps % 10 == 0 and h.wake("tempo"): h.buzz = 3.0
+	if crit and h.fx("splinter") and randf() < .25 and h.wake("splinter"): spray(a, f.p, 2, .7, "orb1")
+	if h.fx("mark") and not f.primed and h.wake("mark"):
 		f.primed = true
 		var who := f.get_instance_id()
 		a.later(1.5, func():
@@ -49,7 +49,7 @@ static func hit(a: Arena, f: Foe, o: Dictionary, crit: bool) -> void: # 직접 �
 			a.fx.candy(g.p, 10, 8)
 			a.sfx.play("boom", 1.5)
 			a.strike(g.p, 2.4, 1.6, {"sec": true, "mute": true, "push": 5}))
-	if h.fx("pinball") and randf() < .15 and a.shots.size() < 90:
+	if h.fx("pinball") and randf() < .15 and a.shots.size() < 90 and h.wake("pinball"):
 		a.shot({"p": h.p, "v": Vector2.from_angle(randf() * TAU) * 17, "r": .45, "m": .8, "life": 2.4, "mesh": "orb%d" % (randi() % 3), "pierce": 8, "bounce": 5, "again": .6, "sec": true, "push": 2.0})
 
 static func spray(a: Arena, at: Vector2, n: int, m: float, mesh: String) -> void: # 적을 쫓아가는 작은 탄
@@ -61,16 +61,16 @@ static func kill(a: Arena, f: Foe) -> void:
 	var h := a.hero
 	var at := f.p
 	Own.on(h, "kill")
-	if h.fx("frostkill"): a.later(.06, func():
+	if h.fx("frostkill") and h.wake("frostkill"): a.later(.06, func():
 		a.fx.ring(at, 2.8, Color("bfeeff"), .35)
 		a.fx.burst(at, Color("dff6ff"), 10, 8)
 		a.strike(at, 2.8, .6, {"sec": true, "mute": true, "ice": 3, "push": 1}))
-	if h.fx("burnkill"): for g in a.foes: if not g.gone() and g.p.distance_to(at) < 3.4: g.burn = 3.0
-	if h.fx("rush"): h.hurry = 3.0
-	if h.fx("snackkill") and randf() < .05: a.put({"snack": .06}, at, 2.0)
-	if h.fx("swarm") and randf() < .15: spray(a, at, 4, .8, "orb1")
-	if h.fx("killheal") and a.v.run.kills % 10 == 0: h.heal(h.st.hp * .04)
-	if h.fx("party") and a.v.run.kills % 25 == 0:
+	if h.fx("burnkill") and h.wake("burnkill"): for g in a.foes: if not g.gone() and g.p.distance_to(at) < 3.4: g.burn = 3.0
+	if h.fx("rush") and h.wake("rush"): h.hurry = 3.0
+	if h.fx("snackkill") and randf() < .05 and h.wake("snackkill"): a.put({"snack": .06}, at, 2.0)
+	if h.fx("swarm") and randf() < .15 and h.wake("swarm"): spray(a, at, 4, .8, "orb1")
+	if h.fx("killheal") and a.v.run.kills % 10 == 0 and h.wake("killheal"): h.heal(h.st.hp * .04)
+	if h.fx("party") and a.v.run.kills % 25 == 0 and h.wake("party"):
 		a.fx.text(h.p, "불꽃놀이!", Color("ffe070"), 50, 3.2)
 		a.fx.jolt(.5)
 		for i in 5: a.later(i * .12, func():
@@ -82,14 +82,14 @@ static func kill(a: Arena, f: Foe) -> void:
 
 static func room(a: Arena) -> void: # 방에 들어섰다
 	a.later(1.0, func(): Own.on(a.hero, "room"))
-	if a.hero.fx("lunchbox"): a.hero.plates += 1
+	if a.hero.fx("lunchbox") and a.hero.wake("lunchbox"): a.hero.plates += 1
 	if a.hero.fx("barrage"): a.later(.9, func():
-		if a.live and a.foes: spray(a, a.hero.p, 12, 1.0, "candy"))
+		if a.live and a.foes and a.hero.wake("barrage"): spray(a, a.hero.p, 12, 1.0, "candy"))
 static func cleared(a: Arena) -> void: # 방을 깼다
 	var run := a.v.run
-	if a.hero.fx("clearheal"): a.hero.heal(a.hero.st.hp * .08)
+	if a.hero.fx("clearheal") and a.hero.wake("clearheal"): a.hero.heal(a.hero.st.hp * .08)
 	if a.hero.fx("snow"): run.snow = int(run.get("snow", 0)) + 1
-	if a.hero.fx("interest") and run.gold >= 13:
+	if a.hero.fx("interest") and run.gold >= 13 and a.hero.wake("interest"):
 		var n := roundi(run.gold * .08)
 		run.gold += n
 		a.fx.text(a.hero.p, "이자 +%d" % n, Color("ffe070"), 26, 2.0)
@@ -100,7 +100,7 @@ static func dash(h: Hero) -> void:
 	if h.fx("longdash"): h.dash_v *= 1.3
 	if h.fx("ambush"): h.sneak = 1.0
 	h.cut.clear()
-	if h.fx("frostdash"):
+	if h.fx("frostdash") and h.wake("frostdash"):
 		var q := h.p
 		a.fx.disc(q, 2.8, Color("bfeeff"), .35)
 		a.fx.ring(q, 2.8, Color.WHITE, .3)
@@ -115,8 +115,8 @@ static func rush(h: Hero) -> void: # 대시하는 동안
 static func skill(h: Hero, i: int) -> void: # 기술을 썼다
 	var a := h.a
 	Own.on(h, "skill")
-	if h.fx("caffeine"): h.buzz = 3.0
-	if h.fx("aftershock"):
+	if h.fx("caffeine") and h.wake("caffeine"): h.buzz = 3.0
+	if h.fx("aftershock") and h.wake("aftershock"):
 		var q := h.p
 		a.later(.45, func():
 			if not a.live: return
@@ -124,7 +124,7 @@ static func skill(h: Hero, i: int) -> void: # 기술을 썼다
 			a.fx.ring(q, 3.4, Color("ffb050"), .4)
 			a.sfx.play("slam", 1.2)
 			a.strike(q, 3.4, 1.5, {"sec": true, "mute": true, "push": 9}))
-	if h.fx("skybolt"):
+	if h.fx("skybolt") and h.wake("skybolt"):
 		var l := a.foes.filter(func(f): return not f.gone() and f.p.distance_to(h.p) < 14)
 		l.shuffle()
 		for k in mini(3, l.size()):
@@ -136,6 +136,7 @@ static func skill(h: Hero, i: int) -> void: # 기술을 썼다
 	if not h.fx("echo"): return
 	h.casts += 1
 	if h.casts % 3: return
+	h.wake("echo")
 	a.later(.5, func():
 		if h.dead or not a.live: return
 		h.begin("s%d" % (i + 1), .3, .0)
@@ -146,27 +147,27 @@ static func skill(h: Hero, i: int) -> void: # 기술을 썼다
 static func ult(h: Hero) -> void:
 	var a := h.a
 	Own.on(h, "ult")
-	if h.fx("ultbuff"): h.star = 8.0
-	if h.fx("ultclone"): for i in 3: h.clones.append([h.p + Vector2.from_angle(i * 2.1) * 1.6, 7.0, .2 + i * .12, h.face])
-	if h.fx("ultmeteor"): for i in 14: a.later(.2 + i * .14, func():
+	if h.fx("ultbuff") and h.wake("ultbuff"): h.star = 8.0
+	if h.fx("ultclone") and h.wake("ultclone"): for i in 3: h.clones.append([h.p + Vector2.from_angle(i * 2.1) * 1.6, 7.0, .2 + i * .12, h.face])
+	if h.fx("ultmeteor") and h.wake("ultmeteor"): for i in 14: a.later(.2 + i * .14, func():
 		var l := a.foes.filter(func(f): return not f.gone())
 		if l: a.falls.append([(l.pick_random() as Foe).p, .45]))
 
 static func soften(h: Hero, dmg: float) -> float: # 맞기 직전. 0이면 피했다
 	var a := h.a
-	if h.fx("dodge") and randf() < .12:
+	if h.fx("dodge") and randf() < .12 and h.wake("dodge"):
 		h.safe = .4
 		a.fx.text(h.p, "휙!", Color("fff0a0"), 44, 2.2)
 		a.sfx.play("graze")
 		return 0.0
 	if h.fx("laststand") and h.hp < h.st.hp * .4: dmg *= .75
-	if h.fx("helmet") and not h.capped:
+	if h.fx("helmet") and not h.capped and h.wake("helmet"):
 		h.capped = true
 		dmg *= .3
 		a.fx.ring(h.p, 2, Color.WHITE, .3)
 	if h.fx("bribe"):
 		var n := roundi(12 * D.rich(a.v.run))
-		if a.v.run.gold >= n:
+		if a.v.run.gold >= n and h.wake("bribe"):
 			a.v.run.gold -= n
 			dmg *= .5
 			a.fx.burst(h.p, Color("ffd23f"), 12, 7)
@@ -175,8 +176,8 @@ static func soften(h: Hero, dmg: float) -> float: # 맞기 직전. 0이면 피�
 static func hurt(h: Hero) -> void: # 맞았다
 	var a := h.a
 	Own.on(h, "hurt")
-	if h.fx("revenge"): for i in 8: a.shot({"p": h.p, "v": Vector2.from_angle(TAU * i / 8) * 13, "r": .4, "m": 1.1, "life": 2.0, "mesh": "candy", "homing": 8.0, "sec": true, "push": 1.0})
-	if h.fx("emergency") and not h.aided and h.hp > 0 and h.hp < h.st.hp * .3:
+	if h.fx("revenge") and h.wake("revenge"): for i in 8: a.shot({"p": h.p, "v": Vector2.from_angle(TAU * i / 8) * 13, "r": .4, "m": 1.1, "life": 2.0, "mesh": "candy", "homing": 8.0, "sec": true, "push": 1.0})
+	if h.fx("emergency") and not h.aided and h.hp > 0 and h.hp < h.st.hp * .3 and h.wake("emergency"):
 		h.aided = true
 		h.heal(h.st.hp * .25)
 		a.fx.ring(h.p, 3, Color("8cf0a0"), .5)
@@ -194,24 +195,24 @@ static func tick(h: Hero, dt: float) -> void: # 저절로 벌어지는 일
 	if h.fx("crowd"): h.around = a.foes.filter(func(f): return not f.gone() and f.p.distance_to(h.p) < 5.5).size()
 	Own.tick(h, dt)
 	if not a.live or a.foes.is_empty(): return
-	if h.fx("toaster") and due(h, "toast", 3, dt):
+	if h.fx("toaster") and due(h, "toast", 3, dt) and h.wake("toaster"):
 		var t := randf() * TAU
 		for i in 6: a.shot({"p": h.p, "v": Vector2.from_angle(t + TAU * i / 6) * 15, "r": .5, "m": 1.1, "life": .9, "mesh": "bread", "pierce": 2, "sec": true, "push": 4.0})
 		a.sfx.play("pick", .8)
 	if h.fx("bowling") and due(h, "bowling", 5, dt):
 		var t := a.closest(h.p, 14)
-		if t:
+		if t and h.wake("bowling"):
 			a.shot({"p": h.p, "v": (t.p - h.p).normalized() * 13, "r": 1.1, "m": 2.0, "life": 1.8, "mesh": "r_bowling", "pierce": 99, "sec": true, "push": 9.0})
 			a.sfx.play("stamp", .7)
 	if h.fx("yoyo") and due(h, "yoyo", 2, dt):
 		var t := a.closest(h.p, 11)
-		if t:
+		if t and h.wake("yoyo"):
 			var s := {"p": h.p, "v": (t.p - h.p).normalized() * 19, "r": .7, "m": 1.3, "life": 1.05, "mesh": "r_yoyo", "pierce": 99, "sec": true, "push": 2.0}
 			a.shot(s)
 			a.later(.5, func():
 				s.seen.clear()
 				s.v = (h.p - s.p).normalized() * 21)
-	if h.fx("speaker") and due(h, "speaker", 5, dt):
+	if h.fx("speaker") and due(h, "speaker", 5, dt) and h.wake("speaker"):
 		a.fx.ring(h.p, 5.5, Color("8cd8ff"), .45)
 		a.fx.ring(h.p, 3.5, Color("ffe070"), .35)
 		a.sfx.play("slam", 1.4)
@@ -221,7 +222,7 @@ static func tick(h: Hero, dt: float) -> void: # 저절로 벌어지는 일
 		a.strike(h.p, 5.5, 1.5, {"sec": true, "mute": true, "push": 11})
 	if h.fx("snowman") and due(h, "snowman", 4, dt):
 		var t := a.closest(h.p, 10)
-		if t:
+		if t and h.wake("snowman"):
 			a.fx.link(h.p, t.p, Color("bfeeff"))
 			if t.boss: t.slow = 2.5
 			else: t.chill()

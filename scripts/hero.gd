@@ -92,6 +92,7 @@ func refresh() -> void: # 장비·축복이 바뀔 때마다
 	kind = st.kind
 	a.fx.edge = {"great": Fx.HEAVY, "dual": Fx.THIN}.get(kind, Fx.SLASH)
 	own = a.v.moves(kind)
+	from = a.v.givers()
 	look = dress(a.v)
 	act = {}
 	charges = mini(charges, max_charges())
@@ -166,6 +167,26 @@ static func kind_of(page: String) -> String: # 그림 이름으로 무기 종류
 	for k in D.KINDS: if page.begins_with(k): return k
 	return "sword"
 func fx(id: String) -> bool: return st.fx.has(id)
+var from := {}        # 효과 → 그것을 주는 장비와 유물의 그림
+var signs := []       # 머리 위에 비치는 그림 [그림, 지난 시간, 자리]
+var shown := {}       # 그림마다 마지막으로 비친 때
+func wake(id: String) -> bool: # 이 힘을 낸 장비의 그림을 잠깐 비춘다. 조건 끝에 붙여 쓰게 언제나 참
+	for k in from.get(id, []): sign_(k)
+	return true
+func sign_(k: String) -> void: # 같은 그림은 2.5초에 한 번만, 한꺼번에는 넷까지
+	if clock < shown.get(k, -9.0) + 2.5: return
+	var at_ := range(4).filter(func(i): return not signs.any(func(s): return s[2] == i))
+	if at_.is_empty() or not Art.has(k): return
+	shown[k] = clock
+	signs.append([k, 0.0, at_[0]])
+func signs_(c: CanvasItem) -> void:
+	for s in signs:
+		var u: float = s[1] / 1.1
+		var x: float = [0, -24, 24, -48][s[2]]
+		var q := p * Art.U + Vector2(x * 1.15, -50 - 10 * (1 - pow(1 - u, 3)))
+		var b := minf(1, u * 7) * minf(1, (1 - u) * 2.4) * .68 # 흐리게 떴다가 사라진다
+		Art.fit(c, "glow", q, 50, Color(1, .95, .75, b * .45))
+		Art.fit(c, s[0], q, 29 * (1 + .35 * maxf(0, 1 - u * 6)), Color(1, 1, 1, b))
 func max_charges() -> int: return 2 + mini(2, st.fx.get("dash1", 0))
 func rate() -> float: return 1.0 + (st.aspd + (60.0 * (1.0 - hp / st.hp) if fx("rage") else 0.0) + (40.0 if buzz > 0 else 0.0) + (20.0 if hurry > 0 else 0.0)) / 100.0
 
@@ -331,7 +352,7 @@ func start_dash(mv: Vector2) -> void:
 	evade = .36
 	Quirk.dash(self)
 	if fx("dashatk"): boost = 1.5
-	if fx("mines"):
+	if fx("mines") and wake("mines"):
 		var g := p
 		a.fx.ring(g, 1.0, Color("c080ff"), .8)
 		a.later(.8, func():
@@ -340,13 +361,13 @@ func start_dash(mv: Vector2) -> void:
 			a.fx.jolt(.3)
 			a.sfx.play("boom", 1.3)
 			a.strike(g, 3.0, 2.4, {"sec": true, "push": 9}))
-	if fx("dashbolt"):
+	if fx("dashbolt") and wake("dashbolt"):
 		var q := p
 		a.later(.12, func():
 			a.fx.bolt(q)
 			a.sfx.play("bolt")
 			a.strike(q, 2.6, 1.8, {"sec": true}))
-	if fx("clone"):
+	if fx("clone") and wake("clone"):
 		clones.append([p, 5.0, .15, face])
 		if clones.size() > 3: clones.pop_front()
 		a.fx.puff(p, Color("ffd0a0"))
@@ -388,7 +409,7 @@ func full(i: int) -> float: return D.SKILL[own[i]].cd * (1.0 - st.cdr / 100.0) *
 func skill(i: int) -> void:
 	want["s%d" % (i + 1)] = 0
 	cd[i] = full(i)
-	if fx("skillreset") and randf() < .3:
+	if fx("skillreset") and randf() < .3 and wake("skillreset"):
 		cd[i] = 0
 		a.fx.text(p, "한 번 더!", Color("ffa0ff"), 40, 2.6)
 	face = aim(14)
@@ -397,14 +418,14 @@ func skill(i: int) -> void:
 func perform() -> void:
 	var w: Dictionary = D.WEAPON[kind]
 	if act.id in ["s1", "s2"]: Quirk.skill(self, int(act.id == "s2"))
-	if act.id in ["s1", "s2"] and fx("skillnova"):
+	if act.id in ["s1", "s2"] and fx("skillnova") and wake("skillnova"):
 		a.fx.ring(p, 5, Color(.6, .9, 1, .9), .4)
 		a.strike(p, 5, 1.2, {"sec": true, "ice": 3, "skill": true})
 	match act.id:
 		"atk":
 			var h: Array = w.hits[act.step]
 			var last: bool = act.step == 2
-			if fx("candy") and blows % 3 == 0:
+			if fx("candy") and blows % 3 == 0 and wake("candy"):
 				for i in 4: a.shot({"p": p, "v": Vector2.from_angle(face.angle() + (i - 1.5) * .6) * 13, "r": .4, "m": .9, "life": 2.0, "mesh": "candy", "homing": 10.0, "sec": true, "push": 1.0})
 			if last: finish()
 			if kind == "bow":
@@ -467,7 +488,7 @@ func harm(dmg: float, from: Vector2, by := "", how := "") -> void: # 적에게 �
 		a.fx.text(p, "막았다!", Color("ffe0a0"), 40, 2.2)
 		a.sfx.play("crack", 1.2)
 		return
-	if fx("barrier") and barrier <= 0:
+	if fx("barrier") and barrier <= 0 and wake("barrier"):
 		barrier = 9.0
 		safe = .5
 		a.fx.ring(p, 2.4, Color("ffb0d8"), .4)
@@ -489,7 +510,7 @@ func harm(dmg: float, from: Vector2, by := "", how := "") -> void: # 적에게 �
 	hit_from = (from - p).normalized()
 	hit_t = .5
 	hit_m = clampf(dmg / st.hp * 3, .35, 1)
-	if fx("fury"): mad = 4.0
+	if fx("fury") and wake("fury"): mad = 4.0
 	Quirk.hurt(self)
 	slip = (p - from).normalized() * 9
 	a.fx.text(p, str(roundi(dmg)), Color("ff5a4a"), 50)
@@ -501,10 +522,10 @@ func harm(dmg: float, from: Vector2, by := "", how := "") -> void: # 적에게 �
 	a.buzz(60)
 	a.kick((p - from).normalized() * .7, -.03)
 	if a.pad.joy and a.fx.can_shake: Input.start_joy_vibration(0, .3, .7, .18)
-	if fx("thorns"):
+	if fx("thorns") and wake("thorns"):
 		a.fx.ring(p, 4, Color(.8, .9, 1, .9))
 		a.strike(p, 4, 2.0, {"sec": true, "push": 14})
-	if hp <= 0 and fx("grit") and not gritted:
+	if hp <= 0 and fx("grit") and not gritted and wake("grit"):
 		gritted = true
 		hp = 1
 		safe = 1.6
@@ -513,7 +534,7 @@ func harm(dmg: float, from: Vector2, by := "", how := "") -> void: # 적에게 �
 		a.sfx.play("legend", 1.3)
 		return
 	if hp <= 0:
-		if fx("revive") and not a.v.run.revived:
+		if fx("revive") and not a.v.run.revived and wake("revive"):
 			a.v.run.revived = true
 			hp = st.hp * .4
 			safe = 2.0
@@ -547,9 +568,9 @@ func heal(n: float) -> void:
 
 func finish() -> void: # 연타의 마지막 타격에 딸린 힘
 	Own.on(self, "last")
-	if fx("wave"): a.shot({"p": p + face, "v": face * 17, "r": 1.3, "m": 1.3, "pierce": 99, "life": .8, "mesh": "wave", "sec": true})
-	if fx("hole"): a.holes.append([a.fit(p + face * 3.6, .5), 1.5, 0.0])
-	if fx("quake"):
+	if fx("wave") and wake("wave"): a.shot({"p": p + face, "v": face * 17, "r": 1.3, "m": 1.3, "pierce": 99, "life": .8, "mesh": "wave", "sec": true})
+	if fx("hole") and wake("hole"): a.holes.append([a.fit(p + face * 3.6, .5), 1.5, 0.0])
+	if fx("quake") and wake("quake"):
 		var d := face
 		var o := p
 		for i in 4:
@@ -561,7 +582,7 @@ func finish() -> void: # 연타의 마지막 타격에 딸린 힘
 				a.strike(g, 2.2, 2.2, {"sec": true, "push": 6}))
 
 func graze() -> void: # 아슬아슬하게 피하면 스킬이 빨리 돌아온다
-	if fx("timeslow") and a.slow_foes <= 0:
+	if fx("timeslow") and a.slow_foes <= 0 and wake("timeslow"):
 		a.slow_foes = 1.5
 		a.fx.text(p, "시간 정지", Color("9fe8ff"), 40, 2.8)
 	if grazed: return
@@ -570,7 +591,7 @@ func graze() -> void: # 아슬아슬하게 피하면 스킬이 빨리 돌아온�
 	a.grazes += 1
 	for i in 2: cd[i] = maxf(0, cd[i] - D.GRAZE)
 	a.v.count("grazes")
-	if fx("grazeheal"): heal(st.hp * .05)
+	if fx("grazeheal") and wake("grazeheal"): heal(st.hp * .05)
 	refill += .4
 	charge(3)
 	a.fx.text(p, "아슬아슬!", Color("8cf0ff"), 40, 2.2)
@@ -579,12 +600,14 @@ func graze() -> void: # 아슬아슬하게 피하면 스킬이 빨리 돌아온�
 	a.slowmo = maxf(a.slowmo, .08)
 
 func relics(dt: float) -> void:
+	for s in signs: s[1] += dt
+	signs = signs.filter(func(s): return s[1] < 1.1)
 	barrier = maxf(0, barrier - dt)
 	crush = maxf(0, crush - dt)
 	Quirk.tick(self, dt)
 	if fx("stand"):
 		rest_t = 0.0 if a.pad.move.length() > .1 or dash > 0 or act else rest_t + dt
-		if rest_t >= 1:
+		if rest_t >= 1 and wake("stand"):
 			rest_t = 0
 			heal(st.hp * .03)
 			a.fx.ring(p, 1.4, Color("8cf0a0"), .5)
@@ -625,7 +648,7 @@ func relics(dt: float) -> void:
 		if rain <= 0 and a.foes:
 			rain = .5 if fx("starfall") else 1.0
 			var f: Foe = a.foes.pick_random()
-			if not f.gone(): a.falls.append([f.p, .45])
+			if not f.gone() and wake("meteor") and wake("starfall"): a.falls.append([f.p, .45])
 func donut(i: int) -> Vector2: return Vector2.from_angle(spin + TAU * i / 3) * 2.7
 
 func pose(mv: Vector2, dt: float) -> void:

@@ -31,7 +31,7 @@ func go() -> void:
 	for r in [6, 7]: v.own(Loot.unique(D.UNIQ.keys().filter(func(k): return D.UNIQ[k].r == r)[0], v.rng))
 	v.best_set()
 	v.news()
-	for i in 3: v.sell(v.save.items.filter(func(i): return not v.safe(i))[0].id)
+	for i in 3: v.melt(v.save.items.filter(func(i): return not v.safe(i))[0].id)
 	m.town()
 	await snap("town")
 	ui.hunt()

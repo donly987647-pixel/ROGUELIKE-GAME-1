@@ -43,7 +43,6 @@ func go() -> void:
 		var it: Dictionary = {}
 		for i in v.save.items: if it.is_empty() and i.id not in v.worn().values() and i.slot == "weapon" and i.aff.size() > 2: it = i
 		ui.hunt(); await inside(ui, "던전 입구")
-		ui.tower(); await inside(ui, "탑")
 		v.save.opt.aim = {}; v.save.opt.erase("aim")
 		ui.shop(); await inside(ui, "상점")
 		ui.fitting(); await inside(ui, "어떻게 입을까")
@@ -108,7 +107,7 @@ func go() -> void:
 		ui.pick = it.id; ui.redo(); await inside(ui, "견주기")
 		var tone := {}
 		for b: Button in ui.find_children("*", "Button", true, false): if b.has_meta("tone"): tone[b.text.split(" ")[0]] = b.get_meta("tone")
-		ok(tone.get("착용") == "red" and tone.get("강화") == "blue" and tone.get("팔기") == "gold" and tone.get("옵션") == "grape" and tone.get("잠금") == "gray", "하는 일마다 단추 빛깔이 다르다 %s" % tone)
+		ok(tone.get("착용") == "red" and tone.get("강화") == "blue" and tone.get("분해") == "gold" and tone.get("옵션") == "grape" and tone.get("잠금") == "gray", "하는 일마다 단추 빛깔이 다르다 %s" % tone)
 		var sc: ScrollContainer = ui.find_children("*", "ScrollContainer", true, false)[-1]
 		var wear: Button = ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "착용")[0]
 		var bar := sc.get_v_scroll_bar()

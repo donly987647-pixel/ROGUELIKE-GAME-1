@@ -23,6 +23,24 @@ static func chip(c: CanvasItem, p: Vector2, t: String, k: Color, a := 1.0) -> fl
 	stairs(c, Rect2(p + Vector2(2, 2), Vector2(w - 4, 26)), Color(k, a), 2.0)
 	c.draw_string(Ui.F9, p + Vector2(9, 24), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, a))
 	return w
+static func tier_wide(n: int, z := 26) -> float: return wide(Ui.face(20), "난이도", 20) + wide(Ui.LOGO, str(n), z) + 26
+static func tier(c: CanvasItem, at: Vector2, n: int, z := 26, big := false) -> void: # 난이도 표: 글자는 그대로, 숫자만 통통한 금빛 글씨. at은 가운데
+	var t := str(n)
+	var fs := 28 if big else 20
+	var f := Ui.face(fs)
+	var nw := wide(Ui.LOGO, t, z)
+	var gap := 12.0 if big else 7.0
+	var w := wide(f, "난이도", fs) + gap + nw
+	if not big: pill(c, Rect2(at - Vector2(w / 2 + 9, 16), Vector2(w + 18, 32)), PLATE, 1.0, 0.0)
+	var x := at.x - w / 2
+	c.draw_string(f, Vector2(x, at.y + f.get_ascent(fs) / 2 - (2 if big else 3)), "난이도", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PALE if not big else Ui.ROSE)
+	var k := heat(n)
+	var q := Vector2(at.x + w / 2 - nw, at.y + z * .36)
+	c.draw_string_outline(Ui.LOGO, q + Vector2(0, 2), t, HORIZONTAL_ALIGNMENT_LEFT, -1, z, 10 if big else 6, INK)
+	c.draw_string_outline(Ui.LOGO, q, t, HORIZONTAL_ALIGNMENT_LEFT, -1, z, 8 if big else 5, INK)
+	c.draw_string(Ui.LOGO, q, t, HORIZONTAL_ALIGNMENT_LEFT, -1, z, k)
+static func heat(n: int) -> Color: # 높을수록 뜨거운 빛깔
+	return [Color("8be07a"), Color("ffd84a"), Color("ffb03a"), Color("ff8a3a"), Color("ff6a4a"), Color("ff5a8a"), Color("d878ff")][0 if n < 2 else 1 if n < 4 else 2 if n < 6 else 3 if n < 9 else 4 if n < 13 else 5 if n < 20 else 6]
 static func ease_out(u: float) -> float: # 살짝 넘쳤다 돌아온다
 	u = clampf(u, 0, 1) - 1
 	return 1 + 2.2 * u * u * u + 1.2 * u * u

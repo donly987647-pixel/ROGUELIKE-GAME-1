@@ -227,19 +227,26 @@ func base() -> void:
 	var fg: Forge = u.find_child("forge", false, false); fg.hit()
 	for i in 200: fg._process(1 / 60.0) # 망치질이 끝나야 붙는다
 	ok(got.plus == 1, "강화 창에서 두드린다"); fg.close.call(); fg.free(); u.redo()
-	tap.call("팔기"); ok(m.v.find(got.id).is_empty() and m.v.save.gold > 90000, "한 화면에서 팔기")
-	got = put.call(); ok(not m.ui.find_children("*", "Button", true, false).any(func(b): return "분해" in b.text), "분해는 없다")
-	got = put.call(); tap.call("착용"); ok(m.v.save.equip.armor == got.id, "한 화면에서 입기"); m.v.save.equip.erase("armor"); m.v.save.items.erase(got); m.v.sold.clear()
+	var st_: int = m.v.save.stone; tap.call("분해"); if got.id and m.ui.now == "ask": tap.call("분해")
+	ok(m.v.find(got.id).is_empty() and m.v.save.stone > st_, "한 화면에서 분해")
+	got = put.call(); ok(not m.ui.find_children("*", "Button", true, false).any(func(b): return "팔기" in b.text), "파는 단추는 없다")
+	got = put.call(); tap.call("착용"); ok(m.v.save.equip.armor == got.id, "한 화면에서 입기"); m.v.save.equip.erase("armor"); m.v.save.items.erase(got)
 	m.ui.clear()
 	a.set_process(false)
 	stage("", []); m.v.save.level = 5; var pts_: int = m.v.points(); m.ui.sprout(); var up_: Array = m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("+"))
 	var atk_: float = h.st.atk; up_[0].pressed.get_connections().map(func(c): return c.callable).filter(func(c): return c.is_custom())[0].call()
 	ok(pts_ > 0 and up_.size() == D.TRAIN.size() and m.v.points() == pts_ - 1 and h.st.atk > atk_, "모험 중에도 능력치를 찍으면 바로 세진다"); m.ui.clear(); m.v.save.level = 1; m.v.save.train = {}
 	stage("", []); a.fx.texts.clear(); a.fx.coin(h.p, 2); a.fx.coin(h.p, 3); ok(a.fx.texts.size() == 1 and a.fx.texts[0][2] == "+5G", "골드를 주우면 +G가 뜨고 잇달아 주우면 더한다")
-	m.ui.wheel(); var go_: Button = m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "돌리기!")[0] # 행운 돌림판
+	m.ui.wheel(); var go_: Button = m.ui.find_children("*", "Button", true, false).filter(func(b): return b.text == "돌리기!")[0] # 유물 돌림판
 	var got_ := [-1]; var catch := func(k, x): if k == "spun": got_[0] = x
 	m.ui.act.connect(catch); go_.pressed.emit(); for i in 90: await process_frame
-	m.ui.act.disconnect(catch); ok(got_[0] >= 0 and not m.ui.busy, "행운 돌림판은 돌리면 멈추고 상품을 준다"); m.ui.clear(); a.paused = false
+	m.ui.act.disconnect(catch); ok(got_[0] >= 0 and not m.ui.busy, "유물 돌림판은 돌리면 멈추고 상품을 준다"); m.ui.clear(); a.paused = false
+	stage("", []); m.v.relic("cherry"); h.refresh(); h.signs.clear(); h.shown.clear(); var any_ := "" # 힘을 낸 유물과 장비가 머리 위에 비친다
+	for r_ in D.RELIC: if not any_: for x_ in D.powers(D.RELIC[r_]): if x_ == "thorns": any_ = r_
+	if any_: m.v.relic(any_); h.refresh(); h.shown.clear(); h.wake("thorns"); h.wake("thorns")
+	ok(h.signs.size() == 1 and h.signs[0][0] == "r_" + any_, "힘이 나오면 그 유물의 그림이 한 번 비친다 %s" % [any_]); run(1.3); ok(h.signs.is_empty(), "곧 사라진다")
+	var own_: String = Own.GIFT.keys()[0]; h.signs.clear(); h.clock += 9; Own.cast(h, own_); ok(h.signs.any(func(s): return s[0] == "i_" + own_), "고유 능력이 나오면 그 장비의 그림이 비친다")
+	ok(D.UNIQ.keys().all(func(k): return Art.has("i_" + k)) and D.RELIC.keys().all(func(k): return Art.has("r_" + k)), "장비와 유물마다 비칠 그림이 있다")
 	print("전투 규칙")
 	stage("earthrend", [F]); h.want.s1 = .2; run(.05); h.want.dash = .2; run(.05); ok(h.cd[0] == 0 and lost() == 0, "나가기 전에 대시로 끊은 기술은 돌려받음")
 	stage("", [F]); h.start_dash(Vector2.UP); var hp0 := h.hp; m.v.run.kind = "fight"
@@ -384,14 +391,14 @@ func bosses(lands: Array) -> void:
 		var b: Foe = a.foes.filter(func(f): return f.boss)[0]
 		var seen_ := {}; var struck_ := false; var hid := 0
 		var right := true
-		for n in 2: # 세 번 나누어 싸운다: 한 방에 죽여도 문턱마다 멈춘다
+		for n in D.TURN.size(): # 두 번 나누어 싸운다: 한 방에 죽여도 문턱마다 멈춘다
 			b.stun = 9; b.under = 0; b.guard = 1; a.hurt(b, 1e7); a.hurt(b, 1e7)
 			right = right and is_equal_approx(b.hp, b.top * D.TURN[n]) and not b.dead
 			h.safe = 9; for x in 6: a.step(1 / 60.0)
 			right = right and b.phase == n + 1 and b.turn_t > 1; a.hurt(b, 1e7); right = right and is_equal_approx(b.hp, b.top * D.TURN[n])
 			for x in 60 * 3: h.hp = h.st.hp; h.safe = 1; a.paused = false; a.step(1 / 60.0)
 			right = right and b.turn_t <= 0
-		b.under = 0; b.guard = 1; var then_ := b.hp; a.hurt(b, .01); ok(right and b.hp < then_, "%s: 세 가지 모습을 차례로 거친다" % D.BOSS_KO[id])
+		b.under = 0; b.guard = 1; var then_ := b.hp; a.hurt(b, .01); ok(right and b.hp < then_, "%s: 두 가지 모습을 차례로 거친다" % D.BOSS_KO[id])
 		b.hp = b.top; b.stun = 0
 		h.st.hp = 1e5 # 처음 장비로는 한 대에 쓰러질 수 있다
 		for x in 60 * 45:
@@ -461,11 +468,22 @@ func rooms() -> void:
 		h.p = Vector2(0, 7); for j in 90: a.paused = false; h.p = Vector2(0, 7); a.step(1 / 60.0)
 		var shut_: bool = a.locked and a.gates.is_empty() and not a.live
 		if k == "event": m.on_act("pass", null)
-		else: a.thing_used = true
-		for j in 120: a.paused = false; a.step(1 / 60.0)
-		ok(shut_ and a.gates.size() > 0, "%s: 쓰기 전에는 문이 닫혀 있고 쓰면 열린다 %s" % [D.ROOM_KO[k], [shut_, a.gates.size()]])
+		elif k == "wheel": m.on_act("spun", 0)
+		else: h.p = Vector2(0, .5)
+		var picks := 0
+		for j in 240:
+			if m.ui.now == "relics":
+				picks += 1
+				shut_ = shut_ and a.gates.is_empty()
+				m.on_act("relic", m.v.relic_choices("room")[0])
+			a.paused = false; a.step(1 / 60.0)
+		ok(shut_ and a.gates.size() > 0 and picks == 1, "%s: 쓰기 전에는 문이 닫혀 있고, 유물을 하나 고르면 열린다 %s" % [D.ROOM_KO[k], [shut_, a.gates.size(), picks]])
 	stage("", []); m.v.run.arm = "bow"; h.kind = "bow"; a.foes.clear(); a.waves.clear(); a.live = true; a.spawn(D.ACT[0].foes[0], h.p + Vector2(7, 0)).born = 0; a.kl = 0; a.pad.move = Vector2(-1, 0)
 	ok(h.eager() and h.aim(16).x > .9, "활: 물러나면서도 가까운 적에게 저절로 쏜다"); a.pad.move = Vector2.ZERO; h.kind = "sword"; ok(not h.eager(), "칼: 먼 적에게는 헛손질하지 않는다"); a.foes.clear()
+	for i in D.WHEEL.size(): # 어느 칸이든 유물이 나온다
+		room.call("wheel", ""); h.safe = 99; var n_: int = m.v.run.relics.size(); m.on_act("spun", i)
+		for round_ in 3: if m.ui.now == "relics": m.on_act("relic", m.v.relic_choices("room")[0])
+		ok(m.v.run.relics.size() >= n_ + (2 if D.WHEEL[i][4].has("twice") else 1) and m.ui.now == "", "돌림판 %s" % D.WHEEL[i][0])
 	for k in D.EVENT:
 		for i in D.EVENT[k].o.size():
 			room.call("event", k); m.v.run.gold = 200; m.v.relic("sugar"); h.refresh(); h.p = Vector2(0, .5)
@@ -476,13 +494,14 @@ func rooms() -> void:
 			if fight:
 				run(1.5)
 				for f in a.foes.duplicate(): a.kill(f)
-			for j in 200: if m.ui.now == "": a.paused = false; a.step(1 / 60.0)
-			if m.ui.now == "relics": m.on_act("relic", "honey")
-			for j in 200: if m.ui.now == "": a.paused = false; a.step(1 / 60.0)
-			ok(open and a.thing_used and not a.locked and a.gates.size() == 2 and not h.dead and h.hp <= h.st.hp + .01, "%s: %s%s" % [D.EVENT[k].n, D.EVENT[k].o[i][0], " (싸움)" if fight else ""])
+			var given_ := 0
+			for round_ in 3:
+				for j in 200: if m.ui.now == "": a.paused = false; a.step(1 / 60.0)
+				if m.ui.now == "relics": given_ += 1; m.on_act("relic", m.v.relic_choices("room")[0])
+			ok(given_ == (2 if D.EVENT[k].o[i][3].has("relic") else 1) and open and a.thing_used and not a.locked and a.gates.size() == 2 and not h.dead and h.hp <= h.st.hp + .01, "%s: %s%s" % [D.EVENT[k].n, D.EVENT[k].o[i][0], " (싸움)" if fight else ""])
 	m.v.save.level = 12; m.v.save.kills = maxi(1, m.v.save.kills); stage("", []); m.v.save.level = 1
 	ok(m.ui.now == "relics" and m.v.run.again == D.AGAIN, "모험 도시락: 출발하며 유물을 고른다"); m.on_act("again", null); ok(m.ui.now == "relics" and m.v.run.again == D.AGAIN - 1, "유물 다시 뽑기"); m.on_act("relic", "honey"); ok(m.ui.now == "" and m.v.run.relics.has("honey"), "고르면 이어진다")
-	stage("", []); m.v.save.opt.melt = 2; m.v.save.opt.weak = true; var junk := Loot.plain("weapon", 0, m.v.rng, m.v.at("weapon").get("kind", "sword")); junk.base = {"atk": 1}; junk.aff = []; m.v.save.equip.weapon = m.v.save.items[0].id; m.v.run.worn.weapon = m.v.save.items[0].id; a.put({"it": junk}, h.p, 1); a.sweep(); ok(m.v.run.bag.is_empty() and m.v.run.gold > 0, "자동 정리: 주우면 골드"); m.v.save.opt.melt = -1; m.v.save.opt.weak = false
+	stage("", []); m.v.save.opt.melt = 2; m.v.save.opt.weak = true; var junk := Loot.plain("weapon", 0, m.v.rng, m.v.at("weapon").get("kind", "sword")); junk.base = {"atk": 1}; junk.aff = []; m.v.save.equip.weapon = m.v.save.items[0].id; m.v.run.worn.weapon = m.v.save.items[0].id; a.put({"it": junk}, h.p, 1); a.sweep(); ok(m.v.run.bag.is_empty() and m.v.run.stone > 0, "자동 분해: 주우면 강화석"); m.v.save.opt.melt = -1; m.v.save.opt.weak = false
 	stage("", []); m.v.save.items.clear(); m.v.run.worn = {}; m.v.save.items = []; var best := Loot.plain("armor", 3, m.v.rng); m.v.own(best)
 	m.ui.secured({"gold": 1, "xp": 1, "items": [best], "melted": 0, "boss": "cake"}, 0, false)
 	var cell: Cell = m.ui.find_children("*", "Button", true, false).filter(func(b): return b is Cell)[0]
@@ -502,4 +521,4 @@ func rooms() -> void:
 	ok(h.st.atk > atk0 and h.hp > hp0 and a.fx.glints.any(func(g): return g.k == "ring") and m.hud.toasts.size() == 1, "모험 중 레벨 업: 바로 강해지고 회복하며 고리와 카드가 뜬다")
 	m.hud.toasts.clear(); for i in 3: m.hud.junk(Loot.plain("boot", 0, m.v.rng), 50)
 	ok(m.hud.toasts.size() == 1 and m.hud.toasts[0].sold == [3, 150], "잇달아 정리한 장비는 카드 한 장에 더한다")
-	m.bot = true; m.on_act("retry", [2, false]); ok(m.v.run.tier == 2 and m.ui.now in ["", "relics"], "바로 다시 도전")
+	m.bot = true; m.on_act("retry", 2); ok(m.v.run.tier == 2 and m.ui.now in ["", "relics"], "바로 다시 도전")

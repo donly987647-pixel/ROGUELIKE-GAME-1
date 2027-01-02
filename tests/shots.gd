@@ -73,7 +73,7 @@ func _process(_d: float) -> bool:
 			m.ui.gear(m.resume); wait = 3
 		3:
 			snap("gear"); step = 49; m.ui.gear(m.resume, "smith"); wait = 3
-		50: snap("smith"); v.sell(v.save.items[3].id); v.sell(v.save.items[5].id); m.ui.pick = v.save.items[6].id; m.ui.gear(m.resume, "bag"); wait = 3
+		50: snap("smith"); v.melt(v.save.items[3].id); v.melt(v.save.items[5].id); m.ui.pick = v.save.items[6].id; m.ui.gear(m.resume, "bag"); wait = 3
 		51:
 			snap("bag")
 		52:
@@ -186,9 +186,9 @@ func _process(_d: float) -> bool:
 		211: snap("bag")
 		213: wait = 1
 		214: wait = 1
-		215: v.save.tier = 12; v.save.deep = {"1": 7}; m.ui.tier = 12; m.ui.hunt(); wait = 4
-		216: snap("hunt"); m.ui.tier = 1; m.ui.tower(); wait = 4
-		217: snap("tower"); m.ui.guide(); wait = 4
+		215: v.save.tier = 12; m.ui.tier = 12; m.ui.hunt(); wait = 4
+		216: snap("hunt"); m.ui.guide(); wait = 4
+		217: wait = 1
 		218: snap("guide"); v.save.combo = {"butter": 1, "bingsu": 2}; for id in ["honey", "ice", "milk", "mint"]: v.save.relics[id] = 1
 		219: m.ui.tab = "combo"; m.ui.codex(m.resume); wait = 4
 		220: snap("combos"); m.ui.tab = "gear"; m.ui.clear(); v.begin(1, true); v.relic("honey"); v.relic("milk"); m.ui.relics(["butter", "crumb", "hole"], "room"); wait = 10

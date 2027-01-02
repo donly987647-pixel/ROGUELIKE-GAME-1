@@ -170,12 +170,12 @@ func controls() -> void: # 연출 중에는 화면 전체가 단추다
 	b.alignment = BoxContainer.ALIGNMENT_CENTER
 	b.size = Vector2(minf(size.x - 28, 860), 72)
 	b.position = Vector2((size.x - b.size.x) / 2, size.y - (92 if not ui.tall else 170))
-	var junk := list.filter(func(o): return kind != "join" and o.k == "gear" and o.r < 3 and not v.run and v.find(o.it.id) and not v.safe(o.it)) # 영웅까지는 한 번에 판다
-	if junk.size() > 1: ui.fee(ui.button(b, "영웅까지 %d개 팔기" % junk.size(), func():
-		for o in junk: v.sell(o.it.id, false)
+	var junk := list.filter(func(o): return kind != "join" and o.k == "gear" and o.r < 3 and not v.run and v.find(o.it.id) and not v.safe(o.it)) # 영웅까지는 한 번에 분해한다
+	if junk.size() > 1: ui.fee(ui.button(b, "영웅까지 %d개 분해" % junk.size(), func():
+		for o in junk: v.melt(o.it.id, false)
 		v.write()
-		ui.sfx.play("coin")
-		build(), false, false, 24), junk.reduce(func(a, o): return a + v.value(o.it), 0), "u_gold", "+")
+		ui.sfx.play("crack")
+		build(), false, false, 24), junk.reduce(func(a, o): return a + v.value(o.it), 0), "u_stone", "+")
 	if kind != "join" and (list[0].k != "pet" or kind == "pet" and ui.now == "gacha"):
 		var n := list.size()
 		var can: bool = v.purse() >= v.pull_cost(kind, n)

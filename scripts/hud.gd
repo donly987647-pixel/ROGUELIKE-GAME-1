@@ -73,7 +73,7 @@ var card := 9.0          # 방 이름표가 나온 뒤 지난 시간
 var ping := {}           # 기술 → 다시 쓸 수 있게 된 뒤 지난 시간
 var was := {}
 const FEST := ["축제다! 오늘은 다 같이 놀자!", "왕국을 구해 줘서 고마워요!", "케이크 먹고 가!", "보스들도 사과하러 왔대요", "불꽃놀이 좀 봐!"]
-const FULL := ["gear", "wear", "codex", "shop", "gacha", "join", "ranch", "dojo", "drops", "help", "hunt", "tower"] # 화면을 다 덮는 메뉴
+const FULL := ["gear", "wear", "codex", "shop", "gacha", "join", "ranch", "dojo", "drops", "help", "hunt"] # 화면을 다 덮는 메뉴
 var bump := {}           # 방금 얻은 유물 → 남은 시간
 const INK := Color("1f1830")
 const CREAM := Color("f9f0de")
@@ -96,15 +96,15 @@ func toast(it: Dictionary, up: bool, gain := 0) -> void: # gain: 자동으로 �
 	var same := 0 if D.q(it) >= D.QUAL.size() - 1 else v.like(it) # 같은 장비가 모이고 있으면 알려 준다
 	note({"ic": Icon.of(it), "n": it.n, "s": "%s · %s" % [D.rank(it), D.quality(it)], "c": D.tint(it), "r": it.r, "big": it.r >= 3 or gain > 0, "all": 5.0 if gain else 4.0 if it.r >= 3 else 2.6,
 		"tag": ["착용 ▲" + Ui.num(gain), Notice.GREEN] if gain else ["더 강함 ▲", Notice.BLUE] if up else ["합성 준비!", Color("d86a00")] if same >= D.JOIN else ["합성 %d/%d" % [same, D.JOIN], Color("b08a60")] if same > 1 else []})
-func junk(it: Dictionary, n: int) -> void: # 자동 정리. 잇달아 팔면 한 장에 더한다
+func junk(it: Dictionary, n: int) -> void: # 자동 분해. 잇달아 나오면 한 장에 더한다
 	for o in toasts: if o.has("sold") and o.t < o.all - .3:
 		o.sold[0] += 1
 		o.sold[1] += n
-		o.n = "장비 %d개 정리" % o.sold[0]
-		o.tag = ["+%s G" % Ui.num(o.sold[1]), Notice.GOLD]
+		o.n = "장비 %d개 분해" % o.sold[0]
+		o.tag = ["강화석 +%s" % Ui.num(o.sold[1]), Notice.BLUE]
 		o.t = .29
 		return
-	note({"ic": "u_gold", "n": it.n + " 정리", "c": Color("e0a838"), "big": false, "all": 2.6, "tag": ["+%s G" % Ui.num(n), Notice.GOLD], "sold": [1, n]})
+	note({"ic": "u_stone", "n": it.n + " 분해", "c": Color("4a90d8"), "big": false, "all": 2.6, "tag": ["강화석 +%s" % Ui.num(n), Notice.BLUE], "sold": [1, n]})
 func level_up(n: int) -> void:
 	lv_pop = 1.0
 	note({"ic": "u_xp", "n": "레벨 %d 달성!" % v.save.level, "s": "공격력 +%s%% · 생명력 +%s%% · 점수 %d점" % [("%.1f" % (D.GROWN.atkp * n)).trim_suffix(".0"), ("%.1f" % (D.GROWN.hpp * n)).trim_suffix(".0"), n], "c": Notice.BLUE, "all": 5.0})
@@ -217,9 +217,8 @@ func dock() -> Dictionary: return Dock.spots(size) if a.home else {} # 마을의
 func sill() -> float: return Dock.high(size) if a.home and not a.yard else 0.0 # 탭 줄이 차지한 높이
 var sink := 0.0          # 연습장에 들어서면 탭 줄이 아래로 내려간다
 func purse_at() -> Dictionary: # 마을 왼쪽 위: 누르는 것 → 자리
-	var x := 26 + Notice.wide(Ui.F9, "Lv %d" % v.save.level, 20) + 20.0
-	return {"u_gold": Rect2(INFO.end.x - 200, 14, 200, 40), "u_stone": Rect2(14, 78, INFO.size.x, LINE)}
-const INFO := Rect2(14, 14, 306, 172)
+	return {"u_gold": Rect2(INFO.end.x - 160, 14, 160, 40), "u_stone": Rect2(14, 78, INFO.size.x, LINE)}
+const INFO := Rect2(14, 14, 364, 172)
 const LINE := 31 # 내 정보 한 줄의 높이
 signal about(id: String)
 signal visit(id: String)
@@ -495,13 +494,18 @@ func xp_bar(r: Rect2) -> void: # 파란 경험 막대와 레벨 딱지
 	draw_rect(Rect2(q.position, Vector2(w, q.size.y)), Color("4aa8ff").lerp(Color.WHITE, maxf(maxf(xp_pop * .7, lv_pop), thump.get("xp", 0.0))))
 	draw_rect(Rect2(q.position, Vector2(w, 3)), Color("b8e4ff"))
 const TOP := 34 # 맨 윗줄(레벨과 골드)의 높이
-func worth(p: Vector2) -> void: # 맨 왼쪽 위: 레벨, 그 오른쪽에 가진 골드
+func worth(p: Vector2) -> void: # 맨 왼쪽 위: 레벨과 이름, 그 오른쪽에 가진 골드
 	lv_tag(p)
-	var x := p.x + Notice.wide(Ui.F9, "Lv %d" % lv_show, 20) + 42
+	var x := p.x + Notice.wide(Ui.F9, "Lv %d" % lv_show, 20) + 26
+	txt(Vector2(x, p.y + 20), Porter.who(), 20, Ui.CREAM)
+	x += Notice.wide(Ui.F9, Porter.who(), 20) + 24
 	pic("u_gold", Vector2(x, p.y + 13), 30)
-	txt(Vector2(x + 22, p.y + 22), Ui.gp(v.purse()), 24, Color("ffe070"))
+	var room := (purse().position.x if not a.home else size.x) - x - 34 # 오른쪽 칸에 닿으면 짧게 줄여 쓴다
+	var t := Ui.gp(v.purse())
+	if Notice.wide(Ui.F11, t, 24) > room and v.purse() >= 10000: t = "%s만 G" % Ui.num(v.purse() / 10000)
+	txt(Vector2(x + 22, p.y + 22), t, 24 if Notice.wide(Ui.F11, t, 24) <= room else 20, Color("ffe070"))
 	if not a.home: return
-	x += Notice.wide(Ui.F11, Ui.gp(v.purse()), 24) + 46
+	x += Notice.wide(Ui.F11, t, 24) + 46
 	pic("u_stone", Vector2(x, p.y + 13), 30)
 	txt(Vector2(x + 20, p.y + 22), Ui.num(v.save.stone), 24, Color("a8dcff"))
 func lv_tag(p: Vector2) -> void: # p는 왼쪽 위
@@ -586,7 +590,7 @@ func _draw() -> void:
 	xp_bar(Rect2(80, 76, 226, 15))
 	draw_set_transform(Vector2.ZERO)
 	# 가진 유물
-	if not run.get("deep", 0) and not run.secret and (run.moon or run.good): # 달빛 조각
+	if not run.secret and (run.moon or run.good): # 달빛 조각
 		for i in D.MOON:
 			var pop: float = 1.0 + .5 * sin(minf(1, bump.get("moon", 0.0)) * PI) * int(i == run.moon)
 			var lit: bool = i < run.moon
@@ -603,15 +607,21 @@ func _draw() -> void:
 		var w := minf(620, size.x - (780 if not tall else 100))
 		if not tall: cx = minf(cx, purse().position.x - w / 2 - 12)
 		blag = maxf(boss.hp / boss.top, lerpf(blag, boss.hp / boss.top, .05))
-		gauge(Rect2(cx - w / 2, 12, w, 32), boss.hp / boss.top, blag, [Color("c060f0"), Color("ff8a2c"), Color("ff3a4a")][boss.phase])
+		gauge(Rect2(cx - w / 2, 12, w, 32), boss.hp / boss.top, blag, [Color("c060f0"), Color("ff3a4a")][boss.phase])
 		for i in range(boss.phase, D.TURN.size()): # 여기서 다음 모습이 된다
 			draw_rect(Rect2(cx - w / 2 + w * D.TURN[i] - 4, 14, 8, 28), INK)
 			draw_rect(Rect2(cx - w / 2 + w * D.TURN[i] - 1, 16, 2, 24), Color("ffe070"))
 		pic("u_boss", Vector2(cx - w / 2, 27), 48)
 		txt(Vector2(cx - w / 2, 37), D.BOSS_KO[D.boss(run)], 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, w)
+		Notice.tier(self, Vector2(cx, 64), run.tier)
 	else: # 막과 방
 		draw_set_transform(Vector2(0, 78 + TOP if tall else 0))
-		txt(Vector2(cx - 300, 36), "%s %s" % [D.where(run), D.here(run).n], 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 600)
+		var act := "%s %s" % [D.where(run), D.here(run).n]
+		var tw := Notice.tier_wide(run.tier) # 난이도 표와 막 이름을 나란히 가운데에
+		var aw := Notice.wide(Ui.face(24), act, 24)
+		var ax := cx - (tw + 10 + aw) / 2
+		Notice.tier(self, Vector2(ax + tw / 2, 27), run.tier)
+		txt(Vector2(ax + tw + 10, 36), act, 24)
 		var last := D.rooms(run)
 		draw_rect(Rect2(cx - last * 22, 57, last * 44, 8), INK)
 		for i in last + 1:
@@ -636,7 +646,7 @@ func _draw() -> void:
 		return
 	var tip_ := tip_text()
 	if not tip_ and a.hint[1] > 0 and not a.gates: tip_ = a.hint[0] # 문이 열리면 문 이름표가 먼저다
-	if not tip_ and a.locked and not a.thing_near: tip_ = {"chest": "상자를 열면 다음 문이 열립니다", "wheel": "돌림판을 돌리면 다음 문이 열립니다"}.get(run.kind, "여기서 볼일을 마치면 다음 문이 열립니다")
+	if not tip_ and a.locked and not a.thing_near: tip_ = {"chest": "상자를 열면 다음 문이 열립니다", "wheel": "돌림판을 돌리면 다음 문이 열립니다", "spring": "샘물을 마시면 다음 문이 열립니다"}.get(run.kind, "여기서 볼일을 마치면 다음 문이 열립니다")
 	if tip_ and not banner and not jack:
 		Notice.tip(self, tip_, 200.0 if not tall else 388.0)
 	if card < 1.7 and not banner: room_card()
@@ -746,6 +756,11 @@ func info(h: Hero) -> void: # 마을 왼쪽 위의 내 정보: 레벨과 골드,
 	var g := Ui.num(v.purse())
 	var gw := Notice.wide(Ui.F11, g, 24)
 	var x := INFO.end.x - 14 - 16
+	var nx := 26 + Notice.wide(Ui.F9, "Lv %d" % lv_show, 20) + 26 # 레벨 옆에 이름
+	txt(Vector2(nx, 46), Porter.who(), 20, Ui.CREAM)
+	if x - gw - 40 < nx + Notice.wide(Ui.F9, Porter.who(), 20) and v.purse() >= 10000: # 이름에 닿으면 짧게 줄여 쓴다
+		g = "%s만" % Ui.num(v.purse() / 10000)
+		gw = Notice.wide(Ui.F11, g, 24)
 	txt(Vector2(x, 46), "G", 20, Color("d8c8a0"))
 	txt(Vector2(x - gw - 5, 46), g, 24, Color("ffe070"))
 	pic("u_gold", Vector2(x - gw - 24, 37), 28)
@@ -760,6 +775,11 @@ func info(h: Hero) -> void: # 마을 왼쪽 위의 내 정보: 레벨과 골드,
 		if l[i][3]:
 			txt(Vector2(end - 18, Ui.base(r, 20)), l[i][3], 20, Color("b8a8c0"))
 			end -= 23
+		if l[i][0] == "q_gate": # 난이도 숫자는 어디서나 같은 통통한 글씨
+			var at := Vector2(end - 160, r.get_center().y + 9)
+			draw_string_outline(Ui.LOGO, at, l[i][2], HORIZONTAL_ALIGNMENT_RIGHT, 160, 26, 6, INK)
+			draw_string(Ui.LOGO, at, l[i][2], HORIZONTAL_ALIGNMENT_RIGHT, 160, 26, Notice.heat(v.save.tier))
+			continue
 		txt(Vector2(end - 160, Ui.base(r, 24)), l[i][2], 24, l[i][4], HORIZONTAL_ALIGNMENT_RIGHT, 160)
 func town(h: Hero) -> void: # 마을에서 보이는 것
 	var cx := size.x / 2

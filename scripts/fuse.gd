@@ -16,7 +16,7 @@ static func page(ui: Ui, r: Node) -> void: # 왼쪽(세로는 위) 둘 이상 �
 	var d := ui.col(ui.panel(r, 20), 10)
 	if not ui.tall: d.custom_minimum_size.x = 330
 	ui.title(d, "같은 장비 3개로 랭크 올리기", 24, Color("ffa040"), HORIZONTAL_ALIGNMENT_CENTER)
-	for t in ["이름과 랭크가 모두 같은 장비 %d개를 합치면 랭크가 하나 오릅니다. C급 셋이면 B급이 됩니다." % D.JOIN, "일반·희귀·영웅은 이름이 달라도 부위, 등급, 랭크가 같으면 합쳐집니다.", "등급은 그대로입니다. 가장 높은 랭크는 SS입니다.", "랭크가 오르면 기본 능력치와 옵션이 모두 커집니다: " + ", ".join(D.QUAL.map(func(x): return "%s %d%%" % [x[0], roundi(x[1] * 100)])) + ".", "강화는 셋 가운데 가장 높은 것을 이어받습니다.", "던전에서는 모으고 있는 장비가 더 자주 나옵니다."]: ui.label(d, "· " + t, 20, Ui.TXT, HORIZONTAL_ALIGNMENT_LEFT, true)
+	for t in ["이름과 랭크가 같은 장비 %d개를 합치면 랭크가 하나 오릅니다." % D.JOIN, "일반·희귀·영웅은 이름이 달라도 부위, 등급, 랭크가 같으면 합쳐집니다.", "등급은 그대로, 능력치만 커집니다: " + ", ".join(D.QUAL.map(func(x): return "%s %d%%" % [x[0], roundi(x[1] * 100)])) + ".", "강화는 가장 높은 것을 잇고, 나머지의 강화석은 돌려받습니다.", "분해할 때 나오는 강화석도 세 배가 되어 손해가 없습니다."]: ui.label(d, "· " + t, 20, Ui.TXT, HORIZONTAL_ALIGNMENT_LEFT, true)
 	if ui.note: ui.label(d, ui.note, 20, ui.note_col, HORIZONTAL_ALIGNMENT_CENTER, true)
 	ui.gap(d, false)
 	var n := v.join_count()
@@ -70,7 +70,7 @@ static func want(ui: Ui, it: Dictionary) -> void: # 유적 등급부터, 그리�
 		if x: show(ui, [x])
 		else: ui.redo()
 	if ui.job == "fuse" and it.r < Vault.AUTO and l.slice(1).all(func(i): return i.plus == 0): return go.call()
-	ui.ask("%s %s %d개를 합쳐 %s으로 올릴까요?\n\n%s" % [D.quality(it), it.n if it.u else D.kind_ko(it), D.JOIN, D.quality(o), "\n".join(gains(l[0], o))], "합성", go, ui.redo)
+	ui.ask("%s %s %d개를 합쳐 %s으로 올릴까요?\n\n%s" % [D.quality(it), it.n if it.u else D.kind_ko(it), D.JOIN, D.quality(o), "\n".join(gains(l[0], o)) + ("\n재료에 들어간 강화석 %s개를 돌려받습니다" % Ui.num(Vault.refund(l)) if ui.v.refund(l) else "")], "합성", go, ui.redo)
 static func show(ui: Ui, l: Array) -> void: # 뽑기처럼 터지는 결과. 다 보면 장비창으로
 	l.sort_custom(func(a, b): return a.r < b.r)
 	ui.screen("join", .6)
