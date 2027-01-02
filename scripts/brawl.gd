@@ -16,15 +16,14 @@ func ball(v: Vector2, o := {}) -> void:
 func fan(n: int, v: float, wide: float, turn := 0.0, o := {}) -> void: # 주인공 쪽으로 부채꼴
 	var b := f.look().angle() + turn
 	f.hop = .2
+	if n >= 5: return f.volley(Foe.spread(n, b, wide), v, .55, o) # 넓게 뿌리는 것은 길부터 보인다
 	for i in n: ball(Vector2.from_angle(b + (i - (n - 1) / 2.0) * wide) * v, o)
 	a.sfx.play("cast", randf_range(.95, 1.15))
-func gapwave(n: int, v: float, holes := 1) -> void: # 빽빽한 고리. 뚫린 데로 빠져나간다
+func gapwave(v: float, holes := 1) -> void: # 촘촘한 고리. 길이 그려지지 않은 데로 빠져나간다
+	if not f.boss: return f.radial(0, v)
 	var b := f.look().angle() + randf_range(-.9, .9)
-	for i in n:
-		var g := TAU * i / n
-		if range(holes).any(func(k): return absf(angle_difference(g, TAU * k / holes)) < .36): continue
-		ball(Vector2.from_angle(b + g) * v, {"life": 3.6})
-	a.sfx.play("slam", 1.2)
+	var l: Array = range(12).filter(func(i): return i % (12 / holes) > 1).map(func(i): return Vector2.from_angle(b + TAU * i / 12))
+	f.volley(l, v, .9)
 func bar(q: Vector2, d: Vector2, l: float, w: float, x: float, boom := true) -> void: f.warn({"p": q, "line": l, "w": w, "dir": d, "t": t(x), "boom": boom})
 func spot(q: Vector2, r: float, x: float, o := {}) -> void:
 	var z := {"p": a.fit(q, .5), "r": r, "t": t(x), "boom": true}
@@ -60,7 +59,7 @@ func pancake0() -> void: # 엉덩방아와 시럽 파도
 		var g: Vector2 = a.fit(a.hero.p, f.r)
 		spot(g, 3.4, .85)
 		f.then(.4, func(): f.bound(g, .44 / f.fast()))
-		f.then(.9, func(): gapwave(30, 7.0)))
+		f.then(.9, func(): gapwave(7.0)))
 	end(3.2)
 func pancake1() -> void: # 손바닥 밀치기
 	for i in 4: f.then(i * .55, func():
@@ -76,7 +75,7 @@ func pancake3() -> void: # 굴러가는 팬케이크: 벽에서 튕긴다
 	for i in 3: f.then(.3 + i * .5, func(): fan(2, 9.5, .7, 0.0, {"r": .85, "life": 3.4, "bounce": 3}))
 	end(2.4)
 func pancake4() -> void:
-	for i in 3: f.then(.5 + i * .9, func(): gapwave(32, 7.5, 2))
+	for i in 3: f.then(.1 + i * 1.0, func(): gapwave(7.5, 2))
 	f.then(1.0, func(): f.rain(6, 1.0, 2.1))
 	end(3.6)
 
@@ -93,7 +92,7 @@ func queenbee1() -> void: # 독침 세 다발
 	end(2.3)
 func queenbee2() -> void: # 쫓아오는 벌 떼
 	a.fx.text(f.p, "붕붕!", Color("ffe070"), 50, 5)
-	for i in (16 if f.raged else 12): f.then(.4 + i * .1, func(): ball(Vector2.from_angle(TAU * i / 6.0) * 6.5, {"chase": 1.5, "life": 3.4, "r": .28}))
+	for i in (9 if f.raged else 6): f.then(.4 + i * .2, func(): ball(f.look().rotated((i % 3 - 1) * .6) * 6.5, {"chase": 1.5, "life": 3.4, "r": .28}))
 	end(2.4)
 func queenbee3() -> void: # 가로질러 날며 꿀을 흘린다
 	for i in 3: f.then(i * 1.05, func():
@@ -101,8 +100,8 @@ func queenbee3() -> void: # 가로질러 날며 꿀을 흘린다
 		for k in 3: f.then(.66 + k * .12, func(): spot(f.p, 2.1, .7, {"pool": 5.0})))
 	end(3.5)
 func queenbee4() -> void:
-	for i in 16: f.then(.3 + i * .14, func(): for j in 6: ball(Vector2.from_angle(TAU * j / 6 + i * .13) * 7.0))
-	end(3.1)
+	f.spin(4, 8, .2, 7.0, .1)
+	end(3.5)
 
 func toast0() -> void: # 줄지어 떨어지는 식빵
 	for j in 3: f.then(j * .6, func():
@@ -124,7 +123,7 @@ func toast3() -> void: # 달아오른 석쇠: 홀수 줄, 짝수 줄
 func toast4() -> void:
 	grid(false, 10, .98, 1.2, 0, 2)
 	f.then(1.1, func(): grid(true, 6, .98, 1.1, 1, 2))
-	for i in 4: f.then(.6 + i * .5, func(): f.radial(12, 6.5, i * .2))
+	for i in 2: f.then(.6 + i * 1.2, func(): f.radial(8, 6.5, i * PI / 8))
 	end(3.2)
 
 func rex0() -> void: # 벽까지 돌진. 들이받으면 어지럽다
@@ -150,7 +149,7 @@ func rex3() -> void: # 덥석 세 번
 	end(2.6)
 func rex4() -> void: # 날뛰기
 	for i in 4: f.then(i * .85, func(): rush(13, 3.2, 34, .5))
-	f.then(3.5, func(): gapwave(26, 7.5))
+	f.then(3.5, func(): gapwave(7.5))
 	end(4.2)
 
 # ---------- 설원 ----------
@@ -199,10 +198,12 @@ func penguin3() -> void: # 위에서 밀려오는 파도
 		var gap := clampf(a.hero.p.x + randf_range(-6, 6), -a.half.x + 4, a.half.x - 4)
 		var x: float = -a.half.x + .8
 		a.sfx.play("slam", 1.2)
+		var at := []
 		while x < a.half.x:
-			if absf(x - gap) > 2.6: ball(Vector2(0, 8.0), {"p": Vector2(x, -a.half.y + .3), "life": a.half.y * 2 / 8.0})
-			x += 1.2)
-	end(3.1)
+			if absf(x - gap) > 2.6: at.append(Vector2(x, -a.half.y + .3))
+			x += 1.2
+		f.volley(at.map(func(_q): return Vector2.DOWN), 8.0, .7, {"life": a.half.y * 2 / 8.0}, at))
+	end(3.6)
 func penguin4() -> void:
 	f.burst = 8
 	rush(13, 2.8, 27, .7, 4)
@@ -231,7 +232,7 @@ func yeti2() -> void: # 빙수 그릇 던지기
 func yeti3() -> void: # 눈보라: 품으로 파고들었다가 달아난다
 	ring(f.p, 4.2, 15.0, 1.3)
 	f.then(1.35, func(): ring(f.p, 0, 5.2, .8))
-	f.then(2.2, func(): gapwave(28, 7.5))
+	f.then(2.2, func(): gapwave(7.5))
 	end(3.1)
 func yeti4() -> void:
 	for j in 2: f.then(j * 1.2, func(): for k in 8: for i in 5: spot(f.p + Vector2.from_angle(TAU * (k + j * .5) / 8) * (3.0 + i * 2.5), 1.35, .8 + i * .13, {"boom": k == 0}))
@@ -251,8 +252,8 @@ func harp1() -> void: # 겨눈 화음
 		for k in [-.3, 0.0, .3]: bar(f.p, f.face.rotated(k), 22, 1.1, .7, k == 0))
 	end(3.1)
 func harp2() -> void: # 빠른 음표, 느린 음표
-	for i in 5: f.then(.3 + i * .4, func(): f.radial(12, 5.0 if i % 2 else 9.0, i * .17))
-	end(2.7)
+	for i in 4: f.then(.1 + i * .75, func(): f.radial(8, 5.0 if i % 2 else 9.0, i * PI / 8))
+	end(3.4)
 func harp3() -> void: # 오르내리는 줄
 	for j in 2: f.then(j * 1.05, func(): grid(j == 0, 9 if j else 6, .6, .95))
 	f.then(1.6, func(): fan(7, 9.0, .22))
@@ -285,7 +286,7 @@ func golem3() -> void: # 뜨거운 부스러기
 	end(2.4)
 func golem4() -> void:
 	rings(4, 3.8, .9, .36)
-	for i in 2: f.then(.7 + i * 1.1, func(): for k in 4: ball(Vector2.from_angle(PI / 2 * k + i * PI / 4) * 13.0, {"r": .9, "life": 2.3, "back": .75}))
+	for i in 2: f.then(i * 1.1, func(): f.volley(Foe.around(4, i * PI / 4), 13.0, .7, {"r": .9, "life": 2.3, "back": .75}))
 	end(3.3)
 
 func pepper0() -> void: # 한 바퀴 도는 불길
@@ -309,13 +310,11 @@ func pepper3() -> void: # 화르르 뛰어다닌다
 	for i in 4: f.then(i * .75, func():
 		f.hopto(5.0)
 		ring(f.p, 0, 3.6, .55)
-		f.then(.58, func(): f.radial(9, 7.5, randf())))
+		if i % 2: f.radial(8, 7.5))
 	end(3.3)
 func pepper4() -> void:
 	var b := f.look().angle() + .8
-	for i in 18: f.then(i * .15, func(): for j in 2:
-		bar(f.p, Vector2.from_angle(b + i * .16 + PI * j), 21, 1.6, .75, j == 0 and i % 4 == 0)
-		if i % 3 == 0: ball(Vector2.from_angle(b - i * .3 + PI * j) * 6.0))
+	for i in 18: f.then(i * .15, func(): for j in 2: bar(f.p, Vector2.from_angle(b + i * .16 + PI * j), 21, 1.6, .75, j == 0 and i % 4 == 0))
 	end(3.9)
 
 func train0() -> void: # 기적이 울리면 선로를 가로지른다
@@ -369,7 +368,7 @@ func kraken2() -> void: # 소용돌이로 끌어당긴다
 	for i in 30: f.then(.1 + i * .048, func():
 		if a.hero.dash <= 0 and not a.hero.dead: a.hero.p = a.fit(a.hero.p.move_toward(f.p, .15), a.hero.r)
 		if i % 4 == 0: a.fx.ring(f.p, 9.0 - i * .2, Color(.75, .6, .95, .6), .25))
-	f.then(1.7, func(): gapwave(28, 7.0, 2))
+	f.then(1.7, func(): gapwave(7.0, 2))
 	end(2.8)
 func kraken3() -> void: # 시계 방향으로 내리치는 다리 여섯
 	var b := f.look().angle() - .9
@@ -405,7 +404,7 @@ func eclair3() -> void: # 조여 오는 번개 고리
 func eclair4() -> void:
 	for i in 4: f.then(i * .7, func():
 		f.hopto(7.0)
-		f.radial(10, 8.0, randf())
+		if i % 2 == 0: f.radial(8, 8.0)
 		twice(a.hero.p, 2.4, .7))
 	end(3.5)
 
@@ -417,13 +416,13 @@ func clown1() -> void: # 모자 속이 안전하다
 	for i in 3: f.then(i * 1.25, func(): f.shelter(f.near_(5.5), 2.9, 1.25))
 	end(4.1)
 func clown2() -> void: # 꽃가루 소용돌이
-	for i in 18: f.then(.3 + i * .11, func(): for j in 3: ball(Vector2.from_angle(TAU * j / 3 + i * i * .035) * 7.5))
-	end(2.9)
+	f.spin(4, 7, .26, 7.5, .1)
+	end(3.5)
 func clown3() -> void: # 깜짝 상자: 터지며 튀어나온다
 	for i in 4: f.then(i * .4, func():
 		var g: Vector2 = a.hero.p + a.pad.move * 2
 		spot(g, 2.1, .85)
-		f.then(.86, func(): for k in 6: ball(Vector2.from_angle(TAU * k / 6) * 6.0, {"p": a.fit(g, .5), "life": 1.6})))
+		if i % 2: f.volley(Foe.around(6, 0), 6.0, .9, {"p": a.fit(g, .5), "life": 1.6}))
 	end(2.9)
 func clown4() -> void:
 	for i in 3: f.then(i * .9, func():
@@ -435,7 +434,7 @@ func clown4() -> void:
 
 func genie0() -> void: # 느린 거품, 빠른 병뚜껑
 	for i in 3: f.then(.2 + i * .7, func():
-		for k in 12: ball(Vector2.from_angle(TAU * k / 12 + i * .25) * 3.8, {"r": .5, "life": 4.5})
+		if i < 2: f.volley(Foe.around(8, i * PI / 8), 3.8, .8, {"r": .5, "life": 4.5})
 		f.then(.35, func(): fan(3, 14.0, .14)))
 	end(2.9)
 func genie1() -> void: # 소원 뽑기
@@ -443,7 +442,7 @@ func genie1() -> void: # 소원 뽑기
 	a.fx.text(f.p, ["소원: 하늘에서 탄산!", "소원: 빙글빙글!", "소원: 커져라!"][n], Color("a8f0ff"), 50, 5)
 	match n:
 		0: for i in 3: f.then(.3 + i * .6, func(): f.rain(8, .95, 2.0))
-		1: for i in 16: f.then(.3 + i * .12, func(): for j in 3: ball(Vector2.from_angle(TAU * j / 3 - i * .3) * 7.5))
+		1: f.spin(3, 7, -.24, 7.5, .1)
 		2: rings(4, 3.8, 1.0, .34)
 	end(2.8)
 func genie2() -> void: # 둘레를 도는 탄산 분수
@@ -476,11 +475,11 @@ func ballet1() -> void: # 별을 그리며 도는 춤
 	for i in 5: f.then(i * .58, func():
 		f.bound(a.fit(c + Vector2.from_angle(b + TAU * i * 2 / 5) * 5.0, f.r), .24 / f.fast())
 		f.then(.26, func(): ring(f.p, 0, 3.5, .42)))
-	f.then(3.0, func(): gapwave(26, 7.5))
+	f.then(3.0, func(): gapwave(7.5))
 	end(3.8)
 func ballet2() -> void: # 꽃잎이 벌어진다
-	for i in 3: f.then(.3 + i * .6, func(): for k in 24: ball(Vector2.from_angle(TAU * k / 24 + i * .13) * (6.0 + 2.6 * absf(sin(k * PI / 6))), {"life": 3.2}))
-	end(2.7)
+	for i in 3: f.then(.1 + i * .8, func(): f.volley(Foe.around(10, i * PI / 10), 7.0))
+	end(2.9)
 func ballet3() -> void: # 똑딱: 안, 밖, 안
 	for j in 4: f.then(j * .7, func():
 		if j % 2 == 0: ring(f.p, 0, 5.4, .8)

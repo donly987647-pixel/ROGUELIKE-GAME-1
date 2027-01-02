@@ -1023,8 +1023,8 @@ func kill(f: Foe, own := false) -> void: # own: 스스로 터짐
 		later(2.7, func(): boss_down.emit())
 
 func shatter(f: Foe) -> void: # 쓰러지며 남기는 것
-	var m := {"ice": 4, "teddy": 6}.get(f.id, 6 if f.dye == "burst" else 0) as int
-	for i in m: shot({"p": f.p, "v": Vector2.from_angle(TAU * i / m) * 6.0, "r": .3, "dmg": f.dmg * .7, "life": 1.3, "mesh": "orb0", "src": null, "by": f.id})
+	var m: float = {"ice": 1.7, "teddy": 2.2}.get(f.id, 2.0 if f.dye == "burst" else 0.0)
+	if m: zone({"p": f.p, "r": m, "t": .9, "dmg": f.dmg * .7, "boom": true, "by": f.id}) # 탄이 튀지 않고, 그 자리가 붉어졌다가 터진다
 	if f.dye == "sticky": goo.append([f.p, 1.9, 6.0, Color("ffd070")])
 	if f.dye == "gold" and v.run:
 		for i in 6: put({"gold": roundi(randf_range(5, 9) * D.rich(v.run))}, f.p, 3)
@@ -1249,8 +1249,8 @@ func tick_shots(dt: float, slow: float) -> void:
 		if s.life <= 0:
 			fx.burst(s.p, Color("fff0c0") if not bad else Color("ffb0a0"), 3, 4)
 			shots.erase(s)
-			if s.has("split") and s.life > -5: # 쪼개지는 눈뭉치
-				for j in s.split: shot({"p": s.p - s.v * .03, "v": Vector2.from_angle(TAU * j / s.split + s.v.angle()) * 6.5, "r": .3, "dmg": s.dmg, "life": 1.5, "mesh": s.mesh, "src": s.src})
+			if s.has("split") and s.life > -5: # 떨어져 터지는 눈뭉치
+				zone({"p": fit(s.p, .3), "r": 1.3 + .07 * s.split, "t": .75, "dmg": s.dmg, "boom": true, "src": s.src}) # 떨어진 자리가 터진다
 				sfx.play("crack", 1.2)
 			if s.has("boom"): # 터지는 구슬
 				fx.disc(s.p, s.boom[0], Color("ffb0e8"), .2)
@@ -1404,7 +1404,7 @@ func step(dt: float) -> void:
 				later(.9, func(): cleared.emit())
 	hint[1] -= dt
 	hot = false
-	for o in zones: if (o.dmg > 0 or o.get("w", 0.0) > 1) and o.t < .8 and inside(o, hero.p, hero.r): hot = true
+	for o in zones: if (o.dmg > 0 or o.get("w", 0.0) > 1 or o.has("path")) and o.t < .8 and inside(o, hero.p, hero.r): hot = true
 	for o in pools: if hero.p.distance_to(o[0]) < o[1]: hot = true
 	if thing: visit()
 	if into > 0: # 문에서 걸어 들어온다
@@ -1601,7 +1601,7 @@ func order() -> Array: # 급한 것이 위로
 func heat(o: Dictionary) -> float: return clampf(1.0 - o.t / .9, 0, 1)
 func draw_danger() -> void:
 	for o in order():
-		if o.has("line") and o.w < 1: continue
+		if o.has("line") and o.w < 1 and not o.has("path"): continue
 		var h := heat(o)
 		var lo := Color(1, .32 + .14 * h, h) # 셰이더와 약속한 색
 		var hi := Color(1, .54 + .22 * h, h)
@@ -1619,13 +1619,13 @@ func draw_edges() -> void:
 	for o in order():
 		var h := heat(o)
 		var q: Vector2 = o.p * Art.U
-		if o.has("line") and o.w < 1: # 겨누는 선: 짧은 점선이 뻗어 나간다
+		if o.has("line") and o.w < 1 and not o.has("path"): # 겨누는 선: 짧은 점선이 뻗어 나간다
 			for i in 7:
 				var u := fmod(i / 7.0 + clock * 1.6, 1.0)
 				edges.draw_line(q + o.dir * (14 + u * 96), q + o.dir * (21 + u * 96), Color(1, .12, .3, (1 - u) * (.4 + .6 * h)), 3)
 			continue
 		if o.has("line") and rush(o): # 돌진: 달려올 방향으로 화살표가 흐른다
-			var n: Vector2 = o.dir.orthogonal() * o.w * Art.U * .28
+			var n: Vector2 = o.dir.orthogonal() * maxf(o.w * Art.U * .28, 4)
 			var m := int(o.line / 2)
 			for i in m:
 				var u := fmod((i + clock * 5) / m, 1.0)

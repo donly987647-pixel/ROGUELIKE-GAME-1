@@ -389,7 +389,9 @@ func start(l: float, n: Vector2) -> void:
 			wind(.62)
 		"spray":
 			if l > 16: return
+			face = n
 			a.fx.ring(p, r * 2.4, Color(1, .6, .3, .9), .7)
+			for i in 3: warn({"p": p, "line": 11.0, "w": .64, "dir": n.rotated((i - 1) * .42), "t": (.9 + e) / f, "dmg": 0.0, "path": true})
 			wind(.9)
 		"bomb":
 			if l > 2.0: return
@@ -402,9 +404,7 @@ func fire(n: Vector2) -> void:
 	hop = .25
 	match kind:
 		"shoot": a.shot({"p": p + face * .8, "v": face * 13, "r": .3, "dmg": dmg, "life": 1.4, "mesh": "orb0", "src": self})
-		"slam": # 땅을 치면 부스러기가 사방으로 튄다
-			var off := randf() * TAU
-			for i in 5: a.shot({"p": p + n * 1.6, "v": Vector2.from_angle(TAU * i / 5 + off) * 6.5, "r": .3, "dmg": dmg * .5, "life": 1.3, "mesh": "orb0", "src": self})
+		"slam": pass # 예고한 바닥만 친다
 		"fan":
 			face = n
 			for i in 3: a.shot({"p": p + n * .8, "v": n.rotated((i - 1) * .36) * 9, "r": .3, "dmg": dmg, "life": 1.6, "mesh": "orb0", "src": self})
@@ -444,8 +444,7 @@ func fire(n: Vector2) -> void:
 			return
 		"blink": cool += .8
 		"spray":
-			var off := (a.hero.p - p).angle() # 한 발은 꼭 이쪽으로
-			for i in 6: a.shot({"p": p, "v": Vector2.from_angle(TAU * i / 6 + off) * 6, "r": .3, "dmg": dmg, "life": 2.0, "mesh": "orb0", "src": self})
+			for i in 3: a.shot({"p": p, "v": face.rotated((i - 1) * .42) * 7, "r": .3, "dmg": dmg, "life": 2.0, "mesh": "orb0", "src": self})
 			a.sfx.play("cast", .8)
 			cool += .7
 		"bomb":
@@ -563,9 +562,27 @@ func cleave(rr: float, arc: float, x: float) -> void:
 		hop = .3)
 func rain(n: int, x: float, rr: float, wide := 13.0) -> void:
 	for i in n: warn({"p": a.fit(a.hero.p + (Vector2.from_angle(randf() * TAU) * randf_range(2, wide) if i else Vector2.ZERO), .5), "r": rr, "t": (x + randf() * .5 * int(i > 0)) / fast(), "boom": true})
-func radial(n: int, v: float, off := 0.0) -> void:
-	for i in n: a.shot({"p": p, "v": Vector2.from_angle(TAU * i / n + off) * v, "r": .32, "dmg": dmg * .75, "life": 3.0, "mesh": "orb0", "src": self})
-	a.sfx.play("cast")
+# 탄이 날아갈 길을 바닥에 먼저 보여 주고, 그 길로만 쏜다
+func volley(dirs: Array, v: float, x := .8, o := {}, at := []) -> void: # at: 한 자리에서 나가지 않을 때 저마다의 자리
+	var s := {"p": p, "r": .32, "dmg": dmg * .75, "life": 3.0, "mesh": "orb0", "src": self}
+	s.merge(o, true)
+	for i in dirs.size(): warn({"p": at[i] if at else s.p, "line": minf(15, v * s.life) if not at else v * s.life, "w": s.r * 2, "dir": dirs[i], "t": x / fast(), "dmg": 0.0, "path": true})
+	then(x, func():
+		for i in dirs.size():
+			var b := s.duplicate()
+			b.v = dirs[i] * v
+			if at: b.p = at[i]
+			a.shot(b)
+		a.sfx.play("cast", randf_range(.95, 1.1)))
+	busy = maxf(busy, (x + .3) / fast())
+static func around(n: int, b: float) -> Array: return range(n).map(func(i): return Vector2.from_angle(b + TAU * i / n))
+static func spread(n: int, b: float, wide: float) -> Array: return range(n).map(func(i): return Vector2.from_angle(b + (i - (n - 1) / 2.0) * wide))
+func radial(n: int, v: float, off := 0.0) -> void: # 사방으로. 보스만 쏘고, 정예는 둘레의 땅을 친다
+	if not boss: return warn({"p": p, "r": 3.6, "t": (.85 + late()) / fast(), "boom": true})
+	volley(around(mini(n, 8), (a.hero.p - p).angle() + off), v)
+func spin(waves: int, arms: int, turn_: float, v: float, x := .25, gap := .8) -> void: # 소용돌이: 한 번 쏠 때마다 길이 조금씩 돈다
+	var b := (a.hero.p - p).angle()
+	for i in waves: then(x + i * gap, func(): volley(around(arms, b + i * turn_), v, .75))
 func call_up(i: String, n: int) -> void:
 	if a.foes.size() > 9: return
 	for k in n: a.spawn(i, a.fit(p + Vector2.from_angle(TAU * k / n + randf()) * 4.5, .6))
@@ -589,8 +606,8 @@ func cake3() -> void: # 쫓아오는 포크
 	for i in 6: then(i * .28, func(): warn({"p": a.hero.p, "r": 1.7, "t": .7 / fast(), "boom": true}))
 	busy = 2.5 / fast()
 func cake4() -> void: # (화나면) 크림 발사
-	for i in 3: then(.4 + i * .5, func(): radial(14, 7.5, i * .22))
-	busy = 2.2 / fast()
+	for i in 3: then(.1 + i * .85, func(): radial(8, 7.5, i * PI / 8))
+	busy = 2.9 / fast()
 
 func sundae0() -> void: # 세 번 돌진
 	for i in 3: then(i * .95, func():
@@ -609,8 +626,8 @@ func sundae1() -> void: # 얼음 비
 	for i in 2: then(i * .8, func(): rain(9, .95, 2.0))
 	busy = 2.3 / fast()
 func sundae2() -> void: # 얼음 파편
-	for i in 3: then(.35 + i * .45, func(): radial(16, 8.5, i * .2))
-	busy = 1.9 / fast()
+	for i in 3: then(.1 + i * .8, func(): radial(8, 8.5, i * PI / 8))
+	busy = 2.8 / fast()
 func sundae3() -> void: # 십자 숟가락
 	for j in 2: then(j * .85, func():
 		for i in 4: warn({"p": p, "line": 16.0, "w": 2.4, "dir": Vector2.from_angle(PI / 2 * i + PI / 4 * j), "t": .8 / fast(), "boom": i == 0}))
@@ -621,11 +638,9 @@ func sundae4() -> void: # (화나면) 얼음 고리
 	busy = 2.5 / fast()
 
 func dragon0() -> void: # 나선 탄막
-	var n := 26 if raged else 18
-	for i in n: then(.3 + i * .11, func():
-		for j in 3: a.shot({"p": p, "v": Vector2.from_angle(TAU * j / 3 + i * .27) * 8, "r": .32, "dmg": dmg * .7, "life": 3.0, "mesh": "orb0", "src": self})
-		if i % 3 == 0: a.sfx.play("cast"))
-	busy = (.8 + n * .11) / fast()
+	var n := 5 if raged else 4
+	spin(n, 7, .22, 8)
+	busy = (1.1 + n * .8) / fast()
 func dragon1() -> void: # 바닥 붕괴: 절반씩
 	var d := Vector2.RIGHT if randf() < .5 else Vector2.LEFT
 	for i in 2: then(i * 1.35, func():
@@ -669,15 +684,14 @@ func mole0() -> void: # 땅속으로 들어가 발밑에서 솟구친다
 			p = g
 			was = p
 			rise()
-			radial(8 if not raged else 12, 7.0, randf())
-			if i < (3 if raged else 2): then(.3, dive)))
+			if i < (3 if raged else 2): then(.3, dive)
+			else: radial(8, 7.0)))
 	busy = (.9 + (4 if raged else 3) * 1.35 + .5) / fast()
 func mole1() -> void: # 타르트 조각 던지기
-	for i in 4: then(.4 + i * .38, func():
+	for i in 4: then(.1 + i * .6, func():
 		var b := look().angle()
 		hop = .2
-		for j in 7: a.shot({"p": p, "v": Vector2.from_angle(b + (j - 3) * .2 + (i % 2) * .1) * 8.5, "r": .32, "dmg": dmg * .75, "life": 2.6, "mesh": "orb0", "src": self})
-		a.sfx.play("cast"))
+		volley(spread(6 - i % 2, b, .24), 8.5, .55))
 	busy = 2.3 / fast()
 func mole2() -> void: # 할퀴며 다가온다
 	for i in 4: then(i * .62, func():
@@ -716,11 +730,8 @@ func gelato0() -> void: # 사라졌다 나타나며 카드를 뿌린다
 	for i in (5 if raged else 4): then(i * .72, func():
 		hopto(6.5)
 		swing = 1
-		warn({"p": p, "line": 12.0, "w": .3, "dir": face, "t": .4 / fast(), "dmg": 0.0})
-		then(.42, func():
-			hop = .25
-			for j in 5: a.shot({"p": p + face, "v": face.rotated((j - 2) * .24) * 10, "r": .32, "dmg": dmg * .75, "life": 2.4, "mesh": "orb0", "src": self})
-			a.sfx.play("cast", 1.2)))
+		volley(spread(5, face.angle(), .26), 10, .5)
+		then(.5, func(): hop = .25))
 	busy = (.3 + (5 if raged else 4) * .72 + .5) / fast()
 func gelato1() -> void: # 허상 셋. 진짜는 하나
 	for f in a.foes: if f.id == "fake": return gelato0()
@@ -762,7 +773,6 @@ func fondue1() -> void: # 꼬치 세례: 위에서 아래로, 다시 옆으로
 	busy = 3.0 / fast()
 func fondue2() -> void: # 국자 휘두르기
 	cleave(6.6, 2.7, .75)
-	then(.8, func(): radial(12, 7))
 	then(1.0, func():
 		lunge(12, .2)
 		then(.22, func(): cleave(6.6, 2.7, .6)))
@@ -774,9 +784,7 @@ func fondue3() -> void: # 끓어넘치기: 안에서 밖으로
 	busy = 2.6 / fast()
 func fondue4() -> void: # (화나면) 톡톡 폭탄과 치즈 소용돌이
 	call_up("popping", 4)
-	for i in 20: then(.5 + i * .12, func():
-		for j in 3: a.shot({"p": p, "v": Vector2.from_angle(TAU * j / 3 - i * .3) * 7.5, "r": .32, "dmg": dmg * .7, "life": 3.0, "mesh": "orb0", "src": self})
-		if i % 3 == 0: a.sfx.play("cast"))
+	spin(3, 7, -.22, 7.5, .5)
 	busy = 3.3 / fast()
 
 func bound(q: Vector2, x := .45) -> void: # 뛰어올라 그 자리에 내려앉는다
@@ -816,8 +824,7 @@ func moon2() -> void: # 찹쌀 반죽 던지기
 	for i in 3: then(.3 + i * .6, func():
 		hop = .2
 		var b := look().angle()
-		for j in 9: a.shot({"p": p, "v": Vector2.from_angle(b + (j - 4) * .17) * (7.0 + 2.4 * (j % 2)), "r": .32, "dmg": dmg * .75, "life": 2.6, "mesh": "orb0", "src": self})
-		a.sfx.play("cast")
+		volley(spread(7 - i % 2, b, .23), 8.2, .6)
 		rain(3, .9, 1.9, 6))
 	busy = 2.4 / fast()
 func moon3() -> void: # 달토끼 병사들과 절굿공이 휘두르기
@@ -844,9 +851,7 @@ func whale0() -> void: # 숨을 들이마셨다가 터뜨린다
 	then(1.75, func(): radial(18 if raged else 14, 8.0))
 	busy = 2.5 / fast()
 func whale1() -> void: # 별사탕 물줄기
-	for i in 16: then(.3 + i * .12, func():
-		for j in 2: a.shot({"p": p, "v": Vector2.from_angle(PI * j + i * .36) * 7.5, "r": .32, "dmg": dmg * .7, "life": 3.0, "mesh": "orb0", "src": self})
-		if i % 3 == 0: a.sfx.play("cast", 1.2))
+	spin(3, 6, .3, 7.5, .1)
 	for i in 3: then(.3 + i * .6, func(): rain(5, 1.0, 2.1))
 	busy = 2.7 / fast()
 func whale2() -> void: # 배로 미끄러져 온다
@@ -868,9 +873,11 @@ func whale3() -> void: # 벽에서 밀려오는 파도. 빈틈으로 빠져나�
 		var gap := randf_range(-a.half.y + 4, a.half.y - 4)
 		a.sfx.play("slam", 1.2)
 		var y := -a.half.y + .6
+		var at := []
 		while y < a.half.y:
-			if absf(y - gap) > 2.5: a.shot({"p": Vector2(-a.half.x + .3 if left_ else a.half.x - .3, y), "v": Vector2(8.5 if left_ else -8.5, 0), "r": .36, "dmg": dmg * .8, "life": a.half.x * 2 / 8.5, "mesh": "orb0", "src": self})
-			y += 1.15)
+			if absf(y - gap) > 2.5: at.append(Vector2(-a.half.x + .3 if left_ else a.half.x - .3, y))
+			y += 1.15
+		volley(at.map(func(_q): return Vector2.RIGHT if left_ else Vector2.LEFT), 8.5, .7, {"r": .36, "dmg": dmg * .8, "life": a.half.x * 2 / 8.5}, at))
 	then(.6, func(): cleave(6.4, TAU, .9))
 	busy = 3.4 / fast()
 func whale4() -> void: # (화나면) 해파리 떼와 물결
@@ -907,11 +914,7 @@ func night3() -> void: # 별똥별 길: 가로, 세로, 대각선
 	then(1.2, func(): radial(14, 7))
 	busy = 3.2 / fast()
 func night4() -> void: # 두 갈래 소용돌이
-	for i in 22: then(.3 + i * .11, func():
-		for j in 2:
-			a.shot({"p": p, "v": Vector2.from_angle(PI * j + i * .31) * 7.5, "r": .32, "dmg": dmg * .7, "life": 3.0, "mesh": "orb0", "src": self})
-			a.shot({"p": p, "v": Vector2.from_angle(PI * j - i * .23) * 6.0, "r": .32, "dmg": dmg * .7, "life": 3.4, "mesh": "orb0", "src": self})
-		if i % 3 == 0: a.sfx.play("cast"))
+	spin(4, 8, .2, 7.5, .1)
 	for i in 2: then(.8 + i * 1.0, func(): rain(5, 1.0, 2.0, 8))
 	busy = 3.3 / fast()
 func night5() -> void: # (화나면) 그믐: 좁아지는 고리와 달빛

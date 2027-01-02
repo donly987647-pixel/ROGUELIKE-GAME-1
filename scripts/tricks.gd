@@ -156,15 +156,15 @@ func sprout(k: float) -> void: # 땅속에서는 맞지 않는다. 나와서 네
 	t_ -= k
 	f.turn(n)
 	if ready():
-		w_ = n.angle() # 한 줄기는 나를 겨눈다
-		for i in 4: f.warn({"p": f.p, "line": 6.0, "w": .3, "dir": Vector2.from_angle(w_ + TAU * i / 4), "t": t(.7), "dmg": 0.0})
+		w_ = n.angle()
+		f.warn({"p": f.p, "line": 10.0, "w": .6, "dir": n, "t": t(.7), "dmg": 0.0, "path": true})
 		return f.wind(.7)
 	if t_ <= 0:
 		f.under = 1.5
 		d_ = a.fit(a.hero.p + Vector2.from_angle(randf() * TAU) * randf_range(3.5, 6), f.r)
 		a.fx.puff(f.p, Color("e8c8a0"), 5, .8)
 func sprout_go() -> void:
-	for i in 4: shoot(f.p, Vector2.from_angle(w_ + TAU * i / 4) * 8)
+	for i in 3: shoot(f.p, Vector2.from_angle(w_) * (8 - i * 1.5)) # 씨앗 셋이 한 줄로
 	a.sfx.play("cast", 1.4)
 	t_ = .5
 func snail(k: float) -> void: # 지나간 자리에 크림을 남긴다. 반쯤 맞으면 껍질에 숨어 굴러다닌다
@@ -282,18 +282,17 @@ func seal(k: float) -> void: # 코로 눈공을 굴린다. 눈공은 벽에서 �
 func seal_go() -> void:
 	shoot(f.p + f.face * .7, f.face * 8.5, {"r": .5, "bounce": 2, "life": 3.0})
 	a.sfx.play("slam", 1.6)
-func flake(k: float) -> void: # 네 갈래로 얼음 바늘, 다음에는 그 사이로. 바늘 사이가 넓어 빗겨 서면 피한다
+func flake(k: float) -> void: # 내 쪽으로 얼음 바늘 셋. 길이 먼저 보인다
 	t_ += k
 	apart(k, 3.5, 6.5)
 	f.move(Vector2(0, sin(t_ * 4)) * k, k)
 	f.turn(n)
 	if l < 8 and ready():
-		d_ = n.rotated(PI / 4 * (c_ % 2))
-		for i in 4: f.warn({"p": f.p, "line": 5.5, "w": .3, "dir": d_.rotated(TAU * i / 4), "t": t(.85), "dmg": 0.0})
+		d_ = n
+		for i in 3: f.warn({"p": f.p, "line": 8.5, "w": .6, "dir": d_.rotated((i - 1) * .45), "t": t(.85), "dmg": 0.0, "path": true})
 		f.wind(.85)
 func flake_go() -> void:
-	c_ += 1
-	for i in 4: shoot(f.p, d_.rotated(TAU * i / 4) * 5.8, {"life": 1.5})
+	for i in 3: shoot(f.p, d_.rotated((i - 1) * .45) * 5.8, {"life": 1.5})
 	a.sfx.play("cast", 1.6)
 	f.rest(1.0)
 
@@ -546,10 +545,10 @@ func snowroll2() -> void: # 떨어지며 쪼개지는 눈뭉치
 	for i in 3: ball(f.look().rotated((i - 1) * .55) * 7, {"r": .42, "life": .95, "split": 6})
 	f.hop = .25
 	end(1.0)
-func blender0() -> void: # 드르르륵: 세 갈래 소용돌이
+func blender0() -> void: # 드르르륵: 칼날 셋이 바닥을 돌며 간다
 	var g := randf() * TAU
 	a.fx.ring(f.p, 3, Color("a8e8ff"), .5)
-	for i in 14: f.then(.5 + i * .12, func(): for j in 3: ball(Vector2.from_angle(g + TAU * j / 3 + i * .27 * f.side) * 6.6))
+	for i in 10: f.then(.1 + i * .16, func(): for j in 3: bar(f.p, Vector2.from_angle(g + TAU * j / 3 + i * .21 * f.side), 7.5, 1.3, .8, j == 0 and i % 3 == 0))
 	end(2.4)
 func blender1() -> void: # 빨아들여 갈아 버린다
 	a.fx.text(f.p, "위이잉!", Color("a8e8ff"), 44, 4)
@@ -583,7 +582,7 @@ func oven1() -> void: # 갓 구운 톡톡 폭탄
 	end(.9)
 func oven2() -> void: # 화덕 바닥이 달아오른다
 	ring(f.p, 2.6, 6.0, 1.1)
-	f.then(.5, func(): fan(8, 6.5, TAU / 8))
+	f.then(.5, func(): f.volley(Foe.spread(3, f.look().angle(), .42), 6.5))
 	end(1.5)
 func stargazer0() -> void: # 별자리를 잇는 선이 차례로 터진다
 	var q: Vector2 = a.fit(a.hero.p + Vector2.from_angle(randf() * TAU) * 4.5, .6)
@@ -599,7 +598,7 @@ func stargazer1() -> void: # 사라졌다 나타나며 별을 흩뿌린다
 	f.was = f.p
 	a.fx.puff(f.p, Color("c8b4f8"), 10, 1.0)
 	a.sfx.play("dash", 1.5)
-	f.then(.55, func(): gapwave(16, 7, 2))
+	f.then(.55, func(): gapwave(7, 2))
 	end(1.1)
 func stargazer2() -> void: # 별똥별 세 줄기
 	var g := f.look().angle()
@@ -609,8 +608,8 @@ func drum0() -> void: # 둥! 둥! 둥! 북소리가 퍼진다
 	for i in 3: f.then(i * .75, func():
 		f.hop = .2
 		a.fx.text(f.p, "둥!", Color("ffe070"), 44, 4)
-		gapwave(14, 7.5, 2))
-	end(2.2)
+		ring(f.p, i * 2.9, (i + 1) * 2.9, .8))
+	end(2.4)
 func drum1() -> void: # 번개 부르기
 	for i in 6: spot(a.hero.p + (Vector2.from_angle(i * 2.4) * (1.4 + i * .8) if i else Vector2.ZERO), 1.6, .9 + i * .12, {"bolt": true})
 	end(1.6)
@@ -634,7 +633,7 @@ func toadking2() -> void: # 꺼억: 튕기는 푸딩 방울
 	end(1.9)
 func moose0() -> void: # 뿔 돌진, 멈춘 자리에서 얼음 조각
 	rush(15, 2.4, 20, .8)
-	f.then(1.7, func(): gapwave(16, 7, 2))
+	f.then(1.7, func(): gapwave(7, 2))
 	end(2.7)
 func moose1() -> void: # 빙하 도끼: 왼쪽, 오른쪽, 그리고 한 바퀴
 	var g := f.look().angle()

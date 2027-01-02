@@ -320,21 +320,26 @@ func fresh() -> void:
 		if id == "smore": var g_: Foe = meet.call(id, Vector2(-4, 2)); f_.trick.pal = g_; g_.trick.pal = f_
 		var hit := 0; var out := 0; f_.top = 1e6; f_.hp = 1e6
 		for i in 60 * 12:
-			h.safe = 0; h.hp = h.st.hp; h.p = Vector2.ZERO; a.clock += 1 / 60.0; a.step(1 / 60.0); hit += int(h.hp < h.st.hp); out += int(f_.p.abs() > a.half + Vector2.ONE * .2)
+			h.safe = 0; h.hp = h.st.hp; h.p = Vector2.ZERO; a.clock += 1 / 60.0; a.step(1 / 60.0); watch(id); hit += int(h.hp < h.st.hp); out += int(f_.p.abs() > a.half + Vector2.ONE * .2)
 			if f_.dead: break
 		ok(hit > 0 and out == 0 and a.shots.size() < 90, "%s: 가만히 있으면 맞는다 (12초에 %d번)" % [D.FOE[id][0], hit])
+	for id in D.FOE: if id not in all_ and not D.BOSS_KO.has(id) and id != "nest":
+		stage("", []); var f_: Foe = meet.call(id, Vector2(5, 3)); f_.top = 1e6; f_.hp = 1e6
+		for i in 60 * 6: h.safe = 0; h.hp = h.st.hp; h.p = Vector2.ZERO; a.step(1 / 60.0); watch(id)
+		a.kill(f_, true); for i in 30: h.hp = h.st.hp; a.step(1 / 60.0); watch(id)
+	ok(sly.is_empty() and lanes.size() >= 0, "사방으로 탄을 뿌리는 잡몹과 정예는 없다 %s" % [sly])
 	stage("", []); var w_: Foe = meet.call("wind", Vector2(5, 0)); var far_ := 0.0; for i in 420: a.step(1 / 60.0); far_ = maxf(far_, h.p.length())
 	ok(far_ > 1.5 and h.hp == h.st.hp, "바람개비 새: 아프지 않게 %.1f만큼 민다" % far_); a.kill(w_, true)
 	stage("", []); a.gusts.clear(); var x_: Foe = meet.call("igloo", Vector2(6, 0)); x_.trick.c_ = 0; x_.trick.t_ = 0; a.step(1 / 60.0); var hp_ := x_.hp; h.st.atk = 10; a.hurt(x_, .2, {"sec": true}); var shut := hp_ - x_.hp
 	for i in 180: h.safe = 1; a.step(1 / 60.0); if x_.guard > 1: break
 	hp_ = x_.hp; a.hurt(x_, .2, {"sec": true}); ok(x_.guard > 1 and hp_ - x_.hp > shut * 4, "빙수 이글루: 닫히면 단단하고 열리면 아파한다"); a.kill(x_, true)
 	stage("", []); x_ = meet.call("sprout", Vector2(6, 0)); x_.under = 1.0; hp_ = x_.hp; a.hurt(x_, 1); ok(x_.hp == hp_, "딸기 두더지싹: 땅속에서는 안 맞는다"); a.kill(x_, true)
-	stage("", []); a.shots.clear(); x_ = meet.call("ice", Vector2(6, 0)); a.kill(x_); ok(a.shots.size() == 4, "각얼음: 깨지면 조각 넷")
+	stage("", []); a.shots.clear(); x_ = meet.call("ice", Vector2(6, 0)); a.kill(x_); ok(a.shots.is_empty() and a.zones.size() == 1, "각얼음: 탄이 튀지 않고 깨진 자리에 예고가 뜬다")
 	stage("", []); x_ = meet.call("churro", Vector2(6, 0)); x_.tail[3] = Vector2(1.5, 0); hp_ = x_.hp; a.strike(Vector2(1, 0), 1.0, .01); ok(x_.hp < hp_, "츄러스 지렁이: 마디를 때려도 아프다"); a.kill(x_, true)
 	stage("", []); a.goo.clear(); h.p = Vector2.ZERO; a.pad.move = Vector2.RIGHT; for i in 30: a.step(1 / 60.0)
 	var free_ := h.p.x; h.p = Vector2.ZERO; a.goo.append([Vector2.ZERO, 9.0, 9.0, Color.WHITE]); for i in 30: a.step(1 / 60.0)
 	ok(h.p.x < free_ * .7 and h.hp == h.st.hp, "끈적한 자국: 느려질 뿐 아프지 않다"); a.goo.clear(); a.pad.move = Vector2.ZERO
-	for k_ in D.DYE: stage("", []); x_ = meet.call("cookie", Vector2(6, 0)); hp_ = x_.top; x_.paint(k_); a.drops.clear(); a.shots.clear(); ok(x_.hp == x_.top and x_.top != hp_, "색다른 쿠키 %s" % k_); a.kill(x_); if k_ == "burst": ok(a.shots.size() == 6, "파란 것은 터지며 탄을 뿌린다")
+	for k_ in D.DYE: stage("", []); x_ = meet.call("cookie", Vector2(6, 0)); hp_ = x_.top; x_.paint(k_); a.drops.clear(); a.shots.clear(); ok(x_.hp == x_.top and x_.top != hp_, "색다른 쿠키 %s" % k_); a.kill(x_); if k_ == "burst": ok(a.shots.is_empty() and a.zones.size() == 1, "파란 것은 터질 자리를 먼저 보여 준다")
 func pets() -> void:
 	print("펫")
 	for id in D.PET:
@@ -349,6 +354,27 @@ func pets() -> void:
 		else: ok(a.drops.is_empty() and m.v.run.gold >= 5, "%s: 멀리 있는 골드를 물어 온다" % D.PET[id].n)
 		h.p = Vector2(9, 5); run(2.5); ok(a.pet.p.distance_to(h.p) < 4 or id == "hamster", "   곁으로 돌아온다")
 	m.v.save.pet = ""
+var lanes := []  # 보여 준 탄의 길 [자리, 방향, 본 때]
+var tick := 0
+var sly := {}    # 길을 보여 주지 않고 사방으로 쏜 것
+func watch(who: String) -> void: # 한 걸음마다: 사방으로 나가는 탄은 모두 미리 보여 준 길로 간다
+	tick += 1
+	for o in a.zones: if o.has("path") and not o.has("w_"):
+		o.w_ = 1
+		lanes.append([o.p, o.dir, tick])
+	while lanes and lanes[0][2] < tick - 240: lanes.pop_front()
+	var by := {}
+	for s in a.shots: if s.has("dmg") and not s.has("w_"):
+		s.w_ = 1
+		if s.v.length() > 1: by.get_or_add(s.p.snappedf(1.0) if s.get("src") == null else s.src, []).append(s)
+	for l in by.values():
+		if l.size() < 4: continue
+		var g: Array = l.map(func(s): return s.v.angle())
+		g.sort()
+		var gap: float = TAU - g[-1] + g[0]
+		for i in g.size() - 1: gap = maxf(gap, g[i + 1] - g[i])
+		if gap > PI: continue
+		if not l.all(func(s): return lanes.any(func(o): return o[0].distance_to(s.p) < .8 and absf(o[1].angle_to(s.v)) < .05)): sly[who] = [l.size(), l[0].r, l[0].v.length(), l.map(func(s): return lanes.any(func(o): return o[0].distance_to(s.p) < .8 and absf(o[1].angle_to(s.v)) < .05))]
 func bosses(lands: Array) -> void:
 	print("새 보스")
 	for i in lands: for j in D.ACT[i].boss.size():
@@ -379,8 +405,10 @@ func bosses(lands: Array) -> void:
 		a.pools.clear(); a.shots.clear(); a.rigs.cool = 0; b.stun = 0; var g2: Array = a.rigs.list[3]; g2[1] = 0.0; b.p = g2[0] - Vector2(2.6, 0); b.face = Vector2.RIGHT; b.lunge(20, .3); h.safe = 1; a.step(1 / 60.0); ok(g2[1] > 0 and b.stun > 0, "   돌진하다 장치를 들이받아도 비틀거린다")
 		b.stun = 0; b.busy = 0; for x in 60 * 27: h.hp = h.st.hp; h.safe = 1; a.paused = false; a.step(1 / 60.0)
 		ok(not b.dead and not h.dead and a.rigs.list.any(func(o): return o[1] <= 0), "   쓴 장치는 다시 선다")
+		b.plan.clear(); a.shots.clear(); a.zones.clear(); lanes.clear()
 		for k_ in (5 if i < D.NIGHT else 6):
-			b.under = 0; b.plan.clear(); b.busy = 0; (b.brawl if b.brawl else b).call("%s%d" % [id, k_]); for x in 200: h.hp = h.st.hp; h.safe = 1; a.step(1 / 60.0)
+			b.under = 0; b.plan.clear(); b.busy = 0; (b.brawl if b.brawl else b).call("%s%d" % [id, k_]); for x in 260: h.hp = h.st.hp; h.safe = 1; a.step(1 / 60.0); watch("%s%d" % [id, k_])
+		ok(sly.is_empty(), "   사방으로 나가는 탄은 길을 먼저 보여 준다 %s" % [sly]); sly.clear()
 		b.under = 0; a.hurt(b, 1e9, {"sec": true}); for x in 240: a.paused = false; if m.ui.now == "": a.step(1 / 60.0)
 		ok(m.ui.now == "secured", "   쓰러뜨리면 전리품을 가져간다")
 	m.ui.clear(); a.paused = false
